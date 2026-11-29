@@ -11,6 +11,7 @@ module Data.Ouro.Lisp.Module.Loader
 , bundledOnly
 , bundledRoots
 , fromSources
+, movedModules
 , loadImports
 , loadModules
 , runLoader
@@ -25,11 +26,12 @@ import           Data.Foldable                (traverse_)
 import           Data.List.NonEmpty           (NonEmpty)
 import qualified Data.List.NonEmpty           as NE
 import qualified Data.Map.Strict              as Map
-import           Data.Ouro.Error.Diagnostics  (ambiguousModule, importCycle,
-                                               moduleNotFound,
+import           Data.Ouro.Error.Diagnostics  (ambiguousModule, deprecatedSyntax,
+                                               importCycle, moduleNotFound,
                                                moduleUnreadable)
 import qualified Data.Ouro.Error.Linter       as LN
-import           Data.Ouro.Error.Types        (ErrorContext, OuroError (..))
+import           Data.Ouro.Error.Types        (ErrorContext, OuroError (..),
+                                               OuroWarning (..))
 import           Data.Ouro.Internal.Compiler  (CompilerT)
 import           Data.Ouro.Lisp.Analysis      (analyseModule)
 import qualified Data.Ouro.Lisp.Canon         as Canon
@@ -129,6 +131,15 @@ bundledRoots :: Set.Set Text
 bundledRoots = Set.fromList ["ouro", "std", "linked-art", "aat"]
 
 
+-- The bundled modules that have moved, by their old path. An import of an old path is read as
+-- the new one, the same module, warned of with the path to write, until it is an error. Linked
+-- Art's patterns were std's, and are linked-art's, so that std is the language's own library.
+movedModules :: Map.Map Text Text
+movedModules = Map.fromList
+    [ ("std/" <> name, "linked-art/" <> name)
+    | name <- ["actor", "base", "digital", "exhibition", "object", "provenance", "time", "vocab"] ]
+
+
 -- Only the modules bundled with the compiler
 bundledOnly :: Monad m => LoadEnv m
 bundledOnly = fromSources Map.empty
@@ -178,6 +189,10 @@ loadImport imp = do
 -- ones, so the host is never asked from one. Anything wrong is reported at the given position.
 resolve :: Monad m => SourcePos -> Text -> LoaderT m ModuleKey
 resolve pos path
+    | Just moved <- Map.lookup path movedModules
+        = do
+          tell [OuroWarning pos (deprecatedSyntax path moved)]
+          resolve pos moved
     | T.takeWhile (/= '/') path `Set.member` bundledRoots
         = case Map.member path bundled of
               True  -> pure (BundledModule path)
