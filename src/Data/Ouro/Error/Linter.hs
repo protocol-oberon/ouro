@@ -12,7 +12,7 @@ import           Data.Ouro.Error.Diagnostics (deprecatedSyntax, emptyRecordType,
                                               tripleQuotedString,
                                               undocumentedRefinement)
 import           Data.Ouro.Error.Types       (OuroWarning (..))
-import           Data.Ouro.Lisp.Eval.Builtins (builtinRegistry)
+import           Data.Ouro.Lisp.Eval.Prelude  (defaultPrelude)
 import           Data.Ouro.Lisp.Function     (specialForms)
 import qualified Data.Ouro.Lisp.Module.Types as M
 import qualified Data.Ouro.Lisp.Surface      as S
@@ -104,7 +104,7 @@ lintModule ouroModule =
               | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
     <> [ OuroWarning pos (shadowedBuiltin (kindName f) name)
        | f@(M.SomeFunction (M.Function _ pos name _ _ _ _)) <- Map.elems (ouroModule ^. M.functionRegistry)
-       , Map.member name builtinRegistry || name `elem` specialForms ]
+       , Map.member name defaultPrelude || name `elem` specialForms ]
     <> [ OuroWarning pos (notKebabCase (kindName f) name kebab)
        | f@(M.SomeFunction (M.Function _ pos name _ _ _ _)) <- Map.elems (ouroModule ^. M.functionRegistry)
        , Just kebab <- [kebabCase name] ]

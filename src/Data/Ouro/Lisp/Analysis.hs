@@ -31,7 +31,7 @@ import           Data.Ouro.Lisp.Analysis.Forms (BlockTarget (..), FrameEntry (..
                                                 hasValidOtherwise, holeName,
                                                 isRestHole, isSubjectHole,
                                                 letBindings, param, shadowsForm)
-import           Data.Ouro.Lisp.Eval.Builtins  (builtinArity, builtinRegistry)
+import           Data.Ouro.Lisp.Eval.Prelude   (PreludeEntry (..), defaultPrelude)
 import qualified Data.Ouro.Lisp.Eval.Types     as L
 import           Data.Ouro.Lisp.Function       (checkParams, functionBody,
                                                 isFunctionKeyword)
@@ -414,7 +414,7 @@ resolve scope pos name
                   | otherwise                         -> problem (OuroError pos (notExported qualifier unqualified (Set.toList exported)))
                   where
                   exported = L.importedExports imported
-    | bound scope name || Map.member name builtinRegistry
+    | bound scope name || Map.member name defaultPrelude
         = foldMap (\node -> naming scope node pos Nothing) (named scope name)
     | otherwise
         = problem (OuroError pos (unboundName name [ n | n <- inScope, not ("%" `T.isPrefixOf` n) ]))
@@ -557,7 +557,7 @@ form scope pos items = case items of
 
 -- A call of a known function has as many arguments as the function has parameters (SCP0002),
 -- reported at the call with how the function is called, as the evaluator reports it, and a
--- call of a built-in as many as it takes (see 'builtinArity'). Only a call written with the
+-- call of a built-in as many as it takes (its arity in the prelude). Only a call written with the
 -- function's name is known here: a function reached through a value, a parameter, a let
 -- binding or map, is checked when it is called.
 arity :: Scope -> SourcePos -> [S.Expr] -> Found
@@ -574,7 +574,7 @@ arity scope pos = \case
     S.Symbol _ name : args
         | Nothing <- known scope name
         , not (bound scope name)
-        , Just (expected, hint) <- Map.lookup name builtinArity
+        , Just (expected, hint) <- Map.lookup name defaultPrelude >>= entryArity
         , expected /= length args
         -> incorrectArity name expected (length args)
            & withBlurb hint

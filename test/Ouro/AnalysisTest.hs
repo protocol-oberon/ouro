@@ -7,6 +7,7 @@ module Ouro.AnalysisTest
 
 import qualified Data.Map                     as Map
 import           Data.Ouro.Lisp.Eval.Builtins (builtinArity, builtinRegistry)
+import           Data.Ouro.Lisp.Eval.Prelude  (PreludeEntry (..), defaultPrelude)
 import qualified Data.Text                    as T
 import           Hedgehog
 import           Utils                        (compilesToJSON, failsWith,
@@ -91,6 +92,17 @@ calls = Group "Static analysis: a call of a known function has its arity"
                                                                  "{\"r\": 1}")
     , ("every built-in Ouro can write has an arity", withTests 1 . property $
                                                       [ name | name <- Map.keys builtinRegistry, not ("%" `T.isPrefixOf` name), not (Map.member name builtinArity) ] === [])
+
+      -- The prelude: what is in scope without an import, read by the evaluator, the analysis and
+      -- the linter alike. For now it is every built-in, each with its arity, from ouro/prim
+    , ("the prelude holds every built-in",          withTests 1 . property $
+                                                      Map.keys defaultPrelude === Map.keys builtinRegistry)
+    , ("and every arity belongs to one of them",    withTests 1 . property $
+                                                      [ name | name <- Map.keys builtinArity, not (Map.member name defaultPrelude) ] === [])
+    , ("each with its arity",                       withTests 1 . property $
+                                                      [ name | (name, entry) <- Map.toList defaultPrelude, entryArity entry /= Map.lookup name builtinArity ] === [])
+    , ("each from ouro/prim",                       withTests 1 . property $
+                                                      [ name | (name, entry) <- Map.toList defaultPrelude, entryOrigin entry /= "ouro/prim" ] === [])
     ]
 
 

@@ -12,7 +12,7 @@ import           Data.Ouro.Error.Diagnostics  (astCorruption, cyclicDependency,
                                                unknownQualifier, withBlurb)
 import           Data.Ouro.Error.Types        (OuroError (..))
 import           Data.Ouro.Lisp.Analysis.Forms (FrameEntry (..))
-import           Data.Ouro.Lisp.Eval.Builtins (builtinRegistry)
+import           Data.Ouro.Lisp.Eval.Prelude  (PreludeEntry (..), defaultPrelude)
 import           Data.Ouro.Lisp.Eval.Types    (Binding (..), Env (..), EvalM,
                                                allEnvKeys)
 import qualified Data.Ouro.Lisp.Eval.Types    as L
@@ -183,14 +183,14 @@ lookupFunction evaluator pos name env =
                        Nothing   -> lookupBuiltin pos name env
 
 
--- Attribute lookup else throw the final unbound error
+-- A name the prelude puts in scope, else the final unbound error
 lookupBuiltin
     :: SourcePos
     -> Text
     -> Env
     -> EvalM L.Expr
 lookupBuiltin pos name env =
-    case L.PrimitiveOp <$> Map.lookup name builtinRegistry of
+    case L.PrimitiveOp . entryHandler <$> Map.lookup name defaultPrelude of
         Just nativeOp -> pure nativeOp
         Nothing       -> unboundName name (Set.toList (allEnvKeys env))
                          & OuroError pos

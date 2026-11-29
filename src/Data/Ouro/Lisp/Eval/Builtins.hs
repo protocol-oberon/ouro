@@ -8,6 +8,7 @@ module Data.Ouro.Lisp.Eval.Builtins
 , parseISO8601
 , isNumber
 , distinctValues
+, handleEquality
 ) where
 
 import           Control.Monad.Reader        (Reader)

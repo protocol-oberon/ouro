@@ -31,7 +31,7 @@ import           Data.Ouro.Lisp.Analysis.Forms  (BlockTarget (..),
                                                  hasValidOtherwise,
                                                  isSubjectHole, letBindings,
                                                  param, shadowsForm)
-import           Data.Ouro.Lisp.Eval.Builtins   (builtinRegistry, distinctValues)
+import           Data.Ouro.Lisp.Eval.Builtins   (distinctValues, handleEquality)
 import           Data.Ouro.Lisp.Eval.Pattern    (matchPattern)
 import           Data.Ouro.Lisp.Eval.Scope      (allocFrame, allocValues, boundIn,
                                                  force, lookupVar)
@@ -918,14 +918,10 @@ findFunction name env =
         Nothing -> env ^. L.parentEnv >>= findFunction name
 
 
--- A literal branch compares the target with its literal, as eq compares them
+-- A literal branch compares the target with its literal, as eq compares them. It is part of
+-- case's meaning, so it calls eq's implementation itself, never the eq a prelude puts in scope
 literalMatch :: Env -> SourcePos -> L.Expr -> L.Expr -> L.Expr
-literalMatch env pos target literal =
-    case Map.lookup "eq" builtinRegistry of
-        Just handler -> runReader (handler pos [target, literal]) env
-        Nothing      -> astCorruption "eq" "The eq built-in is missing from the registry."
-                        & OuroError pos
-                        & EvalError
+literalMatch env pos target literal = runReader (handleEquality pos [target, literal]) env
 
 
 -- One step of a path: a key into a Record, or an index into an Array
