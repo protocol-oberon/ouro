@@ -1,5 +1,5 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/set/24477_16_objects/2
-(import std/provenance)
+(import linked-art/provenance)
 (import aat/currency/iso)
 (import aat/price-type)
 (import aat/set-type)

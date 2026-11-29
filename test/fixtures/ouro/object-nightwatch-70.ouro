@@ -1,6 +1,6 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/70
-(import std/base)
-(import std/time)
+(import linked-art/base)
+(import linked-art/time)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
   (+ "https://linked.art/example/" path))

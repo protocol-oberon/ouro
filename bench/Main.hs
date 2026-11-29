@@ -99,8 +99,8 @@ unionOfCoins =
 -- The hoard's coins, bound as coins, with the graph's body after them
 hoardWith :: [Text] -> Int -> Text
 hoardWith body coins = T.unlines $
-    [ "(import std/base)"
-    , "(import std/object)"
+    [ "(import linked-art/base)"
+    , "(import linked-art/object)"
     , "(import aat/object-type)"
     , "(import aat/identifier-type)"
     , ""

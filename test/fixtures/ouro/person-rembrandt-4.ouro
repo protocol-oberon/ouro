@@ -1,7 +1,7 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/person/rembrandt/4
-(import std/actor)
-(import std/base)
-(import std/vocab)
+(import linked-art/actor)
+(import linked-art/base)
+(import linked-art/vocab)
 (import aat/name-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)

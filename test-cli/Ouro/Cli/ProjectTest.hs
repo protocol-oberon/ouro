@@ -54,7 +54,7 @@ packageFiles = Group "Builds: package.ouro"
     [ ("no setting is needed",                      readsAs "(define/constant package #record-empty)" (".", "out"))
     , ("every setting it acts on",                  readsAs "(define/constant package (:sources \"src\" :outputs \"dist\"))" ("src", "dist"))
     , ("settings are Ouro values",                  readsAs "(define/constant package (:outputs (+ \"di\" \"st\")))" (".", "dist"))
-    , ("it can import the bundled modules",         readsAs "(import std/base)\n(define/constant package (:sources \"src\"))" ("src", "out"))
+    , ("it can import the bundled modules",         readsAs "(import linked-art/base)\n(define/constant package (:sources \"src\"))" ("src", "out"))
     , ("and only them",                             packageFails "(import helpers)\n(define/constant package (:sources \"src\"))" "SCP0006" ["missingModule = \"helpers\""])
     , ("an unknown setting suggests the nearest",   packageFails "(define/constant package (:sorces \"src\"))" "BLD0000" ["unknownSetting = \"sorces\"", "Perhaps you meant ':sources'"])
     , (":name is not a setting",                    packageFails "(define/constant package (:name \"p\"))" "BLD0000" ["unknownSetting = \"name\""])
@@ -113,8 +113,8 @@ projectsOnDisk = Group "Builds: projects on disk"
                                                                     [("out" </> "main" </> "g.json", "{\"r\":1}")])
     , ("a source folder that does not exist",       projectFailsWith "missing-root" [ package "(:sources \"scr\")", ("src/main.ouro", "(document g (:r 1))") ]
                                                                      "BLD0005" ["sourceFolder = \"scr\""])
-    , ("a module under std is reserved",            projectFailsWith "reserved-std" [ ("std/base.ouro", "(document g (:r 1))"), ("main.ouro", "(document g (:r 1))") ]
-                                                                     "BLD0009" ["reservedPath = \"std/base\"", "rename the folder"])
+    , ("a module under std is reserved",            projectFailsWith "reserved-std" [ ("linked-art/base.ouro", "(document g (:r 1))"), ("main.ouro", "(document g (:r 1))") ]
+                                                                     "BLD0009" ["reservedPath = \"linked-art/base\"", "rename the folder"])
     , ("so is a module named aat",                  projectFailsWith "reserved-aat" [ ("aat.ouro", "(document g (:r 1))"), ("main.ouro", "(document g (:r 1))") ]
                                                                      "BLD0009" ["reservedPath = \"aat\"", "rename the file"])
     , ("a folder that does not exist is not built from above", withTests 1 . property $ do
@@ -248,9 +248,9 @@ modulesOnDisk = Group "Modules: imported from files on disk"
                                                                 "{\"r\": \"hi!\"}")
     , ("a module with CRLF lines and a BOM",       onDiskToJSON "crlf" [("helpers.ouro", "\xEF\xBB\xBF(export greet)\r\n(define/procedure greet (n) (+ \"Hello, \" n))\r\n"), main' "(import helpers)\n(document g (:r (helpers/greet \"Ann\")))"]
                                                                 "{\"r\": \"Hello, Ann\"}")
-    , ("the bundled std, with nothing beside it",  onDiskToJSON "bundled" [main' "(import std/base)\n(document g (base/aat \"1\" \"A\"))"]
+    , ("the bundled std, with nothing beside it",  onDiskToJSON "bundled" [main' "(import linked-art/base)\n(document g (base/aat \"1\" \"A\"))"]
                                                                 "{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}")
-    , ("a std/base.ouro beside it is not imported", onDiskToJSON "reserved" [("std/base.ouro", "(export core)\n(define/procedure core (a b c) \"mine\")"), main' "(import std/base)\n(document g (base/aat \"1\" \"A\"))"]
+    , ("a linked-art/base.ouro beside it is not imported", onDiskToJSON "reserved" [("linked-art/base.ouro", "(export core)\n(define/procedure core (a b c) \"mine\")"), main' "(import linked-art/base)\n(document g (base/aat \"1\" \"A\"))"]
                                                                 "{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}")
     , ("a missing module says where it looked",    onDiskFails "missing" [main' "(import nope)\n(document g (:r 1))"]
                                                                (\dir -> ("SCP0006", dir </> "main.ouro", 1, 1, ["Looked for " <> T.pack (dir </> "nope.ouro")])))

@@ -1,6 +1,6 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/provenance/fixme/1
-(import std/provenance)
-(import std/vocab)
+(import linked-art/provenance)
+(import linked-art/vocab)
 (import aat/currency)
 (import aat/currency/iso)
 (import aat/group-type)

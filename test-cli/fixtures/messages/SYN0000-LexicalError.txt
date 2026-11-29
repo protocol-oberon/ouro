@@ -1,7 +1,7 @@
 Error [SYN0000]: Lexical Error
   ┌── │SYN0000-LexicalError.ouro:2:1│
   │
-2 │ (import std/base)
+2 │ (import linked-art/base)
   │ ^
   │ Imports and exports come first in a file, before any definition or document.
   │ 

@@ -1,6 +1,6 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/digital/operation_nw/1
-(import std/object)
-(import std/time)
+(import linked-art/object)
+(import linked-art/time)
 (import aat/digital-type)
 (import aat/dimension-type)
 

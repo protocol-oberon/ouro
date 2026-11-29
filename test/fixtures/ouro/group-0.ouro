@@ -1,7 +1,7 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/group/0
-(import std/actor)
-(import std/base)
-(import std/time)
+(import linked-art/actor)
+(import linked-art/base)
+(import linked-art/time)
 (import aat/group-type)
 (import aat/language)
 (import aat/nationality)

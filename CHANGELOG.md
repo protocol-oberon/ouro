@@ -9,6 +9,20 @@ version is 0.x, a new minor version may break programs, and each change that doe
 
 ## [Unreleased]
 
+### Changed
+- Linked Art's patterns are in `linked-art/`, beside `aat/`: `linked-art/base`, `vocab`, `time`,
+  `object`, `actor`, `provenance`, `exhibition` and `digital`, which were `std/`'s. A module's
+  qualifier is its path's last part, so calls read as before, `base/name`; only the imports
+  change. `std` is left for the language's own library. <!-- vtqvsmnm -->
+- The roots `ouro`, `std`, `linked-art` and `aat` are reserved for the modules bundled with the
+  compiler, so a project's own folder under one of them, `linked-art/people`, is not found; it
+  takes another name. <!-- ruzpyvlo -->
+
+### Deprecated
+- Importing Linked Art's modules by their old paths, `(import std/base)`: each still imports the
+  same module, warned of with the path to write, `linked-art/base` (`WRN0001`), until it is an
+  error. <!-- slsmuykw -->
+
 ## [0.8.0.1] - 2026-11-26
 
 ### Changed

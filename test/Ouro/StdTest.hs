@@ -16,10 +16,10 @@ import           Utils     (compilesToJSON, compilesWithoutWarnings, failsWith,
                             importsFailIn)
 
 
--- A program that imports every module of std
+-- A program that imports every module of linked-art
 withStd :: Text -> Text
-withStd src = "(import std/base) (import std/vocab) (import std/time) (import std/object) (import std/actor) "
-           <> "(import std/provenance) (import std/exhibition) (import std/digital) " <> src
+withStd src = "(import linked-art/base) (import linked-art/vocab) (import linked-art/time) (import linked-art/object) (import linked-art/actor) "
+           <> "(import linked-art/provenance) (import linked-art/exhibition) (import linked-art/digital) " <> src
 
 stdToJSON :: Text -> Text -> Property
 stdToJSON src = compilesToJSON (withStd src)
@@ -28,10 +28,10 @@ stdFailsWith :: Text -> Text -> Property
 stdFailsWith message src = failsWith message (withStd src)
 
 
--- std/base: Linked Art's base patterns. Every function takes values and builds a node; a
+-- linked-art/base: Linked Art's base patterns. Every function takes values and builds a node; a
 -- record is a literal, or is threaded through with and adjoin, which the language provides.
 base :: Group
-base = Group "std/base: Linked Art's base patterns"
+base = Group "linked-art/base: Linked Art's base patterns"
     [ -- Entities from the Getty vocabularies
       ("aat builds a Getty AAT Type",              stdToJSON "(document g (base/aat \"300033618\" \"Painting\"))"
                                                              "{\"id\": \"http://vocab.getty.edu/aat/300033618\", \"type\": \"Type\", \"_label\": \"Painting\"}")
@@ -87,10 +87,10 @@ base = Group "std/base: Linked Art's base patterns"
                                                              <> " (adjoin :classified_as (base/occupation \"300025136\" \"Painter\"))))))" )
                                                              "{\"r\": true}")
 
-      -- What std/base offers
+      -- What linked-art/base offers
     , ("with writes a set as it is given",         stdToJSON "(document g (with (:type \"Person\") :classified_as (base/nationality \"300111188\" \"French\")))"
                                                              "{\"type\": \"Person\", \"classified_as\": {\"id\": \"http://vocab.getty.edu/aat/300111188\", \"type\": \"Type\", \"_label\": \"French\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300379842\", \"type\": \"Type\", \"_label\": \"Nationality\"}]}}")
-    , ("std/base exports its constructors only",   stdFailsWith "exports: aat, core, description, identifier, language, name, nationality, occupation, shape, statement, statement-kind, style, tgn, ulan, work-type."
+    , ("linked-art/base exports its constructors only",   stdFailsWith "exports: aat, core, description, identifier, language, name, nationality, occupation, shape, statement, statement-kind, style, tgn, ulan, work-type."
                                                                 "(document g (base/nope 1))")
     , ("core builds an id, a type and a _label",   stdToJSON "(document g (base/core #uri \"https://a.org/1\" \"HumanMadeObject\" \"A\"))"
                                                              "{\"id\": \"https://a.org/1\", \"type\": \"HumanMadeObject\", \"_label\": \"A\"}")
@@ -101,10 +101,10 @@ base = Group "std/base: Linked Art's base patterns"
     ]
 
 
--- std/time: Linked Art's time spans. A span's end is included, so each ends at its last second,
+-- linked-art/time: Linked Art's time spans. A span's end is included, so each ends at its last second,
 -- leap years included; each takes a date written to its precision.
 time :: Group
-time = Group "std/time: Linked Art's time spans"
+time = Group "linked-art/time: Linked Art's time spans"
     [ ("span builds a TimeSpan",                   timeToJSON "(time/span \"1881-01-01T00:00:00Z\" \"1881-06-30T23:59:59Z\")"
                                                               "1881-01-01T00:00:00Z" "1881-06-30T23:59:59Z")
     , ("a span's ends are dates",                  timeFailsWith "expectedRefinement = \"date\""
@@ -125,31 +125,31 @@ time = Group "std/time: Linked Art's time spans"
                                                               "1881-01-01T00:00:00Z" "1881-12-31T23:59:59Z")
     , ("year-range includes both years",           timeToJSON "(time/year-range \"1880\" \"1885\")"
                                                               "1880-01-01T00:00:00Z" "1885-12-31T23:59:59Z")
-    , ("in an event",                              compilesToJSON "(import std/time) (document g (:born (:type \"Birth\" :timespan (time/day \"1832-01-23\"))))"
+    , ("in an event",                              compilesToJSON "(import linked-art/time) (document g (:born (:type \"Birth\" :timespan (time/day \"1832-01-23\"))))"
                                                                   "{\"born\": {\"type\": \"Birth\", \"timespan\": {\"type\": \"TimeSpan\", \"begin_of_the_begin\": \"1832-01-23T00:00:00Z\", \"end_of_the_end\": \"1832-01-23T23:59:59Z\"}}}")
-    , ("std/time compiles without warnings",       compilesWithoutWarnings "(import std/time) (document g (time/year \"1881\"))")
-    , ("std/time exports its spans only",          timeFailsWith "exports: between, day, day-range, month, span, year, year-range."
+    , ("linked-art/time compiles without warnings",       compilesWithoutWarnings "(import linked-art/time) (document g (time/year \"1881\"))")
+    , ("linked-art/time exports its spans only",          timeFailsWith "exports: between, day, day-range, month, span, year, year-range."
                                                                  "(time/nope)")
     , ("a date is written as a string",            timeFailsWith "expectedRefinement = \"string\""
                                                                  "(time/year 1881)")
 
-      -- Pinned limit: a string that is not a date is reported inside std/time, where it
+      -- Pinned limit: a string that is not a date is reported inside linked-art/time, where it
       -- becomes one, not at the call
-    , ("a bad date is reported in std/time",       importsFailIn "lib/std/time.ouro" ["expectedRefinement = \"date\""] []
-                                                                 "(import std/time) (document g (:r (time/day \"1832-13-40\")))")
+    , ("a bad date is reported in linked-art/time",       importsFailIn "lib/linked-art/time.ouro" ["expectedRefinement = \"date\""] []
+                                                                 "(import linked-art/time) (document g (:r (time/day \"1832-13-40\")))")
     ]
     where
-    timeToJSON src begin end = compilesToJSON ("(import std/time) (document g " <> src <> ")")
+    timeToJSON src begin end = compilesToJSON ("(import linked-art/time) (document g " <> src <> ")")
                                               ("{\"type\": \"TimeSpan\", \"begin_of_the_begin\": \"" <> begin <> "\", \"end_of_the_end\": \"" <> end <> "\"}")
-    timeFailsWith message src = failsWith message ("(import std/time) (document g " <> src <> ")")
-    timeToJSON4 src bb eb be ee = compilesToJSON ("(import std/time) (document g " <> src <> ")")
+    timeFailsWith message src = failsWith message ("(import linked-art/time) (document g " <> src <> ")")
+    timeToJSON4 src bb eb be ee = compilesToJSON ("(import linked-art/time) (document g " <> src <> ")")
                                                  (  "{\"type\": \"TimeSpan\", \"begin_of_the_begin\": \"" <> bb <> "\", \"end_of_the_begin\": \"" <> eb
                                                  <> "\", \"begin_of_the_end\": \"" <> be <> "\", \"end_of_the_end\": \"" <> ee <> "\"}" )
 
 
--- std/vocab: the 18 terms Linked Art requires, each a Getty AAT Type
+-- linked-art/vocab: the 18 terms Linked Art requires, each a Getty AAT Type
 vocab :: Group
-vocab = Group "std/vocab: the terms Linked Art requires"
+vocab = Group "linked-art/vocab: the terms Linked Art requires"
     [ ("every required term, by its AAT number",   stdToJSON (  "(document g (:ids (image (array vocab/primary-name vocab/display-name vocab/sort-name vocab/sort-value"
                                                              <> " vocab/brief-text vocab/type-of-work vocab/style vocab/shape vocab/nationality vocab/occupation vocab/color"
                                                              <> " vocab/exhibition-activity vocab/provenance-activity vocab/professional-activity vocab/publication-activity"
@@ -161,16 +161,16 @@ vocab = Group "std/vocab: the terms Linked Art requires"
                                                              <> " \"http://vocab.getty.edu/aat/300404024\", \"http://vocab.getty.edu/aat/300133025\"]}" ))
     , ("a term is a Type with its label",          stdToJSON "(document g vocab/primary-name)"
                                                              "{\"id\": \"http://vocab.getty.edu/aat/300404670\", \"type\": \"Type\", \"_label\": \"Primary Name\"}")
-    , ("std/vocab exports the 18 terms only",      stdFailsWith "exports: artwork, brief-text, collection-item, color, display-name, exhibition-activity, nationality, occupation, primary-name, professional-activity, promise-activity, provenance-activity, publication-activity, shape, sort-name, sort-value, style, type-of-work."
+    , ("linked-art/vocab exports the 18 terms only",      stdFailsWith "exports: artwork, brief-text, collection-item, color, display-name, exhibition-activity, nationality, occupation, primary-name, professional-activity, promise-activity, provenance-activity, publication-activity, shape, sort-name, sort-value, style, type-of-work."
                                                                 "(document g vocab/nope)")
     , ("its helper is private",                    stdFailsWith "unexportedName = \"term\""
                                                                 "(document g (vocab/term \"1\" \"x\"))")
     ]
 
 
--- std/object: dimensions, units, materials, and the statements and part types that describe them
+-- linked-art/object: dimensions, units, materials, and the statements and part types that describe them
 object :: Group
-object = Group "std/object: physical characteristics"
+object = Group "linked-art/object: physical characteristics"
     [ ("height is a Dimension classified Height",  stdToJSON "(document g (object/height 379.5 object/centimeters))"
                                                              "{\"type\": \"Dimension\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300055644\", \"type\": \"Type\", \"_label\": \"Height\"}], \"value\": 379.5, \"unit\": {\"id\": \"http://vocab.getty.edu/aat/300379098\", \"type\": \"MeasurementUnit\", \"_label\": \"centimeters\"}}")
     , ("each kind has its AAT number",             stdToJSON (  "(document g (:ids (image (array (object/height 1 object/meters) (object/width 1 object/meters)"
@@ -193,14 +193,14 @@ object = Group "std/object: physical characteristics"
                                                              "[\"Dimensions Statement\", \"Materials Statement\"]")
     , ("part-type is classified Part Type",        stdToJSON "(document g (object/part-type \"300014844\" \"Support\"))"
                                                              "{\"id\": \"http://vocab.getty.edu/aat/300014844\", \"type\": \"Type\", \"_label\": \"Support\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300241583\", \"type\": \"Type\", \"_label\": \"Part Type\"}]}")
-    , ("std/object exports these only",            stdFailsWith "exports: centimeters, day-unit, depth, dimension, dimension-statement, feet, grams, height, inches, kilobytes, kilograms, material, material-statement, meters, millimeters, part-type, pixels, pounds, unit, weight, width."
+    , ("linked-art/object exports these only",            stdFailsWith "exports: centimeters, day-unit, depth, dimension, dimension-statement, feet, grams, height, inches, kilobytes, kilograms, material, material-statement, meters, millimeters, part-type, pixels, pounds, unit, weight, width."
                                                                 "(document g object/nope)")
     ]
 
 
--- std/actor: name parts, gender, a professional life, and contact points
+-- linked-art/actor: name parts, gender, a professional life, and contact points
 actor :: Group
-actor = Group "std/actor: people and groups"
+actor = Group "linked-art/actor: people and groups"
     [ ("a Name with its parts",                    stdToJSON "(document g (with (base/name vocab/primary-name \"Rembrandt van Rijn\") :part (array (actor/given-name \"Rembrandt\") (actor/family-name \"van Rijn\"))))"
                                                              (  "{\"type\": \"Name\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300404670\", \"type\": \"Type\", \"_label\": \"Primary Name\"}], \"content\": \"Rembrandt van Rijn\","
                                                              <> " \"part\": [{\"type\": \"Name\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300404651\", \"type\": \"Type\", \"_label\": \"Given Name\"}], \"content\": \"Rembrandt\"},"
@@ -213,14 +213,14 @@ actor = Group "std/actor: people and groups"
                                                              "{\"type\": \"Activity\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300393177\", \"type\": \"Type\", \"_label\": \"Professional Activity\"}], \"timespan\": {\"type\": \"TimeSpan\", \"begin_of_the_begin\": \"1625-01-01T00:00:00Z\", \"end_of_the_end\": \"1669-12-31T23:59:59Z\"}}")
     , ("contact points are Identifiers",           stdToJSON "(document g (:k (image (array (actor/street-address \"a\") (actor/telephone \"b\") (actor/email \"c\")) classified_as id) :t (image (actor/email \"c\") type)))"
                                                              "{\"k\": [\"http://vocab.getty.edu/aat/300386983\", \"http://vocab.getty.edu/aat/300435688\", \"http://vocab.getty.edu/aat/300435686\"], \"t\": [\"Identifier\"]}")
-    , ("std/actor exports these only",             stdFailsWith "exports: active, email, family-name, gender, given-name, middle-name, street-address, telephone."
+    , ("linked-art/actor exports these only",             stdFailsWith "exports: active, email, family-name, gender, given-name, middle-name, street-address, telephone."
                                                                 "(document g actor/nope)")
     ]
 
 
--- std/provenance: a purchase, its parts, money and currencies
+-- linked-art/provenance: a purchase, its parts, money and currencies
 provenance :: Group
-provenance = Group "std/provenance: changes of ownership"
+provenance = Group "linked-art/provenance: changes of ownership"
     [ ("a purchase: title one way, money the other", stdToJSON (  "(document g (provenance/purchase (:id #uri \"https://a.org/spring\" :type \"HumanMadeObject\") (:id #uri \"https://a.org/manet\" :type \"Person\")"
                                                                <> " (:id #uri \"https://a.org/proust\" :type \"Person\") (provenance/money 3000 (provenance/currency \"300412016\" \"French Francs\")) (time/year \"1881\")))" )
                                                                (  "{\"type\": \"Activity\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300055863\", \"type\": \"Type\", \"_label\": \"Provenance Activity\"}],"
@@ -242,14 +242,14 @@ provenance = Group "std/provenance: changes of ownership"
                                                              <> " \"http://vocab.getty.edu/aat/300411997\", \"http://vocab.getty.edu/aat/300412001\", \"http://vocab.getty.edu/aat/300411994\"]}" ))
     , ("an amount is a number",                    stdFailsWith "expectedRefinement = \"number\""
                                                                 "(document g (provenance/money \"3000\" provenance/euros))")
-    , ("std/provenance exports these only",        stdFailsWith "exports: acquisition, british-pounds, canadian-dollars, currency, euros, japanese-yen, money, payment, purchase, swiss-francs, us-dollars."
+    , ("linked-art/provenance exports these only",        stdFailsWith "exports: acquisition, british-pounds, canadian-dollars, currency, euros, japanese-yen, money, payment, purchase, swiss-francs, us-dollars."
                                                                 "(document g provenance/nope)")
     ]
 
 
--- std/exhibition: the exhibiting, its concept and its set
+-- linked-art/exhibition: the exhibiting, its concept and its set
 exhibition :: Group
-exhibition = Group "std/exhibition: exhibitions"
+exhibition = Group "linked-art/exhibition: exhibitions"
     [ ("exhibiting is an exhibition Activity",     stdToJSON "(document g (exhibition/exhibiting #uri \"https://a.org/exh/1\" \"Manet and Modern Beauty\"))"
                                                              "{\"id\": \"https://a.org/exh/1\", \"type\": \"Activity\", \"_label\": \"Manet and Modern Beauty\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300054766\", \"type\": \"Type\", \"_label\": \"Exhibition Activity\"}]}")
     , ("concept is a PropositionalObject",         stdToJSON "(document g (exhibition/concept #uri \"https://a.org/idea/1\" \"Idea\"))"
@@ -258,14 +258,14 @@ exhibition = Group "std/exhibition: exhibitions"
                                                              "{\"id\": \"https://a.org/set/1\", \"type\": \"Set\", \"_label\": \"Objects\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300378926\", \"type\": \"Type\", \"_label\": \"Exhibition Collection\"}]}")
     , ("an id is a URI",                           stdFailsWith "expectedRefinement = \"uri\""
                                                                 "(document g (exhibition/set \"not a uri\" \"Objects\"))")
-    , ("std/exhibition exports these only",        stdFailsWith "exports: concept, exhibiting, set."
+    , ("linked-art/exhibition exports these only",        stdFailsWith "exports: concept, exhibiting, set."
                                                                 "(document g exhibition/nope)")
     ]
 
 
--- std/digital: an image and a web page, each a DigitalObject at its URL
+-- linked-art/digital: an image and a web page, each a DigitalObject at its URL
 digital :: Group
-digital = Group "std/digital: digital content"
+digital = Group "linked-art/digital: digital content"
     [ ("picture is shown by a Digital Image",      stdToJSON "(document g (digital/picture \"https://a.org/s.jpg\" \"image/jpeg\"))"
                                                              (  "{\"type\": \"VisualItem\", \"digitally_shown_by\": [{\"type\": \"DigitalObject\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300215302\", \"type\": \"Type\", \"_label\": \"Digital Image\"}],"
                                                              <> " \"format\": \"image/jpeg\", \"access_point\": [{\"id\": \"https://a.org/s.jpg\", \"type\": \"DigitalObject\"}]}]}" ))
@@ -274,13 +274,13 @@ digital = Group "std/digital: digital content"
                                                              <> " \"format\": \"text/html\", \"access_point\": [{\"id\": \"https://a.org/s\", \"type\": \"DigitalObject\"}]}]}" ))
     , ("a URL is a URI",                           stdFailsWith "expectedRefinement = \"uri\""
                                                                 "(document g (digital/web-page \"a.org\"))")
-    , ("std/digital exports these only",           stdFailsWith "exports: picture, web-page."
+    , ("linked-art/digital exports these only",           stdFailsWith "exports: picture, web-page."
                                                                 "(document g digital/nope)")
     ]
 
 
 -- All of std together
 everyModule :: Group
-everyModule = Group "std: every module"
-    [ ("std compiles without warnings",            compilesWithoutWarnings (withStd "(document g (:r 1))"))
+everyModule = Group "linked-art: every module"
+    [ ("linked-art compiles without warnings",     compilesWithoutWarnings (withStd "(document g (:r 1))"))
     ]

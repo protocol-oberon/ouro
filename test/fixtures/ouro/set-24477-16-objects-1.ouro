@@ -1,6 +1,6 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/set/24477_16_objects/1
-(import std/base)
-(import std/vocab)
+(import linked-art/base)
+(import linked-art/vocab)
 (import aat/identifier-type)
 (import aat/set-type)
 

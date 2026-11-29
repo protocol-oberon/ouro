@@ -1,7 +1,7 @@
 # Generates the bundled aat/ modules, lib/aat/*.ouro, from Linked Art's recommended terms,
 # the table extract.pl writes, and from the terms Linked Art's examples use beyond them, the
 # table examples.tsv, written by hand in the same form: one module per section, one constant
-# per term, built with the std constructor of the pattern Linked Art gives that kind of term.
+# per term, built with the linked-art constructor of the pattern Linked Art gives that kind of term.
 #
 #   perl scripts/aat/generate.pl scripts/aat/recommended.tsv scripts/aat/examples.tsv lib/aat
 #
@@ -13,38 +13,38 @@ use Text::Wrap qw(wrap $columns);
 my ($table, $examples, $out) = @ARGV;
 die "usage: generate.pl recommended.tsv examples.tsv lib/aat\n" unless $table && $examples && $out;
 
-# Each section of the table: its module, the std module and constructor that build its terms,
+# Each section of the table: its module, the linked-art module and constructor that build its terms,
 # what its terms are, and, for a term that is an instance rather than a Type, what the
 # documentation says it is. A Type's label is its name in the table, and its documentation the
 # table's description; an instance's label is the table's description as the table writes it,
 # lower-case for a material or a unit, and its documentation that description, capitalised.
 my %sections = (
-    "Name Types"        => ["name-type",       "std/base",       "base/aat",            "each a Type, to classify a Name"],
-    "Identifier Types"  => ["identifier-type", "std/base",       "base/aat",            "each a Type, to classify an Identifier"],
-    "Statement Types"   => ["statement-type",  "std/base",       "base/statement-kind", "each a kind of statement, classified as Brief Text, as Linked Art requires"],
-    "Object Types"      => ["object-type",     "std/base",       "base/work-type",      "each a type of work, classified as Type of Work, as Linked Art requires"],
-    "Place Types"       => ["place-type",      "std/base",       "base/aat",            "each a Type, to classify a Place"],
-    "Group Types"       => ["group-type",      "std/base",       "base/aat",            "each a Type, to classify a Group"],
-    "Digital Types"     => ["digital-type",    "std/base",       "base/aat",            "each a Type, to classify a DigitalObject"],
-    "Set Types"         => ["set-type",        "std/base",       "base/aat",            "each a Type, to classify a Set"],
-    "Dimension Types"   => ["dimension-type",  "std/base",       "base/aat",            "each a Type, to classify a Dimension"],
-    "Languages"         => ["language",        "std/base",       "base/language",       "each a Language",                             "a language"],
-    "Measurement Units" => ["unit",            "std/object",     "object/unit",         "each a MeasurementUnit, for a Dimension",     "a unit of measurement"],
-    "Materials"         => ["material",        "std/object",     "object/material",     "each a Material, for made_of",                "a material"],
-    "Currencies"        => ["currency",        "std/provenance", "provenance/currency", "each a Currency, for a MonetaryAmount",       "a currency"],
-    "Nationalities"     => ["nationality",     "std/base",       "base/nationality",    "each classified as Nationality, as Linked Art requires", "a nationality"],
-    "Occupations"       => ["occupation",      "std/base",       "base/occupation",     "each classified as Occupation, as Linked Art requires",  "an occupation"],
-    "Shapes"            => ["shape",           "std/base",       "base/shape",          "each classified as Shape, as Linked Art requires",       "a shape"],
-    "Activity Types"    => ["activity-type",   "std/base",       "base/aat",            "each a Type, to classify an Activity"],
-    "Price Types"       => ["price-type",      "std/base",       "base/aat",            "each a Type, to classify a MonetaryAmount"],
-    "Part Types"        => ["part-type",       "std/object",     "object/part-type",    "each classified as Part Type, for a part of an object"],
-    "Techniques"        => ["technique",       "std/base",       "base/aat",            "each a Type, for the technique of an Activity"],
-    "Right Types"       => ["right-type",      "std/base",       "base/aat",            "each a Type, to classify a Right"],
-    "Provenance Types"  => ["provenance-type", "std/base",       "base/aat",            "each a Type, to classify an event of provenance or a part of one"],
-    "Genders"           => ["gender",          "std/actor",      "actor/gender",        "each classified as Gender, as Linked Art requires"],
-    "Styles"            => ["style",           "std/base",       "base/style",          "each classified as Style, as Linked Art requires"],
-    "Visual Types"      => ["visual-type",     "std/base",       "base/aat",            "each a Type, to classify a VisualItem"],
-    "Role Types"        => ["role-type",       "std/base",       "base/aat",            "each a Type, to classify a part of an Activity by the role of who carries it out"],
+    "Name Types"        => ["name-type",       "linked-art/base",       "base/aat",            "each a Type, to classify a Name"],
+    "Identifier Types"  => ["identifier-type", "linked-art/base",       "base/aat",            "each a Type, to classify an Identifier"],
+    "Statement Types"   => ["statement-type",  "linked-art/base",       "base/statement-kind", "each a kind of statement, classified as Brief Text, as Linked Art requires"],
+    "Object Types"      => ["object-type",     "linked-art/base",       "base/work-type",      "each a type of work, classified as Type of Work, as Linked Art requires"],
+    "Place Types"       => ["place-type",      "linked-art/base",       "base/aat",            "each a Type, to classify a Place"],
+    "Group Types"       => ["group-type",      "linked-art/base",       "base/aat",            "each a Type, to classify a Group"],
+    "Digital Types"     => ["digital-type",    "linked-art/base",       "base/aat",            "each a Type, to classify a DigitalObject"],
+    "Set Types"         => ["set-type",        "linked-art/base",       "base/aat",            "each a Type, to classify a Set"],
+    "Dimension Types"   => ["dimension-type",  "linked-art/base",       "base/aat",            "each a Type, to classify a Dimension"],
+    "Languages"         => ["language",        "linked-art/base",       "base/language",       "each a Language",                             "a language"],
+    "Measurement Units" => ["unit",            "linked-art/object",     "object/unit",         "each a MeasurementUnit, for a Dimension",     "a unit of measurement"],
+    "Materials"         => ["material",        "linked-art/object",     "object/material",     "each a Material, for made_of",                "a material"],
+    "Currencies"        => ["currency",        "linked-art/provenance", "provenance/currency", "each a Currency, for a MonetaryAmount",       "a currency"],
+    "Nationalities"     => ["nationality",     "linked-art/base",       "base/nationality",    "each classified as Nationality, as Linked Art requires", "a nationality"],
+    "Occupations"       => ["occupation",      "linked-art/base",       "base/occupation",     "each classified as Occupation, as Linked Art requires",  "an occupation"],
+    "Shapes"            => ["shape",           "linked-art/base",       "base/shape",          "each classified as Shape, as Linked Art requires",       "a shape"],
+    "Activity Types"    => ["activity-type",   "linked-art/base",       "base/aat",            "each a Type, to classify an Activity"],
+    "Price Types"       => ["price-type",      "linked-art/base",       "base/aat",            "each a Type, to classify a MonetaryAmount"],
+    "Part Types"        => ["part-type",       "linked-art/object",     "object/part-type",    "each classified as Part Type, for a part of an object"],
+    "Techniques"        => ["technique",       "linked-art/base",       "base/aat",            "each a Type, for the technique of an Activity"],
+    "Right Types"       => ["right-type",      "linked-art/base",       "base/aat",            "each a Type, to classify a Right"],
+    "Provenance Types"  => ["provenance-type", "linked-art/base",       "base/aat",            "each a Type, to classify an event of provenance or a part of one"],
+    "Genders"           => ["gender",          "linked-art/actor",      "actor/gender",        "each classified as Gender, as Linked Art requires"],
+    "Styles"            => ["style",           "linked-art/base",       "base/style",          "each classified as Style, as Linked Art requires"],
+    "Visual Types"      => ["visual-type",     "linked-art/base",       "base/aat",            "each a Type, to classify a VisualItem"],
+    "Role Types"        => ["role-type",       "linked-art/base",       "base/aat",            "each a Type, to classify a part of an Activity by the role of who carries it out"],
 );
 
 # Names that cannot be a term's own: the time units are built-ins, and map is a special form

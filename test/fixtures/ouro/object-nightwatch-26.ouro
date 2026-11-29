@@ -1,6 +1,6 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/26
-(import std/base)
-(import std/time)
+(import linked-art/base)
+(import linked-art/time)
 (import aat/object-type)
 (import aat/technique)
 

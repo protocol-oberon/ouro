@@ -1,6 +1,6 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/event/stowe/1
-(import std/object)
-(import std/time)
+(import linked-art/object)
+(import linked-art/time)
 (import aat/activity-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)

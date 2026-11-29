@@ -1,2 +1,2 @@
-(import std/base)
+(import linked-art/base)
 (document g (:r (base/nam "A")))

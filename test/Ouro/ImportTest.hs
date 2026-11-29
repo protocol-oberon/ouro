@@ -21,7 +21,8 @@ import           Data.Ouro                     (CompilationResult (..),
 import           Data.Ouro.Lisp.Lexer          (tokenize)
 import           Data.Ouro.Lisp.Module.Bundled (bundled)
 import           Data.Ouro.Lisp.Module.Loader  (LoadEnv (..), Lookup (..),
-                                                Resolved (..), bundledRoots)
+                                                Resolved (..), bundledRoots,
+                                                movedModules)
 import qualified Data.Set                      as Set
 import qualified Data.Ouro.Lisp.Module.Types   as M
 import           Data.Ouro.Lisp.Parser         (parseModule)
@@ -40,22 +41,22 @@ import           Utils                         (compileG, compileWithModules,
                                                 importsFailWith,
                                                 importsFailWithEach,
                                                 importsToJSON, importsWarnIn,
-                                                importsWarnTimes)
+                                                importsWarnTimes, warnsWith)
 
 
 -- A module imports others with (import path), and is qualified by the path's last segment
--- or an alias; it exports functions with one (export f g). Both come first in a file. std is
--- bundled with the compiler, and holds Linked Art's own patterns.
+-- or an alias; it exports functions with one (export f g). Both come first in a file.
+-- linked-art is bundled with the compiler, and holds Linked Art's own patterns.
 imports :: Group
-imports = Group "Modules: import, export and the bundled std"
-    [ ("std's aat builds a Type",                  compilesToJSON "(import std/base) (document g (base/aat \"1\" \"A\"))"
+imports = Group "Modules: import, export and the bundled libraries"
+    [ ("linked-art's aat builds a Type",           compilesToJSON "(import linked-art/base) (document g (base/aat \"1\" \"A\"))"
                                                                   "{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}")
-    , ("std's name builds a Name",                 compilesToJSON "(import std/base) (document g (:identified_by ((base/name (:type \"T\") \"A\"))))"
+    , ("linked-art's name builds a Name",          compilesToJSON "(import linked-art/base) (document g (:identified_by ((base/name (:type \"T\") \"A\"))))"
                                                                   "{\"identified_by\": [{\"type\": \"Name\", \"classified_as\": [{\"type\": \"T\"}], \"content\": \"A\"}]}")
-    , ("an alias qualifies the module",            compilesToJSON "(import std/base as la) (document g (la/aat \"1\" \"A\"))"
+    , ("an alias qualifies the module",            compilesToJSON "(import linked-art/base as la) (document g (la/aat \"1\" \"A\"))"
                                                                   "{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}")
-    , ("std compiles without warnings",            compilesWithoutWarnings "(import std/base) (document g (base/aat \"1\" \"A\"))")
-    , ("a local function and an import's apart",   compilesToJSON "(import std/base) (define/procedure aat (x) \"mine\") (document g (:a (aat 1) :b (base/aat \"1\" \"A\")))"
+    , ("linked-art compiles without warnings",     compilesWithoutWarnings "(import linked-art/base) (document g (base/aat \"1\" \"A\"))")
+    , ("a local function and an import's apart",   compilesToJSON "(import linked-art/base) (define/procedure aat (x) \"mine\") (document g (:a (aat 1) :b (base/aat \"1\" \"A\")))"
                                                                   "{\"a\": \"mine\", \"b\": {\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}}")
     , ("every bundled module is under a reserved root", withTests 1 . property $
                                                    [ name | name <- Map.keys bundled, T.takeWhile (/= '/') name `notElem` bundledRoots ] === [])
@@ -68,28 +69,28 @@ imports = Group "Modules: import, export and the bundled std"
     , ("the module must exist",                    failsWith "missingModule = \"nope\""
                                                              "(import nope) (document g (:r 1))")
     , ("every missing module is reported",         everyMissingModule)
-    , ("a qualifier must be imported",             failsWith "perhaps add (import std/base)"
+    , ("a qualifier must be imported",             failsWith "perhaps add (import linked-art/base)"
                                                              "(document g (base/name \"A\"))")
     , ("an unknown qualifier suggests one",        failsWith "Perhaps you meant 'base'"
-                                                             "(import std/base) (document g (basee/name \"A\"))")
+                                                             "(import linked-art/base) (document g (basee/name \"A\"))")
     , ("a name must be exported",                  failsWith "unexportedName = \"nope\""
-                                                             "(import std/base) (document g (base/nope 1))")
+                                                             "(import linked-art/base) (document g (base/nope 1))")
 
       -- Writing imports and exports
     , ("imports come first",                       failsWith "Imports and exports come first"
-                                                             "(define/procedure f () 1) (import std/base) (document g (:r 1))")
+                                                             "(define/procedure f () 1) (import linked-art/base) (document g (:r 1))")
     , ("two imports need two qualifiers",          failsWith "Perhaps name one with as"
-                                                             "(import std/base) (import std/base) (document g (:r 1))")
+                                                             "(import linked-art/base) (import linked-art/base) (document g (:r 1))")
     , ("an alias is one name",                     failsWith "has a '/' in it"
-                                                             "(import std/base as a/b) (document g (:r 1))")
+                                                             "(import linked-art/base as a/b) (document g (:r 1))")
     , ("no import is qualified defn",              failsWith "would be qualified 'defn', which begins the keywords defn/const and defn/property"
                                                              "(import lib/defn) (document g (:r 1))")
     , ("nor is one qualified define",              failsWith "would be qualified 'define', which begins the keywords define/procedure, define/refinement and define/constant"
                                                              "(import lib/define) (document g (:r 1))")
     , ("as defn is a retired keyword",             failsWith "defn is now define/procedure"
-                                                             "(import std/base as defn) (document g (:r 1))")
+                                                             "(import linked-art/base as defn) (document g (:r 1))")
     , ("and as define is no definition",           failsWith "'define' is not a definition"
-                                                             "(import std/base as define) (document g (:r 1))")
+                                                             "(import linked-art/base as define) (document g (:r 1))")
     , ("an export names a defn of the module",     failsWith "defines no function by that name"
                                                              "(export nope) (document g (:r 1))")
     , ("and suggests a close one",                 failsWith "Perhaps you meant 'mine'"
@@ -106,7 +107,27 @@ imports = Group "Modules: import, export and the bundled std"
                                                              "(define/procedure std/inc (n) (+ n 1)) (document g (:r (std/inc 1)))")
     , ("nor a let binding's",                      failsWith "has a '/' in it"
                                                              "(document g (let ($std/x 1) (:r 1)))")
+
+      -- Linked Art's patterns were std's, and are linked-art's: an old path is the same module,
+      -- warned of with the path to write, until it is an error
+    , ("an old std path is warned of",             warnsWith "'std/base' is now written 'linked-art/base'"
+                                                             "(import std/base) (document g (base/aat \"1\" \"A\"))")
+    , ("and compiles as the new one does",         withTests 1 . property $ sameAsMoved ("std/base", "linked-art/base") === True)
+    , ("for every one of std's old modules",       withTests 1 . property $
+                                                   [ old | (old, new) <- Map.toList movedModules, not (sameAsMoved (old, new)) ] === [])
+    , ("each warned of once",                      importsWarnTimes 1 "is now written 'linked-art/time'" []
+                                                             "(import std/time) (document g (:r (time/year \"1881\")))")
     ]
+
+    where
+    -- An old path compiles to the same document as its new one, with one warning more, naming it
+    sameAsMoved (old, new) = case (compileG (program old), compileG (program new)) of
+        (CompilationSuccess oldWarnings oldAst, CompilationSuccess newWarnings newAst)
+            -> oldAst == newAst && length oldWarnings == length newWarnings + 1
+        _failed
+            -> False
+
+    program path = "(import " <> path <> ") (document g (:r 1))"
 
 
 -- Imports are independent, so two missing modules are both reported
@@ -176,11 +197,11 @@ importedModules = Group "Modules: imported modules, in memory"
                                                                    "(import a) (document g (:r (a/f)))")
 
       -- Imported functions are values like any other
-    , ("an imported function as a value",          compilesToJSON "(import std/base) (document g (let ($f base/aat) (f \"1\" \"A\")))"
+    , ("an imported function as a value",          compilesToJSON "(import linked-art/base) (document g (let ($f base/aat) (f \"1\" \"A\")))"
                                                                   "{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}")
-    , ("with a hole",                              compilesToJSON "(import std/base) (document g (:r (map (\"1\" \"2\") (base/aat ? \"A\"))))"
+    , ("with a hole",                              compilesToJSON "(import linked-art/base) (document g (:r (map (\"1\" \"2\") (base/aat ? \"A\"))))"
                                                                   "{\"r\": [{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}, {\"id\": \"http://vocab.getty.edu/aat/2\", \"type\": \"Type\", \"_label\": \"A\"}]}")
-    , ("passed to map",                            compilesToJSON "(import std/base) (document g (:r (len (map (\"A\" \"B\") base/description))))"
+    , ("passed to map",                            compilesToJSON "(import linked-art/base) (document g (:r (len (map (\"A\" \"B\") base/description))))"
                                                                   "{\"r\": 2}")
     , ("as a step of ->",                          importsToJSON [helpers] "(import helpers) (document g (:r (-> \"Ann\" (helpers/greet))))"
                                                                           "{\"r\": \"Hello, Ann\"}")
@@ -188,9 +209,9 @@ importedModules = Group "Modules: imported modules, in memory"
                                                                  "(import checks) (document g (:r (case 20 ((when (checks/big 20)) \"big\") (otherwise \"small\"))))"
                                                                  "{\"r\": \"big\"}")
     , ("a wrong number of arguments",              failsWith "nameOfFunc = \"aat\""
-                                                             "(import std/base) (document g (base/aat 1 2 3))")
+                                                             "(import linked-art/base) (document g (base/aat 1 2 3))")
     , ("a bad argument is blamed at the call",     importsFailIn "inline-test" ["expectedRefinement = \"string\""] []
-                                                                   "(import std/base) (document g (base/aat 5 \"A\"))")
+                                                                   "(import linked-art/base) (document g (base/aat 5 \"A\"))")
     , ("an error in its body is in its module",    importsFailIn "broken-body.ouro" ["Index"] [("broken-body", "(export bad)\n(define/procedure bad () (get () 5))")]
                                                                    "(import broken-body) (document g (:r (broken-body/bad)))")
 
@@ -211,7 +232,7 @@ importedModules = Group "Modules: imported modules, in memory"
                                                                     "(import badly-named) (document g (:r (badly-named/badName)))")
 
       -- Names
-    , ("a binding named like a qualifier",         compilesToJSON "(import std/base) (document g (let ($base 1) (:a base :b (base/aat \"1\" \"A\"))))"
+    , ("a binding named like a qualifier",         compilesToJSON "(import linked-art/base) (document g (let ($base 1) (:a base :b (base/aat \"1\" \"A\"))))"
                                                                   "{\"a\": 1, \"b\": {\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}}")
     , ("a parameter's name has no /",              failsWith "The parameter 'a/b' has a '/' in it"
                                                              "(define/procedure f (a/b) 1) (document g (:r (f 1)))")
@@ -222,19 +243,19 @@ importedModules = Group "Modules: imported modules, in memory"
     , ("an import names a module",                 failsWith "An import is written (import path) or (import path as name)"
                                                              "(import) (document g (:r 1))")
     , ("as needs a name after it",                 failsWith "An import is written (import path) or (import path as name)"
-                                                             "(import std/base as) (document g (:r 1))")
+                                                             "(import linked-art/base as) (document g (:r 1))")
     , ("an import names one module",               failsWith "An import is written (import path) or (import path as name)"
-                                                             "(import std/base extra) (document g (:r 1))")
+                                                             "(import linked-art/base extra) (document g (:r 1))")
     , ("a path has no empty part",                 failsWith "has an empty part"
                                                              "(import a//b) (document g (:r 1))")
     , ("an export names functions",                failsWith "An export names the module's functions"
                                                              "(export 1) (document g (:r 1))")
-    , ("an export may come before imports",        compilesToJSON "(export f) (import std/base) (define/procedure f () 1) (document g (:r (f)))"
+    , ("an export may come before imports",        compilesToJSON "(export f) (import linked-art/base) (define/procedure f () 1) (document g (:r (f)))"
                                                                   "{\"r\": 1}")
 
       -- The bundled std
-    , ("std/base exports exactly its patterns",    failsWith "exports: aat, core, description, identifier, language, name, nationality, occupation, shape, statement, statement-kind, style, tgn, ulan, work-type."
-                                                             "(import std/base) (document g (base/nope 1))")
+    , ("linked-art/base exports exactly its patterns",    failsWith "exports: aat, core, description, identifier, language, name, nationality, occupation, shape, statement, statement-kind, style, tgn, ulan, work-type."
+                                                             "(import linked-art/base) (document g (base/nope 1))")
     , ("every bundled function is documented",     stdIsDocumented)
     , ("bundled modules are named with /",        bundledNamesUseSlash)
     , ("every file in lib/ is bundled",            bundledMatchesLib)
@@ -298,11 +319,11 @@ stdIsDocumented = withTests 1 . property $ do
 
 
 -- Bundled modules are named with '/' on every platform: file-embed joins a folder's files
--- with the platform's separator, '\' on Windows, which would make std/base unreachable there
+-- with the platform's separator, '\' on Windows, which would make linked-art/base unreachable there
 bundledNamesUseSlash :: Property
 bundledNamesUseSlash = withTests 1 . property $ do
     annotate (show (Map.keys bundled))
-    assert (Map.member "std/base" bundled)
+    assert (Map.member "linked-art/base" bundled)
     assert (not (any (T.isInfixOf "\\") (Map.keys bundled)))
     assert (not (any (T.isInfixOf "\\" . T.pack . fst) (Map.elems bundled)))
 
@@ -333,17 +354,17 @@ moduleErrors :: Group
 moduleErrors = Group "Modules: every error, with its code, place and hint"
     [ -- Imports and exports come first
       ("an import after a definition",             importsFailAt "SYN0000" ("inline-test", 1, 27) ["Imports and exports come first", "Perhaps move it to the top of the file"] []
-                                                                 "(define/procedure f () 1) (import std/base) (document g (:r 1))")
+                                                                 "(define/procedure f () 1) (import linked-art/base) (document g (:r 1))")
     , ("an export after a graph",                  importsFailAt "SYN0000" ("inline-test", 1, 21) ["Imports and exports come first"] []
                                                                  "(document g (:r 1)) (export f) (define/procedure f () 1)")
 
       -- Writing an import
     , ("an import with no module",                 importsFailAt "SYN0000" ("inline-test", 1, 8) ["An import is written (import path) or (import path as name)"] []
                                                                  "(import) (document g (:r 1))")
-    , ("an import with as and no name",            importsFailAt "SYN0000" ("inline-test", 1, 18) ["An import is written (import path) or (import path as name)"] []
-                                                                 "(import std/base as) (document g (:r 1))")
-    , ("an import of two modules",                 importsFailAt "SYN0000" ("inline-test", 1, 18) ["An import is written (import path) or (import path as name)"] []
-                                                                 "(import std/base extra) (document g (:r 1))")
+    , ("an import with as and no name",            importsFailAt "SYN0000" ("inline-test", 1, 25) ["An import is written (import path) or (import path as name)"] []
+                                                                 "(import linked-art/base as) (document g (:r 1))")
+    , ("an import of two modules",                 importsFailAt "SYN0000" ("inline-test", 1, 25) ["An import is written (import path) or (import path as name)"] []
+                                                                 "(import linked-art/base extra) (document g (:r 1))")
     , ("a path with an empty part inside",         importsFailAt "SYN0000" ("inline-test", 1, 1) ["The module path 'a//b' has an empty part", "names joined by '/'"] []
                                                                  "(import a//b) (document g (:r 1))")
     , ("a path ending in /",                       importsFailAt "SYN0000" ("inline-test", 1, 1) ["The module path 'a/' has an empty part"] []
@@ -352,10 +373,10 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "(import /a) (document g (:r 1))")
     , ("a path is written with /, never \\",       importsFailAt "SYN0000" ("inline-test", 1, 12) ["Unexpected token"] []
                                                                  "(import std\\base) (document g (:r 1))")
-    , ("an alias with a /",                        importsFailAt "SYN0000" ("inline-test", 1, 21) ["The import's name 'a/b' has a '/' in it", "so it is one name"] []
-                                                                 "(import std/base as a/b) (document g (:r 1))")
-    , ("one module imported twice",                importsFailAt "SYN0000" ("inline-test", 1, 19) ["Two imports are both qualified 'base': std/base and std/base.", "(import std/base as another-name)"] []
-                                                                 "(import std/base) (import std/base) (document g (:r 1))")
+    , ("an alias with a /",                        importsFailAt "SYN0000" ("inline-test", 1, 28) ["The import's name 'a/b' has a '/' in it", "so it is one name"] []
+                                                                 "(import linked-art/base as a/b) (document g (:r 1))")
+    , ("one module imported twice",                importsFailAt "SYN0000" ("inline-test", 1, 26) ["Two imports are both qualified 'base': linked-art/base and linked-art/base.", "(import linked-art/base as another-name)"] []
+                                                                 "(import linked-art/base) (import linked-art/base) (document g (:r 1))")
     , ("two modules with one last part",           importsFailAt "SYN0000" ("inline-test", 1, 19) ["Two imports are both qualified 'people': a/people and b/people."] [peopleA, peopleB]
                                                                  "(import a/people) (import b/people) (document g (:r 1))")
 
@@ -388,14 +409,16 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "(define/procedure f ((?a/b)) 1) (document g (:r 1))")
 
       -- Finding a module
-    , ("a module that does not exist",             importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"nope\"", "The bundled modules are in the folders aat and std, and importing a folder, as (import std), lists its modules."] []
+    , ("a module that does not exist",             importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"nope\"", "The bundled modules are in the folders aat and linked-art, and importing a folder, as (import aat), lists its modules."] []
                                                                  "(import nope) (document g (:r 1))")
-    , ("a module near a bundled one",              importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"std/bsae\"", "Perhaps you meant 'std/base'"] []
-                                                                 "(import std/bsae) (document g (:r 1))")
-    , ("a folder of bundled modules is not one",   importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"std\"", "'std' is a folder of modules, not a module: perhaps (import std/base)", "Its modules are: std/actor, std/base, std/digital, std/exhibition, std/object, std/provenance, std/time, std/vocab."] []
-                                                                 "(import std) (document g (:r 1))")
-    , ("a missing module, imported second",        importsFailAt "SCP0006" ("inline-test", 1, 19) ["missingModule = \"nope\""] []
-                                                                 "(import std/base) (import nope) (document g (:r 1))")
+    , ("a module near a bundled one",              importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"linked-art/bsae\"", "Perhaps you meant 'linked-art/base'"] []
+                                                                 "(import linked-art/bsae) (document g (:r 1))")
+    , ("a folder of bundled modules is not one",   importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"linked-art\"", "'linked-art' is a folder of modules, not a module: perhaps (import linked-art/base)", "Its modules are: linked-art/actor, linked-art/base, linked-art/digital, linked-art/exhibition, linked-art/object, linked-art/provenance, linked-art/time, linked-art/vocab."] []
+                                                                 "(import linked-art) (document g (:r 1))")
+    , ("std is reserved while it holds no module", importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"std/text\""] [("std/text", "(export f)\n(define/procedure f () 1)")]
+                                                                 "(import std/text) (document g (:r 1))")
+    , ("a missing module, imported second",        importsFailAt "SCP0006" ("inline-test", 1, 26) ["missingModule = \"nope\""] []
+                                                                 "(import linked-art/base) (import nope) (document g (:r 1))")
     , ("a missing module, inside a module",        importsFailAt "SCP0006" ("needy.ouro", 2, 1) ["missingModule = \"nope\""] [("needy", "(export f)\n(import nope)\n(define/procedure f () 1)")]
                                                                  "(import needy) (document g (:r 1))")
 
@@ -419,19 +442,19 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "(import broken-body) (document g (:r (broken-body/bad)))")
 
       -- Qualified names
-    , ("a bundled module that is not imported",    importsFailAt "SCP0007" ("inline-test", 1, 14) ["qualifierName = \"base\"", "perhaps add (import std/base) at the top of the file"] []
+    , ("a bundled module that is not imported",    importsFailAt "SCP0007" ("inline-test", 1, 14) ["qualifierName = \"base\"", "perhaps add (import linked-art/base) at the top of the file"] []
                                                                  "(document g (base/name \"A\"))")
-    , ("a qualifier near an import",               importsFailAt "SCP0007" ("inline-test", 1, 32) ["qualifierName = \"basee\"", "Perhaps you meant 'base'"] []
-                                                                 "(import std/base) (document g (basee/name \"A\"))")
+    , ("a qualifier near an import",               importsFailAt "SCP0007" ("inline-test", 1, 39) ["qualifierName = \"basee\"", "Perhaps you meant 'base'"] []
+                                                                 "(import linked-art/base) (document g (basee/name \"A\"))")
     , ("a qualifier in a file with no imports",    importsFailAt "SCP0007" ("inline-test", 1, 14) ["qualifierName = \"other\"", "This file imports nothing"] []
                                                                  "(document g (other/f 1))")
-    , ("a qualifier far from every import",        importsFailAt "SCP0007" ("inline-test", 1, 32) ["qualifierName = \"zzz\"", "This file imports: base."] []
-                                                                 "(import std/base) (document g (zzz/f 1))")
-    , ("a name the module does not export",        importsFailAt "SCP0008" ("inline-test", 1, 32) ["unexportedName = \"nam\"", "exports: aat, core, description, identifier,", "Perhaps you meant 'name'"] []
-                                                                 "(import std/base) (document g (base/nam \"A\"))")
-    , ("a name not exported, inside a module",     importsFailAt "SCP0008" ("uses.ouro", 3, 25) ["unexportedName = \"nope\""] [("uses", "(import std/base)\n(export f)\n(define/procedure f () (base/nope))")]
+    , ("a qualifier far from every import",        importsFailAt "SCP0007" ("inline-test", 1, 39) ["qualifierName = \"zzz\"", "This file imports: base."] []
+                                                                 "(import linked-art/base) (document g (zzz/f 1))")
+    , ("a name the module does not export",        importsFailAt "SCP0008" ("inline-test", 1, 39) ["unexportedName = \"nam\"", "exports: aat, core, description, identifier,", "Perhaps you meant 'name'"] []
+                                                                 "(import linked-art/base) (document g (base/nam \"A\"))")
+    , ("a name not exported, inside a module",     importsFailAt "SCP0008" ("uses.ouro", 3, 25) ["unexportedName = \"nope\""] [("uses", "(import linked-art/base)\n(export f)\n(define/procedure f () (base/nope))")]
                                                                  "(import uses) (document g (:r (uses/f)))")
-    , ("a qualifier unknown inside a module",      importsFailAt "SCP0007" ("uses.ouro", 2, 25) ["qualifierName = \"base\"", "perhaps add (import std/base)"] [("uses", "(export f)\n(define/procedure f () (base/name \"A\"))")]
+    , ("a qualifier unknown inside a module",      importsFailAt "SCP0007" ("uses.ouro", 2, 25) ["qualifierName = \"base\"", "perhaps add (import linked-art/base)"] [("uses", "(export f)\n(define/procedure f () (base/name \"A\"))")]
                                                                  "(import uses) (document g (:r (uses/f)))")
 
       -- A failed import stops the compile: nothing after it is evaluated, so nothing echoes it
@@ -443,9 +466,9 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "(import badly-named) (document g (:r (badly-named/badName)))")
 
       -- A module says where it was looked for, and std/… is always the bundled module
-    , ("a missing module says where it looked",    importsFailAt "SCP0006" ("inline-test", 1, 1) ["Looked for nope.ouro.", "The bundled modules are in the folders aat and std, and importing a folder, as (import std), lists its modules."] []
+    , ("a missing module says where it looked",    importsFailAt "SCP0006" ("inline-test", 1, 1) ["Looked for nope.ouro.", "The bundled modules are in the folders aat and linked-art, and importing a folder, as (import aat), lists its modules."] []
                                                                  "(import nope) (document g (:r 1))")
-    , ("a project's std/base is not imported",     importsToJSON [mineStd] "(import std/base) (document g (base/aat \"1\" \"A\"))"
+    , ("a project's linked-art/base is not imported",     importsToJSON [mineStd] "(import linked-art/base) (document g (base/aat \"1\" \"A\"))"
                                                                           "{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}")
     , ("nor a std/ module only the project has",   importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"std/nope\""] [("std/nope", "(export f)\n(define/procedure f () 1)")]
                                                                  "(import std/nope) (document g (:r 1))")
@@ -455,7 +478,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
     peopleA  = ("a/people", "(export f)\n(define/procedure f () 1)")
     peopleB  = ("b/people", "(export f)\n(define/procedure f () 2)")
     unparsed = ("unparsed", "(export f)\n(define/procedure f)")
-    mineStd  = ("std/base", "(export core)\n(define/procedure core (a b c) \"mine\")")
+    mineStd  = ("linked-art/base", "(export core)\n(define/procedure core (a b c) \"mine\")")
 
 
 -- Where a diagnostic is shown: in the file it was reported in, with that file's line. The
@@ -473,9 +496,9 @@ sourceFrames = Group "Modules: each diagnostic is shown in its own file"
                                                                   (SourceFrame "badly-named.ouro" 2 1 "(define/procedure badName () 1)"))
     , ("a bundled module's line, from the compiler", withTests 1 . property $ do
                                                        -- core's line is found, not written, so reformatting base.ouro keeps the test
-                                                       source <- maybe (fail "std/base is not bundled") pure (bundledFile "lib/std/base.ouro")
-                                                       line   <- maybe (fail "std/base has no core") (pure . (+ 1)) (findIndex ("(define/procedure core " `T.isPrefixOf`) (T.lines source))
-                                                       sourceFrame bundledFile (at "lib/std/base.ouro" line 1) === SourceFrame "lib/std/base.ouro" line 1 "(define/procedure core ⊢ record (<id ⊢ uri> <type ⊢ string> <label ⊢ string>)")
+                                                       source <- maybe (fail "linked-art/base is not bundled") pure (bundledFile "lib/linked-art/base.ouro")
+                                                       line   <- maybe (fail "linked-art/base has no core") (pure . (+ 1)) (findIndex ("(define/procedure core " `T.isPrefixOf`) (T.lines source))
+                                                       sourceFrame bundledFile (at "lib/linked-art/base.ouro" line 1) === SourceFrame "lib/linked-art/base.ouro" line 1 "(define/procedure core ⊢ record (<id ⊢ uri> <type ⊢ string> <label ⊢ string>)")
     , ("a line past the end is empty",             withTests 1 . property $
                                                        sourceFrame (const (Just "one line")) (at "f.ouro" 3 1) === SourceFrame "f.ouro" 3 1 "")
     , ("an unknown file is empty",                 withTests 1 . property $

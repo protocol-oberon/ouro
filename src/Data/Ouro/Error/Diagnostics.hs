@@ -228,17 +228,17 @@ moduleNotFound path searched bundledNames =
                  []    -> ""
                  files -> "Looked for " <> T.intercalate ", " (map T.pack files) <> ". "
 
-    -- A folder of bundled modules, such as std, is not a module itself: name its modules,
+    -- A folder of bundled modules, such as linked-art, is not a module itself: name its modules,
     -- suggesting its base module, which the others build on, when it has one
     hint = case folder of
                first : _ -> "'" <> path <> "' is a folder of modules, not a module: perhaps (import " <> suggested first <> "). "
                          <> "Its modules are: " <> T.intercalate ", " folder <> "."
-               []        -> "The bundled modules are in the folders " <> andList roots <> ", and importing a folder, as (import std), "
-                         <> "lists its modules." <> closest path bundledNames
+               []        -> "The bundled modules are in the folders " <> andList roots <> ", and importing a folder, as (import "
+                         <> T.concat (take 1 roots) <> "), lists its modules." <> closest path bundledNames
 
     folder = filter ((path <> "/") `T.isPrefixOf`) bundledNames
 
-    -- The folders the bundled modules are in, std and aat, each once: listing every module
+    -- The folders the bundled modules are in, linked-art and aat, each once: listing every module
     -- would bury the message
     roots = Set.toList (Set.fromList [ T.takeWhile (/= '/') name | name <- bundledNames ])
 

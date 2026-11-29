@@ -1,5 +1,5 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/place/amsterdam/1
-(import std/base)
+(import linked-art/base)
 (import aat/place-type)
 
 ;; A project's own URIs stay in the project: std builds Linked Art's nodes, not their ids

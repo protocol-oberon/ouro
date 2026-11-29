@@ -1,13 +1,13 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/set/exhset/1
-(import std/base)
-(import std/exhibition)
-(import std/time)
-(import std/vocab)
+(import linked-art/base)
+(import linked-art/exhibition)
+(import linked-art/time)
+(import linked-art/vocab)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
   (+ "https://linked.art/example/" path))
 
-;; The objects an exhibition shows, which std/exhibition builds as an Exhibition Collection
+;; The objects an exhibition shows, which linked-art/exhibition builds as an Exhibition Collection
 (document set-exhset-1
   (-> (exhibition/set (example "set/exhset/1") "Exhibition objects")
       (with :context        "https://linked.art/ns/v1/linked-art.json")

@@ -1,5 +1,5 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/group/rembrandthuis/2
-(import std/time)
+(import linked-art/time)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
   (+ "https://linked.art/example/" path))
@@ -7,7 +7,7 @@
 (define/procedure group ⊢ record (<slug ⊢ string> <label ⊢ string>)
   (:id (example (+ "group/" slug)) :type "Group" :_label label))
 
-;; Formed on a day: std/time's day runs from its first second to its last
+;; Formed on a day: linked-art/time's day runs from its first second to its last
 (document group-rembrandthuis-2
   (-> (group "rembrandthuis/2" "Rembrandt House Museum")
       (with :context   "https://linked.art/ns/v1/linked-art.json")

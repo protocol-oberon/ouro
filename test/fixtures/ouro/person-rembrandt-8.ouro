@@ -1,5 +1,5 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/person/rembrandt/8
-(import std/base)
+(import linked-art/base)
 (import aat/statement-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)

@@ -547,7 +547,7 @@ constants = Group "Functions: a function of no parameters, named, is its value"
                                                                  "{\"r\": 3}")
     , ("one constant from another",               compilesToJSON "(define/procedure a () 1) (define/procedure b () (+ a 1)) (document g (:r b))"
                                                                  "{\"r\": 2}")
-    , ("an imported constant",                    compilesToJSON "(import std/vocab) (document g (:r vocab/artwork))"
+    , ("an imported constant",                    compilesToJSON "(import linked-art/vocab) (document g (:r vocab/artwork))"
                                                                  "{\"r\": {\"id\": \"http://vocab.getty.edu/aat/300133025\", \"type\": \"Type\", \"_label\": \"Artwork\"}}")
     , ("a fn of no parameters not named stays a function", failsWith "a procedure"
                                                                      "(document g (:r (case 1 (otherwise (fn () 3)))))")

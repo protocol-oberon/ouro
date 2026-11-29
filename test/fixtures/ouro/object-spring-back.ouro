@@ -1,5 +1,5 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/object/spring/back
-(import std/base)
+(import linked-art/base)
 (import aat/part-type)
 (import aat/statement-type)
 

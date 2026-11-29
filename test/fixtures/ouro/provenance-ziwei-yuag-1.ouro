@@ -1,7 +1,7 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/provenance/ziwei_yuag/1
-(import std/provenance)
-(import std/time)
-(import std/vocab)
+(import linked-art/provenance)
+(import linked-art/time)
+(import linked-art/vocab)
 (import aat/provenance-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)

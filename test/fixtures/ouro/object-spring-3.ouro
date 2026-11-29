@@ -1,5 +1,5 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/object/spring/3
-(import std/base)
+(import linked-art/base)
 (import aat/object-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)

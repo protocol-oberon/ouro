@@ -133,9 +133,9 @@ serialisation = Group "Serialisation: only values reach the output"
       -- Pinned limits: the call is shown by the function's own name, not as it was qualified,
       -- and a function inside an array is reported at the graph, where its position is lost
     , ("the name is unqualified",                   failsWith "Perhaps call it: (aat id label)."
-                                                              "(import std/base) (document g (:r (array base/aat)))")
-    , ("an array's function is placed at the graph", importsFailAt "TYP0000" ("inline-test", 1, 19) ["The value at 'r[0]' is a function"] []
-                                                                   "(import std/base) (document g (:r (array base/aat)))")
+                                                              "(import linked-art/base) (document g (:r (array base/aat)))")
+    , ("an array's function is placed at the graph", importsFailAt "TYP0000" ("inline-test", 1, 26) ["The value at 'r[0]' is a function"] []
+                                                                   "(import linked-art/base) (document g (:r (array base/aat)))")
     ]
 
 
@@ -822,7 +822,7 @@ classification = Group "Classification: records, arrays and calls"
                                                               "(define/procedure f #array (#number n) (list n)) (document g (:r (f 1)))")
     , ("but a module may define its own list",      compilesToJSON "(define/procedure list #string (#string s) s) (document g (:r (list \"a\")))"
                                                                    "{\"r\": \"a\"}")
-    , ("std builds its arrays with array",          compilesWithoutWarnings "(import std/base) (import std/actor) (import std/digital) (import std/exhibition) (import std/object) (import std/provenance) (document g (:r 1))")
+    , ("linked-art builds its arrays with array",   compilesWithoutWarnings "(import linked-art/base) (import linked-art/actor) (import linked-art/digital) (import linked-art/exhibition) (import linked-art/object) (import linked-art/provenance) (document g (:r 1))")
     ]
 
 
@@ -850,8 +850,8 @@ dates = Group "Dates: calendar arithmetic"
                                                                    "{\"d\": \"0079-08-26T12:00:00Z\", \"s\": \"0079-08-24T12:00:00Z\"}")
     , ("a year of fewer than four digits is not a date", failsWith "a string that is not a date"
                                                                    "(document g (:d #date \"81-01-01T00:00:00Z\"))")
-    , ("nor through std/time",                      failsWith "a string that is not a date"
-                                                                   "(import std/time) (document g (:d (time/year \"81\")))")
+    , ("nor through linked-art/time",                      failsWith "a string that is not a date"
+                                                                   "(import linked-art/time) (document g (:d (time/year \"81\")))")
     , ("thru a year ends that year",                compilesToJSON ("(document g (:r (+ " <> date "2020-02-29" <> " (thru (years 1)))))")
                                                                    "{\"r\": \"2021-12-31T23:59:59Z\"}")
     , ("days do not clip",                          compilesToJSON ("(document g (:r (+ " <> date "2020-01-31" <> " (days 30))))")
@@ -1050,7 +1050,7 @@ endOfFile = Group "Unclosed delimiters: a file that ends early"
     , ("a property with no subject",         unclosedAt (1, 13) "')'" "(document g (:r #string")
     , ("a definition with no name",          unclosedAt (1, 1)  "')'" "(define/procedure")
     , ("a parameter list left open",         unclosedAt (1, 21) "')'" "(define/procedure f (x y")
-    , ("an import left open",                unclosedAt (1, 1)  "')'" "(import std/base")
+    , ("an import left open",                unclosedAt (1, 1)  "')'" "(import linked-art/base")
     , ("on its line, in a later form",       unclosedAt (3, 3)  "')'" "(document a (:r 1))\n(document b\n  (:r (array 1)")
     , ("in an imported module, in its file", importsFailAt "SYN0001" ("open.ouro", 2, 1) ["')' to close this", "the end of the file"] [("open", "(export f)\n(define/procedure f () 1")]
                                                            "(import open) (document g (:r (open/f)))")

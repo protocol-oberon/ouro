@@ -1,6 +1,6 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/digital/0
-(import std/base)
-(import std/object)
+(import linked-art/base)
+(import linked-art/object)
 (import aat/digital-type)
 (import aat/identifier-type)
 

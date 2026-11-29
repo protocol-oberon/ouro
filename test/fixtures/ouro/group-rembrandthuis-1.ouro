@@ -1,5 +1,5 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/group/rembrandthuis/1
-(import std/actor)
+(import linked-art/actor)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
   (+ "https://linked.art/example/" path))
@@ -7,7 +7,7 @@
 (define/procedure group ⊢ record (<slug ⊢ string> <label ⊢ string>)
   (:id (example (+ "group/" slug)) :type "Group" :_label label))
 
-;; A museum's contact points, each an Identifier std/actor builds
+;; A museum's contact points, each an Identifier linked-art/actor builds
 (document group-rembrandthuis-1
   (-> (group "rembrandthuis/1" "Rembrandt House Museum")
       (with :context       "https://linked.art/ns/v1/linked-art.json")

@@ -6,4 +6,4 @@ Error [SCP0007]: Unknown Qualifier
   │                  Qualifier: base
   │ 
 
-A qualified name needs its module imported: perhaps add (import std/base) at the top of the file.
+A qualified name needs its module imported: perhaps add (import linked-art/base) at the top of the file.

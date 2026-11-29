@@ -1,5 +1,5 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/object/lepeintre/2
-(import std/time)
+(import linked-art/time)
 (import aat/object-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
