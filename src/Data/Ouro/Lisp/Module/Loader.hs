@@ -119,11 +119,14 @@ attempt :: Monad m => LoaderT m a -> LoaderT m (Either (NonEmpty OuroError) a)
 attempt loader = ReaderT (lift . runValidateT . runReaderT loader)
 
 
--- The bundled modules' folders, std and aat. An import whose first segment is one of them
--- names a bundled module, whatever the host holds, so std/base means the same in every
--- program that runs Ouro.
+-- The roots reserved for the modules bundled with the compiler: the language's primitives and
+-- prelude (ouro), its library (std), Linked Art's patterns (linked-art) and Getty's AAT (aat).
+-- An import whose first segment is one of them names a bundled module, whatever the host
+-- holds, so linked-art/base means the same in every program that runs Ouro. A list, not the
+-- folders that happen to exist, so that a root is reserved before it holds a module, ouro
+-- with no folder of its own, and std while it is empty.
 bundledRoots :: Set.Set Text
-bundledRoots = Set.fromList [ T.takeWhile (/= '/') name | name <- Map.keys bundled ]
+bundledRoots = Set.fromList ["ouro", "std", "linked-art", "aat"]
 
 
 -- Only the modules bundled with the compiler

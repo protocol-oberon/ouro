@@ -21,7 +21,8 @@ import           Data.Ouro                     (CompilationResult (..),
 import           Data.Ouro.Lisp.Lexer          (tokenize)
 import           Data.Ouro.Lisp.Module.Bundled (bundled)
 import           Data.Ouro.Lisp.Module.Loader  (LoadEnv (..), Lookup (..),
-                                                Resolved (..))
+                                                Resolved (..), bundledRoots)
+import qualified Data.Set                      as Set
 import qualified Data.Ouro.Lisp.Module.Types   as M
 import           Data.Ouro.Lisp.Parser         (parseModule)
 import qualified Data.Text                     as T
@@ -56,6 +57,10 @@ imports = Group "Modules: import, export and the bundled std"
     , ("std compiles without warnings",            compilesWithoutWarnings "(import std/base) (document g (base/aat \"1\" \"A\"))")
     , ("a local function and an import's apart",   compilesToJSON "(import std/base) (define/procedure aat (x) \"mine\") (document g (:a (aat 1) :b (base/aat \"1\" \"A\")))"
                                                                   "{\"a\": \"mine\", \"b\": {\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}}")
+    , ("every bundled module is under a reserved root", withTests 1 . property $
+                                                   [ name | name <- Map.keys bundled, T.takeWhile (/= '/') name `notElem` bundledRoots ] === [])
+    , ("and the roots are reserved before they hold one", withTests 1 . property $
+                                                   bundledRoots === Set.fromList ["ouro", "std", "linked-art", "aat"])
     , ("/ and /= are not qualified names",         compilesToJSON "(document g (:a (/ 6 3) :b (neq 1 2)))"
                                                                   "{\"a\": 2, \"b\": true}")
 
@@ -147,8 +152,8 @@ importedModules = Group "Modules: imported modules, in memory"
       -- The graph of imports
     , ("a module under two names",                 importsToJSON [helpers] "(import helpers) (import helpers as h) (document g (:a (helpers/greet \"A\") :b (h/greet \"B\")))"
                                                                           "{\"a\": \"Hello, A\", \"b\": \"Hello, B\"}")
-    , ("a qualifier is the path's last part",      importsToJSON [("linked-art/people", "(export person)\n(define/procedure person (n) (+ \"Person: \" n))")]
-                                                                 "(import linked-art/people) (document g (:r (people/person \"A\")))"
+    , ("a qualifier is the path's last part",      importsToJSON [("catalogue/people", "(export person)\n(define/procedure person (n) (+ \"Person: \" n))")]
+                                                                 "(import catalogue/people) (document g (:r (people/person \"A\")))"
                                                                  "{\"r\": \"Person: A\"}")
     , ("two last parts the same need as",          importsFailWith ["Perhaps name one with as"] [peopleA, peopleB]
                                                                    "(import a/people) (import b/people) (document g (:r 1))")
