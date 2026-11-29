@@ -1,9 +1,9 @@
-;; std/exhibition: exhibitions, from linked.art/model/exhibition. An exhibition is three
+;; linked-art/exhibition: exhibitions, from linked.art/model/exhibition. An exhibition is three
 ;; records: the Activity of exhibiting, the concept it carries out, and the set of objects
 ;; shown. The exhibiting links them, with used_specific_object for the set and
 ;; influenced_by for the concept, and each object is a member_of the set.
-(import std/base)
-(import std/vocab)
+(import linked-art/base)
+(import linked-art/vocab)
 
 (export exhibiting
         concept

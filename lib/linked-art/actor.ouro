@@ -1,8 +1,8 @@
-;; std/actor: people and groups, from linked.art/model/actor: the parts of a name, gender,
-;; a professional life, and contact points. A person's nationality and occupation are in
-;; std/base, beside the other types classified by their meta-type.
-(import std/base)
-(import std/vocab)
+;; linked-art/actor: people and groups, from linked.art/model/actor: the parts of a name,
+;; gender, a professional life, and contact points. A person's nationality and occupation are
+;; in linked-art/base, beside the other types classified by their meta-type.
+(import linked-art/base)
+(import linked-art/vocab)
 
 (export given-name
         middle-name

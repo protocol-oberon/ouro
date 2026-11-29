@@ -1,8 +1,8 @@
-;; std/vocab: the terms Linked Art requires, from linked.art/model/vocab/required. Every
-;; implementation must use exactly these, so they are written once here. A term that Linked
-;; Art classifies by a meta-type is not: the meta-types are the terms (Nationality, Style),
-;; and std/base's constructors, such as nationality, add one to a term. The bottom of std:
-;; it imports nothing.
+;; linked-art/vocab: the terms Linked Art requires, from linked.art/model/vocab/required.
+;; Every implementation must use exactly these, so they are written once here. A term that
+;; Linked Art classifies by a meta-type is not: the meta-types are the terms (Nationality,
+;; Style), and linked-art/base's constructors, such as nationality, add one to a term. The
+;; bottom of linked-art: it imports nothing.
 (export primary-name
         display-name
         sort-name

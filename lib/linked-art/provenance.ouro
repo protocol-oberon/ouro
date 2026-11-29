@@ -1,9 +1,9 @@
-;; std/provenance: changes of ownership, from linked.art/model/provenance. A purchase is a
+;; linked-art/provenance: changes of ownership, from linked.art/model/provenance. A purchase is a
 ;; provenance Activity with two parts, an Acquisition of title and a Payment, whose roles
 ;; run opposite ways: title goes from the seller to the buyer, money from the buyer to the
 ;; seller. A record that is a purchase writes its own id and _label beside one.
-(import std/base)
-(import std/vocab)
+(import linked-art/base)
+(import linked-art/vocab)
 
 (export purchase
         acquisition

@@ -1,8 +1,8 @@
-;; std/digital: digital content about an object, from linked.art/model/digital. An image
+;; linked-art/digital: digital content about an object, from linked.art/model/digital. An image
 ;; is a VisualItem shown by a DigitalObject, for representation; a web page is a
 ;; LinguisticObject carried by one, for subject_of. Each DigitalObject has its URL as an
 ;; access_point, the file or the page itself rather than a description of it.
-(import std/base)
+(import linked-art/base)
 
 (export picture
         web-page)

@@ -1,12 +1,12 @@
-;; std/base: Linked Art's base patterns, the parts of a node every record repeats, from
-;; linked.art/model/base. Everything in std builds Linked Art's nodes, which is what
-;; importing a std/ module tells a reader.
+;; linked-art/base: Linked Art's base patterns, the parts of a node every record repeats,
+;; from linked.art/model/base. Everything in linked-art builds Linked Art's nodes, which is
+;; what importing a linked-art/ module tells a reader.
 ;;
 ;; Every function takes values and builds a node; none extends a record. A record is
 ;; written as a literal, or threaded with -> through with, which sets a property, and
 ;; adjoin, which adds to one. A node without a pattern of its own, as an unclassified Name,
 ;; is written as a literal too.
-(import std/vocab)
+(import linked-art/vocab)
 
 (export core
         aat
