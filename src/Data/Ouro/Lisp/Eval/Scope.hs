@@ -16,7 +16,7 @@ import           Data.Ouro.Lisp.Eval.Prelude  (PreludeEntry (..), defaultPrelude
 import           Data.Ouro.Lisp.Eval.Types    (Binding (..), Env (..), EvalM,
                                                allEnvKeys)
 import qualified Data.Ouro.Lisp.Eval.Types    as L
-import           Data.Ouro.Lisp.Module.Bundled (bundled)
+import           Data.Ouro.Lisp.Module.Bundled (bundledPaths)
 import qualified Data.Ouro.Lisp.Module.Types  as M
 import qualified Data.Ouro.Lisp.Surface       as S
 import qualified Data.Set                     as Set
@@ -143,12 +143,21 @@ lookupQualified
 lookupQualified evaluator pos qualifier name env =
     case Map.lookup qualifier (env ^. L.moduleImports) of
         Nothing
-            -> unknownQualifier qualifier (Map.keys (env ^. L.moduleImports)) (Map.keys bundled)
+            -> unknownQualifier qualifier (Map.keys (env ^. L.moduleImports)) bundledPaths
                & OuroError pos
                & L.EvalError
                & pure
 
+        -- A primitive, the built-in implementing it
         Just imported
+            | Just builtin <- Map.lookup name (L.importedNatives imported)
+                -> case Map.lookup builtin defaultPrelude of
+                       Just entry -> pure (L.PrimitiveOp (entryHandler entry))
+                       Nothing    -> astCorruption name ("The primitive names no built-in: " <> builtin <> ".")
+                                     & OuroError pos
+                                     & L.EvalError
+                                     & pure
+
             | name `Set.member` L.importedExports imported
                 -> lookupFunction evaluator pos name (L.importedRoot imported)
             | otherwise

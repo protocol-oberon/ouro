@@ -37,8 +37,9 @@ import           Data.Ouro.Lisp.Analysis      (analyseModule)
 import qualified Data.Ouro.Lisp.Canon         as Canon
 import qualified Data.Ouro.Lisp.Eval.Types    as L
 import qualified Data.Ouro.Lisp.Lexer         as LX
-import           Data.Ouro.Lisp.Module.Bundled (bundled)
-import           Data.Ouro.Lisp.Module.Types  (Import (..), Module, acceptedCalls,
+import           Data.Ouro.Lisp.Module.Bundled (bundled, bundledPaths)
+import           Data.Ouro.Lisp.Module.Prim   (primModules)
+import           Data.Ouro.Lisp.Module.Types  (Import (..), Module (..), acceptedCalls,
                                                exports, imports, qualifierOf)
 import qualified Data.Ouro.Lisp.Parser        as LP
 import qualified Data.Set                     as Set
@@ -193,6 +194,8 @@ resolve pos path
         = do
           tell [OuroWarning pos (deprecatedSyntax path moved)]
           resolve pos moved
+    | Map.member path primModules
+        = pure (BundledModule path)
     | T.takeWhile (/= '/') path `Set.member` bundledRoots
         = case Map.member path bundled of
               True  -> pure (BundledModule path)
@@ -211,7 +214,7 @@ resolve pos path
             Ambiguous files  -> refute (pure (OuroError pos (ambiguousModule path (map T.pack files))))
             Rejected context -> refute (pure (OuroError pos context))
 
-    notFound searched = refute (pure (OuroError pos (moduleNotFound path searched (Map.keys bundled))))
+    notFound searched = refute (pure (OuroError pos (moduleNotFound path searched bundledPaths)))
 
 
 -- The module with a key, loaded and linked the first time it is asked for, or the errors it
@@ -227,7 +230,24 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
                    modify (Map.insert key loaded)
                    either refute pure loaded
     where
-    load = do
+    -- A primitive module has no file: it is its names, each the built-in implementing it
+    load
+        | BundledModule name <- key, Just natives <- Map.lookup name primModules
+            = pure Linked
+                  { linkedModule  = emptyModule
+                  , linkedImports = Map.empty
+                  , linkedRoot    = L.Imported
+                                        { L.importedRoot    = L.defaultEnv Map.empty emptyModule
+                                        , L.importedExports = Map.keysSet natives
+                                        , L.importedNatives = natives
+                                        }
+                  }
+        | otherwise
+            = loadSource
+
+    emptyModule = Module Map.empty Map.empty [] [] Set.empty
+
+    loadSource = do
         found <- case key of
                      BundledModule name -> pure (maybe (Unreadable (T.unpack name) "It is not bundled.") (uncurry Found) (Map.lookup name bundled))
                      HostModule name    -> asks readModule >>= \reader -> fromBase (reader name)
@@ -254,6 +274,7 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
                                     , linkedRoot    = L.Imported
                                                           { L.importedRoot    = L.defaultEnv dependencies analysed
                                                           , L.importedExports = Set.fromList (map fst (analysed ^. exports))
+                                                          , L.importedNatives = Map.empty
                                                           }
                                     }
                    pure linked

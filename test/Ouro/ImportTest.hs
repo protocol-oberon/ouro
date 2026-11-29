@@ -4,6 +4,7 @@ module Ouro.ImportTest
 ( importedModules
 , imports
 , moduleErrors
+, primitiveModules
 , sourceFrames
 ) where
 
@@ -18,11 +19,13 @@ import           Data.Ouro                     (CompilationResult (..),
                                                 SourceFrame (..), bundledFile,
                                                 compileUsing, defaultOptions,
                                                 sourceFrame, toJSON)
+import           Data.Ouro.Lisp.Eval.Builtins  (builtinRegistry)
 import           Data.Ouro.Lisp.Lexer          (tokenize)
 import           Data.Ouro.Lisp.Module.Bundled (bundled)
 import           Data.Ouro.Lisp.Module.Loader  (LoadEnv (..), Lookup (..),
                                                 Resolved (..), bundledRoots,
                                                 movedModules)
+import           Data.Ouro.Lisp.Module.Prim    (primModules)
 import qualified Data.Set                      as Set
 import qualified Data.Ouro.Lisp.Module.Types   as M
 import           Data.Ouro.Lisp.Parser         (parseModule)
@@ -42,6 +45,38 @@ import           Utils                         (compileG, compileWithModules,
                                                 importsFailWithEach,
                                                 importsToJSON, importsWarnIn,
                                                 importsWarnTimes, warnsWith)
+
+
+-- The primitive modules, ouro/prim's, by kind: each name is a built-in, imported and
+-- qualified as any module's function is, with no file behind it
+primitiveModules :: Group
+primitiveModules = Group "Modules: the primitive modules, ouro/prim"
+    [ ("a primitive is its built-in",              compilesToJSON "(import ouro/prim/number) (document g (:a (number/- 3 1) :b (number// 6 2) :c (number/max (make array 1 5 2))))"
+                                                                  "{\"a\": 2, \"b\": 3, \"c\": 5}")
+    , ("an alias qualifies a primitive module",    compilesToJSON "(import ouro/prim/number as n) (document g (:a (n/gt 2 1)))"
+                                                                  "{\"a\": true}")
+    , ("and the built-in is still in scope",       compilesToJSON "(import ouro/prim/number) (document g (:a (- 3 1) :b (number/- 3 1)))"
+                                                                  "{\"a\": 2, \"b\": 2}")
+    , ("a primitive takes its built-in's arguments", importsFailWith ["IncorrectArity", "nameOfFunc = \"number/gt\"", "expectNoArgs = 2", "gt takes two operands"] []
+                                                                  "(import ouro/prim/number) (document g (:a (number/gt 1)))")
+    , ("a module exports only its primitives",     importsFailWith ["NotExported", "exports: *, -, /, geq, gt, leq, lt, max, min."] []
+                                                                  "(import ouro/prim/number) (document g (:a (number/+ 1 2)))")
+    , ("+ is in no module until ++ joins texts",   withTests 1 . property $
+                                                   [ path | (path, names) <- Map.toList primModules, any (`elem` ["+", "len", "contains"]) (Map.elems names) ] === [])
+    , ("a primitive module that does not exist",   importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"ouro/prim/nope\""] []
+                                                                  "(import ouro/prim/nope) (document g (:r 1))")
+    , ("ouro/prim is a folder of modules",         importsFailAt "SCP0006" ("inline-test", 1, 1) ["'ouro/prim' is a folder of modules, not a module", "Its modules are: ouro/prim/number."] []
+                                                                  "(import ouro/prim) (document g (:r 1))")
+    , ("a project's module never stands in for one", importsToJSON [("ouro/prim/number", "(export gt)\n(define/procedure gt (a b) \"mine\")")]
+                                                                  "(import ouro/prim/number) (document g (:a (number/gt 2 1)))"
+                                                                  "{\"a\": true}")
+    , ("every primitive names a built-in",         withTests 1 . property $
+                                                   [ builtin | names <- Map.elems primModules, builtin <- Map.elems names, not (Map.member builtin builtinRegistry) ] === [])
+    , ("every primitive module is in ouro/prim",   withTests 1 . property $
+                                                   [ path | path <- Map.keys primModules, not ("ouro/prim/" `T.isPrefixOf` path) ] === [])
+    , ("and none is also a file",                  withTests 1 . property $
+                                                   [ path | path <- Map.keys primModules, Map.member path bundled ] === [])
+    ]
 
 
 -- A module imports others with (import path), and is qualified by the path's last segment
@@ -409,7 +444,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "(define/procedure f ((?a/b)) 1) (document g (:r 1))")
 
       -- Finding a module
-    , ("a module that does not exist",             importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"nope\"", "The bundled modules are in the folders aat and linked-art, and importing a folder, as (import aat), lists its modules."] []
+    , ("a module that does not exist",             importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"nope\"", "The bundled modules are in the folders aat, linked-art and ouro, and importing a folder, as (import aat), lists its modules."] []
                                                                  "(import nope) (document g (:r 1))")
     , ("a module near a bundled one",              importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"linked-art/bsae\"", "Perhaps you meant 'linked-art/base'"] []
                                                                  "(import linked-art/bsae) (document g (:r 1))")
@@ -466,7 +501,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "(import badly-named) (document g (:r (badly-named/badName)))")
 
       -- A module says where it was looked for, and std/… is always the bundled module
-    , ("a missing module says where it looked",    importsFailAt "SCP0006" ("inline-test", 1, 1) ["Looked for nope.ouro.", "The bundled modules are in the folders aat and linked-art, and importing a folder, as (import aat), lists its modules."] []
+    , ("a missing module says where it looked",    importsFailAt "SCP0006" ("inline-test", 1, 1) ["Looked for nope.ouro.", "The bundled modules are in the folders aat, linked-art and ouro, and importing a folder, as (import aat), lists its modules."] []
                                                                  "(import nope) (document g (:r 1))")
     , ("a project's linked-art/base is not imported",     importsToJSON [mineStd] "(import linked-art/base) (document g (base/aat \"1\" \"A\"))"
                                                                           "{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}")

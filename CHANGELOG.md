@@ -9,6 +9,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
 
 ## [Unreleased]
 
+### Added
+- The primitive modules, `ouro/prim`'s, whose functions are built-ins: `(import ouro/prim/number)`
+  gives `number/-`, `number/*`, `number//`, `number/gt`, `number/geq`, `number/lt`, `number/leq`,
+  `number/min` and `number/max`. Each takes the arguments its built-in does. `+` joins them once
+  texts have an operator of their own. <!-- ooxkynxw -->
+
 ### Changed
 - Linked Art's patterns are in `linked-art/`, beside `aat/`: `linked-art/base`, `vocab`, `time`,
   `object`, `actor`, `provenance`, `exhibition` and `digital`, which were `std/`'s. A module's

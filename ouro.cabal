@@ -107,6 +107,7 @@ library
         Data.Ouro.Lisp.Lexer
         Data.Ouro.Lisp.Module.Bundled
         Data.Ouro.Lisp.Module.Loader
+        Data.Ouro.Lisp.Module.Prim
         Data.Ouro.Lisp.Module.Types
         Data.Ouro.Lisp.Parser
         Data.Ouro.Lisp.Surface

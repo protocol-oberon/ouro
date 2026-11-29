@@ -6,14 +6,16 @@
 module Data.Ouro.Lisp.Module.Bundled
 ( bundled
 , bundledFile
+, bundledPaths
 ) where
 
-import           Data.ByteString    (ByteString)
-import           Data.FileEmbed     (embedDir)
-import qualified Data.Map.Strict    as Map
-import           Data.Text          (Text)
-import qualified Data.Text          as T
-import qualified Data.Text.Encoding as TE
+import           Data.ByteString            (ByteString)
+import           Data.FileEmbed             (embedDir)
+import qualified Data.Map.Strict            as Map
+import           Data.Ouro.Lisp.Module.Prim (primModules)
+import           Data.Text                  (Text)
+import qualified Data.Text                  as T
+import qualified Data.Text.Encoding         as TE
 
 
 -- Each bundled module's file name, for positions, and its source, by its name:
@@ -36,3 +38,9 @@ bundled = Map.fromList
 -- shown with its line: the file is in the compiler, not on disk
 bundledFile :: FilePath -> Maybe Text
 bundledFile file = lookup file (Map.elems bundled)
+
+
+-- Every bundled module's path, the files' and the primitive modules', which have none, for
+-- the messages that list what can be imported
+bundledPaths :: [Text]
+bundledPaths = Map.keys bundled <> Map.keys primModules

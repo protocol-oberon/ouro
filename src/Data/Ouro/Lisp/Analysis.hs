@@ -35,7 +35,7 @@ import           Data.Ouro.Lisp.Eval.Prelude   (PreludeEntry (..), defaultPrelud
 import qualified Data.Ouro.Lisp.Eval.Types     as L
 import           Data.Ouro.Lisp.Function       (checkParams, functionBody,
                                                 isFunctionKeyword)
-import           Data.Ouro.Lisp.Module.Bundled (bundled)
+import           Data.Ouro.Lisp.Module.Bundled (bundledPaths)
 import           Data.Ouro.Lisp.Module.Types   (Declaration (..),
                                                 FunctionKind (..),
                                                 HigherExpression (..), Module,
@@ -408,7 +408,7 @@ resolve scope pos name
     | Just (qualifier, unqualified) <- splitQualified name
         = case Map.lookup qualifier (scopeImports scope) of
               Nothing
-                  -> problem (OuroError pos (unknownQualifier qualifier (Map.keys (scopeImports scope)) (Map.keys bundled)))
+                  -> problem (OuroError pos (unknownQualifier qualifier (Map.keys (scopeImports scope)) bundledPaths))
               Just imported
                   | unqualified `Set.member` exported -> mempty
                   | otherwise                         -> problem (OuroError pos (notExported qualifier unqualified (Set.toList exported)))
@@ -570,11 +570,12 @@ arity scope pos = \case
            & OuroError pos
            & problem
     -- A built-in, unless a binding around the call or a function of the module has its name,
-    -- takes the number of arguments it is listed with, as the evaluator would report
+    -- takes the number of arguments it is listed with, as the evaluator would report; so does
+    -- a primitive, an import's name for a built-in
     S.Symbol _ name : args
         | Nothing <- known scope name
         , not (bound scope name)
-        , Just (expected, hint) <- Map.lookup name defaultPrelude >>= entryArity
+        , Just (expected, hint) <- builtinNamed scope name >>= (`Map.lookup` defaultPrelude) >>= entryArity
         , expected /= length args
         -> incorrectArity name expected (length args)
            & withBlurb hint
@@ -582,6 +583,17 @@ arity scope pos = \case
            & problem
     _otherCall
         -> mempty
+
+
+-- The built-in a name at the head of a call names: the name itself, or, qualified, the built-in
+-- implementing the primitive an import names, number/gt being gt
+builtinNamed :: Scope -> Text -> Maybe Text
+builtinNamed scope name =
+    case splitQualified name of
+        Just (qualifier, unqualified)
+            -> Map.lookup qualifier (scopeImports scope) >>= Map.lookup unqualified . L.importedNatives
+        Nothing
+            -> Just name
 
 
 -- The function a name at the head of a call names, by its own name, with its parameters: one
