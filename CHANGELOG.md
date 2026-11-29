@@ -14,6 +14,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   gives `number/-`, `number/*`, `number//`, `number/gt`, `number/geq`, `number/lt`, `number/leq`,
   `number/min` and `number/max`. Each takes the arguments its built-in does. `+` joins them once
   texts have an operator of their own. <!-- ooxkynxw -->
+- Re-exports: a module exports an import's function by naming it as it calls it,
+  `(export number/- text/length)`, and offers it by the part after the qualifier, `-` and
+  `length`. It is the same function, with its own arguments, and closes over its own module; a
+  re-export can be re-exported. Two exports offering one name are an error, and a qualifier or
+  name the imports do not have is `SCP0007` or `SCP0008`, at the export. <!-- znlukrrk -->
 
 ### Changed
 - Linked Art's patterns are in `linked-art/`, beside `aat/`: `linked-art/base`, `vocab`, `time`,

@@ -5,6 +5,7 @@ module Ouro.ImportTest
 , imports
 , moduleErrors
 , primitiveModules
+, reexports
 , sourceFrames
 ) where
 
@@ -77,6 +78,44 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
     , ("and none is also a file",                  withTests 1 . property $
                                                    [ path | path <- Map.keys primModules, Map.member path bundled ] === [])
     ]
+
+
+-- A module re-exports an import's function by naming it as it calls it, qualified, and offers
+-- it by the part after the qualifier: the same function, closing over its own module
+reexports :: Group
+reexports = Group "Modules: re-exports"
+    [ ("a primitive, re-exported",                 importsToJSON [helpers, numbers] "(import numbers) (document g (:a (numbers/- 5 2) :b (numbers/max (make array 1 9))))"
+                                                                  "{\"a\": 3, \"b\": 9}")
+    , ("a function, re-exported, beside its own",  importsToJSON [helpers, numbers] "(import numbers) (document g (:a (numbers/greet \"Ann\") :b (numbers/double 4)))"
+                                                                  "{\"a\": \"Hello, Ann\", \"b\": 8}")
+    , ("closing over its own module",              importsToJSON [helpers, numbers] "(import numbers) (define/procedure salutation () \"Bye, \") (document g (:a (numbers/greet \"Ann\")))"
+                                                                  "{\"a\": \"Hello, Ann\"}")
+    , ("a re-export, re-exported",                 importsToJSON [helpers, numbers, top] "(import top) (document g (:a (top/- 10 1) :b (top/greet \"Bo\")))"
+                                                                  "{\"a\": 9, \"b\": \"Hello, Bo\"}")
+    , ("its arguments are its function's",         importsFailWith ["IncorrectArity", "nameOfFunc = \"numbers/-\"", "expectNoArgs = 2"] [helpers, numbers]
+                                                                  "(import numbers) (document g (:a (numbers/- 1)))")
+    , ("and a function's, through re-exports",     importsFailWith ["IncorrectArity", "nameOfFunc = \"greet\"", "expectNoArgs = 1", "It is called (greet who)."] [helpers, numbers, top]
+                                                                  "(import top) (document g (:a (top/greet)))")
+    , ("the module's exports list it",             importsFailWith ["NotExported", "exports: -, double, greet, max."] [helpers, numbers]
+                                                                  "(import numbers) (document g (:a (numbers/nope 1)))")
+    , ("an import's name it does not re-export is not its own", importsFailWith ["NotExported", "unexportedName = \"*\""] [helpers, numbers]
+                                                                  "(import numbers) (document g (:a (numbers/* 1 2)))")
+    , ("a qualifier naming no import",             importsFailAt "SCP0007" ("bad.ouro", 1, 9) ["qualifierName = \"nope\""] [("bad", "(export nope/x)")]
+                                                                  "(import bad) (document g (:r 1))")
+    , ("a name the import does not export",        importsFailAt "SCP0008" ("bad.ouro", 2, 9) ["unexportedName = \"plus\"", "exports: *, -, /, geq, gt, leq, lt, max, min."]
+                                                                  [("bad", "(import ouro/prim/number)\n(export number/plus)")]
+                                                                  "(import bad) (document g (:r 1))")
+    , ("two exports offering one name",            importsFailAt "SYN0000" ("bad.ouro", 2, 18) ["'number/-' and '-' are both exported as '-'.", "perhaps wrap one"]
+                                                                  [("bad", "(import ouro/prim/number)\n(export number/- -)\n(define/procedure - (a) a)")]
+                                                                  "(import bad) (document g (:r 1))")
+    , ("one re-export written twice",              importsFailAt "SYN0000" ("bad.ouro", 2, 18) ["The function 'number/-' is exported twice."]
+                                                                  [("bad", "(import ouro/prim/number)\n(export number/- number/-)")]
+                                                                  "(import bad) (document g (:r 1))")
+    ]
+    where
+    helpers = ("helpers", "(export greet)\n(define/constant salutation \"Hello, \")\n(define/procedure greet (<who ⊢ string>) (+ salutation who))")
+    numbers = ("numbers", "(import ouro/prim/number)\n(import helpers)\n(export number/-\n        number/max\n        helpers/greet\n        double)\n(define/procedure double (x) (number/* x 2))")
+    top     = ("top", "(import numbers)\n(export numbers/-\n        numbers/greet)")
 
 
 -- A module imports others with (import path), and is qualified by the path's last segment

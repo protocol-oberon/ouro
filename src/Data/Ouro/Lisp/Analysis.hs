@@ -39,7 +39,7 @@ import           Data.Ouro.Lisp.Module.Bundled (bundledPaths)
 import           Data.Ouro.Lisp.Module.Types   (Declaration (..),
                                                 FunctionKind (..),
                                                 HigherExpression (..), Module,
-                                                SomeFunction (..),
+                                                SomeFunction (..), exports,
                                                 functionRegistry, graphRegistry,
                                                 splitQualified)
 import qualified Data.Ouro.Lisp.Surface        as S
@@ -158,8 +158,18 @@ analyseModule imported ouroModule =
 
     Found errs calls = foldMap function (Map.elems (ouroModule ^. functionRegistry))
                     <> foldMap graph    (Map.elems (ouroModule ^. graphRegistry))
+                    <> foldMap reexport (ouroModule ^. exports)
 
     root = Scope Map.empty (ouroModule ^. functionRegistry) imported Nothing Map.empty
+
+    -- A qualified export is an import's function, re-exported: its qualifier names an import
+    -- (SCP0007) and its name one of that module's exports (SCP0008), reported at the export.
+    -- An unqualified one is the module's own, which the parser checks.
+    reexport :: (Text, SourcePos) -> Found
+    reexport (name, pos) =
+        case splitQualified name of
+            Just _  -> resolve root pos name
+            Nothing -> mempty
 
     -- A body the parser rejected is reported by the parser. The return type is read as an
     -- assertion on the body, which is how it is checked: a call of its refinement on the result
@@ -586,12 +596,13 @@ arity scope pos = \case
 
 
 -- The built-in a name at the head of a call names: the name itself, or, qualified, the built-in
--- implementing the primitive an import names, number/gt being gt
+-- implementing the primitive an import names, through any re-exports, number/gt being gt
 builtinNamed :: Scope -> Text -> Maybe Text
 builtinNamed scope name =
     case splitQualified name of
         Just (qualifier, unqualified)
-            -> Map.lookup qualifier (scopeImports scope) >>= Map.lookup unqualified . L.importedNatives
+            -> Map.lookup qualifier (scopeImports scope) >>= (`L.definedIn` unqualified)
+               >>= \(home, original) -> Map.lookup original (L.importedNatives home)
         Nothing
             -> Just name
 
@@ -602,10 +613,8 @@ known :: Scope -> Text -> Maybe (Text, [S.Param])
 known scope name =
     case splitQualified name of
         Just (qualifier, unqualified)
-            -> Map.lookup qualifier (scopeImports scope) >>= \imported ->
-                   case unqualified `Set.member` L.importedExports imported of
-                       True  -> (unqualified,) <$> parametersOf (L.importedRoot imported ^. L.functionRegistry) unqualified
-                       False -> Nothing
+            -> Map.lookup qualifier (scopeImports scope) >>= (`L.definedIn` unqualified) >>= \(home, original) ->
+                   (unqualified,) <$> parametersOf (L.importedRoot home ^. L.functionRegistry) original
         Nothing
             -> case Map.member name (scopeLocals scope) of
                    True  -> Nothing

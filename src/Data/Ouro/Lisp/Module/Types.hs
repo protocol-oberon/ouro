@@ -110,6 +110,12 @@ splitQualified name =
         _notQualified                                                                     -> Nothing
 
 
+-- The name an export offers its importers: an unqualified one is the module's own function, and
+-- a qualified one an import's, re-exported by the part after its qualifier, text/length as length
+offeredName :: Text -> Text
+offeredName name = maybe name snd (splitQualified name)
+
+
 -- The built-ins written family/variant: the shifts of a date, operations on dates and on
 -- durations. A module cannot be imported under one of these names.
 builtinFamilies :: [Text]

@@ -40,7 +40,8 @@ import qualified Data.Ouro.Lisp.Lexer         as LX
 import           Data.Ouro.Lisp.Module.Bundled (bundled, bundledPaths)
 import           Data.Ouro.Lisp.Module.Prim   (primModules)
 import           Data.Ouro.Lisp.Module.Types  (Import (..), Module (..), acceptedCalls,
-                                               exports, imports, qualifierOf)
+                                               exports, imports, offeredName,
+                                               qualifierOf, splitQualified)
 import qualified Data.Ouro.Lisp.Parser        as LP
 import qualified Data.Set                     as Set
 import           Data.Text                    (Text)
@@ -238,8 +239,9 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
                   , linkedImports = Map.empty
                   , linkedRoot    = L.Imported
                                         { L.importedRoot    = L.defaultEnv Map.empty emptyModule
-                                        , L.importedExports = Map.keysSet natives
-                                        , L.importedNatives = natives
+                                        , L.importedExports   = Map.keysSet natives
+                                        , L.importedNatives   = natives
+                                        , L.importedReexports = Map.empty
                                         }
                   }
         | otherwise
@@ -273,11 +275,24 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
                                     , linkedImports = dependencies
                                     , linkedRoot    = L.Imported
                                                           { L.importedRoot    = L.defaultEnv dependencies analysed
-                                                          , L.importedExports = Set.fromList (map fst (analysed ^. exports))
-                                                          , L.importedNatives = Map.empty
+                                                          , L.importedExports   = Set.fromList (map (offeredName . fst) (analysed ^. exports))
+                                                          , L.importedNatives   = Map.empty
+                                                          , L.importedReexports = reexports dependencies analysed
                                                           }
                                     }
                    pure linked
+
+
+-- The names a module re-exports, each with the import it comes from and its name there:
+-- (export text/length) offers length, text's. The analysis has checked each names an export of
+-- an import, so one that does not is left out.
+reexports :: Map.Map Text L.Imported -> Module -> Map.Map Text (L.Imported, Text)
+reexports dependencies m = Map.fromList
+    [ (unqualified, (imported, unqualified))
+    | (name, _) <- m ^. exports
+    , Just (qualifier, unqualified) <- [splitQualified name]
+    , Just imported                 <- [Map.lookup qualifier dependencies]
+    ]
 
 
 -- A key as it is shown, in an import cycle

@@ -148,9 +148,11 @@ lookupQualified evaluator pos qualifier name env =
                & L.EvalError
                & pure
 
-        -- A primitive, the built-in implementing it
+        -- Found in the module that defines it, through any re-exports: a primitive is the
+        -- built-in implementing it
         Just imported
-            | Just builtin <- Map.lookup name (L.importedNatives imported)
+            | Just (home, original) <- L.definedIn imported name
+            , Just builtin          <- Map.lookup original (L.importedNatives home)
                 -> case Map.lookup builtin defaultPrelude of
                        Just entry -> pure (L.PrimitiveOp (entryHandler entry))
                        Nothing    -> astCorruption name ("The primitive names no built-in: " <> builtin <> ".")
@@ -158,8 +160,8 @@ lookupQualified evaluator pos qualifier name env =
                                      & L.EvalError
                                      & pure
 
-            | name `Set.member` L.importedExports imported
-                -> lookupFunction evaluator pos name (L.importedRoot imported)
+            | Just (home, original) <- L.definedIn imported name
+                -> lookupFunction evaluator pos original (L.importedRoot home)
             | otherwise
                 -> notExported qualifier name (Set.toList (L.importedExports imported))
                    & OuroError pos

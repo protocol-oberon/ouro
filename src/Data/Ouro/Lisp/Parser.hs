@@ -30,7 +30,8 @@ import           Data.Ouro.Lisp.Module.Types (Declaration (..),
                                               SomeFunction (..),
                                               exports, functionRegistry,
                                               graphRegistry, imports,
-                                              qualifierOf)
+                                              offeredName, qualifierOf,
+                                              splitQualified)
 import qualified Data.Ouro.Lisp.Surface      as S
 import qualified Data.Ouro.Lisp.Tokens       as Tkn
 import qualified Data.Ouro.Refinement.Type   as R
@@ -170,25 +171,34 @@ buildModuleRegistry = foldM insertDecl emptyModule
          _safeLeafs                             -> Right ()
 
 
--- Every exported name is a function of this module, named once
+-- Every exported name is offered once, and an unqualified one is a function of this module. A
+-- qualified one is an import's, re-exported, which the static analysis checks once the imports
+-- are loaded.
 checkExports :: Module -> Either OuroError ()
-checkExports m = foldM_ check Set.empty (m ^. exports)
+checkExports m = foldM_ check Map.empty (m ^. exports)
     where
     defined = Map.keys (m ^. functionRegistry)
 
     check seen (name, pos)
-        | name `Set.member` seen
+        | Just earlier <- Map.lookup (offeredName name) seen
+        , earlier == name
             = lexicalError ("The function '" <> name <> "' is exported twice.")
               F.& withBlurb "Perhaps remove one of them from the export."
               F.& OuroError pos
               F.& Left
-        | not (name `elem` defined)
+        | Just earlier <- Map.lookup (offeredName name) seen
+            = lexicalError ("'" <> earlier <> "' and '" <> name <> "' are both exported as '" <> offeredName name <> "'.")
+              F.& withBlurb "A module offers one function by each name; perhaps wrap one, or import the other from its own module."
+              F.& OuroError pos
+              F.& Left
+        | Nothing <- splitQualified name
+        , not (name `elem` defined)
             = lexicalError ("The module exports '" <> name <> "', but defines no function by that name.")
               F.& withBlurb (exportBlurb name)
               F.& OuroError pos
               F.& Left
         | otherwise
-            = Right (Set.insert name seen)
+            = Right (Map.insert (offeredName name) name seen)
 
     exportBlurb name =
         case rankBySimilarity name defined of
