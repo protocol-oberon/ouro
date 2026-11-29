@@ -6,6 +6,7 @@ module Ouro.ImportTest
 , moduleErrors
 , primitiveModules
 , reexports
+, stdModules
 , sourceFrames
 ) where
 
@@ -134,6 +135,38 @@ reexports = Group "Modules: re-exports"
     helpers = ("helpers", "(export greet)\n(define/constant salutation \"Hello, \")\n(define/procedure greet (<who ⊢ string>) (+ salutation who))")
     numbers = ("numbers", "(import ouro/prim/number)\n(import helpers)\n(export number/-\n        number/max\n        helpers/greet\n        double)\n(define/procedure double (x) (number/* x 2))")
     top     = ("top", "(import numbers)\n(export numbers/-\n        numbers/greet)")
+
+
+-- std holds a module for each kind, written in Ouro: ouro/prim's operations, re-exported, and
+-- those written in Ouro on them
+stdModules :: Group
+stdModules = Group "Modules: std, each kind's operations"
+    [ ("std/text re-exports text's primitives",    compilesToJSON "(import std/text) (document g (:a (text/length \"Manet\") :b (text/upper-case \"a\") :c (text/contains \"Amsterdam\" \"dam\")))"
+                                                                  "{\"a\": 5, \"b\": \"A\", \"c\": true}")
+    , ("std/array re-exports array's",             compilesToJSON "(import std/array) (document g (:a (array/length (make array 1 2)) :b (array/join (make array 1) (make array 2))))"
+                                                                  "{\"a\": 2, \"b\": [1, 2]}")
+    , ("std/text exports these",                   failsWith "exports: contains, ends-with, join-with, length, lower-case, pad-start, replace-all, slice, split, starts-with, trim, upper-case."
+                                                             "(import std/text) (document g (:a (text/nope \"a\")))")
+    , ("but not ++, always in scope",              failsWith "unexportedName = \"++\"" "(import std/text) (document g (:a (text/++ \"a\" \"b\")))")
+    , ("std/array exports these",                  failsWith "exports: contains, distinct, intersect, intersections, join, length, setminus, subset, union, unions, zip."
+                                                             "(import std/array) (document g (:a (array/nope 1)))")
+    , ("a re-export takes its primitive's arguments", failsWith "expectNoArgs = 1" "(import std/text) (document g (:a (text/length \"a\" \"b\")))")
+    , ("join-with joins texts with a separator",   compilesToJSON "(import std/text) (document g (:a (text/join-with (make array \"a\" \"b\" \"c\") \", \")))"
+                                                                  "{\"a\": \"a, b, c\"}")
+    , ("one text, with nothing to join",           compilesToJSON "(import std/text) (document g (:a (text/join-with (make array \"a\") \", \")))"
+                                                                  "{\"a\": \"a\"}")
+    , ("none, an empty text",                      compilesToJSON "(import std/text) (document g (:a (text/join-with (make array) \", \")))"
+                                                                  "{\"a\": \"\"}")
+    , ("an empty text is joined as any",           compilesToJSON "(import std/text) (document g (:a (text/join-with (make array \"\" \"b\") \"-\")))"
+                                                                  "{\"a\": \"-b\"}")
+    , ("join-with takes texts",                    failsWith "actualRefinement = \"an array whose element 2 is number\"" "(import std/text) (document g (:a (text/join-with (make array \"a\" 1) \", \")))")
+    , ("and a text to join with",                  failsWith "role = ArgumentOf (Defined \"join-with\") 2" "(import std/text) (document g (:a (text/join-with (make array \"a\") 1)))")
+    , ("join-with is called with both",            failsWith "It is called (join-with texts sep)." "(import std/text) (document g (:a (text/join-with (make array \"a\"))))")
+    , ("a kind's name suggests std's module",      failsWith "perhaps add (import std/text) at the top of the file" "(document g (:a (text/length \"a\")))")
+    , ("a project's std/text never stands in for it", importsToJSON [("std/text", "(export join-with)\n(define/procedure join-with (a b) \"mine\")")]
+                                                                  "(import std/text) (document g (:a (text/join-with (make array \"a\" \"b\") \"-\")))"
+                                                                  "{\"a\": \"a-b\"}")
+    ]
 
 
 -- A module imports others with (import path), and is qualified by the path's last segment
@@ -501,14 +534,14 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "(define/procedure f ((?a/b)) 1) (document g (:r 1))")
 
       -- Finding a module
-    , ("a module that does not exist",             importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"nope\"", "The bundled modules are in the folders aat, linked-art and ouro, and importing a folder, as (import aat), lists its modules."] []
+    , ("a module that does not exist",             importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"nope\"", "The bundled modules are in the folders aat, linked-art, ouro and std, and importing a folder, as (import aat), lists its modules."] []
                                                                  "(import nope) (document g (:r 1))")
     , ("a module near a bundled one",              importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"linked-art/bsae\"", "Perhaps you meant 'linked-art/base'"] []
                                                                  "(import linked-art/bsae) (document g (:r 1))")
     , ("a folder of bundled modules is not one",   importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"linked-art\"", "'linked-art' is a folder of modules, not a module: perhaps (import linked-art/base)", "Its modules are: linked-art/actor, linked-art/base, linked-art/digital, linked-art/exhibition, linked-art/object, linked-art/provenance, linked-art/time, linked-art/vocab."] []
                                                                  "(import linked-art) (document g (:r 1))")
-    , ("std is reserved while it holds no module", importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"std/text\""] [("std/text", "(export f)\n(define/procedure f () 1)")]
-                                                                 "(import std/text) (document g (:r 1))")
+    , ("std is reserved beyond its modules",       importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"std/nope\""] [("std/nope", "(export f)\n(define/procedure f () 1)")]
+                                                                 "(import std/nope) (document g (:r 1))")
     , ("a missing module, imported second",        importsFailAt "SCP0006" ("inline-test", 1, 26) ["missingModule = \"nope\""] []
                                                                  "(import linked-art/base) (import nope) (document g (:r 1))")
     , ("a missing module, inside a module",        importsFailAt "SCP0006" ("needy.ouro", 2, 1) ["missingModule = \"nope\""] [("needy", "(export f)\n(import nope)\n(define/procedure f () 1)")]
@@ -558,7 +591,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "(import badly-named) (document g (:r (badly-named/badName)))")
 
       -- A module says where it was looked for, and std/… is always the bundled module
-    , ("a missing module says where it looked",    importsFailAt "SCP0006" ("inline-test", 1, 1) ["Looked for nope.ouro.", "The bundled modules are in the folders aat, linked-art and ouro, and importing a folder, as (import aat), lists its modules."] []
+    , ("a missing module says where it looked",    importsFailAt "SCP0006" ("inline-test", 1, 1) ["Looked for nope.ouro.", "The bundled modules are in the folders aat, linked-art, ouro and std, and importing a folder, as (import aat), lists its modules."] []
                                                                  "(import nope) (document g (:r 1))")
     , ("a project's linked-art/base is not imported",     importsToJSON [mineStd] "(import linked-art/base) (document g (base/aat \"1\" \"A\"))"
                                                                           "{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}")

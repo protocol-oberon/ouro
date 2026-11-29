@@ -27,6 +27,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `ouro/prim/text` also has `++`, `split`, `upper-case`, `lower-case`, `trim`, `starts-with`,
   `ends-with`, `slice`, `pad-start` and `replace-all`, and `ouro/prim/array` has `zip`,
   `distinct` and the set operations. <!-- vvymmnpm -->
+- `std/text` and `std/array`, written in Ouro: each re-exports its kind's operations from
+  `ouro/prim`, all but `++`. `std/text` adds `join-with`, texts joined with a separator between
+  each, `(text/join-with (make array "a" "b") ", ")` being `"a, b"`. A qualifier naming a kind,
+  `text/length` without its import, suggests `(import std/text)`. <!-- vkurlsvn -->
 
 ### Changed
 - Linked Art's patterns are in `linked-art/`, beside `aat/`: `linked-art/base`, `vocab`, `time`,

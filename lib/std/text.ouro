@@ -1,0 +1,22 @@
+;; std/text: the operations on texts, ouro/prim/text's and those written in Ouro. ++ is not
+;; among them: it is in scope everywhere, without an import.
+(import ouro/prim/text)
+
+(export text/length
+        text/contains
+        text/split
+        text/upper-case
+        text/lower-case
+        text/trim
+        text/starts-with
+        text/ends-with
+        text/slice
+        text/pad-start
+        text/replace-all
+        join-with)
+
+(define/procedure join-with ⊢ string (<texts ⊢ (array string)> <sep ⊢ string>)
+  (doc "The texts joined, with sep between each: (join-with (\"a\" \"b\") \", \") is \"a, b\", and (join-with () \", \") is \"\".")
+  (case texts
+    ((?first ?..rest) (fold rest first (fn (so-far s) (++ (++ so-far sep) s))))
+    (otherwise        "")))

@@ -55,6 +55,7 @@ main = withUtf8Console $ do
         , Import.moduleErrors
         , Import.primitiveModules
         , Import.reexports
+        , Import.stdModules
         , Import.sourceFrames
         -- Builds: every graph of every module, keyed by module and graph
         , Build.builds
