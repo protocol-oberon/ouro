@@ -6,7 +6,7 @@ module Ouro.AnalysisTest
 ) where
 
 import qualified Data.Map                     as Map
-import           Data.Ouro.Lisp.Eval.Builtins (builtinArity, builtinRegistry)
+import           Data.Ouro.Lisp.Eval.Builtins (builtinArity, builtinRegistry, primitiveRegistry)
 import           Data.Ouro.Lisp.Eval.Prelude  (PreludeEntry (..), defaultPrelude)
 import qualified Data.Text                    as T
 import           Hedgehog
@@ -91,14 +91,16 @@ calls = Group "Static analysis: a call of a known function has its arity"
     , ("and so is a function of the module",      compilesToJSON "(define/procedure len (a b) a) (document g (:r (len 1 2)))"
                                                                  "{\"r\": 1}")
     , ("every built-in Ouro can write has an arity", withTests 1 . property $
-                                                      [ name | name <- Map.keys builtinRegistry, not ("%" `T.isPrefixOf` name), not (Map.member name builtinArity) ] === [])
+                                                      [ name | name <- Map.keys primitiveRegistry, not ("%" `T.isPrefixOf` name), not (Map.member name builtinArity) ] === [])
 
       -- The prelude: what is in scope without an import, read by the evaluator, the analysis and
       -- the linter alike. For now it is every built-in, each with its arity, from ouro/prim
     , ("the prelude holds every built-in",          withTests 1 . property $
                                                       Map.keys defaultPrelude === Map.keys builtinRegistry)
     , ("and every arity belongs to one of them",    withTests 1 . property $
-                                                      [ name | name <- Map.keys builtinArity, not (Map.member name defaultPrelude) ] === [])
+                                                      [ name | name <- Map.keys builtinArity, not (Map.member name primitiveRegistry) ] === [])
+    , ("a built-in of one kind is in no prelude",   withTests 1 . property $
+                                                      [ name | name <- Map.keys primitiveRegistry, Map.member name defaultPrelude, not (Map.member name builtinRegistry) ] === [])
     , ("each with its arity",                       withTests 1 . property $
                                                       [ name | (name, entry) <- Map.toList defaultPrelude, entryArity entry /= Map.lookup name builtinArity ] === [])
     , ("each from ouro/prim",                       withTests 1 . property $

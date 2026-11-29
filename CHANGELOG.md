@@ -19,6 +19,14 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `length`. It is the same function, with its own arguments, and closes over its own module; a
   re-export can be re-exported. Two exports offering one name are an error, and a qualifier or
   name the imports do not have is `SCP0007` or `SCP0008`, at the export. <!-- znlukrrk -->
+- `++` joins two texts, `(++ "Ma" "net")`, and texts only: a number is written with `to-string`
+  first. It is in scope without an import. <!-- vvymmnpm -->
+- `ouro/prim/text` and `ouro/prim/array`, each kind's operations. `text/length` counts a text's
+  code points and `text/contains` looks for a part of a text; `array/length`, `array/contains`
+  and `array/join`, two arrays' elements in turn, take arrays. Each takes its own kind only.
+  `ouro/prim/text` also has `++`, `split`, `upper-case`, `lower-case`, `trim`, `starts-with`,
+  `ends-with`, `slice`, `pad-start` and `replace-all`, and `ouro/prim/array` has `zip`,
+  `distinct` and the set operations. <!-- vvymmnpm -->
 
 ### Changed
 - Linked Art's patterns are in `linked-art/`, beside `aat/`: `linked-art/base`, `vocab`, `time`,

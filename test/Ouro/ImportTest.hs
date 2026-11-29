@@ -20,7 +20,7 @@ import           Data.Ouro                     (CompilationResult (..),
                                                 SourceFrame (..), bundledFile,
                                                 compileUsing, defaultOptions,
                                                 sourceFrame, toJSON)
-import           Data.Ouro.Lisp.Eval.Builtins  (builtinRegistry)
+import           Data.Ouro.Lisp.Eval.Builtins  (primitiveRegistry)
 import           Data.Ouro.Lisp.Lexer          (tokenize)
 import           Data.Ouro.Lisp.Module.Bundled (bundled)
 import           Data.Ouro.Lisp.Module.Loader  (LoadEnv (..), Lookup (..),
@@ -66,13 +66,31 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                    [ path | (path, names) <- Map.toList primModules, any (`elem` ["+", "len", "contains"]) (Map.elems names) ] === [])
     , ("a primitive module that does not exist",   importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"ouro/prim/nope\""] []
                                                                   "(import ouro/prim/nope) (document g (:r 1))")
-    , ("ouro/prim is a folder of modules",         importsFailAt "SCP0006" ("inline-test", 1, 1) ["'ouro/prim' is a folder of modules, not a module", "Its modules are: ouro/prim/number."] []
+    , ("ouro/prim is a folder of modules",         importsFailAt "SCP0006" ("inline-test", 1, 1) ["'ouro/prim' is a folder of modules, not a module", "Its modules are: ouro/prim/array, ouro/prim/number, ouro/prim/text."] []
                                                                   "(import ouro/prim) (document g (:r 1))")
     , ("a project's module never stands in for one", importsToJSON [("ouro/prim/number", "(export gt)\n(define/procedure gt (a b) \"mine\")")]
                                                                   "(import ouro/prim/number) (document g (:a (number/gt 2 1)))"
                                                                   "{\"a\": true}")
+    , ("++ joins two texts, imported or not",      compilesToJSON "(import ouro/prim/text) (document g (:a (++ \"Ma\" \"net\") :b (text/++ \"Mo\" \"net\")))"
+                                                                  "{\"a\": \"Manet\", \"b\": \"Monet\"}")
+    , ("and texts only",                           failsWith "expectedType = \"two texts\"" "(document g (:a (++ \"a\" 1)))")
+    , ("with to-string for a number",              failsWith "++ joins two texts. Perhaps make the number a text first, (to-string n)." "(document g (:a (++ \"a\" 1)))")
+    , ("text's length counts code points",         compilesToJSON "(import ouro/prim/text) (document g (:a (text/length \"Manet\") :b (text/length \"e\x0301\") :c (text/length \"\")))"
+                                                                  "{\"a\": 5, \"b\": 2, \"c\": 0}")
+    , ("and takes a text only",                    failsWith "text/length counts a text's code points" "(import ouro/prim/text) (document g (:a (text/length (make array 1))))")
+    , ("text's contains looks for a part",         compilesToJSON "(import ouro/prim/text) (document g (:a (text/contains \"Amsterdam\" \"dam\") :b (text/contains \"Amsterdam\" \"Dam\")))"
+                                                                  "{\"a\": true, \"b\": false}")
+    , ("and an array's for an element",            compilesToJSON "(import ouro/prim/array) (document g (:a (array/contains (make array 1 2) 2) :b (array/length (make array 1 2 3))))"
+                                                                  "{\"a\": true, \"b\": 3}")
+    , ("array's contains takes an array only",     failsWith "expectedType = \"an array to look in\"" "(import ouro/prim/array) (document g (:a (array/contains \"Amsterdam\" \"dam\")))")
+    , ("array's join, of two arrays",              compilesToJSON "(import ouro/prim/array) (document g (:a (array/join (make array 1) (make array \"a\"))))"
+                                                                  "{\"a\": [1, \"a\"]}")
+    , ("and arrays only",                          failsWith "expectedType = \"an array to join on\"" "(import ouro/prim/array) (document g (:a (array/join (make array 1) \"b\")))")
+    , ("a kind's own built-in is never in scope",  failsWith "UnknownQualifier" "(document g (:a (text/length \"a\")))")
+    , ("the rest of text's are its built-ins",     compilesToJSON "(import ouro/prim/text) (document g (:a (text/upper-case \"a\") :b (text/split \"a, b\" \", \")))"
+                                                                  "{\"a\": \"A\", \"b\": [\"a\", \"b\"]}")
     , ("every primitive names a built-in",         withTests 1 . property $
-                                                   [ builtin | names <- Map.elems primModules, builtin <- Map.elems names, not (Map.member builtin builtinRegistry) ] === [])
+                                                   [ builtin | names <- Map.elems primModules, builtin <- Map.elems names, not (Map.member builtin primitiveRegistry) ] === [])
     , ("every primitive module is in ouro/prim",   withTests 1 . property $
                                                    [ path | path <- Map.keys primModules, not ("ouro/prim/" `T.isPrefixOf` path) ] === [])
     , ("and none is also a file",                  withTests 1 . property $

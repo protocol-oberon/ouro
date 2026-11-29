@@ -5,6 +5,7 @@
 module Data.Ouro.Lisp.Eval.Builtins
 ( builtinArity
 , builtinRegistry
+, primitiveRegistry
 , parseISO8601
 , isNumber
 , distinctValues
@@ -77,6 +78,7 @@ builtinRegistry = Map.fromList
                       , ("date/before",            handleDateBefore)
                       , ("date/after",             handleDateAfter)
                       -- Strings: each takes the string first, so -> threads through them
+                      , ("++",          handleJoinTexts)
                       , ("to-string",   handleToString)
                       , ("split",       handleSplit)
                       , ("join",        handleJoin)
@@ -96,6 +98,21 @@ builtinRegistry = Map.fromList
                       ]
 
 
+-- primitiveRegistry.
+--
+-- Every built-in a primitive module can name: those in scope without an import, and those of
+-- one kind only, which a module offers and nothing puts in scope, named for their module,
+-- text/length, so that none can be written unqualified (see 'Data.Ouro.Lisp.Module.Prim').
+primitiveRegistry :: Map.Map Text (SourcePos -> [L.Expr] -> Reader Env L.Expr)
+primitiveRegistry = builtinRegistry <> Map.fromList
+                        [ ("text/length",    handleTextLength)
+                        , ("text/contains",  handleTextContains)
+                        , ("array/length",   handleArrayLength)
+                        , ("array/contains", handleArrayContains)
+                        , ("array/join",     handleJoinArrays)
+                        ]
+
+
 -- builtinArity.
 --
 -- How many arguments each built-in takes, as every built-in takes a fixed number, and the
@@ -105,7 +122,13 @@ builtinRegistry = Map.fromList
 -- %adjoin, is made only by Canon and has none.
 builtinArity :: Map.Map Text (Int, Text)
 builtinArity = Map.fromList $
-       [ (op, (2, operandHint op)) | op <- ["+", "-", "*", "/", "gt", "geq", "lt", "leq", "eq", "neq"] ]
+       [ (op, (2, operandHint op)) | op <- ["+", "-", "*", "/", "gt", "geq", "lt", "leq", "eq", "neq", "++"] ]
+    <> [ ("text/length",    (1, "text/length takes one text: (text/length \"Manet\")."))
+       , ("text/contains",  (2, "text/contains takes a text, then the part to look for: (text/contains \"Amsterdam\" \"dam\")."))
+       , ("array/length",   (1, "array/length takes one array: (array/length xs)."))
+       , ("array/contains", (2, "array/contains takes an array, then the element to look for: (array/contains xs 2)."))
+       , ("array/join",     (2, "array/join takes two arrays: (array/join xs ys)."))
+       ]
     <> [ ("union",         (2, setHint "union" "is every value of either" "unions"))
        , ("intersect",     (2, setHint "intersect" "is every value of both" "intersections"))
        , ("setminus",      (2, setHint "setminus" "is every value of the first that is not in the second" "setminus"))
@@ -730,6 +753,102 @@ handleContains pos =
             & pure
 
 
+-- handleJoinTexts.
+--
+-- (++ a b): two texts joined, a then b, the one operator for a kind other than number. It
+-- takes texts only: a number is written with to-string first.
+handleJoinTexts :: SourcePos -> [L.Expr] -> Reader Env L.Expr
+handleJoinTexts pos =
+    \case
+     [a, b]
+         -> case (a, b) of
+                (L.Primitive (I.String s1), L.Primitive (I.String s2)) -> string (s1 <> s2)
+
+                -- Error propagation
+                (err@(L.EvalError _), _) -> pure err
+                (_, err@(L.EvalError _)) -> pure err
+
+                _typeMismatch
+                    -> Data.Ouro.Error.Diagnostics.typeMismatch "two texts"
+                             (humanReadableType a <> " ++ " <> humanReadableType b)
+                       & Data.Ouro.Error.Diagnostics.withBlurb (Data.Ouro.Error.Diagnostics.binaryOpMismatchBlurb "++" a b)
+                       & OuroError pos
+                       & L.EvalError
+                       & pure
+
+     operands
+         -> wrongOperandCount "++" operands
+            & OuroError pos
+            & L.EvalError
+            & pure
+
+
+-- handleTextLength and handleArrayLength.
+--
+-- (text/length t): how many code points a text has; (array/length xs): how many elements an
+-- array has. Each takes its own kind only.
+handleTextLength, handleArrayLength :: SourcePos -> [L.Expr] -> Reader Env L.Expr
+handleTextLength pos = withArity "text/length" 1 counted pos
+    where
+    counted = \case
+        [L.Primitive (I.String s)] -> number (T.length s)
+        other : _                  -> wrongArgument pos "a text" "text/length counts a text's code points: (text/length \"Manet\")." other
+        []                         -> wrongArgument pos "a text" "" (L.Array [])
+
+handleArrayLength pos = withArity "array/length" 1 counted pos
+    where
+    counted = \case
+        [arr] | Just elements <- L.asArray arr -> number (length elements)
+        other : _                              -> wrongArgument pos "an array" "array/length counts an array's elements: (array/length xs)." other
+        []                                     -> wrongArgument pos "an array" "" (L.Array [])
+
+
+-- handleTextContains and handleArrayContains.
+--
+-- (text/contains t part): whether a text has part within it; (array/contains xs x): whether an
+-- array has x as one of its elements, compared as eq compares them.
+handleTextContains, handleArrayContains :: SourcePos -> [L.Expr] -> Reader Env L.Expr
+handleTextContains pos = withArity "text/contains" 2 found pos
+    where
+    found = \case
+        [L.Primitive (I.String s), L.Primitive (I.String part)] -> boolean (part `T.isInfixOf` s)
+        [L.Primitive (I.String _), other]                       -> wrongArgument pos "a text to look for" containsBlurb other
+        other : _                                               -> wrongArgument pos "a text to look in" containsBlurb other
+        []                                                      -> wrongArgument pos "a text to look in" containsBlurb (L.Array [])
+
+    containsBlurb = "text/contains takes the text first, then the part to look for: (text/contains \"Amsterdam\" \"dam\")."
+
+handleArrayContains pos = withArity "array/contains" 2 found pos
+    where
+    found = \case
+        [coll, x]
+            | Just elements <- L.asArray coll
+            -> case (find isError elements, find isFunction (x : elements)) of
+                   (Just err, _) -> pure err
+                   (_, Just f)   -> uncomparable pos "array/contains" f
+                   _noProblem    -> boolean (x `elem` elements)
+        other : _ -> wrongArgument pos "an array to look in" "array/contains takes the array first, then the element to look for: (array/contains xs 2)." other
+        []        -> wrongArgument pos "an array to look in" "" (L.Array [])
+
+
+-- handleJoinArrays.
+--
+-- (array/join xs ys): the elements of xs, then those of ys. Like JSON arrays, the two need not
+-- hold one kind.
+handleJoinArrays :: SourcePos -> [L.Expr] -> Reader Env L.Expr
+handleJoinArrays pos = withArity "array/join" 2 joined pos
+    where
+    joined = \case
+        [arrX, arrY]
+            | Just xs <- L.asArray arrX, Just ys <- L.asArray arrY -> pure (L.Array (xs <> ys))
+        [arrX, other]
+            | Just _ <- L.asArray arrX -> wrongArgument pos "an array to join on" joinBlurb other
+        other : _                      -> wrongArgument pos "an array to join" joinBlurb other
+        []                             -> wrongArgument pos "an array to join" joinBlurb (L.Array [])
+
+    joinBlurb = "array/join takes two arrays, and gives the elements of the first, then the second's: (array/join xs ys)."
+
+
 -- handleDistinct.
 --
 -- An Array without repeated elements, compared as eq compares them. The first of each is
@@ -1135,6 +1254,9 @@ string = pure . L.Primitive . I.String
 
 boolean :: Bool -> Reader Env L.Expr
 boolean = pure . L.Primitive . I.Boolean
+
+number :: Int -> Reader Env L.Expr
+number = pure . L.Primitive . I.Number . fromIntegral
 
 -- A Number that is a whole number, as an Int
 wholeNumber :: Double -> Maybe Int

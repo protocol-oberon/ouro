@@ -12,10 +12,16 @@ import           Data.Text       (Text)
 
 
 -- Each primitive module by its path, with its names, each the built-in implementing it. A
--- built-in that takes more than one kind is in no module until it is split, + until ++ joins
--- texts, len and contains until each kind has its own.
+-- built-in that takes more than one kind is in no module: each kind's module has its own, len
+-- being text/length and array/length, and + joins number's once it adds numbers only.
 primModules :: Map.Map Text (Map.Map Text Text)
 primModules = Map.fromList
-    [ ("ouro/prim/number", same ["-", "*", "/", "gt", "geq", "lt", "leq", "min", "max"]) ]
+    [ ("ouro/prim/number", same ["-", "*", "/", "gt", "geq", "lt", "leq", "min", "max"])
+    , ("ouro/prim/text",   same ["++", "split", "upper-case", "lower-case", "trim", "starts-with", "ends-with", "slice", "pad-start", "replace-all"]
+                           <> own "text" ["length", "contains"])
+    , ("ouro/prim/array",  same ["zip", "distinct", "union", "intersect", "setminus", "subset", "unions", "intersections"]
+                           <> own "array" ["length", "contains", "join"])
+    ]
     where
-    same names = Map.fromList [ (name, name) | name <- names ]
+    same names     = Map.fromList [ (name, name) | name <- names ]
+    own kind names = Map.fromList [ (name, kind <> "/" <> name) | name <- names ]

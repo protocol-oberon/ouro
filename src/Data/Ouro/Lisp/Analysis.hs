@@ -31,7 +31,8 @@ import           Data.Ouro.Lisp.Analysis.Forms (BlockTarget (..), FrameEntry (..
                                                 hasValidOtherwise, holeName,
                                                 isRestHole, isSubjectHole,
                                                 letBindings, param, shadowsForm)
-import           Data.Ouro.Lisp.Eval.Prelude   (PreludeEntry (..), defaultPrelude)
+import           Data.Ouro.Lisp.Eval.Builtins  (builtinArity)
+import           Data.Ouro.Lisp.Eval.Prelude   (defaultPrelude)
 import qualified Data.Ouro.Lisp.Eval.Types     as L
 import           Data.Ouro.Lisp.Function       (checkParams, functionBody,
                                                 isFunctionKeyword)
@@ -585,7 +586,7 @@ arity scope pos = \case
     S.Symbol _ name : args
         | Nothing <- known scope name
         , not (bound scope name)
-        , Just (expected, hint) <- builtinNamed scope name >>= (`Map.lookup` defaultPrelude) >>= entryArity
+        , Just (expected, hint) <- builtinNamed scope name >>= (`Map.lookup` builtinArity)
         , expected /= length args
         -> incorrectArity name expected (length args)
            & withBlurb hint

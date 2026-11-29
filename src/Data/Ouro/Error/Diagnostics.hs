@@ -579,8 +579,14 @@ binaryOpMismatchBlurb :: Text -> L.Expr -> L.Expr -> Text
 binaryOpMismatchBlurb op a b = case op of
     "+" -> "+ adds two numbers, or joins two strings or two arrays: both operands are of one kind."
            <> numberAndString
+    "++" -> "++ joins two texts." <> numberAndText
     _   -> op <> " takes two numbers."
     where
+    numberAndText = case (refinementOf a, refinementOf b) of
+        ("number", _) -> " Perhaps make the number a text first, (to-string n)."
+        (_, "number") -> " Perhaps make the number a text first, (to-string n)."
+        _otherKinds   -> ""
+
     numberAndString = case (refinementOf a, refinementOf b) of
         ("number", "string") -> " Perhaps make the number a string first, (to-string n)."
         ("string", "number") -> " Perhaps make the number a string first, (to-string n)."

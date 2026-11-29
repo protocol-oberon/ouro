@@ -12,6 +12,7 @@ import           Data.Ouro.Error.Diagnostics  (astCorruption, cyclicDependency,
                                                unknownQualifier, withBlurb)
 import           Data.Ouro.Error.Types        (OuroError (..))
 import           Data.Ouro.Lisp.Analysis.Forms (FrameEntry (..))
+import           Data.Ouro.Lisp.Eval.Builtins (primitiveRegistry)
 import           Data.Ouro.Lisp.Eval.Prelude  (PreludeEntry (..), defaultPrelude)
 import           Data.Ouro.Lisp.Eval.Types    (Binding (..), Env (..), EvalM,
                                                allEnvKeys)
@@ -153,12 +154,12 @@ lookupQualified evaluator pos qualifier name env =
         Just imported
             | Just (home, original) <- L.definedIn imported name
             , Just builtin          <- Map.lookup original (L.importedNatives home)
-                -> case Map.lookup builtin defaultPrelude of
-                       Just entry -> pure (L.PrimitiveOp (entryHandler entry))
-                       Nothing    -> astCorruption name ("The primitive names no built-in: " <> builtin <> ".")
-                                     & OuroError pos
-                                     & L.EvalError
-                                     & pure
+                -> case Map.lookup builtin primitiveRegistry of
+                       Just handler -> pure (L.PrimitiveOp handler)
+                       Nothing      -> astCorruption name ("The primitive names no built-in: " <> builtin <> ".")
+                                       & OuroError pos
+                                       & L.EvalError
+                                       & pure
 
             | Just (home, original) <- L.definedIn imported name
                 -> lookupFunction evaluator pos original (L.importedRoot home)
