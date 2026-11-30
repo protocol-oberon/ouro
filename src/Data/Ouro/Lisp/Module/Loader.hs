@@ -14,6 +14,7 @@ module Data.Ouro.Lisp.Module.Loader
 , movedModules
 , loadImports
 , loadModules
+, loadPrelude
 , runLoader
 ) where
 
@@ -47,7 +48,7 @@ import qualified Data.Set                     as Set
 import           Data.Text                    (Text)
 import qualified Data.Text                    as T
 import           Lens.Micro                   ((&), (.~), (^.))
-import           Text.Megaparsec              (SourcePos)
+import           Text.Megaparsec              (SourcePos, initialPos)
 
 
 -- A module's identity: a bundled module by its path, or one of the host's by the key the
@@ -89,10 +90,11 @@ data LoadEnv m = LoadEnv
     }
 
 
--- A loaded module: its canonical form, the modules it imports by qualifier, and the module
--- linked into its own root frame, which is what importing it gives
+-- A loaded module: its canonical form, its prelude, the modules it imports by qualifier, and
+-- the module linked into its own root frame, which is what importing it gives
 data Linked = Linked
     { linkedModule  :: Module
+    , linkedPrelude :: Maybe L.Imported
     , linkedImports :: Map.Map Text L.Imported
     , linkedRoot    :: L.Imported
     }
@@ -166,6 +168,19 @@ loadImports :: Monad m => Module -> LoaderT m (Map.Map Text L.Imported)
 loadImports m = Map.fromList <$> traverse (\imp -> (qualifierOf imp,) <$> loadImport imp) (m ^. imports)
 
 
+-- The prelude, ouro/prelude, loaded as any bundled module is, once however many modules see it
+loadPrelude :: Monad m => LoaderT m L.Imported
+loadPrelude = linkedRoot <$> (resolve pos preludePath >>= loadKey pos preludePath)
+    where
+    pos = initialPos (T.unpack preludePath)
+
+
+-- The module whose names every module sees unqualified, but for ouro/prim's and itself, which
+-- would need themselves to load
+preludePath :: Text
+preludePath = "ouro/prelude"
+
+
 -- Modules loaded by path, each with what it imports, as a build loads every module of a
 -- project: through the one cache, so a module imported by many is still loaded once. A
 -- module that cannot be loaded is reported at the position given with it. The modules are
@@ -236,9 +251,10 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
         | BundledModule name <- key, Just natives <- Map.lookup name primModules
             = pure Linked
                   { linkedModule  = emptyModule
+                  , linkedPrelude = Nothing
                   , linkedImports = Map.empty
                   , linkedRoot    = L.Imported
-                                        { L.importedRoot    = L.defaultEnv Map.empty emptyModule
+                                        { L.importedRoot    = L.defaultEnv Nothing Map.empty emptyModule
                                         , L.importedExports   = Map.keysSet natives
                                         , L.importedNatives   = natives
                                         , L.importedReexports = Map.empty
@@ -248,6 +264,11 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
             = loadSource
 
     emptyModule = Module Map.empty Map.empty [] [] Set.empty
+
+    -- The prelude starts from an empty scope, or loading it would need itself
+    preludeOf = \case
+        BundledModule name | name == preludePath -> pure Nothing
+        _otherModule                             -> Just <$> loadPrelude
 
     loadSource = do
         found <- case key of
@@ -265,16 +286,18 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
                    tell (LN.lintModule parsed)
                    let canonical = Canon.canonicalModule parsed
                    tell (LN.lintTypes canonical)
-                   dependencies <- local (\env -> env { importStack = key : importStack env })
-                                         (loadImports canonical)
-                   let (problems, accepted) = analyseModule dependencies canonical
+                   (prelude, dependencies) <- (,) <$> preludeOf key
+                                                  <*> local (\env -> env { importStack = key : importStack env })
+                                                            (loadImports canonical)
+                   let (problems, accepted) = analyseModule prelude dependencies canonical
                        analysed             = canonical & acceptedCalls .~ accepted
                    traverse_ refute (NE.nonEmpty problems)
                    let linked = Linked
                                     { linkedModule  = analysed
+                                    , linkedPrelude = prelude
                                     , linkedImports = dependencies
                                     , linkedRoot    = L.Imported
-                                                          { L.importedRoot    = L.defaultEnv dependencies analysed
+                                                          { L.importedRoot    = L.defaultEnv prelude dependencies analysed
                                                           , L.importedExports   = Set.fromList (map (offeredName . fst) (analysed ^. exports))
                                                           , L.importedNatives   = Map.empty
                                                           , L.importedReexports = reexports dependencies analysed

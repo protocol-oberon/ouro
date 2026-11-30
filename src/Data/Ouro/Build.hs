@@ -67,7 +67,7 @@ buildModules loader modules = buildResult <$> runWriterT (runValidateT build')
         let chosen    = [ (name, l, selected pos l graphs) | ((pos, name, graphs), l) <- zip modules linked ]
             missing   = concat [ errs | (_, _, Left errs) <- chosen ]
             unwritten = concat [ fileNames graphs | (_, _, Right graphs) <- chosen ]
-            compiled  = [ ((name, graphName), freeze <$> evaluateGraph (linkedImports l) (linkedModule l) graph)
+            compiled  = [ ((name, graphName), freeze <$> evaluateGraph (linkedPrelude l) (linkedImports l) (linkedModule l) graph)
                         | (name, l, Right graphs) <- chosen
                         , graph@(Graph _ graphName _) <- graphs ]
         case NE.nonEmpty (missing <> unwritten <> concat [ toList errs | (_, Left errs) <- compiled ]) of

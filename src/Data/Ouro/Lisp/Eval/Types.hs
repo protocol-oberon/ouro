@@ -36,6 +36,7 @@ data Env = Env
     , _parentEnv        :: Maybe Env
     , _functionRegistry :: FunctionRegistry   -- Functions defined in this frame only
     , _moduleImports    :: Map.Map Text Imported   -- The module's imports, by qualifier
+    , _modulePrelude    :: Maybe Imported   -- The module whose names are in scope unimported, if any
     , _callStack        :: Set FunctionId   -- The functions currently being called
     , _acceptedCalls    :: Set SourcePos    -- The module's calls that may call a function being called
     }
@@ -63,24 +64,28 @@ definedIn imported name
     | otherwise                                                             = Nothing
 
 
--- A module's root frame: its functions, and the modules it imports, by qualifier.
-defaultEnv :: Map.Map Text Imported -> M.Module -> Env
-defaultEnv imported moduleEnv = Env
+-- A module's root frame: its functions, the modules it imports, by qualifier, and its prelude,
+-- whose names are in scope unqualified; none for ouro/prim's modules and ouro/prelude itself.
+defaultEnv :: Maybe Imported -> Map.Map Text Imported -> M.Module -> Env
+defaultEnv prelude imported moduleEnv = Env
     { _localScope       = Map.empty
     , _parentEnv        = Nothing
     , _functionRegistry = (moduleEnv ^. M.functionRegistry)
     , _moduleImports    = imported
+    , _modulePrelude    = prelude
     , _callStack        = Set.empty
     , _acceptedCalls    = moduleEnv ^. M.acceptedCalls
     }
 
 
+-- A frame of nothing, without even a prelude
 emptyEnv :: Env
 emptyEnv = Env
     { _localScope       = Map.empty
     , _parentEnv        = Nothing
     , _functionRegistry = Map.empty
     , _moduleImports    = Map.empty
+    , _modulePrelude    = Nothing
     , _callStack        = Set.empty
     , _acceptedCalls    = Set.empty
     }

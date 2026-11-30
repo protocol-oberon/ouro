@@ -13,7 +13,7 @@ import           Data.Ouro.Error.Diagnostics  (astCorruption, cyclicDependency,
 import           Data.Ouro.Error.Types        (OuroError (..))
 import           Data.Ouro.Lisp.Analysis.Forms (FrameEntry (..))
 import           Data.Ouro.Lisp.Eval.Builtins (primitiveRegistry)
-import           Data.Ouro.Lisp.Eval.Prelude  (PreludeEntry (..), defaultPrelude)
+import           Data.Ouro.Lisp.Eval.Prelude  (kernelBuiltin)
 import           Data.Ouro.Lisp.Eval.Types    (Binding (..), Env (..), EvalM,
                                                allEnvKeys)
 import qualified Data.Ouro.Lisp.Eval.Types    as L
@@ -149,25 +149,37 @@ lookupQualified evaluator pos qualifier name env =
                & L.EvalError
                & pure
 
-        -- Found in the module that defines it, through any re-exports: a primitive is the
-        -- built-in implementing it
         Just imported
-            | Just (home, original) <- L.definedIn imported name
-            , Just builtin          <- Map.lookup original (L.importedNatives home)
-                -> case Map.lookup builtin primitiveRegistry of
-                       Just handler -> pure (L.PrimitiveOp handler)
-                       Nothing      -> astCorruption name ("The primitive names no built-in: " <> builtin <> ".")
-                                       & OuroError pos
-                                       & L.EvalError
-                                       & pure
-
-            | Just (home, original) <- L.definedIn imported name
-                -> lookupFunction evaluator pos original (L.importedRoot home)
+            | Just found <- L.definedIn imported name
+                -> definedThere evaluator pos name found
             | otherwise
                 -> notExported qualifier name (Set.toList (L.importedExports imported))
                    & OuroError pos
                    & L.EvalError
                    & pure
+
+
+-- A function found in the module that defines it, through any re-exports, by its name there: a
+-- primitive is the built-in implementing it, and a function written in Ouro closes over its own
+-- module's root frame
+definedThere
+    :: (S.Expr -> EvalM L.Expr)
+    -> SourcePos
+    -> Text
+    -> (L.Imported, Text)
+    -> EvalM L.Expr
+definedThere evaluator pos name (home, original) =
+    case Map.lookup original (L.importedNatives home) of
+        Just builtin
+            -> case Map.lookup builtin primitiveRegistry of
+                   Just handler -> pure (L.PrimitiveOp handler)
+                   Nothing      -> astCorruption name ("The primitive names no built-in: " <> builtin <> ".")
+                                   & OuroError pos
+                                   & L.EvalError
+                                   & pure
+
+        Nothing
+            -> lookupFunction evaluator pos original (L.importedRoot home)
 
 
 -- Resolves structural function blueprints at the CURRENT scope level, then steps up.
@@ -191,20 +203,23 @@ lookupFunction evaluator pos name env =
         -- SCHEME SCOPING If not in local functions, look into parent env
         Nothing -> case env ^. L.parentEnv of
                        Just pEnv -> lookupVar evaluator pos name pEnv
-                       -- If no parent exists, we are at the root. Fall back to Builtins.
-                       Nothing   -> lookupBuiltin pos name env
+                       -- If no parent exists, we are at the root: the module's prelude
+                       Nothing   -> lookupPrelude evaluator pos name env
 
 
--- A name the prelude puts in scope, else the final unbound error
-lookupBuiltin
-    :: SourcePos
+-- A name the module's prelude puts in scope, found as a qualified name is, in the module that
+-- defines it; else one the compiler does, beside any prelude; else the final unbound error
+lookupPrelude
+    :: (S.Expr -> EvalM L.Expr)
+    -> SourcePos
     -> Text
     -> Env
     -> EvalM L.Expr
-lookupBuiltin pos name env =
-    case L.PrimitiveOp . entryHandler <$> Map.lookup name defaultPrelude of
-        Just nativeOp -> pure nativeOp
-        Nothing       -> unboundName name (Set.toList (allEnvKeys env))
-                         & OuroError pos
-                         & L.EvalError
-                         & pure
+lookupPrelude evaluator pos name env =
+    case (env ^. L.modulePrelude >>= (`L.definedIn` name), kernelBuiltin name) of
+        (Just found, _)      -> definedThere evaluator pos name found
+        (Nothing, Just op)   -> pure (L.PrimitiveOp op)
+        (Nothing, Nothing)   -> unboundName name (Set.toList (allEnvKeys env))
+                                & OuroError pos
+                                & L.EvalError
+                                & pure

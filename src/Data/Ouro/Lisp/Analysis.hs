@@ -19,7 +19,7 @@ import           Data.Function                 ((&))
 import           Data.Graph                    (SCC (..), stronglyConnComp)
 import           Data.List                     (sortOn)
 import qualified Data.Map.Strict               as Map
-import           Data.Maybe                    (fromMaybe, mapMaybe)
+import           Data.Maybe                    (fromMaybe, isJust, mapMaybe)
 import           Data.Ouro.Error.Diagnostics   (incorrectArity, lexicalError, notARefinement,
                                                 notExported, recursiveCall,
                                                 unboundName, unknownRefinement,
@@ -32,7 +32,7 @@ import           Data.Ouro.Lisp.Analysis.Forms (BlockTarget (..), FrameEntry (..
                                                 isRestHole, isSubjectHole,
                                                 letBindings, param, shadowsForm)
 import           Data.Ouro.Lisp.Eval.Builtins  (builtinArity)
-import           Data.Ouro.Lisp.Eval.Prelude   (defaultPrelude)
+import           Data.Ouro.Lisp.Eval.Prelude   (kernelNames)
 import qualified Data.Ouro.Lisp.Eval.Types     as L
 import           Data.Ouro.Lisp.Function       (checkParams, functionBody,
                                                 isFunctionKeyword)
@@ -112,6 +112,7 @@ data Scope = Scope
     { scopeLocals    :: Map.Map Text (Maybe Node)
     , scopeFunctions :: L.FunctionRegistry
     , scopeImports   :: Map.Map Text L.Imported
+    , scopePrelude   :: Maybe L.Imported
     , scopeOwner     :: Maybe Node
     , scopeSizes     :: Map.Map Text Size
     }
@@ -148,11 +149,12 @@ named scope name =
                           False -> Nothing
 
 
--- Every error in a module's functions and graphs, in source order, with the modules it
--- imports, by qualifier; and the calls by name found to go down into a value, by where their
--- function's name is written, which the evaluator lets call a function already being called
-analyseModule :: Map.Map Text L.Imported -> Module -> ([OuroError], Set.Set SourcePos)
-analyseModule imported ouroModule =
+-- Every error in a module's functions and graphs, in source order, with its prelude and the
+-- modules it imports, by qualifier; and the calls by name found to go down into a value, by
+-- where their function's name is written, which the evaluator lets call a function already
+-- being called
+analyseModule :: Maybe L.Imported -> Map.Map Text L.Imported -> Module -> ([OuroError], Set.Set SourcePos)
+analyseModule prelude imported ouroModule =
     (sortOn errPos (nubOrd (errs <> circleErrors)), accepted)
     where
     (circleErrors, accepted) = recursion calls
@@ -161,7 +163,7 @@ analyseModule imported ouroModule =
                     <> foldMap graph    (Map.elems (ouroModule ^. graphRegistry))
                     <> foldMap reexport (ouroModule ^. exports)
 
-    root = Scope Map.empty (ouroModule ^. functionRegistry) imported Nothing Map.empty
+    root = Scope Map.empty (ouroModule ^. functionRegistry) imported prelude Nothing Map.empty
 
     -- A qualified export is an import's function, re-exported: its qualifier names an import
     -- (SCP0007) and its name one of that module's exports (SCP0008), reported at the export.
@@ -425,7 +427,7 @@ resolve scope pos name
                   | otherwise                         -> problem (OuroError pos (notExported qualifier unqualified (Set.toList exported)))
                   where
                   exported = L.importedExports imported
-    | bound scope name || Map.member name defaultPrelude
+    | bound scope name || inPrelude scope name
         = foldMap (\node -> naming scope node pos Nothing) (named scope name)
     | otherwise
         = problem (OuroError pos (unboundName name [ n | n <- inScope, not ("%" `T.isPrefixOf` n) ]))
@@ -596,20 +598,35 @@ arity scope pos = \case
         -> mempty
 
 
--- The built-in a name at the head of a call names: the name itself, or, qualified, the built-in
--- implementing the primitive an import names, through any re-exports, number/gt being gt
+-- Whether the module's prelude, or the compiler beside it, puts a name in scope
+inPrelude :: Scope -> Text -> Bool
+inPrelude scope name = isJust (fromPrelude scope name) || name `elem` kernelNames
+
+-- The module that defines a name the module's prelude puts in scope, and its name there
+fromPrelude :: Scope -> Text -> Maybe (L.Imported, Text)
+fromPrelude scope name = scopePrelude scope >>= (`L.definedIn` name)
+
+
+-- The built-in a name at the head of a call names: the primitive the prelude puts in scope by
+-- it, or one the compiler does; or, qualified, the built-in implementing the primitive an
+-- import names, through any re-exports, number/gt being gt
 builtinNamed :: Scope -> Text -> Maybe Text
 builtinNamed scope name =
     case splitQualified name of
         Just (qualifier, unqualified)
-            -> Map.lookup qualifier (scopeImports scope) >>= (`L.definedIn` unqualified)
-               >>= \(home, original) -> Map.lookup original (L.importedNatives home)
+            -> Map.lookup qualifier (scopeImports scope) >>= (`L.definedIn` unqualified) >>= native
         Nothing
-            -> Just name
+            -> case fromPrelude scope name of
+                   Just found                       -> native found
+                   Nothing | name `elem` kernelNames -> Just name
+                           | otherwise              -> Nothing
+    where
+    native (home, original) = Map.lookup original (L.importedNatives home)
 
 
 -- The function a name at the head of a call names, by its own name, with its parameters: one
--- of the module, unless a binding around the call has the name, or one an import exports
+-- of the module, unless a binding around the call has the name, or one an import exports, or
+-- one written in Ouro that the prelude puts in scope
 known :: Scope -> Text -> Maybe (Text, [S.Param])
 known scope name =
     case splitQualified name of
@@ -617,9 +634,11 @@ known scope name =
             -> Map.lookup qualifier (scopeImports scope) >>= (`L.definedIn` unqualified) >>= \(home, original) ->
                    (unqualified,) <$> parametersOf (L.importedRoot home ^. L.functionRegistry) original
         Nothing
-            -> case Map.member name (scopeLocals scope) of
-                   True  -> Nothing
-                   False -> (name,) <$> parametersOf (scopeFunctions scope) name
+            -> case (Map.member name (scopeLocals scope), parametersOf (scopeFunctions scope) name) of
+                   (True, _)           -> Nothing
+                   (False, Just params) -> Just (name, params)
+                   (False, Nothing)     -> fromPrelude scope name >>= \(home, original) ->
+                                               (name,) <$> parametersOf (L.importedRoot home ^. L.functionRegistry) original
 
 parametersOf :: L.FunctionRegistry -> Text -> Maybe [S.Param]
 parametersOf registry called = Map.lookup called registry >>= \case

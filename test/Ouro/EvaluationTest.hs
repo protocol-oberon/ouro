@@ -11,14 +11,16 @@ import           Data.Ouro                  (CompilationResult (..), compile)
 import qualified Data.Ouro.Internal.Expr    as I
 import qualified Data.Ouro.Lisp.Canon       as Canon
 import           Data.Ouro.Lisp.Eval.Engine (evalExpr)
+import           Data.Ouro.Lisp.Eval.Prelude (preludeModule)
 import           Data.Ouro.Lisp.Eval.Types  (emptyEnv, runEvalM)
 import qualified Data.Ouro.Lisp.Eval.Types  as L
 import qualified Data.Ouro.Lisp.Surface     as S
 import qualified Data.Ouro.Refinement.Type  as R
 import qualified Data.Text                  as T
 
+-- An expression evaluated in a frame of nothing but ouro/prelude
 runEval :: S.Expr -> L.Expr
-runEval expr = runEvalM emptyEnv (evalExpr expr)
+runEval expr = runEvalM (emptyEnv { L._modulePrelude = Just preludeModule }) (evalExpr expr)
 
 dummyPos :: M.SourcePos
 dummyPos = initialPos "test"

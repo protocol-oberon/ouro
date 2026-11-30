@@ -62,7 +62,7 @@ import qualified Data.Ouro.Lisp.Eval.Types    as L
 import qualified Data.Ouro.Lisp.Lexer         as LX
 import           Data.Ouro.Lisp.Module.Loader (LoadEnv (..), Lookup (..),
                                                Resolved (..), bundledOnly,
-                                               bundledRoots, loadImports,
+                                               bundledRoots, loadImports, loadPrelude,
                                                runLoader)
 import           Data.Ouro.Lisp.Module.Types  (HigherExpression (..), Module,
                                                SomeFunction (..),
@@ -146,10 +146,11 @@ readPackage file source = swap (runIdentity (runWriterT (runValidateT readIt)))
              tell (LN.lintModule parsed)
              let canonical = Canon.canonicalModule parsed
              tell (LN.lintTypes canonical)
-             pos      <- either refute pure (packageFunction file canonical)
-             imported <- runLoader bundledOnly (loadImports canonical)
-             -- Its value is a call of it, (package), evaluated as a graph is
-             value    <- either refute pure (evaluateGraph imported canonical (Graph pos "package" (S.Form pos [S.Symbol pos "package"])))
+             pos                 <- either refute pure (packageFunction file canonical)
+             (prelude, imported) <- runLoader bundledOnly ((,) <$> loadPrelude <*> loadImports canonical)
+             -- Its value is a call of it, (package), evaluated as a graph is, with ouro/prelude:
+             -- the project's own prelude is one of the settings it holds
+             value               <- either refute pure (evaluateGraph (Just prelude) imported canonical (Graph pos "package" (S.Form pos [S.Symbol pos "package"])))
              -- :graphs, the old name of :documents, still chooses the documents, with a warning
              tell [ OuroWarning pos (deprecatedSyntax ":graphs" ":documents") | L.Record _ pairs <- [value], Just _ <- [lookup "graphs" pairs] ]
              either refute pure (settings pos value)

@@ -63,9 +63,9 @@ import           Text.Megaparsec                (SourcePos)
 -- Evaluates the graph, then forces every promise its output never needed (unused
 -- let bindings and arguments), so that errors in them are reported too. Returns the
 -- graph's value, with its errors embedded, and the errors found in those bindings.
--- The graph is evaluated in its module's root frame, with the modules it imports.
-evaluate :: Map.Map Text L.Imported -> Module -> S.Expr -> (L.Expr, [OuroError])
-evaluate imported moduleEnv rootExpr = L.runEvalM (L.defaultEnv imported moduleEnv) $ do
+-- The graph is evaluated in its module's root frame, with its prelude and the modules it imports.
+evaluate :: Maybe L.Imported -> Map.Map Text L.Imported -> Module -> S.Expr -> (L.Expr, [OuroError])
+evaluate prelude imported moduleEnv rootExpr = L.runEvalM (L.defaultEnv prelude imported moduleEnv) $ do
     graph <- evalExpr rootExpr
     forceRemaining
     promises <- gets (IntMap.elems . (^. L.promises))

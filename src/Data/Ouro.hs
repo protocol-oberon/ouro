@@ -85,7 +85,8 @@ import qualified Data.Ouro.Lisp.Eval.Types   as L
 import qualified Data.Ouro.Lisp.Lexer        as LX
 import           Data.Ouro.Lisp.Module.Bundled (bundledFile)
 import           Data.Ouro.Lisp.Module.Loader (LoadEnv, fromSources,
-                                              loadImports, runLoader)
+                                              loadImports, loadPrelude,
+                                              runLoader)
 import           Data.Ouro.Lisp.Module.Types (Declaration (..),
                                               HigherExpression (..), Module,
                                               acceptedCalls, graphRegistry)
@@ -142,14 +143,14 @@ compileUsing loader filename trgt content = compilationResult <$> runWriterT (ru
                -- Pass 3.1.1: Linting the types it writes, assertions in expressions among them
                tell $ LN.lintTypes desugaredModule
 
-               -- Pass 3.2: Load the modules it imports, each linked into its own root frame.
-               -- They are read through the loader: from memory, or from disk.
-               imported <- runLoader loader (loadImports desugaredModule)
+               -- Pass 3.2: Load its prelude and the modules it imports, each linked into its own
+               -- root frame. They are read through the loader: from memory, or from disk.
+               (prelude, imported) <- runLoader loader ((,) <$> loadPrelude <*> loadImports desugaredModule)
 
                -- Pass 3.3: Static analysis: every function and graph checked as written, before
                -- any is evaluated. Its errors end the compile, as the parser's do; the calls it
                -- accepted, which may call a function already being called, stay with the module.
-               let (problems, accepted) = analyseModule imported desugaredModule
+               let (problems, accepted) = analyseModule (Just prelude) imported desugaredModule
                    analysedModule       = desugaredModule & acceptedCalls .~ accepted
                traverse_ refute (NE.nonEmpty problems)
 
@@ -172,7 +173,7 @@ compileUsing loader filename trgt content = compilationResult <$> runWriterT (ru
                                               & pure
                                               & refute
                -- Pass 4: Evaluation
-               either refute (pure . freeze) (evaluateGraph imported analysedModule graph)
+               either refute (pure . freeze) (evaluateGraph (Just prelude) imported analysedModule graph)
 
     compilationResult :: (Either(NonEmpty OuroError) (I.Expr 'JLD.Primitive), [OuroWarning]) -> CompilationResult
     compilationResult = \case
@@ -180,11 +181,11 @@ compileUsing loader filename trgt content = compilationResult <$> runWriterT (ru
                          (Left errs, warnings) -> CompilationFailure warnings errs
 
 
--- A graph of a module, evaluated with the modules it imports: its value, which has a JSON
--- form, or every error left in it
-evaluateGraph :: Map.Map Text L.Imported -> Module -> HigherExpression 'GraphExpr -> Either (NonEmpty OuroError) L.Expr
-evaluateGraph imported ouroModule (Graph gPos _ gAst) =
-    let (evalTree, bindingErrors) = EN.evaluate imported ouroModule gAst
+-- A graph of a module, evaluated with its prelude and the modules it imports: its value, which
+-- has a JSON form, or every error left in it
+evaluateGraph :: Maybe L.Imported -> Map.Map Text L.Imported -> Module -> HigherExpression 'GraphExpr -> Either (NonEmpty OuroError) L.Expr
+evaluateGraph prelude imported ouroModule (Graph gPos _ gAst) =
+    let (evalTree, bindingErrors) = EN.evaluate prelude imported ouroModule gAst
     in maybe (Right evalTree) Left (validateAST gPos bindingErrors evalTree)
 
 
