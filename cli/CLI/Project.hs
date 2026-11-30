@@ -62,8 +62,8 @@ import qualified Data.Ouro.Lisp.Eval.Types    as L
 import qualified Data.Ouro.Lisp.Lexer         as LX
 import           Data.Ouro.Lisp.Module.Loader (LoadEnv (..), Lookup (..),
                                                Resolved (..), bundledOnly,
-                                               bundledRoots, loadImports, loadPrelude,
-                                               runLoader)
+                                               bundledRoots, hostLoader, loadImports,
+                                               loadPrelude, runLoader)
 import           Data.Ouro.Lisp.Module.Types  (HigherExpression (..), Module,
                                                SomeFunction (..),
                                                exports, functionRegistry,
@@ -99,13 +99,14 @@ data Package = Package
     { packageSources :: FilePath      -- The source folder, "." when not given
     , packageOutputs :: FilePath      -- Where the graphs are written, "out" when not given
     , packageGraphs  :: Maybe [Text]  -- The graphs built, as module/graph, every one when not given
+    , packagePrelude :: Maybe Text    -- The prelude its modules see, ouro/prelude when not given
     , packageAt      :: SourcePos     -- The package function, where its settings are reported
     } deriving (Show, Eq)
 
 
 -- The settings of a project without a package.ouro: its folder is its source folder
 defaultPackage :: FilePath -> Package
-defaultPackage dir = Package "." "out" Nothing (initialPos (normalise (dir </> packageFileName)))
+defaultPackage dir = Package "." "out" Nothing Nothing (initialPos (normalise (dir </> packageFileName)))
 
 
 -- This compiler's version, as :ouro is written: 0.8.0.1
@@ -203,9 +204,11 @@ settings pos = \case
             -- :graphs, the old name of :documents, is read when :documents is not given
             graphs      = maybe (Right Nothing) (fmap Just . graphNames) (setting "documents" <|> setting "graphs")
             needed      = maybe (Right ()) (\value -> text "ouro" value >>= ouro) (setting "ouro")
-        in case NE.nonEmpty (unknown <> problems sources <> problems outputs <> problems graphs <> problems needed) of
+            -- :prelude is a module, whose names its modules see unqualified in ouro/prelude's place
+            prelude     = maybe (Right Nothing) (fmap Just . text "prelude") (setting "prelude")
+        in case NE.nonEmpty (unknown <> problems sources <> problems outputs <> problems graphs <> problems needed <> problems prelude) of
                Just errs -> Left errs
-               Nothing   -> Package <$> sources <*> outputs <*> graphs <*> pure pos
+               Nothing   -> Package <$> sources <*> outputs <*> graphs <*> prelude <*> pure pos
 
     at = OuroError pos
 
@@ -370,29 +373,38 @@ readPackageIn dir = do
 -- project's for the project's modules. A module's key is its file, as spelt on disk, relative
 -- to the project's folder, so a file is loaded once however it is reached. An import spelt in
 -- another case than its file is refused (BLD0014), since only some file systems would find it.
-fromProject :: FilePath -> FilePath -> [Collection] -> IO (LoadEnv IO)
-fromProject dir root collections = do
+fromProject :: FilePath -> FilePath -> [Collection] -> Maybe (SourcePos, Text) -> IO (LoadEnv IO)
+fromProject dir root collections prelude = do
     home <- canonicalizePath dir
-    pure LoadEnv
-        { resolveModule = \importer path -> do
-              let (base, prefix, rest) = locate importer path
-                  written              = splitDirectories (T.unpack rest <.> "ouro")
-                  file                 = normalise (joinPath (base : written))
-              exists <- doesFileExist file
-              case exists of
-                  False -> pure (Missing [file])
-                  True  -> do
-                      canonical <- canonicalizePath file
-                      let spelt = reverse (take (length written) (reverse (splitDirectories canonical)))
-                      pure $ case spelt == written of
-                          True  -> Resolved (T.pack (makeRelative home canonical))
-                          False -> Rejected (importCase path (T.intercalate "/" (prefix <> map T.pack (splitDirectories (dropExtension (joinPath spelt))))))
-        , readModule    = \key -> let file = normalise (dir </> T.unpack key)
-                                  in either (Unreadable file) (Found file) <$> readSource file
-        , importStack   = []
+    -- The project's own modules see its prelude; a vendored library's see ouro/prelude, so that
+    -- a library never depends on the project that vendors it
+    pure (hostLoader (resolver home) reader)
+        { projectPrelude     = prelude
+        , seesProjectPrelude = not . vendored
         }
     where
+    resolver home importer path = do
+        let (base, prefix, rest) = locate importer path
+            written              = splitDirectories (T.unpack rest <.> "ouro")
+            file                 = normalise (joinPath (base : written))
+        exists <- doesFileExist file
+        case exists of
+            False -> pure (Missing [file])
+            True  -> do
+                canonical <- canonicalizePath file
+                let spelt = reverse (take (length written) (reverse (splitDirectories canonical)))
+                pure $ case spelt == written of
+                    True  -> Resolved (T.pack (makeRelative home canonical))
+                    False -> Rejected (importCase path (T.intercalate "/" (prefix <> map T.pack (splitDirectories (dropExtension (joinPath spelt))))))
+
+    reader key = let file = normalise (dir </> T.unpack key)
+                 in either (Unreadable file) (Found file) <$> readSource file
+
     byName = [ (collectionName c, c) | c <- collections ]
+
+    vendored key = case splitDirectories (T.unpack key) of
+        v : _ : _ -> v == vendorFolderName
+        _other    -> False
 
     -- The folder an import is read from, the collection it names, if any, and the rest of its path
     locate importer path =
@@ -416,19 +428,19 @@ fromProject dir root collections = do
 -- root is ambiguous, never the first root's. A path is normalised, so one written with / on
 -- Windows is shown with one kind of separator.
 fromRoots :: [FilePath] -> LoadEnv IO
-fromRoots roots = LoadEnv
-    { resolveModule = \_importer path -> do
-                          found <- existing path
-                          pure $ case found of
-                              [_file] -> Resolved path
-                              []      -> Missing (candidates path)
-                              _many   -> Ambiguous found
-    , readModule    = \key -> existing key >>= \case
-                          [file] -> either (Unreadable file) (Found file) <$> readSource file
-                          _other -> pure (Unreadable (T.unpack key <> ".ouro") "Its file was moved or deleted while the build ran.")
-    , importStack   = []
-    }
+fromRoots roots = hostLoader resolver reader
     where
+    resolver _importer path = do
+        found <- existing path
+        pure $ case found of
+            [_file] -> Resolved path
+            []      -> Missing (candidates path)
+            _many   -> Ambiguous found
+
+    reader key = existing key >>= \case
+        [file] -> either (Unreadable file) (Found file) <$> readSource file
+        _other -> pure (Unreadable (T.unpack key <> ".ouro") "Its file was moved or deleted while the build ran.")
+
     candidates path = nub [ normalise (root </> T.unpack path <.> "ouro") | root <- roots ]
     existing        = filterM doesFileExist . candidates
 
@@ -462,7 +474,7 @@ buildProject dir requested = doesDirectoryExist dir >>= \case
         rootExists  <- doesDirectoryExist root
         found       <- discoverModules project
         overlapping <- concat <$> traverse (overlaps (map collectionName collections)) (root : map collectionRoot collections)
-        loader      <- fromProject dir root collections
+        loader      <- fromProject dir root collections ((packageAt package,) <$> packagePrelude package)
         let firstSegment name  = T.takeWhile (/= '/') name
             isReserved name    = firstSegment name `Set.member` bundledRoots
             isCollection name  = T.isInfixOf "/" name && firstSegment name `elem` map collectionName collections

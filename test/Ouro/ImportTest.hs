@@ -7,6 +7,7 @@ module Ouro.ImportTest
 , primitiveModules
 , reexports
 , stdModules
+, housePreludes
 , sourceFrames
 ) where
 
@@ -26,6 +27,7 @@ import           Data.Ouro.Lisp.Lexer          (tokenize)
 import           Data.Ouro.Lisp.Module.Bundled (bundled)
 import           Data.Ouro.Lisp.Module.Loader  (LoadEnv (..), Lookup (..),
                                                 Resolved (..), bundledRoots,
+                                                fromSources, hostLoader,
                                                 movedModules)
 import           Data.Ouro.Lisp.Module.Prim    (primModules)
 import qualified Data.Set                      as Set
@@ -36,7 +38,7 @@ import qualified Data.Text.Lazy                as TL
 import           Hedgehog
 import           System.Directory              (doesDirectoryExist,
                                                 listDirectory)
-import           Text.Megaparsec               (SourcePos (..), mkPos)
+import           Text.Megaparsec               (SourcePos (..), initialPos, mkPos)
 import           Utils                         (compileG, compileWithModules,
                                                 compilesToJSON,
                                                 compilesWithoutWarnings,
@@ -190,6 +192,60 @@ stdModules = Group "Modules: std, each kind's operations"
     , ("nor is std's name",                        compilesWithoutWarnings "(import std/text) (document g (:a (text/upper-case \"a\") :b (text/length \"a\")))")
     , ("nor is ++",                                compilesWithoutWarnings "(document g (:a (++ \"a\" \"b\")))")
     ]
+
+
+-- A project's prelude, in ouro/prelude's place: its names are in scope unqualified in the
+-- project's modules and the file compiled, its own written in Ouro and closing over its module.
+-- The prelude, every module it reaches, the bundled modules and a module the host keeps from
+-- it see ouro/prelude; the compiler's own names are in scope beside any prelude.
+housePreludes :: Group
+housePreludes = Group "Modules: a project's own prelude"
+    [ ("its own function, unqualified",            housedToJSON "(document g (:a (greet \"Ann\")))"
+                                                                "{\"a\": \"Hello, Ann\"}")
+    , ("closing over its own module",              housedToJSON "(define/constant salutation \"Bye, \") (document g (:a (greet \"Ann\")))"
+                                                                "{\"a\": \"Hello, Ann\"}")
+    , ("and the names it passes on",               housedToJSON "(document g (:a (- 3 1) :b (eq 1 1)))"
+                                                                "{\"a\": 2, \"b\": true}")
+    , ("its arity, checked as written",            housedFails ["IncorrectArity", "It is called (greet who)."] "(document g (:a (greet)))")
+    , ("a name it does not pass on is unbound",    housedFails ["ScopeError", "variableName = \"*\""] "(document g (:a (* 2 3)))")
+    , ("the compiler's own are in scope beside it", housedToJSON "(document g (:a (days 1)))"
+                                                                "{\"a\": \"P1D\"}")
+    , ("a project's module sees it",               housedToJSON "(import people) (document g (:a (people/hi)))"
+                                                                "{\"a\": \"Hello, Bo\"}")
+    , ("a module it imports sees ouro/prelude",    housedToJSON "(document g (:a (double 4)))"
+                                                                "{\"a\": 8}")
+    , ("so does a module the host keeps from it",  housedToJSON "(import outside) (document g (:a (outside/triple 2)))"
+                                                                "{\"a\": 6}")
+    , ("and a bundled module, joining with ++",    housedToJSON "(import linked-art/base) (document g (:a (base/aat \"1\" \"A\")))"
+                                                                "{\"a\": {\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}}")
+    , ("which the prelude does not pass on",       housedFails ["ScopeError", "variableName = \"++\""] "(document g (:a (++ \"a\" \"b\")))")
+    , ("a prelude that does not exist",            withTests 1 . property $
+                                                   case housedWith "nope" "(document g (:a 1))" of
+                                                       CompilationFailure _ errs -> annotate (show errs) >> assert (any (\err -> sourceName (errPos err) == "package.ouro" && all (`T.isInfixOf` T.pack (show err)) ["ModuleNotFound", "missingModule = \"nope\""]) errs)
+                                                       other                     -> annotate (describe other) >> failure)
+    ]
+    where
+    housedToJSON src expected = withTests 1 . property $
+        case housedWith "house" src of
+            CompilationSuccess _ ast -> T.filter (not . isSpace) (TL.toStrict (toJSON defaultOptions ast)) === T.filter (not . isSpace) expected
+            failed                   -> annotate (describe failed) >> failure
+
+    housedFails messages src = withTests 1 . property $
+        case housedWith "house" src of
+            CompilationFailure _ errs -> annotate (show errs) >> assert (any (\err -> all (`T.isInfixOf` T.pack (show err)) messages) errs)
+            other                     -> annotate (describe other) >> failure
+
+    housedWith prelude src = runIdentity (compileUsing loader "inline-test" "g" src)
+        where
+        loader = (fromSources sources) { projectPrelude = Just (initialPos "package.ouro", prelude), seesProjectPrelude = (/= "outside") }
+
+    sources = Map.fromList
+        [ ("house",   "(import ouro/prelude)\n(import helpers)\n(export prelude/-\n        prelude/eq\n        greet\n        helpers/double)\n"
+                      <> "(define/constant salutation \"Hello, \")\n(define/procedure greet (<who ⊢ text>) (++ salutation who))")
+        , ("helpers", "(export double)\n(define/procedure double (n) (* n 2))")
+        , ("people",  "(export hi)\n(define/procedure hi () (greet \"Bo\"))")
+        , ("outside", "(export triple)\n(define/procedure triple (n) (* n 3))")
+        ]
 
 
 -- A module imports others with (import path), and is qualified by the path's last segment
@@ -439,17 +495,15 @@ hostKeys = withTests 1 . property $
         , ("lib/helpers", "(export v)\n(define/procedure v () 1)")
         , ("helpers",     "(export v)\n(define/procedure v () 2)")
         ]
-    host = LoadEnv
-        { resolveModule = \importer path -> pure $
-                              let key = case T.breakOn "/" <$> importer of
-                                            Just (lib, rest) | not (T.null rest) -> lib <> "/" <> path
-                                            _other                               -> path
-                              in case Map.member key sources of
-                                     True  -> Resolved key
-                                     False -> Missing [T.unpack key <> ".ouro"]
-        , readModule    = \key -> pure (maybe (Unreadable (T.unpack key) "No such module.") (Found (T.unpack key <> ".ouro")) (Map.lookup key sources))
-        , importStack   = []
-        }
+    host = hostLoader resolver reader
+    resolver importer path = pure $
+        let key = case T.breakOn "/" <$> importer of
+                      Just (lib, rest) | not (T.null rest) -> lib <> "/" <> path
+                      _other                               -> path
+        in case Map.member key sources of
+               True  -> Resolved key
+               False -> Missing [T.unpack key <> ".ouro"]
+    reader key = pure (maybe (Unreadable (T.unpack key) "No such module.") (Found (T.unpack key <> ".ouro")) (Map.lookup key sources))
 
 
 -- Every function a bundled module defines has a (doc "..."), since the bundled modules are

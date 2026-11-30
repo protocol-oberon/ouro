@@ -11,6 +11,7 @@ module Data.Ouro.Lisp.Module.Loader
 , bundledOnly
 , bundledRoots
 , fromSources
+, hostLoader
 , movedModules
 , loadImports
 , loadModules
@@ -83,10 +84,17 @@ data Lookup
 -- import cycle, so a host gives readable ones. Imports of the bundled modules never reach the
 -- host (see 'bundledRoots'). The import stack is the modules being loaded, innermost first:
 -- importing one of them again would be a cycle.
+--
+-- A host may name a prelude of its own, a project's :prelude, with where it is named, and say
+-- which of its modules see it: the file compiled always does. Every other module sees
+-- ouro/prelude, and so does every module loaded while the project's prelude is (see 'preludeOf').
 data LoadEnv m = LoadEnv
-    { resolveModule :: Maybe Text -> Text -> m Resolved
-    , readModule    :: Text -> m Lookup
-    , importStack   :: [ModuleKey]
+    { resolveModule      :: Maybe Text -> Text -> m Resolved
+    , readModule         :: Text -> m Lookup
+    , importStack        :: [ModuleKey]
+    , projectPrelude     :: Maybe (SourcePos, Text)
+    , seesProjectPrelude :: Text -> Bool
+    , loadingPrelude     :: Bool
     }
 
 
@@ -152,13 +160,25 @@ bundledOnly = fromSources Map.empty
 -- Modules given as sources in memory, by path, as well as the bundled ones. A module at
 -- path a/b is read as the file a/b.ouro, and its key is its path.
 fromSources :: Monad m => Map.Map Text Text -> LoadEnv m
-fromSources sources = LoadEnv
-    { resolveModule = \_importer path -> pure $ case Map.member path sources of
-                                                    True  -> Resolved path
-                                                    False -> Missing [T.unpack path <> ".ouro"]
-    , readModule    = \key -> let file = T.unpack key <> ".ouro"
-                              in pure (maybe (Unreadable file "No module has this key.") (Found file) (Map.lookup key sources))
-    , importStack   = []
+fromSources sources = hostLoader resolver reader
+    where
+    resolver _importer path = pure $ case Map.member path sources of
+                                         True  -> Resolved path
+                                         False -> Missing [T.unpack path <> ".ouro"]
+    reader key = let file = T.unpack key <> ".ouro"
+                 in pure (maybe (Unreadable file "No module has this key.") (Found file) (Map.lookup key sources))
+
+
+-- A host's loader from how it resolves an import and reads a module, with no prelude of its
+-- own: every module sees ouro/prelude
+hostLoader :: (Maybe Text -> Text -> m Resolved) -> (Text -> m Lookup) -> LoadEnv m
+hostLoader resolver reader = LoadEnv
+    { resolveModule      = resolver
+    , readModule         = reader
+    , importStack        = []
+    , projectPrelude     = Nothing
+    , seesProjectPrelude = const True
+    , loadingPrelude     = False
     }
 
 
@@ -168,25 +188,52 @@ loadImports :: Monad m => Module -> LoaderT m (Map.Map Text L.Imported)
 loadImports m = Map.fromList <$> traverse (\imp -> (qualifierOf imp,) <$> loadImport imp) (m ^. imports)
 
 
--- The prelude, ouro/prelude, loaded as any bundled module is, once however many modules see it
+-- The prelude of the file compiled: the host's, a project's :prelude, or else ouro/prelude. A
+-- project's is loaded as a module of its own is, from no importer, and every module loaded
+-- while it is sees ouro/prelude, or the prelude would need itself to load. It is loaded before
+-- anything else, so a module it reaches sees ouro/prelude wherever else it is imported.
 loadPrelude :: Monad m => LoaderT m L.Imported
-loadPrelude = linkedRoot <$> (resolve pos preludePath >>= loadKey pos preludePath)
+loadPrelude = asks projectPrelude >>= \case
+    Just (pos, path) -> local (\env -> env { importStack = [], loadingPrelude = True })
+                              (linkedRoot <$> (resolve pos path >>= loadKey pos path))
+    Nothing          -> loadOuroPrelude
+
+
+-- ouro/prelude, loaded as any bundled module is, once however many modules see it
+loadOuroPrelude :: Monad m => LoaderT m L.Imported
+loadOuroPrelude = linkedRoot <$> (resolve pos ouroPrelude >>= loadKey pos ouroPrelude)
     where
-    pos = initialPos (T.unpack preludePath)
+    pos = initialPos (T.unpack ouroPrelude)
 
 
--- The module whose names every module sees unqualified, but for ouro/prim's and itself, which
--- would need themselves to load
-preludePath :: Text
-preludePath = "ouro/prelude"
+-- The module whose names every module sees unqualified unless its project names another, but
+-- for ouro/prim's and itself, which would need themselves to load
+ouroPrelude :: Text
+ouroPrelude = "ouro/prelude"
+
+
+-- The prelude a module sees: none for ouro/prelude, which starts from an empty scope (ouro/prim's
+-- modules have no source); ouro/prelude for the other bundled modules, for every module loaded
+-- while a project's prelude is, and for a host's module that does not see the project's; else
+-- the project's
+preludeOf :: Monad m => ModuleKey -> LoaderT m (Maybe L.Imported)
+preludeOf key = do
+    loading <- asks loadingPrelude
+    sees    <- asks seesProjectPrelude
+    case key of
+        BundledModule name | name == ouroPrelude -> pure Nothing
+        BundledModule _                          -> Just <$> loadOuroPrelude
+        HostModule name | loading || not (sees name) -> Just <$> loadOuroPrelude
+                        | otherwise                  -> Just <$> loadPrelude
 
 
 -- Modules loaded by path, each with what it imports, as a build loads every module of a
 -- project: through the one cache, so a module imported by many is still loaded once. A
 -- module that cannot be loaded is reported at the position given with it. The modules are
--- independent, so every one that fails is reported.
+-- independent, so every one that fails is reported. The prelude is loaded first, so a module
+-- it reaches sees ouro/prelude, however the modules are ordered.
 loadModules :: Monad m => [(SourcePos, Text)] -> LoaderT m [Linked]
-loadModules = traverse (\(pos, path) -> resolve pos path >>= loadKey pos path)
+loadModules modules = loadPrelude *> traverse (\(pos, path) -> resolve pos path >>= loadKey pos path) modules
 
 
 -- One import: the module, loaded and linked the first time it is imported. A module that is
@@ -264,11 +311,6 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
             = loadSource
 
     emptyModule = Module Map.empty Map.empty [] [] Set.empty
-
-    -- The prelude starts from an empty scope, or loading it would need itself
-    preludeOf = \case
-        BundledModule name | name == preludePath -> pure Nothing
-        _otherModule                             -> Just <$> loadPrelude
 
     loadSource = do
         found <- case key of

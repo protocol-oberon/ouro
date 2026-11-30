@@ -31,6 +31,13 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `ouro/prim`, all but `++`. `std/text` adds `join-with`, texts joined with a separator between
   each, `(text/join-with (make array "a" "b") ", ")` being `"a, b"`. A qualifier naming a kind,
   `text/length` without its import, suggests `(import std/text)`. <!-- vkurlsvn -->
+- A project's own prelude, `:prelude "rijks/prelude"` in `package.ouro`: its names are in scope
+  unqualified in the project's modules in `ouro/prelude`'s place, its own functions written in
+  Ouro and the names it passes on listed, `(export prelude/- prelude/eq accession)`. A name it
+  does not list is not in scope; dates, durations and their shifts are in scope beside any
+  prelude. The prelude and the modules it imports see `ouro/prelude`, as do the bundled modules,
+  a vendored library's and `package.ouro`. One that does not exist is `SCP0006`, at the package.
+  <!-- tsrssrll -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->

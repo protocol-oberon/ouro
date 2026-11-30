@@ -309,7 +309,7 @@ ambiguousModule path files =
 
 -- The settings package.ouro can have, in the order they are listed
 buildSettings :: [Text]
-buildSettings = ["sources", "outputs", "documents", "ouro"]
+buildSettings = ["sources", "outputs", "documents", "ouro", "prelude"]
 
 
 -- The names package.ouro cannot define, kept for later versions of it

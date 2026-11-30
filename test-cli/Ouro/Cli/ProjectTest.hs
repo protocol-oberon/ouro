@@ -9,6 +9,7 @@ module Ouro.Cli.ProjectTest
 , chosenGraphs
 , modulesOnDisk
 , sourceFiles
+, projectPreludes
 , releaseRemovals
 , knownGaps
 ) where
@@ -60,6 +61,10 @@ packageFiles = Group "Builds: package.ouro"
     , ("it can import the bundled modules",         readsAs "(import linked-art/base)\n(define/constant package (:sources \"src\"))" ("src", "out"))
     , ("and only them",                             packageFails "(import helpers)\n(define/constant package (:sources \"src\"))" "SCP0006" ["missingModule = \"helpers\""])
     , ("an unknown setting suggests the nearest",   packageFails "(define/constant package (:sorces \"src\"))" "BLD0000" ["unknownSetting = \"sorces\"", "Perhaps you meant ':sources'"])
+    , (":prelude names the project's prelude",      readsPrelude "(define/constant package (:prelude \"rijks/prelude\"))" (Just "rijks/prelude"))
+    , ("without it, ouro/prelude",                  readsPrelude "(define/constant package (:sources \"src\"))" Nothing)
+    , (":prelude is a text",                        packageFails "(define/constant package (:prelude 1))" "TYP0000" ["The package setting :prelude is a String."])
+    , ("and is suggested",                          packageFails "(define/constant package (:prelud \"house\"))" "BLD0000" ["Perhaps you meant ':prelude'"])
     , (":name is not a setting",                    packageFails "(define/constant package (:name \"p\"))" "BLD0000" ["unknownSetting = \"name\""])
     , (":documents chooses the graphs built",          readsGraphs "(define/constant package (:documents (\"people/person\" \"places/tate\")))" (Just ["people/person", "places/tate"]))
     , ("without it, every graph is",                readsGraphs "(define/constant package (:sources \"src\"))" Nothing)
@@ -107,7 +112,7 @@ projectsOnDisk = Group "Builds: projects on disk"
                                                                     [("out" </> "main" </> "g.json", "{\"r\":1}")])
     , ("nor is package.ouro, as a module",          withTests 1 . property $ do
                                                         dir   <- evalIO (writeProject "dotdot-modules" [ package "(:sources \"src/..\")", ("main.ouro", "(document g (:r 1))"), ("src/keep.txt", "a folder to go through") ])
-                                                        found <- evalIO (discoverModules (Project dir (Package "src/.." "out" Nothing (initialPos "package.ouro"))))
+                                                        found <- evalIO (discoverModules (Project dir (Package "src/.." "out" Nothing Nothing (initialPos "package.ouro"))))
                                                         map fst found === ["main"])
     , ("a source folder with a trailing slash is one folder", projectBuildsTo "slash" [ package "(:sources \"src/\")", ("src/main.ouro", "(document g (:r 1))") ]
                                                                     [("out" </> "main" </> "g.json", "{\"r\":1}")])
@@ -298,6 +303,34 @@ sourceFiles = Group "Source files: read from disk"
     ]
 
 
+-- A project's :prelude, on disk: its modules see it, and a module it imports sees ouro/prelude
+-- however the build orders its modules, as do a vendored library's and package.ouro itself
+projectPreludes :: Group
+projectPreludes = Group "Builds: a project's prelude"
+    [ ("its modules see it",                        projectBuildsTo "prelude-own" [ package, house, aaa, ("main.ouro", "(document g (:r (greet \"Ann\") :s (eq 1 1)))") ]
+                                                                    [("out" </> "main" </> "g.json", "{\"r\":\"Hello,Ann\",\"s\":true}")])
+    , ("a module it imports sees ouro/prelude",     projectBuildsTo "prelude-first" [ package, house, aaa, ("main.ouro", "(document g (:r (double 2)))") ]
+                                                                    [("out" </> "main" </> "g.json", "{\"r\":4}")])
+    , ("so does a vendored library",                projectBuildsTo "prelude-vendor" [ package, house, aaa
+                                                                                     , ("vendor/tate/people.ouro", "(export twice)\n(define/procedure twice (n) (* n 2))")
+                                                                                     , ("main.ouro", "(import tate/people)\n(document g (:r (people/twice 3)))") ]
+                                                                    [("out" </> "main" </> "g.json", "{\"r\":6}")])
+    , ("and package.ouro itself",                   projectBuildsTo "prelude-package" [ ("package.ouro", "(define/constant package (:prelude \"house\" :outputs (++ \"di\" \"st\")))"), house, aaa
+                                                                                      , ("main.ouro", "(document g (:r 1))") ]
+                                                                    [("dist" </> "main" </> "g.json", "{\"r\":1}")])
+    , ("a name it does not pass on is unbound",     projectFailsWith "prelude-unbound" [ package, house, aaa, ("main.ouro", "(document g (:r (* 2 3)))") ]
+                                                                     "SCP0000" ["variableName = \"*\""])
+    , ("a prelude that does not exist",             projectFailsWith "prelude-missing" [ ("package.ouro", "(define/constant package (:prelude \"nope\"))"), ("main.ouro", "(document g (:r 1))") ]
+                                                                     "SCP0006" ["missingModule = \"nope\""])
+    ]
+    where
+    package = ("package.ouro", "(define/constant package (:prelude \"house\"))")
+    house   = ("house.ouro", "(import ouro/prelude)\n(import aaa)\n(export prelude/eq\n        greet\n        aaa/double)\n"
+                             <> "(define/procedure greet (who) (++ \"Hello, \" who))")
+    -- Built first, before house, since modules are built in the order of their names
+    aaa     = ("aaa.ouro", "(export double)\n(define/procedure double (n) (* n 2))")
+
+
 -- What a release removes, held by the compiler's own version: each passes before its version
 -- and fails from it on until the thing is gone, so that a promise in the changelog is kept
 releaseRemovals :: Group
@@ -310,9 +343,9 @@ releaseRemovals = Group "Releases: what a version removes"
                                                       [ name | name <- movedToStd, not (Map.member name defaultPrelude) ] === [])
     ]
     where
-    removedBy release check = withTests 1 . property $
+    removedBy release removal = withTests 1 . property $
         case compilerVersion >= release of
-            True  -> check
+            True  -> removal
             False -> success
 
     compilerVersion = map (read . T.unpack) (T.splitOn "." ouroVersion) :: [Int]
@@ -334,7 +367,7 @@ knownGaps = Group "Known gaps: the project, current and fixed"
                                                                    "SCP0011" ["ambiguousPath = \"main\""])
     , ("gap 32 (fixed): a root through .. builds the project's file", fixedGap . withTests 1 . property $ do
                                                     dir   <- evalIO (writeProject "gap-32-dotdot" [ ("package.ouro", "(define/constant package (:sources \"src/..\"))"), ("main.ouro", "(document g (:r 1))"), ("src/keep.txt", "a folder to go through") ])
-                                                    found <- evalIO (discoverModules (Project dir (Package "src/.." "out" Nothing (initialPos "package.ouro"))))
+                                                    found <- evalIO (discoverModules (Project dir (Package "src/.." "out" Nothing Nothing (initialPos "package.ouro"))))
                                                     map fst found === ["main", "package"])
     , ("gap 33 (fixed): a nested project's files are modules", fixedGap . withTests 1 . property $ do
                                                     dir   <- evalIO (writeProject "gap-33" [ ("main.ouro", "(document g (:r 1))"), ("sub/package.ouro", "(define/constant package (:sources \"src\"))"), ("sub/src/x.ouro", "(document g (:r 2))") ])
@@ -366,6 +399,13 @@ readsGraphs :: Text -> Maybe [Text] -> Property
 readsGraphs source graphs = withTests 1 . property $
     case readPackage "package.ouro" source of
         (_, Right p)   -> packageGraphs p === graphs
+        (_, Left errs) -> annotate (show errs) >> failure
+
+-- package.ouro reads as the given prelude
+readsPrelude :: Text -> Maybe Text -> Property
+readsPrelude source prelude = withTests 1 . property $
+    case readPackage "package.ouro" source of
+        (_, Right p)   -> packagePrelude p === prelude
         (_, Left errs) -> annotate (show errs) >> failure
 
 -- package.ouro fails with an error of the given code mentioning every given text
