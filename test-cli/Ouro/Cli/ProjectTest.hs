@@ -9,6 +9,7 @@ module Ouro.Cli.ProjectTest
 , chosenGraphs
 , modulesOnDisk
 , sourceFiles
+, releaseRemovals
 , knownGaps
 ) where
 
@@ -29,7 +30,9 @@ import           Data.Ouro                    (CompilationResult (..),
                                                smartErrorCode, toJSON)
 import           Data.Ouro.Build              (BuildResult (..), Graphs (..),
                                                buildModules)
+import           Data.Ouro.Lisp.Eval.Prelude  (defaultPrelude)
 import           Data.Ouro.Lisp.Module.Loader (fromSources)
+import           Data.Ouro.Lisp.Module.Prim   (primModules)
 import           Data.Text                    (Text)
 import qualified Data.Text                    as T
 import qualified Data.Text.Lazy               as TL
@@ -293,6 +296,33 @@ sourceFiles = Group "Source files: read from disk"
                                                   content <- evalIO (readSource (fixture "ouro/no-such-file.ouro"))
                                                   either (T.isInfixOf "cannot be read: it does not exist") (const False) content === True)
     ]
+
+
+-- What a release removes, held by the compiler's own version: each passes before its version
+-- and fails from it on until the thing is gone, so that a promise in the changelog is kept
+releaseRemovals :: Group
+releaseRemovals = Group "Releases: what a version removes"
+    [ ("0.9.0.0: ouro/prim/legacy is gone",         removedBy [0, 9] $
+                                                      Map.member "ouro/prim/legacy" primModules === False)
+    , ("0.9.0.0: and the prelude's moved names",    removedBy [0, 9] $
+                                                      [ name | name <- movedToStd, Map.member name defaultPrelude ] === [])
+    , ("which the prelude holds until then",        withTests 1 . property $
+                                                      [ name | name <- movedToStd, not (Map.member name defaultPrelude) ] === [])
+    ]
+    where
+    removedBy release check = withTests 1 . property $
+        case compilerVersion >= release of
+            True  -> check
+            False -> success
+
+    compilerVersion = map (read . T.unpack) (T.splitOn "." ouroVersion) :: [Int]
+
+    -- The names ouro/prelude re-exports until 0.9.0.0: legacy's, and std/text's and std/array's.
+    -- legacy's + is not among them: the prelude keeps +, number's, adding numbers only.
+    movedToStd =
+        [ "len", "contains", "join"
+        , "split", "upper-case", "lower-case", "trim", "starts-with", "ends-with", "slice", "pad-start", "replace-all"
+        , "zip", "distinct", "union", "intersect", "setminus", "subset", "unions", "intersections" ]
 
 
 -- The project's gaps: pinned as they are today, and fixed gaps' old pins, run negated

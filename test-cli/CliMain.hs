@@ -21,6 +21,8 @@ main = withUtf8Console $ do
         , Project.chosenGraphs
         , Project.modulesOnDisk
         , Project.sourceFiles
+        -- Releases: what each version removes, held by the compiler's version
+        , Project.releaseRemovals
         -- The command line: ouro itself, run as a user runs it
         , Command.builds
         , Command.validates
