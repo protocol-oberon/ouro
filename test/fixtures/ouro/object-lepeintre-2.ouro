@@ -3,10 +3,10 @@
 (import aat/object-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure object ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "object/" slug)) :type "HumanMadeObject" :_label label))
+  (:id (example (++ "object/" slug)) :type "HumanMadeObject" :_label label))
 
 ;; The destroyed painting of lepeintre/1, with the cause of its destruction: a plane crash, an
 ;; Event, not an Activity, as no one carried it out

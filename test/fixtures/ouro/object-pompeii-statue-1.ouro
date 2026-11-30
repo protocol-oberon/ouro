@@ -3,10 +3,10 @@
 (import linked-art/vocab)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure object ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "object/" slug)) :type "HumanMadeObject" :_label label))
+  (:id (example (++ "object/" slug)) :type "HumanMadeObject" :_label label))
 
 ;; A statue whose making is dated only relatively: it happened before the eruption that buried it
 (document object-pompeii-statue-1

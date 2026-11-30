@@ -3,10 +3,10 @@
 (import linked-art/vocab)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure concept ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "concept/" slug)) :type "Type" :_label label))
+  (:id (example (++ "concept/" slug)) :type "Type" :_label label))
 
 ;; A local concept: broader than another, equivalent to an external one, made from two others
 (document concept-1

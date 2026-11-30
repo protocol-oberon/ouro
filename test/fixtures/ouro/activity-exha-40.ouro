@@ -2,7 +2,7 @@
 (import linked-art/exhibition)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (document activity-exha-40
   (with (exhibition/exhibiting (example "activity/exha/40") "Manet and Modern Beauty (Getty)")

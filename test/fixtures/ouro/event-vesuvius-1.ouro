@@ -4,10 +4,10 @@
 (import linked-art/vocab)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure event ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "event/" slug)) :type "Event" :_label label))
+  (:id (example (++ "event/" slug)) :type "Event" :_label label))
 
 ;; An event that is no one's activity: from noon on 24 August 79 to the end of the 26th
 (document event-vesuvius-1

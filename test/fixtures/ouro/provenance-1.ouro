@@ -6,14 +6,14 @@
 (import aat/currency/iso)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure provenance ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "provenance/" slug)) :type "Activity" :_label label :classified_as (array vocab/provenance-activity)))
+  (:id (example (++ "provenance/" slug)) :type "Activity" :_label label :classified_as (array vocab/provenance-activity)))
 
 ;; A museum's own records, at its own URIs
 (define/procedure museum ⊢ record (<path ⊢ string> <type ⊢ string> <label ⊢ string>)
-  (:id <(+ "http://example.museum/" path) ⊢ uri> :type type :_label label))
+  (:id <(++ "http://example.museum/" path) ⊢ uri> :type type :_label label))
 
 (define/constant st-george (museum "object/1" "HumanMadeObject" "St George and the Dragon"))
 (define/constant simpson   (museum "person/2" "Person" "Simpson"))

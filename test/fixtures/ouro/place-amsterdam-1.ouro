@@ -4,10 +4,10 @@
 
 ;; A project's own URIs stay in the project: std builds Linked Art's nodes, not their ids
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure place ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "place/" slug)) :type "Place" :_label label))
+  (:id (example (++ "place/" slug)) :type "Place" :_label label))
 
 ;; -> threads the place through its steps; with sets each property, a set written as an array
 (document place-amsterdam-1

@@ -4,10 +4,10 @@
 (import aat/language/iso)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure object ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "object/" slug)) :type "HumanMadeObject" :_label label))
+  (:id (example (++ "object/" slug)) :type "HumanMadeObject" :_label label))
 
 (document object-nightwatch-41
   (-> (object "nightwatch/41" "Night Watch by Rembrandt")

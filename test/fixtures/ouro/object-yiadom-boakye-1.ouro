@@ -5,15 +5,15 @@
 (import aat/object-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure object ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "object/" slug)) :type "HumanMadeObject" :_label label))
+  (:id (example (++ "object/" slug)) :type "HumanMadeObject" :_label label))
 
 (define/procedure accession ⊢ record (<number ⊢ string> <museum ⊢ string> <label ⊢ string>)
   (with (base/identifier identifier-type/accession-number number)
    :assigned_by ((:type           "AttributeAssignment"
-                  :carried_out_by ((:id            (example (+ "group/" museum))
+                  :carried_out_by ((:id            (example (++ "group/" museum))
                                     :type          "Group"
                                     :_label        label
                                     :classified_as (array group-type/museum)))))))

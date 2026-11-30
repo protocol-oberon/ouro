@@ -2,10 +2,10 @@
 (import linked-art/time)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure group ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "group/" slug)) :type "Group" :_label label))
+  (:id (example (++ "group/" slug)) :type "Group" :_label label))
 
 ;; Formed on a day: linked-art/time's day runs from its first second to its last
 (document group-rembrandthuis-2

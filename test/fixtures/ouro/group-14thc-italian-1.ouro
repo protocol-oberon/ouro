@@ -4,10 +4,10 @@
 (import linked-art/vocab)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure group ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "group/" slug)) :type "Group" :_label label))
+  (:id (example (++ "group/" slug)) :type "Group" :_label label))
 
 ;; An unidentified group, known by what its members have in common: born in Italy in the
 ;; 14th century. linked.art ends the century at midnight, not at its last second, so the span

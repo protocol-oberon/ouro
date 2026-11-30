@@ -5,7 +5,7 @@
 (import linked-art/vocab)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 ;; The objects an exhibition shows, which linked-art/exhibition builds as an Exhibition Collection
 (document set-exhset-1

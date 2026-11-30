@@ -4,10 +4,10 @@
 (import aat/object-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure text ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "text/" slug)) :type "LinguisticObject" :_label label))
+  (:id (example (++ "text/" slug)) :type "LinguisticObject" :_label label))
 
 ;; A chapter, part of its book
 (document text-koot-nightwatch-ch1-1

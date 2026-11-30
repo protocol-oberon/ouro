@@ -1,9 +1,9 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/concept/historyFrance/1
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure concept ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "concept/" slug)) :type "Type" :_label label))
+  (:id (example (++ "concept/" slug)) :type "Type" :_label label))
 
 (document concept-historyfrance-1
   (-> (concept "historyFrance/1" "History of France")

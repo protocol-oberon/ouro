@@ -3,10 +3,10 @@
 (import linked-art/time)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure object ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "object/" slug)) :type "HumanMadeObject" :_label label))
+  (:id (example (++ "object/" slug)) :type "HumanMadeObject" :_label label))
 
 ;; A generated description: classified as generated, made at one instant by a technique, and
 ;; licensed. linked.art gives the two AAT terms for that no labels.

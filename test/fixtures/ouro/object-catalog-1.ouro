@@ -2,13 +2,13 @@
 (import aat/object-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure object ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "object/" slug)) :type "HumanMadeObject" :_label label))
+  (:id (example (++ "object/" slug)) :type "HumanMadeObject" :_label label))
 
 (define/procedure visual ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "visual/" slug)) :type "VisualItem" :_label label))
+  (:id (example (++ "visual/" slug)) :type "VisualItem" :_label label))
 
 ;; A copy of an exhibition catalogue: the object shows the images printed in it and carries
 ;; its text

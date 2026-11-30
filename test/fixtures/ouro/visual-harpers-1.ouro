@@ -2,10 +2,10 @@
 (import linked-art/base)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure visual ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "visual/" slug)) :type "VisualItem" :_label label))
+  (:id (example (++ "visual/" slug)) :type "VisualItem" :_label label))
 
 (document visual-harpers-1
   (-> (visual "harpers/1" "Visual Content of Harpers")

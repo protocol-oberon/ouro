@@ -3,7 +3,7 @@
 (import aat/statement-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 ;; A signature, transcribed; linked.art gives this record no label
 (document object-nightwatch-18

@@ -4,10 +4,10 @@
 (import aat/activity-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure activity ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "event/" slug)) :type "Activity" :_label label))
+  (:id (example (++ "event/" slug)) :type "Activity" :_label label))
 
 ;; Three days of auction, begun some day in the first twenty of August and ended some day in
 ;; the last three weeks of September

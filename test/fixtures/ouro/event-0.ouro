@@ -6,10 +6,10 @@
 (import aat/identifier-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure activity ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "event/" slug)) :type "Activity" :_label label))
+  (:id (example (++ "event/" slug)) :type "Activity" :_label label))
 
 ;; An auction: its day, with a display title, its auctioneer, and the set of lots it sold
 (document event-0

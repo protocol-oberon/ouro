@@ -4,10 +4,10 @@
 (import aat/set-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure set ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "set/" slug)) :type "Set" :_label label))
+  (:id (example (++ "set/" slug)) :type "Set" :_label label))
 
 ;; A grouping within an archival grouping, a member of it
 (document set-archive-sfl-1

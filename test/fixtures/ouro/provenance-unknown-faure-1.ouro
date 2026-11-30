@@ -2,10 +2,10 @@
 (import linked-art/vocab)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure provenance ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "provenance/" slug)) :type "Activity" :_label label :classified_as (array vocab/provenance-activity)))
+  (:id (example (++ "provenance/" slug)) :type "Activity" :_label label :classified_as (array vocab/provenance-activity)))
 
 ;; An acquisition whose date is unknown, placed between the events before and after it
 (document provenance-unknown-faure-1

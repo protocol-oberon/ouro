@@ -5,10 +5,10 @@
 (import aat/set-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure set ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "set/" slug)) :type "Set" :_label label))
+  (:id (example (++ "set/" slug)) :type "Set" :_label label))
 
 ;; A collection within a collection, curated by a department
 (document set-rijks-paintings-1

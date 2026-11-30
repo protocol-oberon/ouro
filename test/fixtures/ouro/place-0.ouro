@@ -3,10 +3,10 @@
 (import aat/place-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure place ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "place/" slug)) :type "Place" :_label label))
+  (:id (example (++ "place/" slug)) :type "Place" :_label label))
 
 (document place-0
   (-> (place "0" "Los Angeles")

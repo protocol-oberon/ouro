@@ -2,10 +2,10 @@
 (import linked-art/base)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure person ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "person/" slug)) :type "Person" :_label label))
+  (:id (example (++ "person/" slug)) :type "Person" :_label label))
 
 ;; A term from outside the Getty vocabularies, Wikidata's, classified by an AAT meta-type
 (document person-wiley-1

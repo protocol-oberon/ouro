@@ -3,10 +3,10 @@
 (import aat/statement-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure visual ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "visual/" slug)) :type "VisualItem" :_label label))
+  (:id (example (++ "visual/" slug)) :type "VisualItem" :_label label))
 
 ;; An image's rights, as a statement
 (document visual-nightwatch-1

@@ -4,7 +4,7 @@
 (import aat/language/iso)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 ;; A description with its heading, its source, its language and its licence. linked.art gives
 ;; the object and the licence no label.

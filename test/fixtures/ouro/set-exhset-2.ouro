@@ -3,10 +3,10 @@
 (import aat/object-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure set ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "set/" slug)) :type "Set" :_label label))
+  (:id (example (++ "set/" slug)) :type "Set" :_label label))
 
 ;; A set described by what its members have in common: paintings by Manet
 (document set-exhset-2

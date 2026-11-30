@@ -4,7 +4,7 @@
 (import linked-art/vocab)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (document concept-exhidea-2
   (-> (exhibition/concept (example "concept/exhidea/2") "Idea for Manet and Modern Beauty")

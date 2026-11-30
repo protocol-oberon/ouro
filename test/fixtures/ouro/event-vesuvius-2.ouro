@@ -3,10 +3,10 @@
 (import linked-art/vocab)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure event ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "event/" slug)) :type "Event" :_label label))
+  (:id (example (++ "event/" slug)) :type "Event" :_label label))
 
 (document event-vesuvius-2
   (-> (event "vesuvius/2" "Eruption of Vesuvius")

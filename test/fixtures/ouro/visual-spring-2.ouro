@@ -2,10 +2,10 @@
 (import linked-art/base)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure visual ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "visual/" slug)) :type "VisualItem" :_label label))
+  (:id (example (++ "visual/" slug)) :type "VisualItem" :_label label))
 
 ;; What a painting is about, rather than what it shows: spring, the season
 (document visual-spring-2

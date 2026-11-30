@@ -2,10 +2,10 @@
 (import aat/occupation)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure person ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "person/" slug)) :type "Person" :_label label))
+  (:id (example (++ "person/" slug)) :type "Person" :_label label))
 
 (document person-rembrandt-43
   (-> (person "rembrandt/43" "Rembrandt")

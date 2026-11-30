@@ -4,7 +4,7 @@
 (import linked-art/time)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 ;; One day, some time around 1750: begun within one span and ended within another, with its
 ;; duration and the estimate it rests on

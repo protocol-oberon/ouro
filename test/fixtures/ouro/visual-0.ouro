@@ -4,10 +4,10 @@
 (import aat/style)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure visual ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "visual/" slug)) :type "VisualItem" :_label label))
+  (:id (example (++ "visual/" slug)) :type "VisualItem" :_label label))
 
 ;; A painting's appearance: its style, what it shows, a place and a kind of thing, and who made it when
 (document visual-0

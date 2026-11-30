@@ -2,10 +2,10 @@
 (import aat/digital-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure person ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "person/" slug)) :type "Person" :_label label))
+  (:id (example (++ "person/" slug)) :type "Person" :_label label))
 
 ;; A picture of a person: a visual item, shown digitally by an image at a URL
 (document person-rembrandt-15

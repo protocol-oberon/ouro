@@ -3,7 +3,7 @@
 (import aat/right-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/constant painting (:type "HumanMadeObject" :_label "Painting"))
 (define/constant museum   (:type "Group" :_label "Museum"))

@@ -2,11 +2,11 @@
 (import linked-art/vocab)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 ;; An event of provenance: an Activity classified as one, whatever its parts
 (define/procedure provenance ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "provenance/" slug)) :type "Activity" :_label label :classified_as (array vocab/provenance-activity)))
+  (:id (example (++ "provenance/" slug)) :type "Activity" :_label label :classified_as (array vocab/provenance-activity)))
 
 (document provenance-0
   (with (provenance "0" "Provenance Activity")

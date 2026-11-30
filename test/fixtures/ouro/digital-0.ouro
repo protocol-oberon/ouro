@@ -5,10 +5,10 @@
 (import aat/identifier-type)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure digital ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "digital/" slug)) :type "DigitalObject" :_label label))
+  (:id (example (++ "digital/" slug)) :type "DigitalObject" :_label label))
 
 ;; Something the digital object points at, known by its URL alone
 (define/procedure at ⊢ record (<url ⊢ uri>)

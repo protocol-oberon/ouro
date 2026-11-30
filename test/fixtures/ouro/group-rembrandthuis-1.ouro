@@ -2,10 +2,10 @@
 (import linked-art/actor)
 
 (define/procedure example ⊢ uri (<path ⊢ string>)
-  (+ "https://linked.art/example/" path))
+  (++ "https://linked.art/example/" path))
 
 (define/procedure group ⊢ record (<slug ⊢ string> <label ⊢ string>)
-  (:id (example (+ "group/" slug)) :type "Group" :_label label))
+  (:id (example (++ "group/" slug)) :type "Group" :_label label))
 
 ;; A museum's contact points, each an Identifier linked-art/actor builds
 (document group-rembrandthuis-1
