@@ -3,7 +3,7 @@
 (import linked-art/vocab)
 (import aat/language/iso)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
 ;; A description with its heading, its source, its language and its licence. linked.art gives

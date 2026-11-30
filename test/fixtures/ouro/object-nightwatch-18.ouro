@@ -2,7 +2,7 @@
 (import linked-art/base)
 (import aat/statement-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
 ;; A signature, transcribed; linked.art gives this record no label

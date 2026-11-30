@@ -2,13 +2,13 @@
 (import linked-art/time)
 (import aat/role-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure text ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure text ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "text/" slug)) :type "LinguisticObject" :_label label))
 
-(define/procedure person ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure person ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "person/" slug)) :type "Person" :_label label))
 
 ;; A part of a creation, by the role of who carried it out

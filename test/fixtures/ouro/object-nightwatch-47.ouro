@@ -3,10 +3,10 @@
 (import linked-art/vocab)
 (import aat/unit)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure object ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure object ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "object/" slug)) :type "HumanMadeObject" :_label label))
 
 ;; A colour, as a dimension: its RGB value as a number

@@ -3,14 +3,14 @@
 (import linked-art/vocab)
 (import aat/language/iso)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure object ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure object ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "object/" slug)) :type "HumanMadeObject" :_label label))
 
 ;; A primary name in each of two languages
-(define/procedure named ⊢ record (<content ⊢ string> <language ⊢ record>)
+(define/procedure named ⊢ record (<content ⊢ text> <language ⊢ record>)
   (with (base/name vocab/primary-name content) :language (array language)))
 
 (document object-nightwatch-1

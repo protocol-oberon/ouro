@@ -4,10 +4,10 @@
 (import linked-art/vocab)
 (import aat/dimension-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure object ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure object ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "object/" slug)) :type "HumanMadeObject" :_label label))
 
 ;; An object of many pieces, counted: 36 components. linked.art measures in the AAT's

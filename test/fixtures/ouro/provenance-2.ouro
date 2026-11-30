@@ -2,7 +2,7 @@
 (import linked-art/vocab)
 (import aat/right-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
 (define/constant painting (:type "HumanMadeObject" :_label "Painting"))

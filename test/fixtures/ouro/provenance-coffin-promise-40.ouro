@@ -2,10 +2,10 @@
 (import linked-art/vocab)
 (import aat/provenance-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure provenance ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure provenance ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "provenance/" slug)) :type "Activity" :_label label :classified_as (array vocab/provenance-activity)))
 
 (document provenance-coffin-promise-40

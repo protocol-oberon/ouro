@@ -4,10 +4,10 @@
 (import linked-art/vocab)
 (import aat/activity-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure activity ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure activity ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "event/" slug)) :type "Activity" :_label label))
 
 ;; An exhibition as a whole, over both its venues

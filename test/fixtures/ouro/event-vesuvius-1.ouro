@@ -3,10 +3,10 @@
 (import linked-art/time)
 (import linked-art/vocab)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure event ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure event ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "event/" slug)) :type "Event" :_label label))
 
 ;; An event that is no one's activity: from noon on 24 August 79 to the end of the 26th

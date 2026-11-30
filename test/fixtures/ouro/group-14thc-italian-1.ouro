@@ -3,10 +3,10 @@
 (import linked-art/time)
 (import linked-art/vocab)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure group ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure group ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "group/" slug)) :type "Group" :_label label))
 
 ;; An unidentified group, known by what its members have in common: born in Italy in the

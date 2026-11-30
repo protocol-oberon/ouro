@@ -2,10 +2,10 @@
 (import linked-art/time)
 (import aat/object-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure object ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure object ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "object/" slug)) :type "HumanMadeObject" :_label label))
 
 ;; A destroyed painting: its destruction, within twenty minutes on an evening in 1998

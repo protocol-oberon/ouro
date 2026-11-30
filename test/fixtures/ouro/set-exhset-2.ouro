@@ -2,10 +2,10 @@
 (import linked-art/base)
 (import aat/object-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure set ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure set ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "set/" slug)) :type "Set" :_label label))
 
 ;; A set described by what its members have in common: paintings by Manet

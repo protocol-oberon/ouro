@@ -3,10 +3,10 @@
 (import aat/place-type)
 
 ;; A project's own URIs stay in the project: std builds Linked Art's nodes, not their ids
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure place ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure place ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "place/" slug)) :type "Place" :_label label))
 
 ;; -> threads the place through its steps; with sets each property, a set written as an array

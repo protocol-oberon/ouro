@@ -3,19 +3,19 @@
 (import aat/object-type)
 (import aat/right-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure provenance ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure provenance ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "provenance/" slug)) :type "Activity" :_label label :classified_as (array vocab/provenance-activity)))
 
 (define/constant percent (:id <"http://qudt.org/3.0.0/vocab/unit/Percent" ⊢ uri> :type "MeasurementUnit" :_label "Percent"))
 
-(define/procedure ownership ⊢ record (<label ⊢ string>)
+(define/procedure ownership ⊢ record (<label ⊢ text>)
   (:type "Right" :_label label :classified_as (array right-type/ownership-right)))
 
 ;; A share of ownership: a Right measured in percent, possessed by its owner
-(define/procedure share ⊢ record (<label ⊢ string> <part ⊢ number> <owner ⊢ string>)
+(define/procedure share ⊢ record (<label ⊢ text> <part ⊢ number> <owner ⊢ text>)
   (-> (ownership label)
       (with :dimension    ((:type "Dimension" :value part :unit percent)))
       (with :possessed_by ((:type "Group" :_label owner)))))

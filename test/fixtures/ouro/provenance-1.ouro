@@ -5,14 +5,14 @@
 (import linked-art/vocab)
 (import aat/currency/iso)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure provenance ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure provenance ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "provenance/" slug)) :type "Activity" :_label label :classified_as (array vocab/provenance-activity)))
 
 ;; A museum's own records, at its own URIs
-(define/procedure museum ⊢ record (<path ⊢ string> <type ⊢ string> <label ⊢ string>)
+(define/procedure museum ⊢ record (<path ⊢ text> <type ⊢ text> <label ⊢ text>)
   (:id <(++ "http://example.museum/" path) ⊢ uri> :type type :_label label))
 
 (define/constant st-george (museum "object/1" "HumanMadeObject" "St George and the Dragon"))

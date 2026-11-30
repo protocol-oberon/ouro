@@ -4,7 +4,7 @@
 (import aat/digital-type)
 (import aat/language/iso)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
 ;; A home page about the object: an English text, carried by a named web page at a URL.

@@ -4,10 +4,10 @@
 (import linked-art/vocab)
 (import aat/name-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure person ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure person ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "person/" slug)) :type "Person" :_label label))
 
 ;; A name in its parts; the middle name is a record of its own, known by its id

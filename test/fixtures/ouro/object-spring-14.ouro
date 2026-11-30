@@ -1,11 +1,11 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/object/spring/14
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure object ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure object ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "object/" slug)) :type "HumanMadeObject" :_label label))
 
-(define/procedure place ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure place ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "place/" slug)) :type "Place" :_label label))
 
 ;; On show away from its usual gallery: where it belongs, and where it is now

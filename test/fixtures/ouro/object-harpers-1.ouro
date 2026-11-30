@@ -1,10 +1,10 @@
 ;; linked.art's example, written in Ouro: https://linked.art/example/object/harpers/1
 (import aat/object-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure object ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure object ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "object/" slug)) :type "HumanMadeObject" :_label label))
 
 ;; One printed poster: the object, as opposed to the image it shows, which every copy shares

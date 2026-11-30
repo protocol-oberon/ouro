@@ -2,10 +2,10 @@
 (import linked-art/base)
 (import aat/statement-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure visual ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure visual ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "visual/" slug)) :type "VisualItem" :_label label))
 
 ;; An image's rights, as a statement

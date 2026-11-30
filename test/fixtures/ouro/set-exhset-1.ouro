@@ -4,7 +4,7 @@
 (import linked-art/time)
 (import linked-art/vocab)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
 ;; The objects an exhibition shows, which linked-art/exhibition builds as an Exhibition Collection

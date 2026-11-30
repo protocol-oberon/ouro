@@ -8,13 +8,13 @@
 (import aat/material)
 (import aat/object-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure object ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure object ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "object/" slug)) :type "HumanMadeObject" :_label label))
 
-(define/procedure named ⊢ record (<content ⊢ string> <language ⊢ record>)
+(define/procedure named ⊢ record (<content ⊢ text> <language ⊢ record>)
   (with (base/name vocab/primary-name content) :language (array language)))
 
 ;; Linked Art's fullest object: names in three languages, an accession number, a description,

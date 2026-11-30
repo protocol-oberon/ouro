@@ -3,10 +3,10 @@
 (import linked-art/time)
 (import aat/set-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure set ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure set ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "set/" slug)) :type "Set" :_label label))
 
 ;; A museum's collection, made on the day the museum was founded

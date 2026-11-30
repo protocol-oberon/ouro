@@ -6,17 +6,17 @@
 (import aat/nationality)
 (import aat/statement-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure person ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure person ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "person/" slug)) :type "Person" :_label label))
 
-(define/procedure place ⊢ record (<label ⊢ string>)
+(define/procedure place ⊢ record (<label ⊢ text>)
   (:type "Place" :_label label))
 
 ;; Born and died over a day, from midnight to midnight, at a place
-(define/procedure life-event ⊢ record (<type ⊢ string> <label ⊢ string> <day ⊢ date> <where ⊢ string>)
+(define/procedure life-event ⊢ record (<type ⊢ text> <label ⊢ text> <day ⊢ date> <where ⊢ text>)
   (:type          type
    :_label        label
    :timespan      (time/span day (+ day (days 1)))

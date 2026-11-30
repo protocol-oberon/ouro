@@ -5,7 +5,7 @@
 (import aat/identifier-type)
 (import aat/statement-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
 ;; An identifier with a history: named, annotated, and assigned by a museum in a year, which

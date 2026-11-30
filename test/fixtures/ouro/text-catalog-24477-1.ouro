@@ -3,10 +3,10 @@
 (import linked-art/vocab)
 (import aat/object-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure text ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure text ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "text/" slug)) :type "LinguisticObject" :_label label))
 
 ;; An auction's catalog, about the auction

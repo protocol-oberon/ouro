@@ -2,10 +2,10 @@
 (import linked-art/base)
 (import aat/place-type)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
-(define/procedure place ⊢ record (<slug ⊢ string> <label ⊢ string>)
+(define/procedure place ⊢ record (<slug ⊢ text> <label ⊢ text>)
   (:id (example (++ "place/" slug)) :type "Place" :_label label))
 
 (document place-0

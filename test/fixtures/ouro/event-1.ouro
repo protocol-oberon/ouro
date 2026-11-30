@@ -3,7 +3,7 @@
 (import linked-art/object)
 (import linked-art/time)
 
-(define/procedure example ⊢ uri (<path ⊢ string>)
+(define/procedure example ⊢ uri (<path ⊢ text>)
   (++ "https://linked.art/example/" path))
 
 ;; One day, some time around 1750: begun within one span and ended within another, with its
