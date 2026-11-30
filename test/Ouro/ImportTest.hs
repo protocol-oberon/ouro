@@ -64,11 +64,11 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                                   "(import ouro/prim/number) (document g (:a (number/gt 1)))")
     , ("a module exports only its primitives",     importsFailWith ["NotExported", "exports: *, -, /, geq, gt, leq, lt, max, min."] []
                                                                   "(import ouro/prim/number) (document g (:a (number/+ 1 2)))")
-    , ("+ is in no module until ++ joins texts",   withTests 1 . property $
-                                                   [ path | (path, names) <- Map.toList primModules, any (`elem` ["+", "len", "contains"]) (Map.elems names) ] === [])
+    , ("what takes more than one kind is legacy's", withTests 1 . property $
+                                                   [ path | (path, names) <- Map.toList primModules, any (`elem` ["+", "len", "contains"]) (Map.elems names) ] === ["ouro/prim/legacy"])
     , ("a primitive module that does not exist",   importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"ouro/prim/nope\""] []
                                                                   "(import ouro/prim/nope) (document g (:r 1))")
-    , ("ouro/prim is a folder of modules",         importsFailAt "SCP0006" ("inline-test", 1, 1) ["'ouro/prim' is a folder of modules, not a module", "Its modules are: ouro/prim/array, ouro/prim/number, ouro/prim/text."] []
+    , ("ouro/prim is a folder of modules",         importsFailAt "SCP0006" ("inline-test", 1, 1) ["'ouro/prim' is a folder of modules, not a module", "Its modules are: ouro/prim/array, ouro/prim/boolean, ouro/prim/legacy, ouro/prim/number, ouro/prim/text, ouro/prim/value."] []
                                                                   "(import ouro/prim) (document g (:r 1))")
     , ("a project's module never stands in for one", importsToJSON [("ouro/prim/number", "(export gt)\n(define/procedure gt (a b) \"mine\")")]
                                                                   "(import ouro/prim/number) (document g (:a (number/gt 2 1)))"
@@ -97,6 +97,15 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                    [ path | path <- Map.keys primModules, not ("ouro/prim/" `T.isPrefixOf` path) ] === [])
     , ("and none is also a file",                  withTests 1 . property $
                                                    [ path | path <- Map.keys primModules, Map.member path bundled ] === [])
+    , ("eq, neq, not and to-string have theirs",   compilesToJSON "(import ouro/prim/value) (import ouro/prim/boolean) (import ouro/prim/text) (document g (:a (value/eq 1 1) :b (value/neq 1 1) :c (boolean/not true) :d (text/to-string 2)))"
+                                                                  "{\"a\": true, \"b\": false, \"c\": false, \"d\": \"2\"}")
+    , ("legacy holds what takes more than one kind", compilesToJSON "(import ouro/prim/legacy) (document g (:a (legacy/+ 1 2) :b (legacy/len \"ab\")))"
+                                                                  "{\"a\": 3, \"b\": 2}")
+
+      -- ouro/prelude is what is in scope without an import, and a module as any other
+    , ("ouro/prelude is imported as any module",   compilesToJSON "(import ouro/prelude) (document g (:a (prelude/- 3 1) :b (prelude/++ \"a\" \"b\") :c (prelude/eq 1 1)))"
+                                                                  "{\"a\": 2, \"b\": \"ab\", \"c\": true}")
+    , ("and offers no more than its exports",      failsWith "unexportedName = \"days\"" "(import ouro/prelude) (document g (:a (prelude/days 1)))")
     ]
 
 

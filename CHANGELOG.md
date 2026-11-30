@@ -43,6 +43,13 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - The roots `ouro`, `std`, `linked-art` and `aat` are reserved for the modules bundled with the
   compiler, so a project's own folder under one of them, `linked-art/people`, is not found; it
   takes another name. <!-- ruzpyvlo -->
+- What is in scope without an import is `ouro/prelude`, a bundled module written in Ouro that a
+  reader can open: it re-exports the operators, the comparisons, `eq`, `neq`, `not`, `++`,
+  `to-string`, `min` and `max`, and, until 0.9.0.0, the names that have moved to `std`. Dates,
+  durations and their shifts are in scope beside it. Nothing in scope changes. It is imported as
+  any module too, `prelude/eq`. `eq` and `neq` are `ouro/prim/value`'s, `not` is
+  `ouro/prim/boolean`'s and `to-string` is `ouro/prim/text`'s; `+`, `len`, `contains` and `join`,
+  which take more than one kind, are `ouro/prim/legacy`'s, which goes at 0.9.0.0. <!-- pnvzqort -->
 - The kind of text is `text`, `<label ⊢ text>`, and messages name it so: `required: text`, `a
   text that is not a date`. <!-- wtktmonv -->
 

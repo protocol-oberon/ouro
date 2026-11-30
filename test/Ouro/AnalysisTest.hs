@@ -7,7 +7,7 @@ module Ouro.AnalysisTest
 
 import qualified Data.Map                     as Map
 import           Data.Ouro.Lisp.Eval.Builtins (builtinArity, builtinRegistry, primitiveRegistry)
-import           Data.Ouro.Lisp.Eval.Prelude  (PreludeEntry (..), defaultPrelude)
+import           Data.Ouro.Lisp.Eval.Prelude  (PreludeEntry (..), defaultPrelude, kernelNames, readPrelude)
 import qualified Data.Text                    as T
 import           Hedgehog
 import           Utils                        (compilesToJSON, failsWith,
@@ -94,7 +94,8 @@ calls = Group "Static analysis: a call of a known function has its arity"
                                                       [ name | name <- Map.keys primitiveRegistry, not ("%" `T.isPrefixOf` name), not (Map.member name builtinArity) ] === [])
 
       -- The prelude: what is in scope without an import, read by the evaluator, the analysis and
-      -- the linter alike. For now it is every built-in, each with its arity, from ouro/prim
+      -- the linter alike: ouro/prelude's re-exports and the compiler's own names, every built-in
+      -- in scope as before it was a file, each with its arity
     , ("the prelude holds every built-in",          withTests 1 . property $
                                                       Map.keys defaultPrelude === Map.keys builtinRegistry)
     , ("and every arity belongs to one of them",    withTests 1 . property $
@@ -103,8 +104,14 @@ calls = Group "Static analysis: a call of a known function has its arity"
                                                       [ name | name <- Map.keys primitiveRegistry, Map.member name defaultPrelude, not (Map.member name builtinRegistry) ] === [])
     , ("each with its arity",                       withTests 1 . property $
                                                       [ name | (name, entry) <- Map.toList defaultPrelude, entryArity entry /= Map.lookup name builtinArity ] === [])
-    , ("each from ouro/prim",                       withTests 1 . property $
-                                                      [ name | (name, entry) <- Map.toList defaultPrelude, entryOrigin entry /= "ouro/prim" ] === [])
+    , ("ouro/prelude is read",                      withTests 1 . property $
+                                                      either Just (const Nothing) readPrelude === Nothing)
+    , ("each from ouro/prelude",                    withTests 1 . property $
+                                                      [ name | (name, entry) <- Map.toList defaultPrelude, entryOrigin entry /= "ouro/prelude", name `notElem` kernelNames ] === [])
+    , ("but the compiler's own, from ouro/prim",    withTests 1 . property $
+                                                      [ name | name <- kernelNames, fmap entryOrigin (Map.lookup name defaultPrelude) /= Just "ouro/prim" ] === [])
+    , ("which ouro/prelude does not hold",          withTests 1 . property $
+                                                      [ name | name <- kernelNames, Map.member name (either (const Map.empty) id readPrelude) ] === [])
     ]
 
 
