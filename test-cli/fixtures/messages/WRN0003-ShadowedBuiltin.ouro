@@ -1,2 +1,2 @@
-(define/procedure len (x) x)
-(document g (:r (len 1)))
+(define/procedure max (x) x)
+(document g (:r (max 1)))

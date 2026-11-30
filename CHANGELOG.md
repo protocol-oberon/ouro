@@ -45,6 +45,13 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - Importing Linked Art's modules by their old paths, `(import std/base)`: each still imports the
   same module, warned of with the path to write, `linked-art/base` (`WRN0001`), until it is an
   error. <!-- slsmuykw -->
+- The text and array built-ins in scope everywhere, `upper-case`, `split`, `distinct`, `zip` and
+  the rest: each is warned of with its `std` module's name, `text/upper-case` (`WRN0001`). `len`
+  and `contains`, which took either kind, name both, `text/length` or `array/length`, and `join`
+  is `text/join-with`. <!-- nxkxutws -->
+- `+` of a text, `(+ "https://linked.art/example/" path)`: it is now written `++`, and warned of
+  when an operand is a text written out. `linked-art`'s modules join texts with `++`.
+  <!-- nxkxutws -->
 
 ## [0.8.0.1] - 2026-11-26
 

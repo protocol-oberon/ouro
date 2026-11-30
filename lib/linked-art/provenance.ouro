@@ -47,7 +47,7 @@
 
 (define/procedure currency ⊢ record (<id ⊢ string> <label ⊢ string>)
   (doc "A Currency from the Getty AAT, by its number: (currency \"300412016\" \"French Francs\").")
-  (:id <(+ "http://vocab.getty.edu/aat/" id) ⊢ uri> :type "Currency" :_label label))
+  (:id <(++ "http://vocab.getty.edu/aat/" id) ⊢ uri> :type "Currency" :_label label))
 
 (define/constant british-pounds   (doc "British pounds.")   (currency "300411998" "British Pounds"))
 (define/constant canadian-dollars (doc "Canadian dollars.") (currency "300412000" "Canadian Dollars"))

@@ -52,7 +52,7 @@
 
 (define/procedure unit ⊢ record (<id ⊢ string> <label ⊢ string>)
   (doc "A MeasurementUnit from the Getty AAT, by its number: (unit \"300379098\" \"centimeters\").")
-  (:id <(+ "http://vocab.getty.edu/aat/" id) ⊢ uri> :type "MeasurementUnit" :_label label))
+  (:id <(++ "http://vocab.getty.edu/aat/" id) ⊢ uri> :type "MeasurementUnit" :_label label))
 
 (define/constant centimeters (doc "Centimeters, a unit of length.") (unit "300379098" "centimeters"))
 (define/constant millimeters (doc "Millimeters, a unit of length.") (unit "300379097" "millimeters"))
@@ -70,7 +70,7 @@
 
 (define/procedure material ⊢ record (<id ⊢ string> <label ⊢ string>)
   (doc "A Material from the Getty AAT, by its number, for made_of: (material \"300014078\" \"canvas\").")
-  (:id <(+ "http://vocab.getty.edu/aat/" id) ⊢ uri> :type "Material" :_label label))
+  (:id <(++ "http://vocab.getty.edu/aat/" id) ⊢ uri> :type "Material" :_label label))
 
 (define/procedure dimension-statement ⊢ record (<content ⊢ string>)
   (doc "A statement of an object's dimensions, as text: (dimension-statement \"379.5 cm x 453.5 cm\").")

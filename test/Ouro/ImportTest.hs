@@ -46,7 +46,8 @@ import           Utils                         (compileG, compileWithModules,
                                                 importsFailWith,
                                                 importsFailWithEach,
                                                 importsToJSON, importsWarnIn,
-                                                importsWarnTimes, warnsWith)
+                                                importsWarnTimes, warnsWith,
+                                                warnsWithout)
 
 
 -- The primitive modules, ouro/prim's, by kind: each name is a built-in, imported and
@@ -166,6 +167,19 @@ stdModules = Group "Modules: std, each kind's operations"
     , ("a project's std/text never stands in for it", importsToJSON [("std/text", "(export join-with)\n(define/procedure join-with (a b) \"mine\")")]
                                                                   "(import std/text) (document g (:a (text/join-with (make array \"a\" \"b\") \"-\")))"
                                                                   "{\"a\": \"a-b\"}")
+
+      -- The built-ins that became their kind's still work, warned of with std's name for each
+    , ("a text's built-in is now text's",          warnsWith "'upper-case' is now written 'text/upper-case'" "(document g (:a (upper-case \"a\")))")
+    , ("an array's, array's",                      warnsWith "'distinct' is now written 'array/distinct'" "(document g (:a (distinct (make array 1 1))))")
+    , ("len, which took either, names both",       warnsWith "'len' is now written 'text/length or array/length'" "(document g (:a (len \"a\")))")
+    , ("and contains",                             warnsWith "'contains' is now written 'text/contains or array/contains'" "(document g (:a (contains \"ab\" \"a\")))")
+    , ("join is text/join-with",                   warnsWith "'join' is now written 'text/join-with'" "(document g (:a (join (make array \"a\") \",\")))")
+    , ("a name passed as a value too",             warnsWith "'upper-case' is now written 'text/upper-case'" "(document g (:a (map (make array \"a\") upper-case)))")
+    , ("inside a procedure",                       warnsWith "'trim' is now written 'text/trim'" "(define/procedure f (s) (trim s)) (document g (:a (f \" a \")))")
+    , ("+ of a text is ++",                        warnsWith "'(+ text text)' is now written '++'" "(document g (:a (+ \"a\" \"b\")))")
+    , ("+ of numbers is not",                      warnsWithout "'(+ text text)'" "(document g (:a (+ 1 2)))")
+    , ("nor is std's name",                        compilesWithoutWarnings "(import std/text) (document g (:a (text/upper-case \"a\") :b (text/length \"a\")))")
+    , ("nor is ++",                                compilesWithoutWarnings "(document g (:a (++ \"a\" \"b\")))")
     ]
 
 

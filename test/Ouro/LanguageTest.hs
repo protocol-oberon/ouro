@@ -930,7 +930,7 @@ dates = Group "Dates: calendar arithmetic"
                                                                    "{\"a\": \"2020-01-02T00:00:00Z\", \"b\": \"2020-01-04T23:59:59Z\", \"c\": \"2020-01-04T23:59:59Z\", \"d\": \"2020-01-02T00:00:00Z\"}")
     , ("+ of strings that are no date joins them",  compilesToJSON "(document g (:a (+ \"abc\" \"P1D\")))"
                                                                    "{\"a\": \"abcP1D\"}")
-    , ("unwarned",                                  warnsWithout "is now written" "(document g (:a (+ \"abc\" \"P1D\")))")
+    , ("unwarned of as a shift",                    warnsWithout "shift" "(document g (:a (+ \"abc\" \"P1D\")))")
     , ("a thru outside a shift is unbound",         failsWith "ScopeError {variableName = \"thru\"}"
                                                               "(document g (:a (thru (days 1))))")
     ]

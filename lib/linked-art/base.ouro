@@ -32,19 +32,19 @@
 
 (define/procedure aat ⊢ record (<id ⊢ string> <label ⊢ string>)
   (doc "A Type from the Getty AAT, by its number: (aat \"300033618\" \"Painting\").")
-  (core <(+ "http://vocab.getty.edu/aat/" id) ⊢ uri> "Type" label))
+  (core <(++ "http://vocab.getty.edu/aat/" id) ⊢ uri> "Type" label))
 
 (define/procedure tgn ⊢ record (<id ⊢ string> <label ⊢ string>)
   (doc "A Place from the Getty TGN, by its number: (tgn \"7006952\" \"Amsterdam\").")
-  (core <(+ "http://vocab.getty.edu/tgn/" id) ⊢ uri> "Place" label))
+  (core <(++ "http://vocab.getty.edu/tgn/" id) ⊢ uri> "Place" label))
 
 (define/procedure ulan ⊢ record (<id ⊢ string> <type ⊢ string> <label ⊢ string>)
   (doc "A Person or Group from the Getty ULAN, by its number: (ulan \"500010363\" \"Person\" \"Manet\").")
-  (core <(+ "http://vocab.getty.edu/ulan/" id) ⊢ uri> type label))
+  (core <(++ "http://vocab.getty.edu/ulan/" id) ⊢ uri> type label))
 
 (define/procedure language ⊢ record (<id ⊢ string> <label ⊢ string>)
   (doc "A Language from the Getty AAT, by its number: (language \"300388277\" \"English\").")
-  (core <(+ "http://vocab.getty.edu/aat/" id) ⊢ uri> "Language" label))
+  (core <(++ "http://vocab.getty.edu/aat/" id) ⊢ uri> "Language" label))
 
 ;; Types classified by their meta-type, which Linked Art requires
 

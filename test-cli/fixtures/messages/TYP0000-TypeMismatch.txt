@@ -1,11 +1,10 @@
 Error [TYP0000]: Type Mismatch
   ┌── │TYP0000-TypeMismatch.ouro:1:17│
   │
-1 │ (document g (:r (+ 1 "a")))
+1 │ (document g (:r (- 1 "a")))
   │                 ^
-  │                 Expected: two numbers, two strings or two arrays
-  │                 Got:      a Number + a String
+  │                 Expected: two numbers
+  │                 Got:      a Number - a String
   │ 
 
-+ adds two numbers, or joins two strings or two arrays: both operands are of one kind. Perhaps make the number a
-string first, (to-string n).
+- takes two numbers.

@@ -117,6 +117,35 @@ lintModule ouroModule =
               | M.SomeFunction (M.Function _ _ _ _ _ _ (S.Form _ bodyExprs)) <- Map.elems (ouroModule ^. M.functionRegistry) ]
     <> concat [ lintShifts expr
               | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
+    <> concat [ concatMap lintKinds bodyExprs
+              | M.SomeFunction (M.Function _ _ _ _ _ _ (S.Form _ bodyExprs)) <- Map.elems (ouroModule ^. M.functionRegistry) ]
+    <> concat [ lintKinds expr
+              | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
+
+
+-- The built-ins that became their kind's, each warned of with the module's name for it: a
+-- name that takes one kind is that kind's, and len and contains, which took either, name both.
+-- + of a text literal is ++. Read by name, so a function of the project's own named len is
+-- warned of too, as its definition already is.
+lintKinds :: S.Expr -> [OuroWarning]
+lintKinds = \case
+    S.Form _ [S.Symbol pos "+", a, b]
+        | any isText [a, b]                 -> OuroWarning pos (deprecatedSyntax "(+ text text)" "++") : concatMap lintKinds [a, b]
+    S.Symbol pos name
+        | Just new <- Map.lookup name moved -> [OuroWarning pos (deprecatedSyntax name new)]
+    S.Form _ items                          -> concatMap lintKinds items
+    S.Asserted _ _ inner                    -> lintKinds inner
+    _leaf                                   -> []
+
+    where
+    isText = \case
+        S.Literal _ (S.Str _) -> True
+        _other                -> False
+
+    moved = Map.fromList $
+           [ ("len", "text/length or array/length"), ("contains", "text/contains or array/contains"), ("join", "text/join-with") ]
+        <> [ (name, "text/" <> name)  | name <- ["split", "upper-case", "lower-case", "trim", "starts-with", "ends-with", "slice", "pad-start", "replace-all"] ]
+        <> [ (name, "array/" <> name) | name <- ["zip", "distinct", "union", "intersect", "setminus", "subset", "unions", "intersections"] ]
 
 
 -- The old spellings of a shift, each warned of with the operation that replaces it: + and -
