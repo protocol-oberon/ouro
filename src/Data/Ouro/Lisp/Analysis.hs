@@ -21,7 +21,7 @@ import           Data.List                     (sortOn)
 import qualified Data.Map.Strict               as Map
 import           Data.Maybe                    (fromMaybe, isJust, mapMaybe)
 import           Data.Ouro.Error.Diagnostics   (incorrectArity, lexicalError, notARefinement,
-                                                notExported, recursiveCall,
+                                                notExported, notInPrelude, recursiveCall,
                                                 unboundName, unknownRefinement,
                                                 unknownQualifier, withBlurb)
 import           Data.Ouro.Error.Types         (OuroError (..))
@@ -32,7 +32,7 @@ import           Data.Ouro.Lisp.Analysis.Forms (BlockTarget (..), FrameEntry (..
                                                 isRestHole, isSubjectHole,
                                                 letBindings, param, shadowsForm)
 import           Data.Ouro.Lisp.Eval.Builtins  (builtinArity)
-import           Data.Ouro.Lisp.Eval.Prelude   (kernelNames)
+import           Data.Ouro.Lisp.Eval.Prelude   (defaultPrelude, kernelNames)
 import qualified Data.Ouro.Lisp.Eval.Types     as L
 import           Data.Ouro.Lisp.Function       (checkParams, functionBody,
                                                 isFunctionKeyword)
@@ -429,6 +429,8 @@ resolve scope pos name
                   exported = L.importedExports imported
     | bound scope name || inPrelude scope name
         = foldMap (\node -> naming scope node pos Nothing) (named scope name)
+    | Just prelude <- L.importedPath <$> scopePrelude scope, prelude /= "ouro/prelude", Map.member name defaultPrelude
+        = problem (OuroError pos (notInPrelude name prelude))
     | otherwise
         = problem (OuroError pos (unboundName name [ n | n <- inScope, not ("%" `T.isPrefixOf` n) ]))
     where

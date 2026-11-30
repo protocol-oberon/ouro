@@ -722,9 +722,14 @@ splitWarningContext ctx =
                , [ labeled "Array of: " (highlightDiagnostic val) ]
                , Just blurb
                )
-        Lint (ShadowedBuiltin _ name)
+        Lint (ShadowedBuiltin _ name Nothing)
             -> ( title
                , [ labeled "Replaced Built-in: " (highlightDiagnostic name) ]
+               , Just blurb
+               )
+        Lint (ShadowedBuiltin _ name (Just prelude))
+            -> ( title
+               , [ labeled "Replaced: " (highlightDiagnostic name), labeled "From:     " (highlightDiagnostic prelude) ]
                , Just blurb
                )
         Lint (NotKebabCase _ _ kebab)

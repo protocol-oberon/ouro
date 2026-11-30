@@ -12,7 +12,9 @@ import           Data.Ouro.Error.Diagnostics (deprecatedSyntax, emptyRecordType,
                                               tripleQuotedString,
                                               undocumentedRefinement)
 import           Data.Ouro.Error.Types       (OuroWarning (..))
-import           Data.Ouro.Lisp.Eval.Prelude  (defaultPrelude)
+import           Data.Maybe                  (isJust)
+import           Data.Ouro.Lisp.Eval.Prelude  (kernelNames)
+import qualified Data.Ouro.Lisp.Eval.Types   as L
 import           Data.Ouro.Lisp.Function     (specialForms)
 import qualified Data.Ouro.Lisp.Module.Types as M
 import qualified Data.Ouro.Lisp.Surface      as S
@@ -106,9 +108,9 @@ lintModule ouroModule =
               | M.SomeFunction (M.Function _ _ name _ _ resultType (S.Form _ [body])) <- Map.elems (ouroModule ^. M.functionRegistry) ]
     <> concat [ lintFns expr
               | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
-    <> [ OuroWarning pos (shadowedBuiltin (kindName f) name)
+    <> [ OuroWarning pos (shadowedBuiltin (kindName f) name Nothing)
        | f@(M.SomeFunction (M.Function _ pos name _ _ _ _)) <- Map.elems (ouroModule ^. M.functionRegistry)
-       , Map.member name defaultPrelude || name `elem` specialForms ]
+       , name `elem` specialForms || name `elem` kernelNames ]
     <> [ OuroWarning pos (notKebabCase (kindName f) name kebab)
        | f@(M.SomeFunction (M.Function _ pos name _ _ _ _)) <- Map.elems (ouroModule ^. M.functionRegistry)
        , Just kebab <- [kebabCase name] ]
@@ -125,6 +127,16 @@ lintModule ouroModule =
               | M.SomeFunction (M.Function _ _ _ _ _ _ (S.Form _ bodyExprs)) <- Map.elems (ouroModule ^. M.functionRegistry) ]
     <> concat [ lintKinds expr
               | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
+
+
+-- A function named after a name the module's prelude puts in scope, which it replaces, warned of
+-- with the prelude it comes from. Read once the prelude is loaded, as the prelude is the project's.
+lintPrelude :: Maybe L.Imported -> M.Module -> [OuroWarning]
+lintPrelude prelude ouroModule =
+    [ OuroWarning pos (shadowedBuiltin (kindName f) name (Just (L.importedPath p)))
+    | Just p <- [prelude]
+    , f@(M.SomeFunction (M.Function _ pos name _ _ _ _)) <- Map.elems (ouroModule ^. M.functionRegistry)
+    , isJust (L.definedIn p name) ]
 
 
 -- The built-ins that became their kind's, each warned of with the module's name for it: a

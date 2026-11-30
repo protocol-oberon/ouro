@@ -146,6 +146,7 @@ compileUsing loader filename trgt content = compilationResult <$> runWriterT (ru
                -- Pass 3.2: Load its prelude and the modules it imports, each linked into its own
                -- root frame. They are read through the loader: from memory, or from disk.
                (prelude, imported) <- runLoader loader ((,) <$> loadPrelude <*> loadImports desugaredModule)
+               tell $ LN.lintPrelude (Just prelude) desugaredModule
 
                -- Pass 3.3: Static analysis: every function and graph checked as written, before
                -- any is evaluated. Its errors end the compile, as the parser's do; the calls it

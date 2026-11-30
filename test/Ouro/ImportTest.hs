@@ -48,8 +48,8 @@ import           Utils                         (compileG, compileWithModules,
                                                 importsFailWith,
                                                 importsFailWithEach,
                                                 importsToJSON, importsWarnIn,
-                                                importsWarnTimes, warnsWith,
-                                                warnsWithout)
+                                                importsWarnTimes, warningText,
+                                                warnsWith, warnsWithout)
 
 
 -- The primitive modules, ouro/prim's, by kind: each name is a built-in, imported and
@@ -208,6 +208,13 @@ housePreludes = Group "Modules: a project's own prelude"
                                                                 "{\"a\": 2, \"b\": true}")
     , ("its arity, checked as written",            housedFails ["IncorrectArity", "It is called (greet who)."] "(document g (:a (greet)))")
     , ("a name it does not pass on is unbound",    housedFails ["ScopeError", "variableName = \"*\""] "(document g (:a (* 2 3)))")
+    , ("and named as ouro/prelude's",              housedFails ["it is ouro/prelude's, and this project's prelude, house, does not pass it on", "Perhaps add prelude/* to house's exports"]
+                                                               "(document g (:a (* 2 3)))")
+    , ("a name of neither is unbound as ever",     housedFails ["'nope' is not bound here: no attribute pair"] "(document g (:a (nope 1)))")
+    , ("a function named after its name warns",    housedWarns "The procedure 'greet' replaces house's 'greet'" "(define/procedure greet (x) x) (document g (:a (greet 1)))")
+    , ("but not after one it leaves out",          housedQuiet "(define/procedure max (x) x) (document g (:a (max 1)))")
+    , ("nor in a module it imports, for its own",  housedQuiet "(document g (:a (double 1)))")
+    , ("the compiler's own names warn as ever",    warnsWith "The procedure 'days' replaces the built-in 'days'" "(define/procedure days (x) x) (document g (:a (days 1)))")
     , ("the compiler's own are in scope beside it", housedToJSON "(document g (:a (days 1)))"
                                                                 "{\"a\": \"P1D\"}")
     , ("a project's module sees it",               housedToJSON "(import people) (document g (:a (people/hi)))"
@@ -234,6 +241,16 @@ housePreludes = Group "Modules: a project's own prelude"
         case housedWith "house" src of
             CompilationFailure _ errs -> annotate (show errs) >> assert (any (\err -> all (`T.isInfixOf` T.pack (show err)) messages) errs)
             other                     -> annotate (describe other) >> failure
+
+    housedWarns message src = withTests 1 . property $
+        case housedWith "house" src of
+            CompilationSuccess warnings _ -> annotate (show warnings) >> assert (any (T.isInfixOf message . warningText) warnings)
+            failed                        -> annotate (describe failed) >> failure
+
+    housedQuiet src = withTests 1 . property $
+        case housedWith "house" src of
+            CompilationSuccess warnings _ -> [ warningText w | w <- warnings, "replaces" `T.isInfixOf` warningText w ] === []
+            failed                        -> annotate (describe failed) >> failure
 
     housedWith prelude src = runIdentity (compileUsing loader "inline-test" "g" src)
         where

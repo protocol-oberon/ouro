@@ -48,7 +48,8 @@ defaultPrelude =
 -- loads no module: its names, each the built-in implementing it
 preludeModule :: Imported
 preludeModule = Imported
-    { importedRoot      = emptyEnv
+    { importedPath      = "ouro/prelude"
+    , importedRoot      = emptyEnv
     , importedExports   = Map.keysSet preludeNatives
     , importedNatives   = preludeNatives
     , importedReexports = Map.empty

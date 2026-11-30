@@ -141,6 +141,15 @@ unboundIdentifier var = Scope $ ScopeError { variableName = var }
 -- there, if one is near. An old name says what it is now instead: list, the Array
 -- constructor (gap 55), and =, /= and ≠, the comparisons, which are words. A module that
 -- defines its own list binds it, so this is never said of that list.
+-- A name ouro/prelude puts in scope that the project's own prelude does not pass on
+notInPrelude :: Text -> Text -> ErrorContext
+notInPrelude name prelude =
+    withBlurb ( "'" <> name <> "' is not bound here: it is ouro/prelude's, and this project's prelude, " <> prelude
+             <> ", does not pass it on.\n\nPerhaps add prelude/" <> name <> " to " <> prelude <> "'s exports, if it is meant to."
+              )
+              (unboundIdentifier name)
+
+
 unboundName :: Text -> [Text] -> ErrorContext
 unboundName name inScope =
     withBlurb ( "'" <> name <> "' is not bound here: no attribute pair, let binding or parameter around it, "
@@ -636,8 +645,8 @@ parenthesisedResult owner val = Lint $ ParenthesisedResult
     }
 
 -- Create a warning for a function that replaces a built-in
-shadowedBuiltin :: Text -> Text -> WarningContext
-shadowedBuiltin kind name = Lint $ ShadowedBuiltin { shadowingKind = kind, shadowedName = name }
+shadowedBuiltin :: Text -> Text -> Maybe Text -> WarningContext
+shadowedBuiltin kind name prelude = Lint $ ShadowedBuiltin { shadowingKind = kind, shadowedName = name, shadowedFrom = prelude }
 
 -- Create a warning for a function or graph name that is not kebab-case
 notKebabCase :: Text -> Text -> Text -> WarningContext
@@ -717,10 +726,15 @@ warningBlurb = \case
         <> "(" <> val <> ") is [" <> val <> "].\n\n"
         <> "Perhaps remove the parentheses: " <> val <> ", if a single value is intended."
 
-    Lint (ShadowedBuiltin kind name)
+    Lint (ShadowedBuiltin kind name Nothing)
         -> "A function named after a built-in or a special form replaces it throughout the file, as a definition does in Scheme: "
         <> "a built-in in calls, in case guards and under any symbol it is also written with (= is eq, ∪ is union), "
         <> "a special form wherever it is called.\n\n"
+        <> "Perhaps choose another name for the " <> kind <> ", unless replacing '" <> name <> "' is intended."
+
+    Lint (ShadowedBuiltin kind name (Just prelude))
+        -> "A function named after a name the module's prelude, " <> prelude <> ", puts in scope replaces it throughout the file, "
+        <> "as a definition does in Scheme: in calls, in case guards and under any symbol it is also written with (= is eq, ∪ is union).\n\n"
         <> "Perhaps choose another name for the " <> kind <> ", unless replacing '" <> name <> "' is intended."
 
     Lint (NotKebabCase _ _ kebab)
@@ -775,7 +789,8 @@ warningSummary = \case
     Lint (UnanchoredLiteral _ val)      -> "Unanchored primitive literal " <> val <> " detected"
     Lint (DeprecatedSyntax feature new) -> "'" <> feature <> "' is now written '" <> new <> "'"
     Lint (ParenthesisedResult owner _)  -> "The result of '" <> owner <> "' is an array of one value"
-    Lint (ShadowedBuiltin kind name)    -> "The " <> kind <> " '" <> name <> "' replaces the built-in '" <> name <> "'"
+    Lint (ShadowedBuiltin kind name Nothing)  -> "The " <> kind <> " '" <> name <> "' replaces the built-in '" <> name <> "'"
+    Lint (ShadowedBuiltin kind name (Just p)) -> "The " <> kind <> " '" <> name <> "' replaces " <> p <> "'s '" <> name <> "'"
     Lint (NotKebabCase kind name _)     -> "The " <> kind <> " '" <> name <> "' is not named in kebab-case"
     Lint (ShadowedBundledModule name _) -> "The project's module '" <> name <> "' replaces the bundled '" <> name <> "'"
     Lint (ProcedureOfNoParameters name) -> "The procedure '" <> name <> "' takes no parameters, so it is a constant"

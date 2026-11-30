@@ -301,7 +301,8 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
                   , linkedPrelude = Nothing
                   , linkedImports = Map.empty
                   , linkedRoot    = L.Imported
-                                        { L.importedRoot    = L.defaultEnv Nothing Map.empty emptyModule
+                                        { L.importedPath      = name
+                                        , L.importedRoot      = L.defaultEnv Nothing Map.empty emptyModule
                                         , L.importedExports   = Map.keysSet natives
                                         , L.importedNatives   = natives
                                         , L.importedReexports = Map.empty
@@ -331,6 +332,7 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
                    (prelude, dependencies) <- (,) <$> preludeOf key
                                                   <*> local (\env -> env { importStack = key : importStack env })
                                                             (loadImports canonical)
+                   tell (LN.lintPrelude prelude canonical)
                    let (problems, accepted) = analyseModule prelude dependencies canonical
                        analysed             = canonical & acceptedCalls .~ accepted
                    traverse_ refute (NE.nonEmpty problems)
@@ -339,7 +341,8 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
                                     , linkedPrelude = prelude
                                     , linkedImports = dependencies
                                     , linkedRoot    = L.Imported
-                                                          { L.importedRoot    = L.defaultEnv prelude dependencies analysed
+                                                          { L.importedPath      = path
+                                                          , L.importedRoot      = L.defaultEnv prelude dependencies analysed
                                                           , L.importedExports   = Set.fromList (map (offeredName . fst) (analysed ^. exports))
                                                           , L.importedNatives   = Map.empty
                                                           , L.importedReexports = reexports dependencies analysed

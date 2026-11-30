@@ -1,13 +1,14 @@
-Warning [WRN0003]: The procedure 'max' replaces the built-in 'max'
+Warning [WRN0003]: The procedure 'max' replaces ouro/prelude's 'max'
   ┌── │WRN0003-ShadowedBuiltin.ouro:1:1│
   │
 1 │ (define/procedure max (x) x)
   │ ^
-  │ Replaced Built-in: max
+  │ Replaced: max
+  │ From:     ouro/prelude
   │ 
 
-A function named after a built-in or a special form replaces it throughout the file, as a definition
-does in Scheme: a built-in in calls, in case guards and under any symbol it is also written with (=
-is eq, ∪ is union), a special form wherever it is called.
+A function named after a name the module's prelude, ouro/prelude, puts in scope replaces it
+throughout the file, as a definition does in Scheme: in calls, in case guards and under any symbol it
+is also written with (= is eq, ∪ is union).
 
 Perhaps choose another name for the procedure, unless replacing 'max' is intended.

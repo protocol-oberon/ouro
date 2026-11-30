@@ -490,11 +490,14 @@ data LinterWarning
     -- special form, such as (define/procedure list (x) ...). The function replaces a built-in throughout the file:
     -- in calls, in case guards, and under any symbol the built-in is also written with, so
     -- (define/procedure = ...) replaces eq too; and it shadows a special form wherever it is called.
+    -- A name the module's prelude puts in scope, ouro/prelude's or a project's, is replaced as a
+    -- built-in is, and the warning names the prelude.
     --
     -- * Remediation: Issue warning. Suggest another name, unless the replacement is intended.
     | ShadowedBuiltin
-      { shadowingKind :: Text -- "function" or "refinement"
-      , shadowedName  :: Text -- The name of the built-in or special form the function replaces
+      { shadowingKind :: Text       -- "function" or "refinement"
+      , shadowedName  :: Text       -- The name of the built-in or special form the function replaces
+      , shadowedFrom  :: Maybe Text -- The prelude that puts the name in scope, if it is a prelude's
       }
 
     -- LINT WARNING: NOT KEBAB CASE

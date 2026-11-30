@@ -46,9 +46,10 @@ data Env = Env
 -- its own functions and imports, and the names it exports. A primitive module's names are
 -- each the built-in implementing it (see 'Data.Ouro.Lisp.Module.Prim'); they are among its
 -- exports, and its root frame is empty. A name it re-exports is among its exports too, with
--- the import it comes from and its name there.
+-- the import it comes from and its name there. Its path is as it was imported, for messages.
 data Imported = Imported
-    { importedRoot      :: Env
+    { importedPath      :: Text
+    , importedRoot      :: Env
     , importedExports   :: Set Text
     , importedNatives   :: Map.Map Text Text
     , importedReexports :: Map.Map Text (Imported, Text)

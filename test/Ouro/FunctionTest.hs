@@ -91,7 +91,7 @@ plainNames = Group "Functions: names are plain symbols, in one namespace"
                                                              "(define/procedure label () \"function\") (document g (:label \"value\" :r (label)))")
 
       -- A define/procedure may take a built-in's name, and replaces it everywhere, with a warning
-    , ("a defn named after a built-in warns",      warnsWith "The procedure 'eq' replaces the built-in 'eq'"
+    , ("a defn named after a built-in warns",      warnsWith "The procedure 'eq' replaces ouro/prelude's 'eq'"
                                                              "(define/procedure eq (a b) true) (document g (:r (eq 1 2)))")
     , ("= is a name like any other, not eq",       compilesToJSON "(define/procedure = (a b) true) (document g (:r (= 1 2) :s (eq 1 2)))"
                                                                   "{\"r\": true, \"s\": false}")
@@ -662,7 +662,7 @@ properties = Group "Properties: define/refinement"
     , ("it keeps a doc",                          documented "(define/refinement titled (#record r) (doc \"Has a label.\") (has r _label))" "titled" (Just "Has a label."))
     , ("a warning names it a refinement",         warnsWith "The refinement 'Titled' is not named in kebab-case"
                                                             "(define/refinement Titled (#record r) true) (document g (:r (Titled (:a 1))))")
-    , ("as when it replaces a built-in",          warnsWith "The refinement 'len' replaces the built-in 'len'"
+    , ("as when it replaces a built-in",          warnsWith "The refinement 'len' replaces ouro/prelude's 'len'"
                                                             "(define/refinement len (#array xs) true) (document g (:r 1))")
     , ("one without a doc is a warning",          warnsWith "The refinement 'titled' has no doc"
                                                             "(define/refinement titled (#record r) (has r _label)) (document g (:r 1))")

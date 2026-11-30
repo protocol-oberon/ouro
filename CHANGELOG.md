@@ -38,6 +38,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   prelude. The prelude and the modules it imports see `ouro/prelude`, as do the bundled modules,
   a vendored library's and `package.ouro`. One that does not exist is `SCP0006`, at the package.
   <!-- tsrssrll -->
+- A function named after a name its module's prelude puts in scope is warned of with the prelude
+  named, "The procedure 'greet' replaces house's 'greet'" (`WRN0003`), and a name of
+  `ouro/prelude` that a project's prelude does not pass on is unbound with a message saying so,
+  and how to pass it on. A name the prelude leaves out is not warned of when defined.
+  <!-- mxpwkzry -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->
