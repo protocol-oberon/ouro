@@ -577,8 +577,8 @@ builtInNames = map R.renderRefinement builtInRefinements
 -- how to write it
 binaryOpMismatchBlurb :: Text -> L.Expr -> L.Expr -> Text
 binaryOpMismatchBlurb op a b = case op of
-    "+" -> "+ adds two numbers, or joins two strings or two arrays: both operands are of one kind."
-           <> numberAndString
+    "+" -> "+ adds two numbers, or joins two texts or two arrays: both operands are of one kind."
+           <> numberWithText
     "++" -> "++ joins two texts." <> numberAndText
     _   -> op <> " takes two numbers."
     where
@@ -587,10 +587,10 @@ binaryOpMismatchBlurb op a b = case op of
         (_, "number") -> " Perhaps make the number a text first, (to-string n)."
         _otherKinds   -> ""
 
-    numberAndString = case (refinementOf a, refinementOf b) of
-        ("number", "string") -> " Perhaps make the number a string first, (to-string n)."
-        ("string", "number") -> " Perhaps make the number a string first, (to-string n)."
-        _otherKinds          -> ""
+    numberWithText = case (refinementOf a, refinementOf b) of
+        ("number", "text") -> " Perhaps make the number a text first, (to-string n)."
+        ("text", "number") -> " Perhaps make the number a text first, (to-string n)."
+        _otherKinds        -> ""
 
 
 inexhaustiveCaseBlurb :: Int -> Text

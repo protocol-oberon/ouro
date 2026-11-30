@@ -7,7 +7,7 @@
 (export picture
         web-page)
 
-(define/procedure picture ⊢ record (<url ⊢ uri> <format ⊢ string>)
+(define/procedure picture ⊢ record (<url ⊢ uri> <format ⊢ text>)
   (doc "An image of an object, at a URL in a media type, for representation: (picture \"https://a.org/spring.jpg\" \"image/jpeg\").")
   (:type               "VisualItem"
    :digitally_shown_by (array (:type          "DigitalObject"

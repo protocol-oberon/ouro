@@ -50,7 +50,7 @@
 
 ;; Units of measurement
 
-(define/procedure unit ⊢ record (<id ⊢ string> <label ⊢ string>)
+(define/procedure unit ⊢ record (<id ⊢ text> <label ⊢ text>)
   (doc "A MeasurementUnit from the Getty AAT, by its number: (unit \"300379098\" \"centimeters\").")
   (:id <(++ "http://vocab.getty.edu/aat/" id) ⊢ uri> :type "MeasurementUnit" :_label label))
 
@@ -68,18 +68,18 @@
 
 ;; Materials, statements and parts
 
-(define/procedure material ⊢ record (<id ⊢ string> <label ⊢ string>)
+(define/procedure material ⊢ record (<id ⊢ text> <label ⊢ text>)
   (doc "A Material from the Getty AAT, by its number, for made_of: (material \"300014078\" \"canvas\").")
   (:id <(++ "http://vocab.getty.edu/aat/" id) ⊢ uri> :type "Material" :_label label))
 
-(define/procedure dimension-statement ⊢ record (<content ⊢ string>)
+(define/procedure dimension-statement ⊢ record (<content ⊢ text>)
   (doc "A statement of an object's dimensions, as text: (dimension-statement \"379.5 cm x 453.5 cm\").")
   (base/statement (base/statement-kind "300435430" "Dimensions Statement") content))
 
-(define/procedure material-statement ⊢ record (<content ⊢ string>)
+(define/procedure material-statement ⊢ record (<content ⊢ text>)
   (doc "A statement of an object's materials, as text: (material-statement \"Oil on canvas\").")
   (base/statement (base/statement-kind "300435429" "Materials Statement") content))
 
-(define/procedure part-type ⊢ record (<id ⊢ string> <label ⊢ string>)
+(define/procedure part-type ⊢ record (<id ⊢ text> <label ⊢ text>)
   (doc "A type of part, classified as Part Type, for a part of an object: (part-type \"300014844\" \"Support\").")
   (adjoin (base/aat id label) :classified_as (base/aat "300241583" "Part Type")))

@@ -583,7 +583,7 @@ dateOf pos = \case
     L.Primitive (I.String written)
         -> case parseISO8601 (T.unpack written) of
                Just utc -> Right utc
-               Nothing  -> Left (operandMismatch pos "date" "a string that is not a date" dateBlurb)
+               Nothing  -> Left (operandMismatch pos "date" "a text that is not a date" dateBlurb)
     other
         -> Left (operandMismatch pos "date" (refinementOf other) dateBlurb)
 
@@ -592,7 +592,7 @@ dateOf pos = \case
 durationOf :: SourcePos -> L.Expr -> Either L.Expr D.Duration
 durationOf pos = \case
     L.Primitive (I.String written)
-        -> maybe (Left (operandMismatch pos "duration" "a string that is not a duration" durationBlurb)) Right (D.parseDuration written)
+        -> maybe (Left (operandMismatch pos "duration" "a text that is not a duration" durationBlurb)) Right (D.parseDuration written)
     other
         -> Left (operandMismatch pos "duration" (refinementOf other) durationBlurb)
 

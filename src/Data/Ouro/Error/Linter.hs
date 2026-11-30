@@ -40,6 +40,10 @@ lintExpression =
      (Tkn.Token pos Tkn.RetiredGraph : rest)
          -> OuroWarning pos (deprecatedSyntax "graph" "document") : lintExpression rest
 
+     -- string, the old name of text, read as text wherever it is written
+     (Tkn.Token pos (Tkn.Symbol "string") : rest)
+         -> OuroWarning pos (deprecatedSyntax "string" "text") : lintExpression rest
+
      -- The old hash-marked spellings still work until 0.8.0.0, each with a warning that names
      -- what replaces it. A refinement's, written as a definition's return type, is now ⊢ p
      (Tkn.Token _ definer : Tkn.Token _ (Tkn.Symbol _) : Tkn.Token pos (Tkn.RetiredRefinement p) : rest)

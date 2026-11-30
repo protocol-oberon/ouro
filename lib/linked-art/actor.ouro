@@ -15,21 +15,21 @@
 
 ;; The parts of a name, for a Name's part
 
-(define/procedure given-name ⊢ record (<content ⊢ string>)
+(define/procedure given-name ⊢ record (<content ⊢ text>)
   (doc "A given name, as a part of a Name: (given-name \"Rembrandt\").")
   (base/name (base/aat "300404651" "Given Name") content))
 
-(define/procedure middle-name ⊢ record (<content ⊢ string>)
+(define/procedure middle-name ⊢ record (<content ⊢ text>)
   (doc "A middle name, as a part of a Name: (middle-name \"Harmenszoon\").")
   (base/name (base/aat "300404654" "Middle Name") content))
 
-(define/procedure family-name ⊢ record (<content ⊢ string>)
+(define/procedure family-name ⊢ record (<content ⊢ text>)
   (doc "A family name, as a part of a Name: (family-name \"van Rijn\").")
   (base/name (base/aat "300404652" "Family Name") content))
 
 ;; Gender and professional life
 
-(define/procedure gender ⊢ record (<id ⊢ string> <label ⊢ string>)
+(define/procedure gender ⊢ record (<id ⊢ text> <label ⊢ text>)
   (doc "A gender, classified as Gender: (gender \"300189559\" \"Male\").")
   (adjoin (base/aat id label) :classified_as (base/aat "300055147" "Gender")))
 
@@ -39,14 +39,14 @@
 
 ;; Contact points: identifiers, for contact_point, shared by those who use them
 
-(define/procedure street-address ⊢ record (<content ⊢ string>)
+(define/procedure street-address ⊢ record (<content ⊢ text>)
   (doc "A street address: (street-address \"Jodenbreestraat 4, 1011 NK Amsterdam\").")
   (base/identifier (base/aat "300386983" "Street Address") content))
 
-(define/procedure telephone ⊢ record (<content ⊢ string>)
+(define/procedure telephone ⊢ record (<content ⊢ text>)
   (doc "A telephone number: (telephone \"+31-20-520-0400\").")
   (base/identifier (base/aat "300435688" "Telephone Number") content))
 
-(define/procedure email ⊢ record (<content ⊢ string>)
+(define/procedure email ⊢ record (<content ⊢ text>)
   (doc "An email address: (email \"museum@rembrandthuis.nl\").")
   (base/identifier (base/aat "300435686" "Email Address") content))

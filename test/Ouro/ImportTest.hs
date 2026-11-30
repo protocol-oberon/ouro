@@ -133,7 +133,7 @@ reexports = Group "Modules: re-exports"
                                                                   "(import bad) (document g (:r 1))")
     ]
     where
-    helpers = ("helpers", "(export greet)\n(define/constant salutation \"Hello, \")\n(define/procedure greet (<who ⊢ string>) (+ salutation who))")
+    helpers = ("helpers", "(export greet)\n(define/constant salutation \"Hello, \")\n(define/procedure greet (<who ⊢ text>) (+ salutation who))")
     numbers = ("numbers", "(import ouro/prim/number)\n(import helpers)\n(export number/-\n        number/max\n        helpers/greet\n        double)\n(define/procedure double (x) (number/* x 2))")
     top     = ("top", "(import numbers)\n(export numbers/-\n        numbers/greet)")
 
@@ -349,7 +349,7 @@ importedModules = Group "Modules: imported modules, in memory"
                                                                  "{\"r\": \"big\"}")
     , ("a wrong number of arguments",              failsWith "nameOfFunc = \"aat\""
                                                              "(import linked-art/base) (document g (base/aat 1 2 3))")
-    , ("a bad argument is blamed at the call",     importsFailIn "inline-test" ["expectedRefinement = \"string\""] []
+    , ("a bad argument is blamed at the call",     importsFailIn "inline-test" ["expectedRefinement = \"text\""] []
                                                                    "(import linked-art/base) (document g (base/aat 5 \"A\"))")
     , ("an error in its body is in its module",    importsFailIn "broken-body.ouro" ["Index"] [("broken-body", "(export bad)\n(define/procedure bad () (get () 5))")]
                                                                    "(import broken-body) (document g (:r (broken-body/bad)))")
@@ -637,7 +637,7 @@ sourceFrames = Group "Modules: each diagnostic is shown in its own file"
                                                        -- core's line is found, not written, so reformatting base.ouro keeps the test
                                                        source <- maybe (fail "linked-art/base is not bundled") pure (bundledFile "lib/linked-art/base.ouro")
                                                        line   <- maybe (fail "linked-art/base has no core") (pure . (+ 1)) (findIndex ("(define/procedure core " `T.isPrefixOf`) (T.lines source))
-                                                       sourceFrame bundledFile (at "lib/linked-art/base.ouro" line 1) === SourceFrame "lib/linked-art/base.ouro" line 1 "(define/procedure core ⊢ record (<id ⊢ uri> <type ⊢ string> <label ⊢ string>)")
+                                                       sourceFrame bundledFile (at "lib/linked-art/base.ouro" line 1) === SourceFrame "lib/linked-art/base.ouro" line 1 "(define/procedure core ⊢ record (<id ⊢ uri> <type ⊢ text> <label ⊢ text>)")
     , ("a line past the end is empty",             withTests 1 . property $
                                                        sourceFrame (const (Just "one line")) (at "f.ouro" 3 1) === SourceFrame "f.ouro" 3 1 "")
     , ("an unknown file is empty",                 withTests 1 . property $

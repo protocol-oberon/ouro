@@ -45,7 +45,7 @@
 
 ;; Currencies
 
-(define/procedure currency ⊢ record (<id ⊢ string> <label ⊢ string>)
+(define/procedure currency ⊢ record (<id ⊢ text> <label ⊢ text>)
   (doc "A Currency from the Getty AAT, by its number: (currency \"300412016\" \"French Francs\").")
   (:id <(++ "http://vocab.getty.edu/aat/" id) ⊢ uri> :type "Currency" :_label label))
 

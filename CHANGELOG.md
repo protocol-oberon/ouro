@@ -31,6 +31,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `ouro/prim`, all but `++`. `std/text` adds `join-with`, texts joined with a separator between
   each, `(text/join-with (make array "a" "b") ", ")` being `"a, b"`. A qualifier naming a kind,
   `text/length` without its import, suggests `(import std/text)`. <!-- vkurlsvn -->
+- `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
+  Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
+  and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->
 
 ### Changed
 - Linked Art's patterns are in `linked-art/`, beside `aat/`: `linked-art/base`, `vocab`, `time`,
@@ -40,6 +43,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - The roots `ouro`, `std`, `linked-art` and `aat` are reserved for the modules bundled with the
   compiler, so a project's own folder under one of them, `linked-art/people`, is not found; it
   takes another name. <!-- ruzpyvlo -->
+- The kind of text is `text`, `<label ⊢ text>`, and messages name it so: `required: text`, `a
+  text that is not a date`. <!-- wtktmonv -->
 
 ### Deprecated
 - Importing Linked Art's modules by their old paths, `(import std/base)`: each still imports the
@@ -52,6 +57,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - `+` of a text, `(+ "https://linked.art/example/" path)`: it is now written `++`, and warned of
   when an operand is a text written out. `linked-art`'s modules join texts with `++`.
   <!-- nxkxutws -->
+- `string`, text's old name: it still means `text`, warned of where it is written (`WRN0001`).
+  `linked-art`'s and `std`'s modules write `text`. <!-- wtktmonv -->
 
 ## [0.8.0.1] - 2026-11-26
 

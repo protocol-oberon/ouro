@@ -18,28 +18,31 @@ data Type
 
 -- A refinement by its name: a built-in, or one defined in Ouro
 data Refinement
-    = RUri              -- the strings that parse as a URI
-    | RDate             -- the strings that parse as a date
-    | RString           -- the strings
+    = RUri              -- the texts that parse as a URI
+    | RDate             -- the texts that parse as a date
+    | RText             -- the texts
+    | RLine             -- the texts with no line break
     | RNumber           -- the numbers
     | RBoolean          -- true and false
     | RRecord           -- the records, the empty one included
     | RArray            -- the arrays, the empty one included
     | RFunction         -- procedures and refinements
     | RValue            -- every value: the root of the tree
-    | RData             -- what can be written to JSON-LD: strings, numbers, booleans, records, arrays
+    | RData             -- what can be written to JSON-LD: texts, numbers, booleans, records, arrays
     | RProcedure        -- the functions that build data: define/procedure, fn, the built-ins
     | RRefinement       -- the functions that judge data: define/refinement
-    | RDuration         -- the strings that parse as an xsd:duration magnitude: "P19D"
+    | RDuration         -- the texts that parse as an xsd:duration magnitude: "P19D"
     | RDefined Text     -- a refinement defined in Ouro, by its name as written: titled, people/titled
     deriving (Show, Eq, Ord, Generic)
 
 
 -- The refinement a name names, as ⊢ and ∈ and a binder write it: a built-in by its word, any
--- other name one defined in Ouro
+-- other name one defined in Ouro. string is text's old name, warned of where it is written.
 refinementNamed :: Text -> Refinement
 refinementNamed = \case
-    "string"     -> RString
+    "text"       -> RText
+    "string"     -> RText
+    "line"       -> RLine
     "number"     -> RNumber
     "boolean"    -> RBoolean
     "record"     -> RRecord
@@ -71,7 +74,8 @@ renderRefinement :: Refinement -> Text
 renderRefinement = \case
     RUri          -> "uri"
     RDate         -> "date"
-    RString       -> "string"
+    RText         -> "text"
+    RLine         -> "line"
     RNumber       -> "number"
     RBoolean      -> "boolean"
     RRecord       -> "record"

@@ -27,8 +27,8 @@ requirements = Group "Refinements: a failure, its role and its trail"
     , ("a result's role names the function",          failsWith "role = ResultOf (Defined \"label\")"
                                                               "(define/procedure label ⊢ number (who) who) (document g (:r (label \"a\")))")
     , ("an assertion's role is itself",               failsWith "role = Assertion"
-                                                              "(document g (:a <1 ⊢ string>))")
-    , ("the value given is kept with its kind",       failsWith "given = \"string\", givenKind = Just RString"
+                                                              "(document g (:a <1 ⊢ text>))")
+    , ("the value given is kept with its kind",       failsWith "given = \"text\", givenKind = Just RText"
                                                               "(define/procedure double (<n ⊢ number>) (* n 2)) (document g (:r (double \"x\")))")
 
       -- Blame follows from the role, Findler and Felleisen's negative and positive positions
@@ -39,34 +39,34 @@ requirements = Group "Refinements: a failure, its role and its trail"
 
       -- The trail: each step the check took into the value, down to the part that failed
     , ("a value that fails as a whole has no trail",  failsWith "trail = []"
-                                                              "(document g (:a <1 ⊢ string>))")
+                                                              "(document g (:a <1 ⊢ text>))")
     , ("an array's element, counted from 1",          failsWith "stepPart = Element 2, stepType = Named RNumber"
                                                               "(define/procedure f (<xs ⊢ (array number)>) xs) (document g (:r (f (1 \"x\"))))")
-    , ("a record's key",                              failsWith "stepPart = Key \"label\", stepType = Named RString"
-                                                              "(define/procedure f (<r ⊢ (record :label string)>) r) (document g (:r (f (:label 1))))")
+    , ("a record's key",                              failsWith "stepPart = Key \"label\", stepType = Named RText"
+                                                              "(define/procedure f (<r ⊢ (record :label text)>) r) (document g (:r (f (:label 1))))")
     , ("a key that is missing",                       failsWith "stepPart = Missing \"label\""
-                                                              "(define/procedure f (<r ⊢ (record :label string)>) r) (document g (:r (f (:name \"a\"))))")
-    , ("the operand of ∩ it is outside",              failsWith "stepPart = Whole, stepType = Named RString"
-                                                              "(document g (:a <1 ⊢ (∩ string number)>))")
+                                                              "(define/procedure f (<r ⊢ (record :label text)>) r) (document g (:r (f (:name \"a\"))))")
+    , ("the operand of ∩ it is outside",              failsWith "stepPart = Whole, stepType = Named RText"
+                                                              "(document g (:a <1 ⊢ (∩ text number)>))")
     , ("and a refinement's body it broke in",         failsWith "stepPart = Body \"broken\""
-                                                              "(define/refinement broken (<x ⊢ string>) (doc \"b\") (eq <x ⊢ number> 1)) (document g (:r <\"s\" ⊢ broken>))")
+                                                              "(define/refinement broken (<x ⊢ text>) (doc \"b\") (eq <x ⊢ number> 1)) (document g (:r <\"s\" ⊢ broken>))")
 
       -- A refinement whose body only asks a type is checked against the type, the trail going on
       -- through it; the trail's end says what was found there
     , ("a refinement that asks a type, through it",   failsWith "stepPart = Asks \"labelled\""
                                                               (labelled <> "(document g (:a <(:label 1) ⊢ labelled>))"))
-    , ("down to the part that failed",                failsWith "stepPart = Key \"label\", stepType = Named RString}], found = Just \"number\""
+    , ("down to the part that failed",                failsWith "stepPart = Key \"label\", stepType = Named RText}], found = Just \"number\""
                                                               (labelled <> "(document g (:a <(:label 1) ⊢ labelled>))"))
     , ("its doc still the rule",                      failsWith "rule = Just \"has a string label\""
                                                               (labelled <> "(document g (:a <(:label 1) ⊢ labelled>))"))
     , ("asked, it is still false",                    compilesToJSON (labelled <> "(document g (:a <(:label 1) ∈ labelled> :b <(:label \"x\") ∈ labelled>))")
                                                                    "{\"a\": false, \"b\": true}")
     , ("and a broken refinement inside it, an error", failsWith "stepPart = Body \"broken\""
-                                                              "(define/refinement broken (<x ⊢ string>) (doc \"b\") (eq <x ⊢ number> 1)) (define/refinement holds-broken (<r ⊢ record>) (doc \"h\") <r ∈ (record :k broken)>) (document g (:a <(:k \"s\") ∈ holds-broken>))")
-    , ("a failure deep in an array says what it found", failsWith "found = Just \"string\""
+                                                              "(define/refinement broken (<x ⊢ text>) (doc \"b\") (eq <x ⊢ number> 1)) (define/refinement holds-broken (<r ⊢ record>) (doc \"h\") <r ∈ (record :k broken)>) (document g (:a <(:k \"s\") ∈ holds-broken>))")
+    , ("a failure deep in an array says what it found", failsWith "found = Just \"text\""
                                                               "(define/procedure f (<xs ⊢ (array number)>) xs) (document g (:r (f (1 \"x\"))))")
     , ("and none without a trail",                    failsWith "trail = [], found = Nothing"
-                                                              "(document g (:a <1 ⊢ string>))")
+                                                              "(document g (:a <1 ⊢ text>))")
 
       -- A value that is an error is not outside a type: it passes through a check as itself, so
       -- one mistake is one error, where it was made
@@ -89,13 +89,13 @@ requirements = Group "Refinements: a failure, its role and its trail"
     , ("and outside its domain",                      compilesToJSON (titled <> "(document g (:r <1 ∈ titled>))")
                                                                    "{\"r\": false}")
     , ("but a broken body is an error, in a union too", failsWith "stepPart = Body \"broken\""
-                                                              "(define/refinement broken (<x ⊢ string>) (doc \"b\") (eq <x ⊢ number> 1)) (document g (:r <\"s\" ∈ (∪ broken number)>))")
+                                                              "(define/refinement broken (<x ⊢ text>) (doc \"b\") (eq <x ⊢ number> 1)) (document g (:r <\"s\" ∈ (∪ broken number)>))")
     ]
 
     where
     titled = "(define/refinement titled (<r ⊢ record>) (doc \"has a title\") (has r title)) "
 
-    labelled = "(define/refinement labelled (<r ⊢ record>) (doc \"has a string label\") <r ∈ (record :label string)>) "
+    labelled = "(define/refinement labelled (<r ⊢ record>) (doc \"has a string label\") <r ∈ (record :label text)>) "
 
     blames role party = withTests 1 . property $ R.blame role === party
 
@@ -119,11 +119,11 @@ kinds = Group "Refinements: every level of the tree is written"
     , ("the tree opens only the branches to a mark",  withTests 1 . property $
                                                       fmap (length . filter (not . T.null) . drop 1 . T.lines) (tree R.RProcedure number) === Just 10)
     , ("folding a branch with no mark below it",      withTests 1 . property $
-                                                      fmap (any (T.isInfixOf "string …") . T.lines) (tree R.RProcedure number) === Just True)
+                                                      fmap (any (T.isInfixOf "text …") . T.lines) (tree R.RProcedure number) === Just True)
     , ("a marked one too, when nothing below is",     withTests 1 . property $
                                                       fmap (any (T.isInfixOf "function …") . T.lines) (tree R.RFunction number) === Just True)
     , ("every built-in refinement is in the tree",    withTests 1 . property $
-                                                      length R.builtInRefinements === 13)
+                                                      length R.builtInRefinements === 14)
     , ("marking the refinement required",             withTests 1 . property $
                                                       markedRow "◀ required" R.RProcedure number === Just "procedure")
     , ("and the kind given",                          withTests 1 . property $
@@ -131,7 +131,7 @@ kinds = Group "Refinements: every level of the tree is written"
     , ("when the two are far apart",                  withTests 1 . property $
                                                       markedRow "◀ given" R.RUri number === Just "number")
     , ("but not when they are kinds of data side by side", withTests 1 . property $
-                                                      tree R.RString number === Nothing)
+                                                      tree R.RText number === Nothing)
 
       -- A refinement over value says nothing about its subject
     , ("a refinement over value is warned of",        warnsWith "The refinement 'anything' is declared over value"
@@ -141,7 +141,7 @@ kinds = Group "Refinements: every level of the tree is written"
     ]
 
     where
-    functions = "(define/procedure double (x) x) (define/refinement short (<x ⊢ string>) (doc \"r\") true) "
+    functions = "(define/procedure double (x) x) (define/refinement short (<x ⊢ text>) (doc \"r\") true) "
 
     number = Primitive (I.Number 1)
 

@@ -112,7 +112,7 @@ serialisation = Group "Serialisation: only values reach the output"
                                                               "(document g (:p (:a 1) :r (get p b)))")
     , ("+ joins its operands of one kind",          failsWith "expectedType = \"two numbers, two strings or two arrays\""
                                                               "(document g (:r (+ \"Type \" 1)))")
-    , ("and joining a number to a string, a hint",  failsWith "Perhaps make the number a string first, (to-string n)."
+    , ("and joining a number to a text, a hint",    failsWith "Perhaps make the number a text first, (to-string n)."
                                                               "(document g (:r (+ \"Type \" 1)))")
     , ("subtraction takes two numbers",             failsWith "- takes two numbers."
                                                               "(document g (:r (- \"a\" 1)))")
@@ -202,7 +202,7 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                               "(document g (:r (max (1 \"2\"))))")
     , ("they are function values",                  compilesToJSON "(document g (:r (map ((1 2) (5 3)) max)))"
                                                                    "{\"r\": [2, 5]}")
-    , ("#string asserts a string",                  failsWith "expectedRefinement = \"string\", actualRefinement = \"number\""
+    , ("#string asserts a string",                  failsWith "expectedRefinement = \"text\", actualRefinement = \"number\""
                                                               "(document g (:a #string 1))")
     , ("recursion is an error",                     failsWith "a recursive function call"
                                                               "(define/procedure f (n) (f n)) (document g (:r (f 1)))")
@@ -453,16 +453,33 @@ types = Group "Types: the rules as they are"
                                                                    "{\"r\": \"P1DP2D\"}")
 
       -- Assertions check, and only #uri and #date convert a String
-    , ("#number does not convert a string",         failsWith "expectedRefinement = \"number\", actualRefinement = \"string\""
+    , ("#number does not convert a string",         failsWith "expectedRefinement = \"number\", actualRefinement = \"text\""
                                                               "(document g (:r #number \"5\"))")
-    , ("#uri does not accept a date",               failsWith "expectedRefinement = \"uri\", actualRefinement = \"a string"
+    , ("#uri does not accept a date",               failsWith "expectedRefinement = \"uri\", actualRefinement = \"a text"
                                                               ("(document g (:r #uri " <> date <> "))"))
 
       -- A failed property names both properties, and says why when the value's own is not enough
-    , ("a URI needs a scheme",                      failsWith "actualRefinement = \"a string without a URI scheme\""
+    , ("a URI needs a scheme",                      failsWith "actualRefinement = \"a text without a URI scheme\""
                                                               "(document g (:r #uri \"nope\"))")
-    , ("a date needs ISO-8601 form",                failsWith "actualRefinement = \"a string that is not a date\""
+    , ("a date needs ISO-8601 form",                failsWith "actualRefinement = \"a text that is not a date\""
                                                               "(document g (:r #date \"1642\"))")
+
+      -- text is the kind, and string its old name; line, the texts with no line break, holds
+      -- uri, date and duration
+    , ("a text is text",                            compilesToJSON "(document g (:a <\"Spring\" ⊢ text> :b <\"\" ∈ text> :c <1 ∈ text>))"
+                                                                   "{\"a\": \"Spring\", \"b\": true, \"c\": false}")
+    , ("string is text",                            compilesToJSON "(document g (:a <\"Spring\" ⊢ string> :b <1 ∈ string>))"
+                                                                   "{\"a\": \"Spring\", \"b\": false}")
+    , ("warned of, by text's name",                 warnsWith "'string' is now written 'text'" "(document g (:a <\"Spring\" ⊢ string>))")
+    , ("and named text in its errors",              failsWith "expectedRefinement = \"text\"" "(document g (:a <1 ⊢ string>))")
+    , ("a line has no line break",                  compilesToJSON "(document g (:a <\"Spring\" ⊢ line> :b <\"\" ∈ line> :c <\"a\\nb\" ∈ line>))"
+                                                                   "{\"a\": \"Spring\", \"b\": true, \"c\": false}")
+    , ("none of Unicode's",                         compilesToJSON "(document g (:a <\"a\\rb\" ∈ line> :b <\"a\x2028\&b\" ∈ line> :c <\"a\x0085\&b\" ∈ line> :d <\"a\\tb\" ∈ line>))"
+                                                                   "{\"a\": false, \"b\": false, \"c\": false, \"d\": true}")
+    , ("a text with one is refused",                failsWith "actualRefinement = \"a text with a line break\"" "(document g (:a <\"a\\nb\" ⊢ line>))")
+    , ("a number is no line",                       failsWith "expectedRefinement = \"line\", actualRefinement = \"number\"" "(document g (:a <1 ⊢ line>))")
+    , ("a uri, a date and a duration are lines",    compilesToJSON ("(document g (:a <\"https://a.org/x\" ∈ line> :b <" <> date <> " ∈ line> :c <\"P19D\" ∈ line>))")
+                                                                   "{\"a\": true, \"b\": true, \"c\": true}")
 
       -- A URI is written as it was written: every slash of its path is kept
     , ("#uri keeps a trailing slash",               compilesToJSON "(document g (:u #uri \"https://a.org/x/\"))"
@@ -521,7 +538,7 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": 1}")
     , ("|- infix, and in a signature",              compilesToJSON "(define/procedure twice |- number (<x |- number>) (+ x x)) (document g (:a <1 |- number> :b (twice 2)))"
                                                                    "{\"a\": 1, \"b\": 4}")
-    , ("a value without it is a type error",        failsWith "expectedRefinement = \"number\", actualRefinement = \"string\""
+    , ("a value without it is a type error",        failsWith "expectedRefinement = \"number\", actualRefinement = \"text\""
                                                               "(document g (:r <\"a\" ⊢ number>))")
     , ("∈ asks",                                    compilesToJSON "(document g (:r (∈ 1 number) :s <\"a\" ∈ number>))"
                                                                    "{\"r\": true, \"s\": false}")
@@ -529,13 +546,13 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": {\"_label\": \"A\"}, \"s\": false}")
     , ("which a value without it fails",            failsWith "expectedRefinement = \"titled\""
                                                               (titled <> "(document g (:r <(:x 1) ⊢ titled>))"))
-    , ("∈ heads a case branch",                     compilesToJSON "(document g (:r (case 1 ((∈ string) \"text\") (otherwise \"other\"))))"
+    , ("∈ heads a case branch",                     compilesToJSON "(document g (:r (case 1 ((∈ text) \"text\") (otherwise \"other\"))))"
                                                                    "{\"r\": \"other\"}")
-    , ("a hole makes ∈ a function",                 compilesToJSON "(document g (:r (filter (1 \"a\") <? ∈ string>)))"
+    , ("a hole makes ∈ a function",                 compilesToJSON "(document g (:r (filter (1 \"a\") <? ∈ text>)))"
                                                                    "{\"r\": [\"a\"]}")
     , ("⊢ chains, asserting each",                  compilesToJSON (titled <> "(document g (:r <(:_label \"A\") ⊢ record ⊢ titled>))")
                                                                    "{\"r\": {\"_label\": \"A\"}}")
-    , ("the refinement is a name, not a value",     compilesToJSON "(document g (let ($string 1) (:r <\"a\" ⊢ string>)))"
+    , ("the refinement is a name, not a value",     compilesToJSON "(document g (let ($text 1) (:r <\"a\" ⊢ text>)))"
                                                                    "{\"r\": \"a\"}")
     , ("a binding of satisfies does not capture ∈", compilesToJSON "(document g (let ($satisfies (fn (a b) \"mine\")) (:r <1 ∈ number>)))"
                                                                    "{\"r\": true}")
@@ -547,90 +564,90 @@ operators = Group "Operators: operands and desugaring"
                                                               "(define/procedure in (a b) a) (document g (:r 1))")
 
       -- ∪ ∩ ∖ of types, prefix or infix, wherever a type is written; the value never changes
-    , ("⊢ a union, through either side",            compilesToJSON "(document g (:a <1 ⊢ (∪ string number)> :b <\"x\" ⊢ <string ∪ number>>))"
+    , ("⊢ a union, through either side",            compilesToJSON "(document g (:a <1 ⊢ (∪ text number)> :b <\"x\" ⊢ <text ∪ number>>))"
                                                                    "{\"a\": 1, \"b\": \"x\"}")
-    , ("outside both is a type error",              failsWith "expectedRefinement = \"(\\8746 string number)\""
-                                                              "(document g (:r <true ⊢ (∪ string number)>))")
-    , ("an intersection holds both",                compilesToJSON "(document g (:r <\"https://a.org\" ⊢ (∩ string uri)>))"
+    , ("outside both is a type error",              failsWith "expectedRefinement = \"(\\8746 text number)\""
+                                                              "(document g (:r <true ⊢ (∪ text number)>))")
+    , ("an intersection holds both",                compilesToJSON "(document g (:r <\"https://a.org\" ⊢ (∩ text uri)>))"
                                                                    "{\"r\": \"https://a.org\"}")
     , ("and refuses a value in one only",           failsWith "RefinementFailed"
-                                                              "(document g (:r <\"x\" ⊢ (∩ string uri)>))")
-    , ("a difference refuses what it takes away",   compilesToJSON "(document g (:a <\"x\" ∈ (∖ string uri)> :b <\"https://a.org\" ∈ (∖ string uri)>))"
+                                                              "(document g (:r <\"x\" ⊢ (∩ text uri)>))")
+    , ("a difference refuses what it takes away",   compilesToJSON "(document g (:a <\"x\" ∈ (∖ text uri)> :b <\"https://a.org\" ∈ (∖ text uri)>))"
                                                                    "{\"a\": true, \"b\": false}")
-    , ("a chain, and nesting",                      compilesToJSON "(document g (:a <1 ∈ <string ∪ number ∪ boolean>> :b <1 ∈ <(∪ string number) ∩ number>>))"
+    , ("a chain, and nesting",                      compilesToJSON "(document g (:a <1 ∈ <text ∪ number ∪ boolean>> :b <1 ∈ <(∪ text number) ∩ number>>))"
                                                                    "{\"a\": true, \"b\": true}")
-    , ("in a binder and a return type",             compilesToJSON "(define/procedure f ⊢ (∪ string number) (<x ⊢ (∪ string number)>) x) (document g (:r (f 1)))"
+    , ("in a binder and a return type",             compilesToJSON "(define/procedure f ⊢ (∪ text number) (<x ⊢ (∪ text number)>) x) (document g (:r (f 1)))"
                                                                    "{\"r\": 1}")
     , ("as a case head",                            compilesToJSON "(document g (:r (case 1 ((∈ (∪ uri date)) \"when\") (otherwise \"other\"))))"
                                                                    "{\"r\": \"other\"}")
     , ("a union takes two types",                   failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<x ⊢ (∪ string number boolean)>) x) (document g (:r 1))")
+                                                              "(define/procedure f (<x ⊢ (∪ text number boolean)>) x) (document g (:r 1))")
     , ("each of them a type",                       failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<x ⊢ (∪ string 1)>) x) (document g (:r 1))")
+                                                              "(define/procedure f (<x ⊢ (∪ text 1)>) x) (document g (:r 1))")
     , ("an unknown refinement inside is reported",  failsWith "Unknown refinement: titeld"
                                                               "(document g (:r <1 ⊢ (∪ number titeld)>))")
-    , ("an error inside a side stays that error",   failsWith "expectedRefinement = \"string\""
-                                                              (titled <> "(define/refinement broken (<x ⊢ number>) (eq <x ⊢ string> \"s\")) (document g (:r <1 ⊢ (∪ broken number)>))"))
+    , ("an error inside a side stays that error",   failsWith "expectedRefinement = \"text\""
+                                                              (titled <> "(define/refinement broken (<x ⊢ number>) (eq <x ⊢ text> \"s\")) (document g (:r <1 ⊢ (∪ broken number)>))"))
 
       -- (array p): an array whose every element is in p
-    , ("every element in p",                        compilesToJSON "(document g (:a <(1 2 3) ⊢ (array number)> :b <(make array) ⊢ (array string)>))"
+    , ("every element in p",                        compilesToJSON "(document g (:a <(1 2 3) ⊢ (array number)> :b <(make array) ⊢ (array text)>))"
                                                                    "{\"a\": [1, 2, 3], \"b\": []}")
     , ("a value that is no array is refused",       failsWith "expectedRefinement = \"(array number)\""
                                                               "(document g (:r <\"x\" ⊢ (array number)>))")
-    , ("an element outside is named",               failsWith "an array whose element 3 is string"
+    , ("an element outside is named",               failsWith "an array whose element 3 is text"
                                                               "(document g (:r <(1 2 \"x\") ⊢ (array number)>))")
-    , ("nested, and over a union",                  compilesToJSON "(document g (:a <((1) (2 3)) ⊢ (array (array number))> :b <(1 \"a\") ∈ (array (∪ string number))>))"
+    , ("nested, and over a union",                  compilesToJSON "(document g (:a <((1) (2 3)) ⊢ (array (array number))> :b <(1 \"a\") ∈ (array (∪ text number))>))"
                                                                    "{\"a\": [[1], [2, 3]], \"b\": true}")
     , ("in a binder",                               compilesToJSON "(define/procedure total ⊢ number (<xs ⊢ (array number)>) (fold xs 0 +)) (document g (:r (total (1 2 3))))"
                                                                    "{\"r\": 6}")
-    , ("as a case head",                            compilesToJSON "(document g (:r (case (1 2) ((∈ (array string)) \"words\") (otherwise \"other\"))))"
+    , ("as a case head",                            compilesToJSON "(document g (:r (case (1 2) ((∈ (array text)) \"words\") (otherwise \"other\"))))"
                                                                    "{\"r\": \"other\"}")
     , ("(array) is no type",                        failsWith "A type is a refinement's name"
                                                               "(define/procedure f (<x ⊢ (array)>) x) (document g (:r 1))")
     , ("nor is (array a b)",                        failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<x ⊢ (array string number)>) x) (document g (:r 1))")
-    , ("an error inside an element's check stays",  failsWith "expectedRefinement = \"string\""
-                                                              (titled <> "(define/refinement broken (<x ⊢ number>) (eq <x ⊢ string> \"s\")) (document g (:r <(1) ⊢ (array broken)>))"))
+                                                              "(define/procedure f (<x ⊢ (array text number)>) x) (document g (:r 1))")
+    , ("an error inside an element's check stays",  failsWith "expectedRefinement = \"text\""
+                                                              (titled <> "(define/refinement broken (<x ⊢ number>) (eq <x ⊢ text> \"s\")) (document g (:r <(1) ⊢ (array broken)>))"))
     , ("a refinement over its own parts descends",  compilesToJSON "(define/refinement tree (<n ⊢ record>) (doc \"Its parts are trees.\") <(get-or n () part) ∈ (array tree)>) (document g (:r <(:part ((:part ()))) ∈ tree>))"
                                                                    "{\"r\": true}")
 
       -- (record :k p …): a record with at least these keys, each value in its type
-    , ("a record with the keys",                    compilesToJSON "(document g (:r <(:label \"a\" :part ()) ⊢ (record :label string :part array)>))"
+    , ("a record with the keys",                    compilesToJSON "(document g (:r <(:label \"a\" :part ()) ⊢ (record :label text :part array)>))"
                                                                    "{\"r\": {\"label\": \"a\", \"part\": []}}")
-    , ("other keys are left alone",                 compilesToJSON "(document g (:r <(:label \"a\" :note 1) ⊢ (record :label string)>))"
+    , ("other keys are left alone",                 compilesToJSON "(document g (:r <(:label \"a\" :note 1) ⊢ (record :label text)>))"
                                                                    "{\"r\": {\"label\": \"a\", \"note\": 1}}")
-    , ("a value that is no record is refused",      failsWith "expectedRefinement = \"(record :label string)\""
-                                                              "(document g (:r <\"x\" ⊢ (record :label string)>))")
+    , ("a value that is no record is refused",      failsWith "expectedRefinement = \"(record :label text)\""
+                                                              "(document g (:r <\"x\" ⊢ (record :label text)>))")
     , ("a missing key is named",                    failsWith "a record without label"
-                                                              "(document g (:r <(:note 1) ⊢ (record :label string)>))")
+                                                              "(document g (:r <(:note 1) ⊢ (record :label text)>))")
     , ("a value outside its key's type is named",   failsWith "a record whose label is number"
-                                                              "(document g (:r <(:label 1) ⊢ (record :label string)>))")
+                                                              "(document g (:r <(:label 1) ⊢ (record :label text)>))")
     , ("the keys are asked in the order written",   failsWith "a record without label"
-                                                              "(document g (:r <(:part 1) ⊢ (record :label string :part array)>))")
+                                                              "(document g (:r <(:part 1) ⊢ (record :label text :part array)>))")
     , ("(record) is every record",                  compilesToJSON "(document g (:a <(make record) ⊢ (record)> :b <(:k 1) ∈ (record)> :c <1 ∈ (record)>))"
                                                                    "{\"a\": {}, \"b\": true, \"c\": false}")
-    , ("nested, and in a union",                    compilesToJSON "(document g (:a <(:t (:b \"x\")) ∈ (record :t (record :b string))> :b <(:n 1) ∈ (∪ (record :s string) (record :n number))>))"
+    , ("nested, and in a union",                    compilesToJSON "(document g (:a <(:t (:b \"x\")) ∈ (record :t (record :b text))> :b <(:n 1) ∈ (∪ (record :s text) (record :n number))>))"
                                                                    "{\"a\": true, \"b\": true}")
-    , ("in a binder",                               compilesToJSON "(define/procedure label-of ⊢ string (<r ⊢ (record :label string)>) (get r label)) (document g (:r (label-of (:label \"a\"))))"
+    , ("in a binder",                               compilesToJSON "(define/procedure label-of ⊢ text (<r ⊢ (record :label text)>) (get r label)) (document g (:r (label-of (:label \"a\"))))"
                                                                    "{\"r\": \"a\"}")
     , ("as a case head",                            compilesToJSON "(document g (:r (case (:part ()) ((∈ (record :part array)) \"node\") (otherwise \"leaf\"))))"
                                                                    "{\"r\": \"node\"}")
-    , ("an error inside a key's check stays",       failsWith "expectedRefinement = \"string\""
-                                                              (titled <> "(define/refinement broken (<x ⊢ number>) (eq <x ⊢ string> \"s\")) (document g (:r <(:k 1) ⊢ (record :k broken)>))"))
-    , ("a refinement through its own keys descends", compilesToJSON "(define/refinement tree (<n ⊢ record>) (doc \"A leaf, or parts that are trees.\") <n ∈ (∪ (record :leaf string) (record :part (array tree)))>) (document g (:r <(:part ((:leaf \"a\"))) ∈ tree>))"
+    , ("an error inside a key's check stays",       failsWith "expectedRefinement = \"text\""
+                                                              (titled <> "(define/refinement broken (<x ⊢ number>) (eq <x ⊢ text> \"s\")) (document g (:r <(:k 1) ⊢ (record :k broken)>))"))
+    , ("a refinement through its own keys descends", compilesToJSON "(define/refinement tree (<n ⊢ record>) (doc \"A leaf, or parts that are trees.\") <n ∈ (∪ (record :leaf text) (record :part (array tree)))>) (document g (:r <(:part ((:leaf \"a\"))) ∈ tree>))"
                                                                    "{\"r\": true}")
-    , ("a record type is read",                     compilesToJSON "(define/procedure f (<r ⊢ (record :label string :part (array record))>) r) (document g (:ok 1))"
+    , ("a record type is read",                     compilesToJSON "(define/procedure f (<r ⊢ (record :label text :part (array record))>) r) (document g (:ok 1))"
                                                                    "{\"ok\": 1}")
     , ("(record) is read too",                      compilesToJSON "(define/procedure f (<r ⊢ (record)>) r) (document g (:ok 1))"
                                                                    "{\"ok\": 1}")
     , ("a key written twice is no type",            failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<r ⊢ (record :k string :k number)>) r) (document g (:ok 1))")
-    , ("reported at the second pair",               failsWith "line 1, col 45"
-                                                              "(define/procedure f (<r ⊢ (record :k string :k number)>) r) (document g (:ok 1))")
+                                                              "(define/procedure f (<r ⊢ (record :k text :k number)>) r) (document g (:ok 1))")
+    , ("reported at the second pair",               failsWith "line 1, col 43"
+                                                              "(define/procedure f (<r ⊢ (record :k text :k number)>) r) (document g (:ok 1))")
     , ("a key's type is a type, not a value",       failsWith "A type is a refinement's name"
                                                               "(define/procedure f (<r ⊢ (record :k 1)>) r) (document g (:ok 1))")
     , ("and every item is a pair",                  failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<r ⊢ (record :k string number)>) r) (document g (:ok 1))")
+                                                              "(define/procedure f (<r ⊢ (record :k text number)>) r) (document g (:ok 1))")
 
       -- (record) is every record, so it is a warning (WRN0008) that suggests record
     , ("(record) in a binder warns",                warnsWith "(record) is the type record"
@@ -643,7 +660,7 @@ operators = Group "Operators: operands and desugaring"
                                                               "(document g (:r (map ((:k 1)) (fn (<r ⊢ (record)>) r))))")
     , ("and nested in a type",                      warnsWith "(record) is the type record"
                                                               "(define/procedure f (<xs ⊢ (array (record))>) xs) (document g (:ok 1))")
-    , ("a record type with keys does not",          compilesWithoutWarnings "(define/procedure f (<r ⊢ (record :k string)>) r) (document g (:ok 1))")
+    , ("a record type with keys does not",          compilesWithoutWarnings "(define/procedure f (<r ⊢ (record :k text)>) r) (document g (:ok 1))")
 
       -- prose: bar lines, a bar and a space or a bar alone at its line's end beginning each line of
       -- raw text, folded into one string where it is written
@@ -848,9 +865,9 @@ dates = Group "Dates: calendar arithmetic"
                                                                    "{\"d\": \"0079-08-24T12:00:00Z\"}")
     , ("as its arithmetic and to-string do",        compilesToJSON "(document g (:d (+ #date \"0079-08-24T12:00:00Z\" (days 2)) :s (to-string #date \"0079-08-24T12:00:00Z\")))"
                                                                    "{\"d\": \"0079-08-26T12:00:00Z\", \"s\": \"0079-08-24T12:00:00Z\"}")
-    , ("a year of fewer than four digits is not a date", failsWith "a string that is not a date"
+    , ("a year of fewer than four digits is not a date", failsWith "a text that is not a date"
                                                                    "(document g (:d #date \"81-01-01T00:00:00Z\"))")
-    , ("nor through linked-art/time",                      failsWith "a string that is not a date"
+    , ("nor through linked-art/time",                      failsWith "a text that is not a date"
                                                                    "(import linked-art/time) (document g (:d (time/year \"81\")))")
     , ("thru a year ends that year",                compilesToJSON ("(document g (:r (+ " <> date "2020-02-29" <> " (thru (years 1)))))")
                                                                    "{\"r\": \"2021-12-31T23:59:59Z\"}")
@@ -880,7 +897,7 @@ dates = Group "Dates: calendar arithmetic"
                                                                    "{\"r\": \"2020-02-01T23:59:59Z\"}")
     , ("on a string, unasserted",                   compilesToJSON "(document g (:r (shift \"2020-01-31T00:00:00Z\" (days 1))))"
                                                                    "{\"r\": \"2020-02-01T00:00:00Z\"}")
-    , ("a string that is no date is refused",       failsWith "actualRefinement = \"a string that is not a date\""
+    , ("a string that is no date is refused",       failsWith "actualRefinement = \"a text that is not a date\""
                                                               "(document g (:r (shift \"tomorrow\" (days 1))))")
     , ("as is a value that is no duration",         failsWith "expectedRefinement = \"duration\", actualRefinement = \"number\""
                                                               ("(document g (:r (shift " <> date "2020-01-31" <> " 1)))"))
@@ -903,7 +920,7 @@ dates = Group "Dates: calendar arithmetic"
                                                                    "{\"a\": \"2020-01-02T00:00:00Z\", \"b\": \"2020-04-01T00:00:00Z\"}")
     , ("a shift refuses a negative duration",       failsWith "actualRefinement = \"a negative duration\""
                                                               "(document g (:a (shift/forward \"2020-01-31T00:00:00Z\" \"-P1D\")))")
-    , ("a string that is no date",                  failsWith "actualRefinement = \"a string that is not a date\""
+    , ("a string that is no date",                  failsWith "actualRefinement = \"a text that is not a date\""
                                                               "(document g (:a (shift/forward \"tomorrow\" (days 1))))")
     , ("and a value that is no duration",           failsWith "expectedRefinement = \"duration\", actualRefinement = \"number\""
                                                               "(document g (:a (shift/forward \"2020-01-31T00:00:00Z\" 1)))")
@@ -957,9 +974,9 @@ durations = Group "Durations: strings in xsd:duration form"
                                                                    "{\"a\": true, \"b\": true, \"c\": true, \"d\": true}")
     , ("and nothing else",                          compilesToJSON "(document g (:a <\"-P1D\" ∈ duration> :b <\"P\" ∈ duration> :c <\"PT\" ∈ duration> :d <\"P1DT\" ∈ duration> :e <\"P1W\" ∈ duration> :f <\"P1.5D\" ∈ duration> :g <19 ∈ duration>))"
                                                                    "{\"a\": false, \"b\": false, \"c\": false, \"d\": false, \"e\": false, \"f\": false, \"g\": false}")
-    , ("a duration is a string",                    compilesToJSON "(document g (:a <\"P1D\" ⊢ duration> :b <(days 1) ∈ string>))"
+    , ("a duration is a string",                    compilesToJSON "(document g (:a <\"P1D\" ⊢ duration> :b <(days 1) ∈ text>))"
                                                                    "{\"a\": \"P1D\", \"b\": true}")
-    , ("a string that is no duration fails",        failsWith "actualRefinement = \"a string that is not a duration\""
+    , ("a string that is no duration fails",        failsWith "actualRefinement = \"a text that is not a duration\""
                                                               "(document g (:a <\"x\" ⊢ duration>))")
     , ("duration/add adds part by part",            compilesToJSON "(document g (:a (duration/add (days 1) (hours 2)) :b (duration/add \"P1D\" \"P2D\") :c (duration/add (seconds 1.5) (seconds 1))))"
                                                                    "{\"a\": \"P1DT2H\", \"b\": \"P3D\", \"c\": \"PT2.5S\"}")

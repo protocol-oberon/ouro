@@ -23,7 +23,7 @@
         artwork)
 
 ;; A term of the Getty AAT, by its number
-(define/procedure term ⊢ record (<id ⊢ string> <label ⊢ string>)
+(define/procedure term ⊢ record (<id ⊢ text> <label ⊢ text>)
   (doc "A Getty AAT term: a Type identified by its AAT number.")
   (:id <(++ "http://vocab.getty.edu/aat/" id) ⊢ uri> :type "Type" :_label label))
 

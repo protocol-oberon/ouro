@@ -298,17 +298,25 @@ throughStep step = \case
 
 
 -- Why a value is outside a built-in refinement, as what it is and how to put it right, or
--- Nothing when it is in it: a kind by the value's shape, uri and date by parsing a string,
--- which passes on as itself, never converted. A refinement defined in Ouro is asked by
--- calling it, never here.
+-- Nothing when it is in it: a kind by the value's shape, line by its characters, uri and date by
+-- parsing a text, which passes on as itself, never converted. A refinement defined in Ouro is
+-- asked by calling it, never here.
 builtInProblem :: R.Refinement -> L.Expr -> Maybe (Text, Text)
 builtInProblem refinement value = case (refinement, value) of
+    (R.RLine, Primitive (I.String rawText))
+        -> case T.any lineBreak rawText of
+               True  -> Just ("a text with a line break", lineBlurb)
+               False -> Nothing
+
+    (R.RLine, _)
+        -> Just (refinementOf value, lineBlurb)
+
     (R.RUri, Primitive (I.String rawText))
         -> case mkUri rawText of
-               Left _    -> Just ("a string that is not a URI", uriBlurb)
+               Left _    -> Just ("a text that is not a URI", uriBlurb)
                Right uri -> case URI.uriScheme (uriParsed uri) of
                                 Just _  -> Nothing
-                                Nothing -> Just ("a string without a URI scheme", uriBlurb)
+                                Nothing -> Just ("a text without a URI scheme", uriBlurb)
 
     (R.RUri, _)
         -> Just (refinementOf value, uriBlurb)
@@ -316,7 +324,7 @@ builtInProblem refinement value = case (refinement, value) of
     (R.RDate, Primitive (I.String rawText))
         -> case I.parseDate (T.unpack rawText) of
                Just _  -> Nothing
-               Nothing -> Just ("a string that is not a date", dateBlurb)
+               Nothing -> Just ("a text that is not a date", dateBlurb)
 
     (R.RDate, _)
         -> Just (refinementOf value, dateBlurb)
@@ -324,7 +332,7 @@ builtInProblem refinement value = case (refinement, value) of
     -- A duration is a magnitude: xsd:duration's leading - is read, but is no duration of Ouro's
     (R.RDuration, Primitive (I.String rawText))
         -> case parseDuration rawText of
-               Nothing                    -> Just ("a string that is not a duration", durationBlurb)
+               Nothing                    -> Just ("a text that is not a duration", durationBlurb)
                Just d | negative d        -> Just ("a negative duration", durationBlurb)
                       | otherwise         -> Nothing
 
@@ -336,10 +344,18 @@ builtInProblem refinement value = case (refinement, value) of
         | otherwise          -> Just (refinementOf value, T.intercalate "\n\n" (filter (not . T.null) [fromMaybe "" (refinementTree kind value), T.strip (typeMismatchHint value)]))
 
 
-uriBlurb, dateBlurb, durationBlurb :: Text
-uriBlurb      = "A uri is a string with a scheme, such as \"https://linked.art/example/1\"."
-dateBlurb     = "A date is a string in ISO-8601 form, YYYY-MM-DDTHH:mm:ssZ, such as \"1642-01-01T00:00:00Z\"."
-durationBlurb = "A duration is a string in xsd:duration form, PnYnMnDTnHnMnS, such as \"P19D\" or \"PT3H\", "
+-- Unicode's mandatory line breaks: line feed, vertical tab, form feed, carriage return, next
+-- line, line separator and paragraph separator
+lineBreak :: Char -> Bool
+lineBreak c = c `elem` ['\n', '\v', '\f', '\r', '\x0085', '\x2028', '\x2029']
+
+
+lineBlurb, uriBlurb, dateBlurb, durationBlurb :: Text
+lineBlurb     = "A line is a text with no line break anywhere: no line feed or carriage return, and none of "
+             <> "Unicode's other breaks, the line and paragraph separators among them."
+uriBlurb      = "A uri is a text with a scheme, such as \"https://linked.art/example/1\"."
+dateBlurb     = "A date is a text in ISO-8601 form, YYYY-MM-DDTHH:mm:ssZ, such as \"1642-01-01T00:00:00Z\"."
+durationBlurb = "A duration is a text in xsd:duration form, PnYnMnDTnHnMnS, such as \"P19D\" or \"PT3H\", "
              <> "a magnitude: the direction is the operation's, shift/forward or shift/backward. "
              <> "(days 19) writes one."
 

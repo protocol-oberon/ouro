@@ -41,7 +41,7 @@ base = Group "linked-art/base: Linked Art's base patterns"
                                                              "{\"p\": {\"id\": \"http://vocab.getty.edu/ulan/500010363\", \"type\": \"Person\", \"_label\": \"Manet\"}, \"g\": {\"id\": \"http://vocab.getty.edu/ulan/500115988\", \"type\": \"Group\", \"_label\": \"Getty Museum\"}}")
     , ("language builds a Language",               stdToJSON "(document g (base/language \"300388277\" \"English\"))"
                                                              "{\"id\": \"http://vocab.getty.edu/aat/300388277\", \"type\": \"Language\", \"_label\": \"English\"}")
-    , ("a Getty number is a string",               stdFailsWith "expectedRefinement = \"string\""
+    , ("a Getty number is a string",               stdFailsWith "expectedRefinement = \"text\""
                                                                 "(document g (base/aat 300033618 \"Painting\"))")
 
       -- Types classified by their meta-type
@@ -130,10 +130,10 @@ time = Group "linked-art/time: Linked Art's time spans"
     , ("linked-art/time compiles without warnings",       compilesWithoutWarnings "(import linked-art/time) (document g (time/year \"1881\"))")
     , ("linked-art/time exports its spans only",          timeFailsWith "exports: between, day, day-range, month, span, year, year-range."
                                                                  "(time/nope)")
-    , ("a date is written as a string",            timeFailsWith "expectedRefinement = \"string\""
+    , ("a date is written as a string",            timeFailsWith "expectedRefinement = \"text\""
                                                                  "(time/year 1881)")
 
-      -- Pinned limit: a string that is not a date is reported inside linked-art/time, where it
+      -- Pinned limit: a text that is not a date is reported inside linked-art/time, where it
       -- becomes one, not at the call
     , ("a bad date is reported in linked-art/time",       importsFailIn "lib/linked-art/time.ouro" ["expectedRefinement = \"date\""] []
                                                                  "(import linked-art/time) (document g (:r (time/day \"1832-13-40\")))")

@@ -12,14 +12,14 @@ import           Data.Text                   (Text)
 import qualified Data.Text                   as T
 
 
--- The built-in refinement a value has, written as in Ouro, for messages: "string", "record". A
+-- The built-in refinement a value has, written as in Ouro, for messages: "text", "record". A
 -- value with no built-in refinement, such as null or a Duration, is described instead.
 refinementOf :: Expr -> Text
 refinementOf =
     \case
      Primitive p
          -> case p of
-                I.String    _    -> "string"
+                I.String    _    -> "text"
                 I.Number    _    -> "number"
                 I.Boolean   _    -> "boolean"
                 I.URI       _    -> "uri"
@@ -57,7 +57,7 @@ kindOf =
     \case
      Primitive p
          -> case p of
-                I.String    _    -> Just R.RString
+                I.String    _    -> Just R.RText
                 I.Number    _    -> Just R.RNumber
                 I.Boolean   _    -> Just R.RBoolean
                 I.URI       _    -> Just R.RUri
@@ -87,10 +87,12 @@ builtIns :: Node
 builtIns =
     Node R.RValue "every value Ouro has"
         [ Node R.RData "what can be written to JSON-LD"
-              [ Node R.RString "\"text\""
-                    [ Node R.RUri  "\"https://linked.art/example/1\"" []
-                    , Node R.RDate "\"1642-01-01T00:00:00Z\""         []
-                    , Node R.RDuration "\"P19D\", \"PT3H\""           []
+              [ Node R.RText "\"Spring\", \"\""
+                    [ Node R.RLine "no line break anywhere"
+                          [ Node R.RUri  "\"https://linked.art/example/1\"" []
+                          , Node R.RDate "\"1642-01-01T00:00:00Z\""         []
+                          , Node R.RDuration "\"P19D\", \"PT3H\""           []
+                          ]
                     ]
               , Node R.RNumber  "1, 2.5"                []
               , Node R.RBoolean "true, false"           []
@@ -161,14 +163,14 @@ refinementTree required value = case (parentOf required, given >>= parentOf) of
 
 
 -- Whether a value is of a built-in kind, a refinement checked by the value's shape alone:
--- value, everything; data, what can be written, string, number, boolean, record or array; and
+-- value, everything; data, what can be written, text, number, boolean, record or array; and
 -- function, a procedure or a refinement, a closure by the kind it keeps and a built-in a
 -- procedure. Any other refinement is no kind.
 hasKind :: R.Refinement -> Expr -> Bool
 hasKind refinement value = case (refinement, value) of
     (R.RValue,      _)                                       -> True
     (R.RData,       _) | isData                              -> True
-    (R.RString,     Primitive (I.String _))                  -> True
+    (R.RText,       Primitive (I.String _))                  -> True
     (R.RNumber,     Primitive (I.Number _))                  -> True
     (R.RBoolean,    Primitive (I.Boolean _))                 -> True
     (R.RRecord,     _) | isJust (L.asRecord value)           -> True
@@ -181,5 +183,5 @@ hasKind refinement value = case (refinement, value) of
     _notOfTheKind                                            -> False
 
     where
-    -- A string (a uri and a date among them), a number, a boolean, a record or an array
-    isData = kindOf value `elem` map Just [R.RString, R.RUri, R.RDate, R.RNumber, R.RBoolean, R.RRecord, R.RArray]
+    -- A text (a uri and a date among them), a number, a boolean, a record or an array
+    isData = kindOf value `elem` map Just [R.RText, R.RUri, R.RDate, R.RNumber, R.RBoolean, R.RRecord, R.RArray]

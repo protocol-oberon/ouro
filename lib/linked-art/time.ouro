@@ -24,23 +24,23 @@
    :begin_of_the_end   (get ending begin_of_the_begin)
    :end_of_the_end     (get ending end_of_the_end)))
 
-(define/procedure day ⊢ record (<date ⊢ string>)
+(define/procedure day ⊢ record (<date ⊢ text>)
   (doc "A day, from its first second to its last: (day \"1832-01-23\").")
   (span (++ date "T00:00:00Z") (++ date "T23:59:59Z")))
 
-(define/procedure day-range ⊢ record (<from ⊢ string> <to ⊢ string>)
+(define/procedure day-range ⊢ record (<from ⊢ text> <to ⊢ text>)
   (doc "The days from one to another, both included: (day-range \"1848-08-01\" \"1848-08-20\").")
   (span (++ from "T00:00:00Z") (++ to "T23:59:59Z")))
 
-(define/procedure month ⊢ record (<date ⊢ string>)
+(define/procedure month ⊢ record (<date ⊢ text>)
   (doc "A month, to the last second of its last day, leap years included: (month \"1880-02\").")
   (let ($begin <(++ date "-01T00:00:00Z") ⊢ date>)
     (span begin (shift/forward-through begin (months 0)))))
 
-(define/procedure year ⊢ record (<date ⊢ string>)
+(define/procedure year ⊢ record (<date ⊢ text>)
   (doc "A year, to the last second of the 31st of December: (year \"1881\").")
   (span (++ date "-01-01T00:00:00Z") (++ date "-12-31T23:59:59Z")))
 
-(define/procedure year-range ⊢ record (<from ⊢ string> <to ⊢ string>)
+(define/procedure year-range ⊢ record (<from ⊢ text> <to ⊢ text>)
   (doc "The years from one to another, both included: (year-range \"1880\" \"1885\").")
   (span (++ from "-01-01T00:00:00Z") (++ to "-12-31T23:59:59Z")))
