@@ -1336,6 +1336,21 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
     , ("has under and tells them apart",         compilesToJSON "(define/procedure found-nothing #boolean (#record s) (and (has s found) (eq (get s found) ()))) (document g (:a (found-nothing (:x 1)) :b (found-nothing (:found ())) :c (found-nothing (:found (\"A. Reid\")))))"
                                                                 "{\"a\": false, \"b\": true, \"c\": false}")
 
+      -- Retired until 0.9.0.0: get-or, and a path or an index in get or has, each read one key;
+      -- get of one key, has of one key and image's paths are not warned of
+    , ("get-or is warned of",                    warnsWith "'get-or' is now written 'image, or case with otherwise'"
+                                                           "(document g (:r (get-or (make record :x 1) 0 x)))")
+    , ("a path in get is warned of",             warnsWith "'a path in get' is now written 'get of one key, a step at a time: (-> r (get a) (get b))'"
+                                                           "(document g (:r (get (make record :x (make record :y 1)) x y)))")
+    , ("as in has",                              warnsWith "'a path in has' is now written 'has of one key, and a nested type, (record :a (has b))'"
+                                                           "(document g (:r (has (make record :x (make record :y 1)) x y)))")
+    , ("an index in get is warned of",           warnsWith "'an index in get' is now written 'an array pattern, ((?first ?..rest)), or case'"
+                                                           "(document g (:r (get (make array 1 2) 0)))")
+    , ("as in has",                              warnsWith "'an index in has' is now written"
+                                                           "(document g (:r (has (make array 1 2) 0)))")
+    , ("get and has of one key are not",         compilesWithoutWarnings "(document g (:a (get (make record :x 1) x) :b (has (make record :x 1) x) :c (-> (make record :x (make record :y 1)) (get x) (get y))))")
+    , ("nor is image's path",                    compilesWithoutWarnings "(document g (:r (image (make record :x (make record :y 1)) x y)))")
+
       -- indexes in paths
     , ("get takes an index into an Array",       compilesToJSON "(document g (:r (get (:k ((:a 1) (:a 2))) k 1 a)))"
                                                                 "{\"r\": 2}")

@@ -16,7 +16,8 @@
   (doc "A TimeSpan from the beginning of its beginning to the end of its end, both included: (span \"1881-01-01T00:00:00Z\" \"1881-12-31T23:59:59Z\").")
   (:type "TimeSpan" :begin_of_the_begin begin :end_of_the_end end))
 
-(define/procedure between ⊢ record (<beginning ⊢ record> <ending ⊢ record>)
+(define/procedure between ⊢ record (<beginning ⊢ (record :begin_of_the_begin date :end_of_the_end date)>
+                                    <ending ⊢ (record :begin_of_the_begin date :end_of_the_end date)>)
   (doc "An uncertain span, begun at some time within one span and ended within another: (between (day \"1848-08-01\") (day \"1848-09-30\")).")
   (:type               "TimeSpan"
    :begin_of_the_begin (get beginning begin_of_the_begin)

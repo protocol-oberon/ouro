@@ -1,3 +1,15 @@
+Warning [WRN0001]: 'an index in get' is now written 'an array pattern, ((?first ?..rest)), or case'
+  ┌── │SCP0003-IndexOutOfBoundsError.ouro:1:18│
+  │
+1 │ (document g (:r (get () 5)))
+  │                  ^
+  │                  Instead: an array pattern, ((?first ?..rest)), or case
+  │ 
+
+'an index in get' still works, as 'an array pattern, ((?first ?..rest)), or case' does, and will be an error in a
+later version.
+
+Perhaps write 'an array pattern, ((?first ?..rest)), or case' in its place.
 Error [SCP0003]: Index Out of Bounds
   ┌── │SCP0003-IndexOutOfBoundsError.ouro:1:25│
   │

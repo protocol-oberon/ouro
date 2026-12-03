@@ -343,10 +343,11 @@ releaseRemovals = Group "Releases: what a version removes"
                                                       [ name | name <- movedToStd, not (Map.member name defaultPrelude) ] === [])
       -- Gap 64: a unit of a negative amount is outside duration, kept for (shift d (days -1)); when
       -- it is refused, the signature property's exemption for it (SignatureTest.negativeUnit) goes
-    , ("0.9.0.0: a unit of a negative amount is refused", removedBy [0, 9] $
-                                                      case compileG "(document g (:r (days -2)))" of
-                                                          CompilationSuccess {} -> failure
-                                                          _refused              -> success)
+    , ("0.9.0.0: a unit of a negative amount is refused", removedBy [0, 9] $ refused "(document g (:r (days -2)))")
+      -- The reads retired with get-or: get and has read one key, a step at a time
+    , ("0.9.0.0: get-or is gone",                   removedBy [0, 9] $ refused "(document g (:r (get-or (make record :x 1) 0 x)))")
+    , ("0.9.0.0: and a path in get or has",         removedBy [0, 9] $ refused "(document g (:a (get (make record :x (make record :y 1)) x y) :b (has (make record :x 1) x y)))")
+    , ("0.9.0.0: and an index in get or has",       removedBy [0, 9] $ refused "(document g (:a (get (make array 1) 0) :b (has (make array 1) 0)))")
     ]
     where
     removedBy release removal = withTests 1 . property $
@@ -355,6 +356,10 @@ releaseRemovals = Group "Releases: what a version removes"
             False -> success
 
     compilerVersion = map (read . T.unpack) (T.splitOn "." ouroVersion) :: [Int]
+
+    refused program = case compileG program of
+                          CompilationSuccess {} -> failure
+                          _refused              -> success
 
     -- The names ouro/prelude re-exports until 0.9.0.0: legacy's, and std/text's and std/array's.
     -- legacy's + is not among them: the prelude keeps +, number's, adding numbers only.

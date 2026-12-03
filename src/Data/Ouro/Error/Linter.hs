@@ -127,6 +127,10 @@ lintModule ouroModule =
               | M.SomeFunction (M.Function _ _ _ _ _ _ (S.Form _ bodyExprs)) <- Map.elems (ouroModule ^. M.functionRegistry) ]
     <> concat [ lintKinds expr
               | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
+    <> concat [ concatMap lintPaths bodyExprs
+              | M.SomeFunction (M.Function _ _ _ _ _ _ (S.Form _ bodyExprs)) <- Map.elems (ouroModule ^. M.functionRegistry) ]
+    <> concat [ lintPaths expr
+              | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
 
 
 -- A function named after a name the module's prelude puts in scope, which it replaces, warned of
@@ -162,6 +166,37 @@ lintKinds = \case
            [ ("len", "text/length or array/length"), ("contains", "text/contains or array/contains"), ("join", "text/join-with") ]
         <> [ (name, "text/" <> name)  | name <- ["split", "upper-case", "lower-case", "trim", "starts-with", "ends-with", "slice", "pad-start", "replace-all"] ]
         <> [ (name, "array/" <> name) | name <- ["zip", "distinct", "union", "intersect", "setminus", "subset", "unions", "intersections"] ]
+
+
+-- The reads retired until 0.9.0.0: get-or, whose key a type guarantees or whose default image or
+-- case states, and a path or an index in get or has, which read one key: a path is a step at a
+-- time, (-> r (get a) (get b)), or a nested record type, and an index waits for vectors. Read
+-- by name, before Canon, so a get inside -> is read too.
+lintPaths :: S.Expr -> [OuroWarning]
+lintPaths = \case
+    S.Form _ (S.Symbol pos "get-or" : rest)
+        -> OuroWarning pos (deprecatedSyntax "get-or" "image, or case with otherwise") : concatMap lintPaths rest
+    S.Form _ (S.Symbol pos form : target : path)
+        | form `elem` ["get", "has"], any isIndex path
+        -> OuroWarning pos (deprecatedSyntax ("an index in " <> form) "an array pattern, ((?first ?..rest)), or case")
+           : concatMap lintPaths (target : path)
+    S.Form _ (S.Symbol pos "get" : target : path@(_ : _ : _))
+        -> OuroWarning pos (deprecatedSyntax "a path in get" "get of one key, a step at a time: (-> r (get a) (get b))")
+           : concatMap lintPaths (target : path)
+    S.Form _ (S.Symbol pos "has" : target : path@(_ : _ : _))
+        -> OuroWarning pos (deprecatedSyntax "a path in has" "has of one key, and a nested type, (record :a (has b))")
+           : concatMap lintPaths (target : path)
+    S.Form _ items
+        -> concatMap lintPaths items
+    S.Asserted _ _ inner
+        -> lintPaths inner
+    _leaf
+        -> []
+
+    where
+    isIndex = \case
+        S.Literal _ (S.Num _) -> True
+        _other                -> False
 
 
 -- The old spellings of a shift, each warned of with the operation that replaces it: + and -

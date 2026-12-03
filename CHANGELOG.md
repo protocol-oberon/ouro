@@ -78,6 +78,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   ["name"]`; a nested one says where, "which needs 'carried_out_by' at produced_by". An array of
   another length names both lengths, and a value written in the pattern names both values.
   <!-- xxkyzqmr -->
+- `linked-art/time`'s `between` requires each span to have its bounds, `(record
+  :begin_of_the_begin date :end_of_the_end date)`, where it required a record. <!-- wyvkyuns -->
 
 ### Deprecated
 - Importing Linked Art's modules by their old paths, `(import std/base)`: each still imports the
@@ -92,6 +94,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   <!-- nxkxutws -->
 - `string`, text's old name: it still means `text`, warned of where it is written (`WRN0001`).
   `linked-art`'s and `std`'s modules write `text`. <!-- wtktmonv -->
+- `get-or`, and a path or an index in `get` or `has`, each warned of (`WRN0001`) until it is an
+  error at 0.9.0.0. `get` and `has` read one key: a path is read a step at a time, `(-> r (get
+  produced_by) (get carried_out_by))`, or stated as a nested type, `(record :produced_by (has
+  carried_out_by))`. A key `get` reads is one a type guarantees, so it needs no default; `image`
+  reads a key as a set of values, a missing one the empty set, and an array is taken apart by its
+  pattern, `((?first ?..rest))`, until vectors. <!-- wyvkyuns -->
 
 ### Fixed
 - A unit given an amount that is not finite, `(days (* 1e308 10))`, wrote a duration of 309
