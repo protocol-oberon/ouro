@@ -5,6 +5,7 @@
 module Data.Ouro.Lisp.Eval.Engine where
 
 import           Control.Monad                  (foldM, unless)
+import           Data.List                      (zip4)
 import           Control.Monad.Reader           (MonadReader (..), runReader)
 import           Control.Monad.State.Strict     (gets, modify)
 import qualified Data.IntMap.Strict             as IntMap
@@ -33,6 +34,7 @@ import           Data.Ouro.Lisp.Analysis.Forms  (BlockTarget (..),
                                                  param, shadowsForm)
 import           Data.Ouro.Lisp.Eval.Builtins   (distinctValues, handleEquality)
 import           Data.Ouro.Lisp.Eval.Pattern    (matchPattern)
+import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinSignatures)
 import           Data.Ouro.Lisp.Eval.Scope      (allocFrame, allocValues, boundIn,
                                                  force, lookupVar)
 import           Data.Ouro.Lisp.Eval.Structural (alreadyAField, compileArray,
@@ -795,11 +797,12 @@ applyFunction pos exprs =
                    FunctionClosure closureEnv _ name params resultType bodyExprs
                        -> evalFunction evalExpr closureEnv pos (S.exprPos operatorExpr) name params resultType bodyExprs argumentExprs
 
-                   PrimitiveOp _ nativeFunc
+                   PrimitiveOp name nativeFunc
                        -> do
-                          evaledArgs <- mapM evalExpr argumentExprs
-                          env        <- ask
-                          pure $ runReader (nativeFunc pos evaledArgs) env
+                          evaledArgs  <- mapM evalExpr argumentExprs
+                          checkedArgs <- primitiveArguments name (S.exprPos operatorExpr) argumentExprs evaledArgs
+                          env         <- ask
+                          pure $ runReader (nativeFunc pos checkedArgs) env
 
                    err@(EvalError _) -> pure err
                    otherVal          -> let what = case operatorExpr of
@@ -1097,6 +1100,23 @@ callable = \case
     FunctionClosure {} -> True
     PrimitiveOp {}     -> True
     _notAFunction      -> False
+
+
+-- A built-in's arguments, each checked against its parameter's type as an Ouro function's
+-- typed arguments are, the caller blamed and the built-in named; one outside its type is the
+-- failure, which the built-in passes on as it does any error. With the wrong number of them
+-- they go unchecked, for the built-in to report the arity, as do those of a built-in Ouro
+-- cannot write, which has no signature.
+primitiveArguments :: Text -> SourcePos -> [S.Expr] -> [L.Expr] -> EvalM [L.Expr]
+primitiveArguments name at argumentExprs values =
+    case Map.lookup name builtinSignatures of
+        Just signature
+            | length (signatureParams signature) == length values
+            -> sequence [ checkRefinement evaluator (ArgumentOf (R.Primitive name) i) ty at (S.exprPos argumentExpr) value
+                        | (i, (_, ty), argumentExpr, value) <- zip4 [1 ..] (signatureParams signature) argumentExprs values ]
+
+        _unchecked
+            -> pure values
 
 
 -- Calls a function on one element of an Array, for map, exists, forall, omits and filter. The call

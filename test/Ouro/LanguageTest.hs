@@ -114,7 +114,7 @@ serialisation = Group "Serialisation: only values reach the output"
                                                               "(document g (:r (+ \"Type \" 1)))")
     , ("and joining a number to a text, a hint",    failsWith "Perhaps make the number a text first, (to-string n)."
                                                               "(document g (:r (+ \"Type \" 1)))")
-    , ("subtraction takes two numbers",             failsWith "- takes two numbers."
+    , ("subtraction takes two numbers",             failsWith "role = ArgumentOf (Primitive \"-\") 1"
                                                               "(document g (:r (- \"a\" 1)))")
     , ("a $ name may be a special form's",          compilesToJSON "(document g (let ($get 1) (:r get)))"
                                                                    "{\"r\": 1}")
@@ -172,7 +172,7 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"a\": 3, \"b\": 0, \"c\": 0}")
     , ("and a string's characters",                 compilesToJSON "(document g (:a (len \"Amsterdam\") :b (len \"Málaga\") :c (len \"\")))"
                                                                    "{\"a\": 9, \"b\": 6, \"c\": 0}")
-    , ("len of a record is a type error",           failsWith "An Array or a String"
+    , ("len of a record is a type error",           failsWith "role = ArgumentOf (Primitive \"len\") 1"
                                                               "(document g (:r (len (:a 1))))")
     , ("a URI is its string, so len counts it",     compilesToJSON "(document g (:r (len #uri \"https://a.org/x\")))"
                                                                    "{\"r\": 15}")
@@ -194,14 +194,16 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"a\": 1, \"b\": 3, \"d\": 7}")
     , ("not as the Numbers themselves",             failsWith "(min xs) takes one Array of Numbers"
                                                               "(document g (:r (min 3 1 2)))")
-    , ("nor as one Number",                         failsWith "an Array of Numbers"
+    , ("nor as one Number",                         failsWith "role = ArgumentOf (Primitive \"min\") 1"
                                                               "(document g (:r (min 5)))")
     , ("there is no smallest of nothing",           failsWith "at least one Number"
                                                               "(document g (:r (min ())))")
-    , ("min and max compare Numbers only",          failsWith "Numbers to compare"
+    , ("min and max compare Numbers only",          failsWith "role = ArgumentOf (Primitive \"max\") 1"
                                                               "(document g (:r (max (1 \"2\"))))")
     , ("they are function values",                  compilesToJSON "(document g (:r (map ((1 2) (5 3)) max)))"
                                                                    "{\"r\": [2, 5]}")
+    , ("whose arguments are checked as a call's",   failsWith "role = ArgumentOf (Primitive \"max\") 1"
+                                                              "(document g (:r (map (make array 1) max)))")
     , ("#string asserts a string",                  failsWith "expectedRefinement = \"text\", actualRefinement = \"number\""
                                                               "(document g (:a #string 1))")
     , ("recursion is an error",                     failsWith "a recursive function call"
@@ -441,11 +443,11 @@ types = Group "Types: the rules as they are"
                                                                    "{\"r\": true}")
 
       -- Ordering and arithmetic
-    , ("dates cannot be ordered: they are strings", failsWith "gt takes two numbers."
+    , ("dates cannot be ordered: they are strings", failsWith "role = ArgumentOf (Primitive \"gt\") 1"
                                                               ("(document g (:r (gt " <> date <> " " <> date <> ")))"))
     , ("nor subtracted",                            failsWith "- takes two numbers."
                                                               ("(document g (:r (- " <> date <> " " <> date <> ")))"))
-    , ("strings cannot be ordered",                 failsWith "a String lt a String"
+    , ("strings cannot be ordered",                 failsWith "role = ArgumentOf (Primitive \"lt\") 1"
                                                               "(document g (:r (lt \"a\" \"b\")))")
     , ("a URI joins as a string does",              compilesToJSON "(document g (:r (+ #uri \"https://a.org/\" \"x\")))"
                                                                    "{\"r\": \"https://a.org/x\"}")
@@ -899,7 +901,7 @@ dates = Group "Dates: calendar arithmetic"
                                                                    "{\"r\": \"2020-02-01T00:00:00Z\"}")
     , ("a string that is no date is refused",       failsWith "actualRefinement = \"a text that is not a date\""
                                                               "(document g (:r (shift \"tomorrow\" (days 1))))")
-    , ("as is a value that is no duration",         failsWith "expectedRefinement = \"duration\", actualRefinement = \"number\""
+    , ("as is a value that is no duration",         failsWith "role = ArgumentOf (Primitive \"shift\") 2"
                                                               ("(document g (:r (shift " <> date "2020-01-31" <> " 1)))"))
     , ("shift takes two operands",                  failsWith "shift takes a date, then the duration"
                                                               ("(document g (:r (shift " <> date "2020-01-31" <> ")))"))
@@ -1134,7 +1136,7 @@ stringBuiltins = Group "Strings: built-ins, each taking the string first"
                                                                    "{\"a\": \"true\", \"b\": \"x\", \"c\": \"https://a.org/1\", \"d\": \"1642-01-01T00:00:00Z\"}")
     , ("so a number can be part of an id",          compilesToJSON "(document g (:id (+ \"https://a.org/coin/\" (to-string 7))))"
                                                                    "{\"id\": \"https://a.org/coin/7\"}")
-    , ("a Record has no single text",               failsWith "a String, a finite Number, a Boolean, a URI or a Date"
+    , ("a Record has no single text",               failsWith "role = ArgumentOf (Primitive \"to-string\") 1"
                                                               "(document g (:r (to-string (:a 1))))")
     , ("to-string takes one argument",              failsWith "IncorrectArity"
                                                               "(document g (:r (to-string 1 2)))")
@@ -1148,7 +1150,7 @@ stringBuiltins = Group "Strings: built-ins, each taking the string first"
                                                               "(document g (:r (split \"abc\" \"\")))")
     , ("join puts Strings together with a separator", compilesToJSON "(document g (:a (join (\"a\" \"b\") \", \") :b (join () \"-\") :c (join (split \"a b\" \" \") \"-\")))"
                                                                    "{\"a\": \"a, b\", \"b\": \"\", \"c\": \"a-b\"}")
-    , ("join takes only Strings",                   failsWith "an Array of Strings to join"
+    , ("join takes only Strings",                   failsWith "role = ArgumentOf (Primitive \"join\") 1"
                                                               "(document g (:r (join (1 2) \",\")))")
     , ("so a Number is written with to-string first", compilesToJSON "(document g (:r (join (map (1 2 3) to-string) \"-\")))"
                                                                    "{\"r\": \"1-2-3\"}")
@@ -1156,7 +1158,7 @@ stringBuiltins = Group "Strings: built-ins, each taking the string first"
       -- case and white space
     , ("upper-case, lower-case and trim",           compilesToJSON "(document g (:a (upper-case \"dutch\") :b (lower-case \"MANET\") :c (trim \"  Manet  \")))"
                                                                    "{\"a\": \"DUTCH\", \"b\": \"manet\", \"c\": \"Manet\"}")
-    , ("each takes a String",                       failsWith "expectedType = \"a String\""
+    , ("each takes a String",                       failsWith "role = ArgumentOf (Primitive \"upper-case\") 1"
                                                               "(document g (:r (upper-case 1)))")
     , ("they thread, the string first",             compilesToJSON "(document g (:r (-> \"  dutch \" (trim) (upper-case))))"
                                                                    "{\"r\": \"DUTCH\"}")
@@ -1222,7 +1224,7 @@ stringBuiltins = Group "Strings: built-ins, each taking the string first"
                                                                    "{\"r\": [{\"n\": 1, \"grams\": 3.72}, {\"n\": 2, \"grams\": 3.36}]}")
     , ("Arrays of different lengths are an error",  failsWith "two Arrays of the same length"
                                                               "(document g (:r (zip (1..3) (\"a\" \"b\"))))")
-    , ("zip takes Arrays",                          failsWith "an Array to zip"
+    , ("zip takes Arrays",                          failsWith "role = ArgumentOf (Primitive \"zip\") 2"
                                                               "(document g (:r (zip (1 2) \"ab\")))")
 
       -- replace-all
@@ -1299,13 +1301,13 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                 "{\"a\": true, \"b\": false}")
     , ("contains cannot compare functions",      failsWith "functions cannot be compared"
                                                            "(document g (:r (contains (array (fn (x) x)) 1)))")
-    , ("contains needs an Array or a String",    failsWith "an Array or a String to search"
+    , ("contains needs an Array or a String",    failsWith "role = ArgumentOf (Primitive \"contains\") 1"
                                                            "(document g (:r (contains 5 1)))")
     , ("distinct keeps the first of each",       compilesToJSON "(document g (:r (distinct (1 2 1 3 2))))"
                                                                 "{\"r\": [1, 2, 3]}")
     , ("distinct of nothing is nothing",         compilesToJSON "(document g (:r (distinct ())))"
                                                                 "{\"r\": []}")
-    , ("distinct needs an Array",                failsWith "expectedType = \"an Array\""
+    , ("distinct needs an Array",                failsWith "role = ArgumentOf (Primitive \"distinct\") 1"
                                                            "(document g (:r (distinct \"aa\")))")
 
       -- has and get-or
@@ -1391,7 +1393,7 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                 "{\"r\": [{\"a\": 1}]}")
     , ("set operations take holes",              compilesToJSON "(document g (:r (map ((1 2) (2 3)) (setminus ? (2)))))"
                                                                 "{\"r\": [[1], [3]]}")
-    , ("a set must be an Array",                 failsWith "an Array, as a set"
+    , ("a set must be an Array",                 failsWith "role = ArgumentOf (Primitive \"union\") 2"
                                                            "(document g (:r (union (1) 2)))")
     , ("a set cannot hold a function",           failsWith "functions cannot be compared"
                                                            "(document g (:r (union (array (fn (x) x)) ())))")
@@ -1411,9 +1413,9 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                 "{\"r\": [1, 2]}")
     , ("intersections of nothing is an error",   failsWith "at least one Array to intersect"
                                                            "(document g (:r (intersections ())))")
-    , ("unions needs an Array of Arrays",        failsWith "an Array of Arrays"
+    , ("unions needs an Array of Arrays",        failsWith "role = ArgumentOf (Primitive \"unions\") 1"
                                                            "(document g (:r (unions 5)))")
-    , ("each must be an Array",                  failsWith "an Array, as a set"
+    , ("each must be an Array",                  failsWith "role = ArgumentOf (Primitive \"unions\") 1"
                                                            "(document g (:r (unions ((1) 2))))")
     ]
 

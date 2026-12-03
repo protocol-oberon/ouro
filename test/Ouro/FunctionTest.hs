@@ -226,7 +226,7 @@ placeholders = Group "Functions: a call with holes is a function of them"
                                                             "(define/procedure double (#number n) (* n 2)) (document g (let ($d (double ?)) (:r (d \"x\"))))")
 
     -- Errors
-    , ("a hole belongs to the innermost call",    failsWith "a Number * a procedure"
+    , ("a hole belongs to the innermost call",    failsWith "role = ArgumentOf (Primitive \"*\") 2"
                                                             "(define/procedure apply (f x) (f x)) (document g (:r (apply (* 2 (+ ? 1)) 3)))")
     , ("it takes one argument per parameter",     failsWith "IncorrectArity"
                                                             "(document g (let ($inc (+ ? 1)) (:r (inc 1 2))))")

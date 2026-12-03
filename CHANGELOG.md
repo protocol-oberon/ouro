@@ -64,6 +64,14 @@ version is 0.x, a new minor version may break programs, and each change that doe
   which take more than one kind, are `ouro/prim/legacy`'s, which goes at 0.9.0.0. <!-- pnvzqort -->
 - The kind of text is `text`, `<label ⊢ text>`, and messages name it so: `required: text`, `a
   text that is not a date`. <!-- wtktmonv -->
+- Every built-in has a signature, and its arguments are checked against it as an Ouro function's
+  typed arguments are, wherever it is called, through `map` and `fold` too. An argument of the
+  wrong kind is `TYP0002`, at the argument, naming the built-in and which argument it is, `in:
+  the 2nd argument of ++`, and blaming the caller; an array's element that fails has its trail.
+  Each was the built-in's own message before, `TYP0000` or `TYP0001`. `eq`, `neq` and the
+  element `contains` looks for take data, so a function given to one is outside it. What no
+  signature states is still the built-in's to report: a fraction of days, a division by zero,
+  arrays of different lengths for `zip`, an index outside a text. <!-- kusntpmx -->
 
 ### Deprecated
 - Importing Linked Art's modules by their old paths, `(import std/base)`: each still imports the

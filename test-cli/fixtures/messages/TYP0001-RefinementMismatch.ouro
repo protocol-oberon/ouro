@@ -1,1 +1,1 @@
-(document g (:a (not 1)))
+(document g (:a (days 1.5)))

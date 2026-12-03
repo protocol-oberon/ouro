@@ -1,7 +1,10 @@
 Error [TYP0001]: Refinement Mismatch
   ┌── │TYP0001-RefinementMismatch.ouro:1:17│
   │
-1 │ (document g (:a (not 1)))
+1 │ (document g (:a (days 1.5)))
   │                 ^
-  │                 Expected data to have the refinement boolean, got number instead.
+  │                 Expected data to have the refinement a whole number of days, got a fraction instead.
   │ 
+
+A duration's days are whole: a calendar cannot apply a fraction of a year, month, day, hour or minute exactly.
+Perhaps a smaller unit, or seconds, which may have a fraction.

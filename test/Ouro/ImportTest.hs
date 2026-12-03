@@ -64,6 +64,8 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                                   "{\"a\": 2, \"b\": 2}")
     , ("a primitive takes its built-in's arguments", importsFailWith ["IncorrectArity", "nameOfFunc = \"number/gt\"", "expectNoArgs = 2", "gt takes two operands"] []
                                                                   "(import ouro/prim/number) (document g (:a (number/gt 1)))")
+    , ("and its signature, the built-in named",    failsWith "role = ArgumentOf (Primitive \"gt\") 1"
+                                                                  "(import ouro/prim/number as n) (document g (:a (n/gt \"a\" 1)))")
     , ("a module exports only its primitives",     importsFailWith ["NotExported", "exports: *, -, /, geq, gt, leq, lt, max, min."] []
                                                                   "(import ouro/prim/number) (document g (:a (number/+ 1 2)))")
     , ("what takes more than one kind is legacy's", withTests 1 . property $
@@ -77,19 +79,18 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                                   "{\"a\": true}")
     , ("++ joins two texts, imported or not",      compilesToJSON "(import ouro/prim/text) (document g (:a (++ \"Ma\" \"net\") :b (text/++ \"Mo\" \"net\")))"
                                                                   "{\"a\": \"Manet\", \"b\": \"Monet\"}")
-    , ("and texts only",                           failsWith "expectedType = \"two texts\"" "(document g (:a (++ \"a\" 1)))")
-    , ("with to-string for a number",              failsWith "++ joins two texts. Perhaps make the number a text first, (to-string n)." "(document g (:a (++ \"a\" 1)))")
+    , ("and texts only",                           failsWith "role = ArgumentOf (Primitive \"++\") 2" "(document g (:a (++ \"a\" 1)))")
     , ("text's length counts code points",         compilesToJSON "(import ouro/prim/text) (document g (:a (text/length \"Manet\") :b (text/length \"e\x0301\") :c (text/length \"\")))"
                                                                   "{\"a\": 5, \"b\": 2, \"c\": 0}")
-    , ("and takes a text only",                    failsWith "text/length counts a text's code points" "(import ouro/prim/text) (document g (:a (text/length (make array 1))))")
+    , ("and takes a text only",                    failsWith "role = ArgumentOf (Primitive \"text/length\") 1" "(import ouro/prim/text) (document g (:a (text/length (make array 1))))")
     , ("text's contains looks for a part",         compilesToJSON "(import ouro/prim/text) (document g (:a (text/contains \"Amsterdam\" \"dam\") :b (text/contains \"Amsterdam\" \"Dam\")))"
                                                                   "{\"a\": true, \"b\": false}")
     , ("and an array's for an element",            compilesToJSON "(import ouro/prim/array) (document g (:a (array/contains (make array 1 2) 2) :b (array/length (make array 1 2 3))))"
                                                                   "{\"a\": true, \"b\": 3}")
-    , ("array's contains takes an array only",     failsWith "expectedType = \"an array to look in\"" "(import ouro/prim/array) (document g (:a (array/contains \"Amsterdam\" \"dam\")))")
+    , ("array's contains takes an array only",     failsWith "role = ArgumentOf (Primitive \"array/contains\") 1" "(import ouro/prim/array) (document g (:a (array/contains \"Amsterdam\" \"dam\")))")
     , ("array's join, of two arrays",              compilesToJSON "(import ouro/prim/array) (document g (:a (array/join (make array 1) (make array \"a\"))))"
                                                                   "{\"a\": [1, \"a\"]}")
-    , ("and arrays only",                          failsWith "expectedType = \"an array to join on\"" "(import ouro/prim/array) (document g (:a (array/join (make array 1) \"b\")))")
+    , ("and arrays only",                          failsWith "role = ArgumentOf (Primitive \"array/join\") 2" "(import ouro/prim/array) (document g (:a (array/join (make array 1) \"b\")))")
     , ("a kind's own built-in is never in scope",  failsWith "UnknownQualifier" "(document g (:a (text/length \"a\")))")
     , ("the rest of text's are its built-ins",     compilesToJSON "(import ouro/prim/text) (document g (:a (text/upper-case \"a\") :b (text/split \"a, b\" \", \")))"
                                                                   "{\"a\": \"A\", \"b\": [\"a\", \"b\"]}")
