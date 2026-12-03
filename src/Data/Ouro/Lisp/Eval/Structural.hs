@@ -17,7 +17,7 @@ import qualified Data.Ouro.Internal.Kinds    as JLD
 import           Data.Ouro.Lisp.Analysis.Forms (BlockTarget (..), FrameEntry (..),
                                               bindableAttr, collectBindings,
                                               determineBlockTarget, shadowsForm)
-import           Data.Ouro.Lisp.Eval.Pattern (matchPattern)
+import           Data.Ouro.Lisp.Eval.Pattern (matchPattern, mismatchError)
 import           Data.Ouro.Lisp.Eval.Schema  (contextFromValue)
 import           Data.Ouro.Lisp.Eval.Scope   (allocFrame, allocValues, boundIn, force)
 import           Data.Ouro.Lisp.Eval.Types   (Binding (..), Env (..), EvalM, Expr (..),
@@ -500,16 +500,9 @@ destructure evaluator' closureEnv functionEnv pos name = go []
             -> evaluator' functionEnv (S.Symbol (S.exprPos arg) (S.paramName param)) >>= \case
                    EvalError err -> pure (Left err)
                    value         -> matchPattern (evaluator' patternEnv) pattern value >>= \case
-                                        Left  err             -> pure (Left err)
-                                        Right (Just bindings) -> go (bound <> bindings) rest
-                                        Right Nothing         -> typeMismatch "an argument with the shape of the parameter's pattern"
-                                                                              (humanReadableType value)
-                                                                 & withBlurb ( "The function '" <> name <> "' takes this argument apart with a pattern, "
-                                                                            <> "as in (fn ((?a ?b)) ...), so the argument must have the pattern's shape."
-                                                                             )
-                                                                 & OuroError (S.exprPos arg)
-                                                                 & Left
-                                                                 & pure
+                                        Left  err              -> pure (Left err)
+                                        Right (Right bindings) -> go (bound <> bindings) rest
+                                        Right (Left mismatch)  -> pure (Left (mismatchError name (S.exprPos arg) mismatch))
 
             | otherwise
             -> go bound rest

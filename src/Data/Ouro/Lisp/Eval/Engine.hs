@@ -875,10 +875,10 @@ evaluateGuards eval env pos target attempts branches =
                        -> do
                           matchRes <- matchPattern eval pattern target
                           case matchRes of
-                              Left  err             -> pure $ EvalError err
-                              Right Nothing         -> evaluateGuards eval env pos target (attempts + 1) rest
+                              Left  err              -> pure $ EvalError err
+                              Right (Left _mismatch) -> evaluateGuards eval env pos target (attempts + 1) rest
                               -- The holes are bound, as already-evaluated promises, in a new frame around the branch body
-                              Right (Just bindings) -> do
+                              Right (Right bindings) -> do
                                                        scope        <- ask
                                                        patternFrame <- allocValues (\names -> scope
                                                                                               & L.localScope       .~ names

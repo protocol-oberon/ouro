@@ -298,7 +298,7 @@ destructuring = Group "Functions: a parameter can be a pattern"
                                                                  "{\"r\": [2, 3]}")
       -- A head before the rest hole makes a parameter that takes at least one element, as a
       -- null result needs at least one source; the whole is rebuilt with ∪, as a set
-    , ("so a parameter can take at least one element", failsWith "the shape of the parameter's pattern"
+    , ("so a parameter can take at least one element", failsWith "expectedType = \"an array of 1 or more elements\""
                                                             "(define/procedure sources (#string s (?first ?..rest)) s) (document g (:r (sources \"a\" ())))")
     , ("and is rebuilt with ∪",                   compilesToJSON "(define/procedure sources ((?first ?..rest)) (∪ (array first) rest)) (document g (:a (sources (1)) :b (sources (1 2 3)) :c (sources (1 2 1))))"
                                                                  "{\"a\": [1], \"b\": [1, 2, 3], \"c\": [1, 2]}")
@@ -328,12 +328,24 @@ destructuring = Group "Functions: a parameter can be a pattern"
     -- A pattern is one parameter, matched at the call, and a mismatch is reported at the argument
     , ("a pattern takes one argument",            failsWith "IncorrectArity"
                                                             "(document g (let ($f (fn ((?a ?b)) a)) (:r (f 1 2))))")
-    , ("an unused pattern is still matched",      failsWith "the shape of the parameter's pattern"
+    , ("an unused pattern is still matched",      failsWith "expectedType = \"an array\""
                                                             "(document g (let ($f (fn ((?a ?b)) 1)) (:r (f 5))))")
     , ("it is reported at the argument",          failsWith "line 1, col 47"
                                                             "(document g (let ($f (fn ((?a ?b)) 1)) (:r (f 5))))")
     , ("in map it is reported at the array",      failsWith "line 1, col 22"
                                                             "(document g (:r (map ((1 2) (3)) (fn ((?a ?b)) a))))")
+
+    -- A mismatch says what the pattern needs and where: a missing key as a path's, with the keys there
+    , ("a missing key is named, with the keys there", failsWith "MissingPathKey {missingKey = \"_label\", availableKeys = [\"name\"]}"
+                                                            "(define/procedure label-of ((:_label ?l)) l) (document g (:r (label-of (make record :name \"x\"))))")
+    , ("and where it is missing",                 failsWith "which needs 'carried_out_by' at produced_by."
+                                                            "(define/procedure maker-of ((:produced_by (:carried_out_by ?who))) who) (document g (:r (maker-of (make record :produced_by (make record :took_place_at \"x\")))))")
+    , ("a value that is no record",               failsWith "expectedType = \"a record\", actualType = \"a Number\""
+                                                            "(define/procedure label-of ((:_label ?l)) l) (document g (:r (label-of 5)))")
+    , ("an array of another length",              failsWith "expectedType = \"an array of 2 elements\", actualType = \"an array of 3 elements\""
+                                                            "(define/procedure first-of ((?a ?b)) a) (document g (:r (first-of (make array 1 2 3))))")
+    , ("a value written in the pattern, and where", failsWith "which needs \\\"Person\\\" at 0."
+                                                            "(define/procedure person-label ((\"Person\" ?l)) l) (document g (:r (person-label (make array \"Group\" \"x\"))))")
     , ("the refinement is checked before the pattern", failsWith "expectedRefinement = \"record\""
                                                             "(document g (let ($f (fn (#record (?a ?b)) a)) (:r (f (1 2)))))")
 

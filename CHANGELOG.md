@@ -72,6 +72,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   element `contains` looks for take data, so a function given to one is outside it. What no
   signature states is still the built-in's to report: a fraction of days, a division by zero,
   arrays of different lengths for `zip`, an index outside a text. <!-- kusntpmx -->
+- An argument that does not match its parameter's pattern says what the pattern needs and where,
+  in place of "an argument with the shape of the parameter's pattern": a missing key is `PTH0000`,
+  as a path's is, naming the key and the keys the record has, `Missing: _label`, `Available:
+  ["name"]`; a nested one says where, "which needs 'carried_out_by' at produced_by". An array of
+  another length names both lengths, and a value written in the pattern names both values.
+  <!-- xxkyzqmr -->
 
 ### Deprecated
 - Importing Linked Art's modules by their old paths, `(import std/base)`: each still imports the
