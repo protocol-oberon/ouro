@@ -87,6 +87,13 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - `string`, text's old name: it still means `text`, warned of where it is written (`WRN0001`).
   `linked-art`'s and `std`'s modules write `text`. <!-- wtktmonv -->
 
+### Fixed
+- A unit given an amount that is not finite, `(days (* 1e308 10))`, wrote a duration of 309
+  digits; it is refused, a finite number of days required (gap 63). <!-- xtrtllmq -->
+- A shift that moved a date before the year 0, `(shift/backward "0001-01-01T00:00:00Z" (years
+  2))`, gave `"-0001-01-01T00:00:00Z"`, which is no date; it is refused, by the shifts and by
+  the old spellings with `+`, `-` and `shift` alike (gap 66). <!-- xtrtllmq -->
+
 ## [0.8.0.1] - 2026-11-26
 
 ### Changed

@@ -13,6 +13,7 @@ import qualified Ouro.LanguageTest   as Language
 import qualified Ouro.LetTest        as Let
 import qualified Ouro.RefinementTest as Refinement
 import qualified Ouro.ScopingTest    as Scoping
+import qualified Ouro.SignatureTest  as Signature
 import qualified Ouro.StdTest        as Std
 import qualified Ouro.StructuralTest as Structural
 import           System.Exit         (exitFailure, exitSuccess)
@@ -102,6 +103,9 @@ main = withUtf8Console $ do
         , Refinement.requirements
         , Refinement.kinds
         , Language.durations
+        -- Built-ins: their signatures' generators, and each result of its result type
+        , Signature.generators
+        , Signature.results
         -- Known gaps: pinned as they are today; a fixed gap keeps its pin, run negated
         , Language.knownGaps
         ]

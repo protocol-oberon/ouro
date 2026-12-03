@@ -33,7 +33,7 @@ import           Data.Ouro.Refinement.Value  (refinementOf)
 import           Data.Scientific             (fromFloatDigits)
 import           Data.Text                   (Text)
 import qualified Data.Text                   as T
-import           Data.Time                   (UTCTime (..))
+import           Data.Time                   (UTCTime (..), toGregorian)
 import           Text.Megaparsec             (SourcePos)
 
 
@@ -128,8 +128,8 @@ handleAddition pos =
                 -- error, two strings that read as a date and a duration are shifted, not joined
                 (L.Primitive (I.String s1),  L.Primitive (I.String s2))
                     -> case (asShift s1 s2, asShift s2 s1) of
-                           (Just (utc, d), _) -> pure (shifted D.Forward utc d)
-                           (_, Just (utc, d)) -> pure (shifted D.Forward utc d)
+                           (Just (utc, d), _) -> pure (shifted pos D.Forward utc d)
+                           (_, Just (utc, d)) -> pure (shifted pos D.Forward utc d)
                            _strings           -> pure $ L.Primitive (I.String (s1 <> s2))
                 (L.Primitive (I.Number n1),  L.Primitive (I.Number n2)) -> pure $ L.Primitive (I.Number (n1 + n2))
                 -- Arrays join, whatever their elements: like JSON arrays, they need not be homogeneous
@@ -167,7 +167,7 @@ handleSubtraction pos =
                    -- A date and a duration, the old spelling of shift/backward
                    (L.Primitive (I.String s1), L.Primitive (I.String s2))
                        | Just (utc, d) <- asShift s1 s2
-                       -> pure (shifted D.Backward utc d)
+                       -> pure (shifted pos D.Backward utc d)
                    (L.Primitive (I.Number n1), L.Primitive (I.Number n2)) -> pure $ L.Primitive (I.Number (n1 - n2))
 
                    -- Error propagation
@@ -467,7 +467,7 @@ shiftWith name move pos = pure . \case
     [date, duration]         -> case (dateOf pos date, magnitudeOf pos duration) of
                                     (Left err, _)        -> err
                                     (_, Left err)        -> err
-                                    (Right utc, Right d) -> L.Primitive (I.String (I.renderDate (move d utc)))
+                                    (Right utc, Right d) -> dated pos (move d utc)
     operands                 -> Data.Ouro.Error.Diagnostics.incorrectArity name 2 (length operands)
                                 & OuroError pos
                                 & L.EvalError
@@ -554,7 +554,7 @@ handleShift pos = pure . \case
     [date, duration]         -> case (dateOf pos date, durationOf pos duration) of
                                     (Left err, _)        -> err
                                     (_, Left err)        -> err
-                                    (Right utc, Right d) -> shifted D.Forward utc d
+                                    (Right utc, Right d) -> shifted pos D.Forward utc d
     args                     -> Data.Ouro.Error.Diagnostics.incorrectArity "shift" 2 (length args)
                                 & OuroError pos
                                 & L.EvalError
@@ -566,8 +566,18 @@ asShift date duration = (,) <$> parseISO8601 (T.unpack date) <*> D.parseDuration
 
 
 -- A date moved by a duration, written back as a string
-shifted :: D.Direction -> UTCTime -> D.Duration -> L.Expr
-shifted direction utc d = L.Primitive (I.String (I.renderDate (D.shiftBy direction d utc)))
+shifted :: SourcePos -> D.Direction -> UTCTime -> D.Duration -> L.Expr
+shifted pos direction utc d = dated pos (D.shiftBy direction d utc)
+
+
+-- A shift's date, written as a string, or refused before the year 0: a date is written with
+-- four digits of year, and a year before 0 would need a sign
+dated :: SourcePos -> UTCTime -> L.Expr
+dated pos utc = case toGregorian (utctDay utc) of
+    (year, _, _)
+        | year < 0  -> operandMismatch pos "a date from the year 0 on" (I.renderDate utc)
+                           "A shift cannot move a date before the year 0, which a date cannot be written in."
+        | otherwise -> L.Primitive (I.String (I.renderDate utc))
 
 
 -- Functions cannot be compared: two different functions can behave identically,
@@ -1118,6 +1128,12 @@ handleAdjoin pos = pure . \case
 mkDurationHandler :: Text -> D.Unit -> SourcePos -> [L.Expr] -> Reader Env L.Expr
 mkDurationHandler unitName unit pos args =
     case args of
+        -- An amount that is not finite has no duration, and fromFloatDigits would read
+        -- infinity as the largest Double
+        [L.Primitive (I.Number n)]
+            | isNaN n || isInfinite n
+            -> pure (operandMismatch pos ("a finite number of " <> unitName) (T.pack (show n))
+                         ("A duration is a finite number of " <> unitName <> "."))
         [L.Primitive (I.Number n)] -> pure $ case D.unitDuration unit (fromFloatDigits n) of
                                           Right d  -> L.Primitive (I.String (D.renderDuration d))
                                           Left why -> operandMismatch pos ("a whole number of " <> unitName) "a fraction"

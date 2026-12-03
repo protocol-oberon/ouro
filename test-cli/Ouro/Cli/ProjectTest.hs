@@ -46,7 +46,7 @@ import           System.FilePath              (normalise, takeDirectory, (</>))
 import           System.Info                  (os)
 import           Text.Megaparsec              (initialPos, sourceColumn, sourceLine,
                                                sourceName, unPos)
-import           Utils                        (describe, errorText, fixedGap,
+import           Utils                        (compileG, describe, errorText, fixedGap,
                                                fixture, outputsAre, squash,
                                                warningText)
 
@@ -341,6 +341,12 @@ releaseRemovals = Group "Releases: what a version removes"
                                                       [ name | name <- movedToStd, Map.member name defaultPrelude ] === [])
     , ("which the prelude holds until then",        withTests 1 . property $
                                                       [ name | name <- movedToStd, not (Map.member name defaultPrelude) ] === [])
+      -- Gap 64: a unit of a negative amount is outside duration, kept for (shift d (days -1)); when
+      -- it is refused, the signature property's exemption for it (SignatureTest.negativeUnit) goes
+    , ("0.9.0.0: a unit of a negative amount is refused", removedBy [0, 9] $
+                                                      case compileG "(document g (:r (days -2)))" of
+                                                          CompilationSuccess {} -> failure
+                                                          _refused              -> success)
     ]
     where
     removedBy release removal = withTests 1 . property $

@@ -922,6 +922,10 @@ dates = Group "Dates: calendar arithmetic"
                                                                    "{\"a\": \"2020-01-02T00:00:00Z\", \"b\": \"2020-04-01T00:00:00Z\"}")
     , ("a shift refuses a negative duration",       failsWith "actualRefinement = \"a negative duration\""
                                                               "(document g (:a (shift/forward \"2020-01-31T00:00:00Z\" \"-P1D\")))")
+    , ("a shift never leaves the year 0 behind",    failsWith "expectedRefinement = \"a date from the year 0 on\""
+                                                              "(document g (:a (shift/backward \"0001-01-01T00:00:00Z\" (years 2))))")
+    , ("nor does an old spelling's",                failsWith "expectedRefinement = \"a date from the year 0 on\""
+                                                              "(document g (:a (shift \"0001-01-01T00:00:00Z\" (years -2))))")
     , ("a string that is no date",                  failsWith "actualRefinement = \"a text that is not a date\""
                                                               "(document g (:a (shift/forward \"tomorrow\" (days 1))))")
     , ("and a value that is no duration",           failsWith "expectedRefinement = \"duration\", actualRefinement = \"number\""
@@ -972,6 +976,8 @@ durations = Group "Durations: strings in xsd:duration form"
                                                                    "{\"a\": \"P19D\", \"b\": \"PT3H\", \"c\": \"PT1.5S\", \"d\": \"P0M\", \"e\": \"P2Y\", \"f\": \"PT5M\"}")
     , ("a fraction of a day is refused",            failsWith "expectedRefinement = \"a whole number of days\", actualRefinement = \"a fraction\""
                                                               "(document g (:a (days 1.5)))")
+    , ("as is an amount that is not finite",        failsWith "expectedRefinement = \"a finite number of days\", actualRefinement = \"Infinity\""
+                                                              "(document g (:a (days (* 1e308 10))))")
     , ("duration holds the magnitudes written as xsd:duration", compilesToJSON "(document g (:a <\"P19D\" ∈ duration> :b <\"P1Y2M3DT4H5M6.5S\" ∈ duration> :c <\"PT1.5S\" ∈ duration> :d <\"P0M\" ∈ duration>))"
                                                                    "{\"a\": true, \"b\": true, \"c\": true, \"d\": true}")
     , ("and nothing else",                          compilesToJSON "(document g (:a <\"-P1D\" ∈ duration> :b <\"P\" ∈ duration> :c <\"PT\" ∈ duration> :d <\"P1DT\" ∈ duration> :e <\"P1W\" ∈ duration> :f <\"P1.5D\" ∈ duration> :g <19 ∈ duration>))"
@@ -1786,4 +1792,12 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "(document g\n  (:f +))")
     , ("gap 60 (fixed): and a function in the output is 'not a value'", fixedGap $ failsWith "is a function, not a value"
                                                                    "(document g (:f +))")
+    , ("gap 63 (fixed): a unit of an infinite amount is a duration of 309 digits", fixedGap $ compilesToJSON "(document g (:r (days (* 1e308 10))))"
+                                                                   ("{\"r\": \"P17976931348623160" <> T.replicate 292 "0" <> "D\"}"))
+    , ("gap 64: a unit of a negative amount is no duration",  compilesToJSON "(document g (:r (days -2)))"
+                                                                   "{\"r\": \"-P2D\"}")
+    , ("gap 65: arrays holding a function are never equal", compilesToJSON "(document g (let ($xs (map (make array 1) (fn (x) not))) (:r (eq xs xs))))"
+                                                                   "{\"r\": false}")
+    , ("gap 66 (fixed): a date shifted before the year 0 is no date", fixedGap $ compilesToJSON "(document g (:r (shift/backward \"0001-01-01T00:00:00Z\" (years 2))))"
+                                                                   "{\"r\": \"-0001-01-01T00:00:00Z\"}")
     ]

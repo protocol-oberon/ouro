@@ -248,11 +248,13 @@ test-suite ouro-test
         Ouro.EvaluationTest
         Ouro.FixtureTest
         Ouro.FunctionTest
+        Ouro.Generators
         Ouro.ImportTest
         Ouro.LanguageTest
         Ouro.LetTest
         Ouro.RefinementTest
         Ouro.ScopingTest
+        Ouro.SignatureTest
         Ouro.StdTest
 
     -- LANGUAGE extensions used by modules in this package.
@@ -281,7 +283,9 @@ test-suite ouro-test
         megaparsec  >= 9.2 && < 10.0,
         modern-uri ^>= 0.3.6.1,
         mtl        ^>= 2.3.1,
+        scientific ^>= 0.3.8.1,
         text        >= 2.0,
+        time       ^>= 1.12.2,
         ouro
 
     -- The console's code page is set to UTF-8 while the tests run on Windows

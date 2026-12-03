@@ -3496,6 +3496,44 @@ A function written as an attribute's value of a document, ~(document g (:f +))~,
 
 /Fixed/ (2026-11-26): only a built-in was let through by the evaluator, an attribute's value or an array's element (=Eval.Structural=); it is now reported where it is written, as every other function is. Bound by =let=, a built-in is still called as any function. The check on the evaluated document stays, for a function that is the whole document, ~(document g +)~.
 
+** FIXED A unit of an infinite amount is a duration of 309 digits
+:PROPERTIES:
+:ID:       63
+:FOUND:    2026-12-03
+:FIXED_IN: 0.8.1.0
+:PINNED:   =gap 63 (fixed)= in =knownGaps=
+:END:
+A number can be infinite, ~(* 1e308 10)~, and a unit given one writes a duration of the largest finite Double instead: ~(days (* 1e308 10))~ is ="P17976931348623160…0D"=, 309 digits. The amount is converted with =fromFloatDigits= (=Builtins.mkDurationHandler=), which reads infinity as that number. An amount that is not finite, NaN among them, should be refused, as =to-string= refuses one; the units' signatures state the refusal (=NotFinite=). Found by the property that every built-in's result is of its result type (2026-12-03).
+
+/Fixed/ (2026-12-03): a unit refuses an amount that is not finite, "a finite number of days" required.
+
+** OPEN A unit of a negative amount is no duration
+:PROPERTIES:
+:ID:       64
+:FOUND:    2026-12-03
+:PINNED:   =gap 64= in =knownGaps=
+:END:
+~(days -2)~ is ="-P2D"=, which is outside =duration=, the units' result type: a duration is a magnitude, the direction being the operation's. The negative amount is kept for the old spelling of a shift back, ~(shift d (days -1))~, which goes at 0.9.0.0, when a negative amount is refused: the ouro-cli-test suite's "Releases: what a version removes" fails from 0.9.0.0 until it is. Until then the property exempts it (=SignatureTest.negativeUnit=). Found by the property that every built-in's result is of its result type (2026-12-03).
+
+** OPEN Arrays holding a function are never equal
+:PROPERTIES:
+:ID:       65
+:FOUND:    2026-12-03
+:PINNED:   =gap 65= in =knownGaps=
+:END:
+=eq= refuses a function, ~(eq not not)~, which has no meaningful equality, but compares a value holding one: an array or a record with a function inside is equal to nothing, itself included, so ~(eq xs xs)~ is =false= where =xs= is ~(map (make array 1) (fn (x) not))~. A function written as an element is refused where it is written, but one a function returns is not. Two built-ins are never equal (=Eval.Types=' =Eq=), and only the operands themselves are looked at (=Builtins.isFunction=). =data= is checked at the top only, so =eq='s signature lets such a value through. The set operations and =contains= look one level down, at the elements, and no further. Found while writing the property that every built-in's result is of its result type (2026-12-03).
+
+** FIXED A date shifted before the year 0 is no date
+:PROPERTIES:
+:ID:       66
+:FOUND:    2026-12-03
+:FIXED_IN: 0.8.1.0
+:PINNED:   =gap 66 (fixed)= in =knownGaps=
+:END:
+~(shift/backward "0001-01-01T00:00:00Z" (years 2))~ is ="-0001-01-01T00:00:00Z"=, which is outside =date=, the shifts' result type: a date is read with four digits of year before its first =-= (=Internal.Expr.parseDate=), and a year before 0 is written with a sign. A shift forward past 9999 is a date, its year written in five digits. Either a date reads a signed year, as ISO 8601's expanded years do, or a shift refuses to leave the years a date can write. Found by the property that every built-in's result is of its result type (2026-12-03).
+
+/Fixed/ (2026-12-03): a shift that would move a date before the year 0 is refused, "a date from the year 0 on" required, by every built-in that shifts a date back: the shifts, and the old spellings, =+=, =-= and =shift= (=Builtins.dated=; the signatures' =BeforeYearZero=).
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE
