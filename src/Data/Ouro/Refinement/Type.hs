@@ -16,6 +16,15 @@ data Type
     | RecordOf [(Text, Type)]   -- (record <k ↦ p> …): a record with at least these keys, each in its type
     | At       Place Type       -- <k ↦ p>: a record whose value at k is in p, or an array whose element at i is
     | Bind     Text Type        -- ?x, or <?x ⊢ p>: a value in p, named x where the type is checked
+    | Is       Singleton        -- "Person", 3, true: the one value written, as a value stands for its singleton
+    deriving (Show, Eq, Ord, Generic)
+
+
+-- A value written in a type: a text, a number or a boolean
+data Singleton
+    = IsText    Text
+    | IsNumber  Double
+    | IsBoolean Bool
     deriving (Show, Eq, Ord, Generic)
 
 
@@ -81,6 +90,14 @@ renderType = \case
     Bind     name t  -> case t of
                             Named RValue -> "?" <> name
                             _narrower    -> "<?" <> name <> " ⊢ " <> renderType t <> ">"
+    Is       value   -> case value of
+                            IsText    s -> "\"" <> s <> "\""
+                            IsNumber  n -> case n == fromInteger (round n) of
+                                               True  -> T.pack (show (round n :: Integer))
+                                               False -> T.pack (show n)
+                            IsBoolean b -> case b of
+                                               True  -> "true"
+                                               False -> "false"
 
 
 -- A place as <k ↦ p> writes it

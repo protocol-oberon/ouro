@@ -153,6 +153,12 @@ lintKinds = \case
         | any isText [a, b]                 -> OuroWarning pos (deprecatedSyntax "(+ text text)" "++") : concatMap lintKinds [a, b]
     S.Symbol pos name
         | Just new <- Map.lookup name moved -> [OuroWarning pos (deprecatedSyntax name new)]
+    -- A type names no built-in: ∪ there is the union of two types, never array/union
+    S.Form _ [S.Symbol _ op, value, _written]
+        | op `elem` ["assert", "in"]        -> lintKinds value
+    S.Form _ [S.Symbol _ "in", _written]    -> []
+    S.Form _ (S.Symbol _ "%infix" : value : S.Symbol _ op : _types)
+        | op `elem` ["assert", "in"]        -> lintKinds value
     S.Form _ items                          -> concatMap lintKinds items
     S.Asserted _ _ inner                    -> lintKinds inner
     _leaf                                   -> []
@@ -296,6 +302,7 @@ emptyRecords pos = \case
     R.ArrayOf  t     -> emptyRecords pos t
     R.At       _ t   -> emptyRecords pos t
     R.Bind     _ t   -> emptyRecords pos t
+    R.Is       _     -> []
     R.Union    a b   -> emptyRecords pos a <> emptyRecords pos b
     R.Inter    a b   -> emptyRecords pos a <> emptyRecords pos b
     R.Minus    a b   -> emptyRecords pos a <> emptyRecords pos b

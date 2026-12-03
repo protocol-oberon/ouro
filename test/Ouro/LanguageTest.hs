@@ -585,7 +585,7 @@ operators = Group "Operators: operands and desugaring"
     , ("a union takes two types",                   failsWith "A type is a refinement's name"
                                                               "(define/procedure f (<x ⊢ (∪ text number boolean)>) x) (document g (:r 1))")
     , ("each of them a type",                       failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<x ⊢ (∪ text 1)>) x) (document g (:r 1))")
+                                                              "(define/procedure f (<x ⊢ (∪ text (make array))>) x) (document g (:r 1))")
     , ("an unknown refinement inside is reported",  failsWith "Unknown refinement: titeld"
                                                               "(document g (:r <1 ⊢ (∪ number titeld)>))")
     , ("an error inside a side stays that error",   failsWith "expectedRefinement = \"text\""
@@ -645,6 +645,16 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": true}")
     , ("(has k) is the records with the key",       compilesToJSON "(document g (:a <(:x 1) ∈ (has x)> :b <(:y 1) ∈ (has x)> :c <(:x 1) ∈ (record <x ↦ value>)>))"
                                                                    "{\"a\": true, \"b\": false, \"c\": true}")
+
+      -- A text, a number or a boolean written in a type is that one value, its singleton
+    , ("a value in a type is its singleton",        compilesToJSON "(document g (:a <3 ∈ 3> :b <3 ∈ 4> :c <true ∈ false> :d <\"é\" ∈ \"é\"> :e <\"3\" ∈ 3>))"
+                                                                   "{\"a\": true, \"b\": false, \"c\": false, \"d\": true, \"e\": false}")
+    , ("so a maplet type can fix a key's value",    compilesToJSON "(document g (:a <(:type \"Person\" :_label \"M\") ∈ (record <type ↦ \"Person\">)> :b <(:type \"Group\") ∈ (record <type ↦ \"Person\">)>))"
+                                                                   "{\"a\": true, \"b\": false}")
+    , ("and a union of them is told apart by the data", compilesToJSON "(document g (:r <(:type \"Group\") ∈ (∪ (record <type ↦ \"Person\">) (record <type ↦ \"Group\">))>))"
+                                                                   "{\"r\": true}")
+    , ("a singleton is written as the value",       failsWith "expectedRefinement = \"(record <type \\8614 \\\"Person\\\">)\""
+                                                              "(document g (:r <(:type \"Group\") ⊢ (record <type ↦ \"Person\">)>))")
     , ("nested, and in a union",                    compilesToJSON "(document g (:a <(:t (:b \"x\")) ∈ (record :t (record :b text))> :b <(:n 1) ∈ (∪ (record :s text) (record :n number))>))"
                                                                    "{\"a\": true, \"b\": true}")
     , ("in a binder",                               compilesToJSON "(define/procedure label-of ⊢ text (<r ⊢ (record :label text)>) (get r label)) (document g (:r (label-of (:label \"a\"))))"
@@ -663,8 +673,8 @@ operators = Group "Operators: operands and desugaring"
                                                               "(define/procedure f (<r ⊢ (record :k text :k number)>) r) (document g (:ok 1))")
     , ("reported at the second pair",               failsWith "line 1, col 43"
                                                               "(define/procedure f (<r ⊢ (record :k text :k number)>) r) (document g (:ok 1))")
-    , ("a key's type is a type, not a value",       failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<r ⊢ (record :k 1)>) r) (document g (:ok 1))")
+    , ("a key's type is a type",                    failsWith "A type is a refinement's name"
+                                                              "(define/procedure f (<r ⊢ (record :k (make array))>) r) (document g (:ok 1))")
     , ("and every item is a pair",                  failsWith "A type is a refinement's name"
                                                               "(define/procedure f (<r ⊢ (record :k text number)>) r) (document g (:ok 1))")
 

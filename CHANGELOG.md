@@ -49,6 +49,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `<1 ↦ text>`, the arrays whose element at 1, counted from 0, is a text. `(has x)` is the
   records with the key `x`, whatever its value. `(record :label line)` is still read.
   <!-- rzqtzoqk -->
+- Singletons: a text, a number or a boolean written in a type is that one value, so a maplet type
+  can fix a key's value, `(record <type ↦ "Person">)`, and a union of such types is told apart
+  by the data, `(∪ (record <type ↦ "Person">) (record <type ↦ "Group">))`. <!-- vmwyrrtv -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->

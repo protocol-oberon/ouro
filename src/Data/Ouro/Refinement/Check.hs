@@ -120,6 +120,14 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
     R.Bind _ bound
         -> checkValue ev role bound typePos pos evaluatedVal
 
+    -- "Person", 3, true: the one value written, compared as eq compares
+    R.Is written
+        -> case (written, evaluatedVal) of
+               (R.IsText    s, Primitive (I.String v))  | s == v -> pure evaluatedVal
+               (R.IsNumber  n, Primitive (I.Number v))  | n == v -> pure evaluatedVal
+               (R.IsBoolean b, Primitive (I.Boolean v)) | b == v -> pure evaluatedVal
+               _otherValue                                       -> notIn [] Nothing
+
     where
     -- What the value's check against a part of the type answered
     inType :: R.Type -> EvalM Answer

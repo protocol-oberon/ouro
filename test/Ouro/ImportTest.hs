@@ -183,6 +183,7 @@ stdModules = Group "Modules: std, each kind's operations"
       -- The built-ins that became their kind's still work, warned of with std's name for each
     , ("a text's built-in is now text's",          warnsWith "'upper-case' is now written 'text/upper-case'" "(document g (:a (upper-case \"a\")))")
     , ("an array's, array's",                      warnsWith "'distinct' is now written 'array/distinct'" "(document g (:a (distinct (make array 1 1))))")
+    , ("but ∪ in a type is no built-in",           warnsWithout "'union' is now written" "(document g (:a <1 ∈ (∪ number text)> :b <\"a\" ⊢ (∪ number text)>))")
     , ("len, which took either, names both",       warnsWith "'len' is now written 'text/length or array/length'" "(document g (:a (len \"a\")))")
     , ("and contains",                             warnsWith "'contains' is now written 'text/contains or array/contains'" "(document g (:a (contains \"ab\" \"a\")))")
     , ("join is text/join-with",                   warnsWith "'join' is now written 'text/join-with'" "(document g (:a (join (make array \"a\") \",\")))")

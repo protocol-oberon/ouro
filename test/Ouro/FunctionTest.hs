@@ -181,7 +181,9 @@ signatures = Group "Functions: signatures are properties in the header"
     , ("a requirement is a type",                 failsWith "A type is a refinement's name"
                                                             "(define/procedure f (<n ⊢ (array)>) n) (document g (:r (f 1)))")
     , ("as a return type's is",                   failsWith "A type is a refinement's name"
-                                                            "(define/procedure f ⊢ 1 (n) n) (document g (:r (f 1)))")
+                                                            "(define/procedure f ⊢ (make array) (n) n) (document g (:r (f 1)))")
+    , ("a value is a return type, its singleton", failsWith "role = ResultOf (Defined \"f\")"
+                                                            "(define/procedure f ⊢ 1 (n) n) (document g (:a (f 1) :b (f 2)))")
     , ("a constant of ⊢ text still warns",      warnsWith "The procedure 'c' takes no parameters"
                                                             "(define/procedure c ⊢ text () \"a\") (document g (:r c))")
     ]

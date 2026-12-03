@@ -2,7 +2,8 @@
 module Data.Ouro.Lisp.Surface where
 
 import           Data.Ouro.Refinement.Requirement (Role)
-import           Data.Ouro.Refinement.Type        (Place (..), Refinement (RValue), Type (..), refinementNamed)
+import           Data.Ouro.Refinement.Type        (Place (..), Refinement (RValue), Singleton (..), Type (..),
+                                                   refinementNamed)
 import           Data.Text                        (Text)
 import qualified Data.Text                        as T
 import           Text.Megaparsec                  (SourcePos)
@@ -61,6 +62,11 @@ readType = \case
     -- (has k): the records with the key, whatever its value
     Form _ [Symbol _ "has", Symbol _ key]
         -> Right (RecordOf [(key, Named RValue)])
+
+    -- A text, a number or a boolean written in a type: that one value, its singleton
+    Literal _ (Str s)  -> Right (Is (IsText s))
+    Literal _ (Num n)  -> Right (Is (IsNumber n))
+    Literal _ (Bool b) -> Right (Is (IsBoolean b))
 
     -- ?x: any value, named x where the type is checked; ? alone names nothing. A rest hole,
     -- ?..x, is no type

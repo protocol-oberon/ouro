@@ -393,6 +393,7 @@ typeNames scope pos ty args = case ty of
     R.RecordOf pairs   -> foldMap (\(_, t) -> typeNames scope pos t (fmap (map partOf) args)) pairs
     R.At _ t           -> typeNames scope pos t (fmap (map partOf) args)
     R.Bind _ t         -> typeNames scope pos t args
+    R.Is _             -> mempty
 
 
 -- A refinement's name names a refinement of the module, titled: never a binding around it,
