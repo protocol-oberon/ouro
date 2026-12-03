@@ -14,7 +14,8 @@ module Data.Ouro.Lisp.Eval.Prelude
 
 import           Data.Bifunctor                (first)
 import qualified Data.Map.Strict               as Map
-import           Data.Ouro.Lisp.Eval.Builtins  (builtinArity, primitiveRegistry)
+import           Data.Ouro.Lisp.Eval.Builtins  (primitiveRegistry)
+import           Data.Ouro.Lisp.Eval.Signatures (builtinArity)
 import           Data.Ouro.Lisp.Eval.Types     (Imported (..), NativeFunction, emptyEnv)
 import           Data.Ouro.Lisp.Lexer          (tokenize)
 import           Data.Ouro.Lisp.Module.Bundled (bundled)

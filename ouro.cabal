@@ -98,6 +98,7 @@ library
         Data.Ouro.Lisp.Eval.Builtins
         Data.Ouro.Lisp.Eval.Engine
         Data.Ouro.Lisp.Eval.Pattern
+        Data.Ouro.Lisp.Eval.Signatures
         Data.Ouro.Lisp.Eval.Prelude
         Data.Ouro.Lisp.Eval.Schema
         Data.Ouro.Lisp.Eval.Scope

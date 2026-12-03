@@ -31,8 +31,8 @@ import           Data.Ouro.Lisp.Analysis.Forms (BlockTarget (..), FrameEntry (..
                                                 hasValidOtherwise, holeName,
                                                 isRestHole, isSubjectHole,
                                                 letBindings, param, shadowsForm)
-import           Data.Ouro.Lisp.Eval.Builtins  (builtinArity)
 import           Data.Ouro.Lisp.Eval.Prelude   (defaultPrelude, kernelNames)
+import           Data.Ouro.Lisp.Eval.Signatures (builtinArity)
 import qualified Data.Ouro.Lisp.Eval.Types     as L
 import           Data.Ouro.Lisp.Function       (checkParams, functionBody,
                                                 isFunctionKeyword)

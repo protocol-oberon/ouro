@@ -6,7 +6,8 @@ module Ouro.AnalysisTest
 ) where
 
 import qualified Data.Map                     as Map
-import           Data.Ouro.Lisp.Eval.Builtins (builtinArity, builtinRegistry, primitiveRegistry)
+import           Data.Ouro.Lisp.Eval.Builtins (builtinRegistry, primitiveRegistry)
+import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinArity, builtinSignatures)
 import           Data.Ouro.Lisp.Eval.Prelude  (PreludeEntry (..), defaultPrelude, kernelNames, readPrelude)
 import qualified Data.Text                    as T
 import           Hedgehog
@@ -90,16 +91,18 @@ calls = Group "Static analysis: a call of a known function has its arity"
                                                                    "{\"r\": 1}")
     , ("and so is a function of the module",      compilesToJSON "(define/procedure len (a b) a) (document g (:r (len 1 2)))"
                                                                  "{\"r\": 1}")
-    , ("every built-in Ouro can write has an arity", withTests 1 . property $
-                                                      [ name | name <- Map.keys primitiveRegistry, not ("%" `T.isPrefixOf` name), not (Map.member name builtinArity) ] === [])
+    , ("every built-in Ouro can write has a signature", withTests 1 . property $
+                                                      [ name | name <- Map.keys primitiveRegistry, not ("%" `T.isPrefixOf` name), not (Map.member name builtinSignatures) ] === [])
+    , ("its arity, its parameters",                 withTests 1 . property $
+                                                      [ name | (name, s) <- Map.toList builtinSignatures, Map.lookup name builtinArity /= Just (length (signatureParams s), signatureHint s) ] === [])
 
       -- The prelude: what is in scope without an import, read by the evaluator, the analysis and
       -- the linter alike: ouro/prelude's re-exports and the compiler's own names, every built-in
       -- in scope as before it was a file, each with its arity
     , ("the prelude holds every built-in",          withTests 1 . property $
                                                       Map.keys defaultPrelude === Map.keys builtinRegistry)
-    , ("and every arity belongs to one of them",    withTests 1 . property $
-                                                      [ name | name <- Map.keys builtinArity, not (Map.member name primitiveRegistry) ] === [])
+    , ("and every signature belongs to one of them", withTests 1 . property $
+                                                      [ name | name <- Map.keys builtinSignatures, not (Map.member name primitiveRegistry) ] === [])
     , ("a built-in of one kind is in no prelude",   withTests 1 . property $
                                                       [ name | name <- Map.keys primitiveRegistry, Map.member name defaultPrelude, not (Map.member name builtinRegistry) ] === [])
     , ("each with its arity",                       withTests 1 . property $

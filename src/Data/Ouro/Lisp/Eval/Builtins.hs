@@ -3,8 +3,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 module Data.Ouro.Lisp.Eval.Builtins
-( builtinArity
-, builtinRegistry
+( builtinRegistry
 , primitiveRegistry
 , parseISO8601
 , isNumber
@@ -26,6 +25,7 @@ import qualified Data.Ouro.Internal.Duration as D
 import qualified Data.Ouro.Internal.Expr     as I
 import qualified Data.Ouro.Internal.Kinds    as JLD
 import           Data.Ouro.Internal.Uri      (uriText)
+import           Data.Ouro.Lisp.Eval.Signatures (builtinArity)
 import           Data.Ouro.Lisp.Eval.Types   (Env, humanReadableType)
 import qualified Data.Ouro.Lisp.Eval.Types   as L
 import           Data.Ouro.Refinement.Check  (dateBlurb, durationBlurb)
@@ -111,75 +111,6 @@ primitiveRegistry = builtinRegistry <> Map.fromList
                         , ("array/contains", handleArrayContains)
                         , ("array/join",     handleJoinArrays)
                         ]
-
-
--- builtinArity.
---
--- How many arguments each built-in takes, as every built-in takes a fixed number, and the
--- hint for a call with another number. The static analysis checks a call written with a
--- built-in's name against it, wherever the call is written; a handler reports a call made
--- through a value, as in (map xs f), with the same hint. A built-in Ouro cannot write, as
--- %adjoin, is made only by Canon and has none.
-builtinArity :: Map.Map Text (Int, Text)
-builtinArity = Map.fromList $
-       [ (op, (2, operandHint op)) | op <- ["+", "-", "*", "/", "gt", "geq", "lt", "leq", "eq", "neq", "++"] ]
-    <> [ ("text/length",    (1, "text/length takes one text: (text/length \"Manet\")."))
-       , ("text/contains",  (2, "text/contains takes a text, then the part to look for: (text/contains \"Amsterdam\" \"dam\")."))
-       , ("array/length",   (1, "array/length takes one array: (array/length xs)."))
-       , ("array/contains", (2, "array/contains takes an array, then the element to look for: (array/contains xs 2)."))
-       , ("array/join",     (2, "array/join takes two arrays: (array/join xs ys)."))
-       ]
-    <> [ ("union",         (2, setHint "union" "is every value of either" "unions"))
-       , ("intersect",     (2, setHint "intersect" "is every value of both" "intersections"))
-       , ("setminus",      (2, setHint "setminus" "is every value of the first that is not in the second" "setminus"))
-       , ("subset",        (2, setHint "subset" "is true when every value of the first is in the second" "subset"))
-       , ("not",           (1, "not takes one Boolean: (not b)."))
-       , ("len",           (1, "len takes one Array or String: (len xs)."))
-       , ("contains",      (2, "contains takes an Array or a String, then the value to look for: (contains (1 2 3) 2)."))
-       , ("shift",         (2, "shift takes a date, then the duration to move it by: (shift d (days 1)), or (days -1) to move it back."))
-       , ("shift/forward",          (2, "shift/forward takes a date, then the duration to move it on by: (shift/forward d (days 1))."))
-       , ("shift/backward",         (2, "shift/backward takes a date, then the duration to move it back by: (shift/backward d (days 1))."))
-       , ("shift/forward-through",  (2, "shift/forward-through takes a date, then a duration: (shift/forward-through d (days 1)), the last second of the day after."))
-       , ("shift/backward-through", (2, "shift/backward-through takes a date, then a duration: (shift/backward-through d (days 1)), the first second of the day before."))
-       , ("duration/add",           (2, "duration/add takes two durations: (duration/add (days 1) (hours 2))."))
-       , ("date/before",            (2, "date/before takes two dates: (date/before a b), true when a comes before b."))
-       , ("date/after",             (2, "date/after takes two dates: (date/after a b), true when a comes after b."))
-       , ("distinct",      (1, "distinct takes one Array: (distinct (1 2 1))."))
-       , ("unions",        (1, "unions takes one Array of Arrays: (unions ((1) (2 3)))."))
-       , ("intersections", (1, "intersections takes one Array of Arrays: (intersections ((1 2) (2 3)))."))
-       ]
-    <> [ (unit, (1, unit <> " takes one Number: (" <> unit <> " 2)."))
-       | unit <- ["years", "months", "days", "hours", "minutes", "seconds"] ]
-    <> [ ("to-string",   (1, "to-string takes one value: (to-string 42)."))
-       , ("split",       (2, "split takes a String, then the separator: (split \"a, b\" \", \")."))
-       , ("join",        (2, "join takes an Array of Strings, then the separator: (join (\"a\" \"b\") \", \")."))
-       , ("upper-case",  (1, "upper-case takes one String: (upper-case s)."))
-       , ("lower-case",  (1, "lower-case takes one String: (lower-case s)."))
-       , ("trim",        (1, "trim takes one String: (trim s)."))
-       , ("starts-with", (2, "starts-with takes a String, then the prefix: (starts-with s \"lob:\")."))
-       , ("ends-with",   (2, "ends-with takes a String, then the suffix: (ends-with s \".jpg\")."))
-       , ("slice",       (3, "slice takes a String, a start and an end: (slice \"C-0042\" 2 6)."))
-       , ("pad-start",   (3, "pad-start takes a String, a width and one character: (pad-start \"42\" 4 \"0\")."))
-       , ("replace-all", (3, "replace-all takes a String, what to replace and what with: (replace-all s \"-\" \" \")."))
-       , ("zip",         (2, "zip takes two Arrays of one length: (zip (1 2) (\"a\" \"b\"))."))
-       , ("min",         (1, "(min xs) takes one Array of Numbers, (min (3.72 3.36)); several Numbers are written as one, (min (a b c))."))
-       , ("max",         (1, "(max xs) takes one Array of Numbers, (max (3.72 3.36)); several Numbers are written as one, (max (a b c))."))
-       ]
-
-
--- The hint for an operator given any number of operands but two
-operandHint :: Text -> Text
-operandHint op = op <> " takes two operands, (" <> op <> " a b). For more, fold them: (fold (a b c) start " <> op <> ")."
-
--- The hint for a set operation given any number of Arrays but two, pointing to the operation
--- over an Array of sets, where there is one
-setHint :: Text -> Text -> Text -> Text
-setHint name meaning many =
-    name <> " takes two Arrays: (" <> name <> " (1 2) (2 3)) " <> meaning <> "." <> manySets
-    where
-    manySets = case many == name of
-                   True  -> ""
-                   False -> " For more, " <> many <> " takes one Array of them: (" <> many <> " (a b c))."
 
 
 --- Core Math & String Accumulators ---
@@ -665,7 +596,7 @@ functionComparison pos op a b =
 wrongOperandCount :: Text -> [L.Expr] -> ErrorContext
 wrongOperandCount op operands =
     Data.Ouro.Error.Diagnostics.incorrectArity op 2 (length operands)
-    & Data.Ouro.Error.Diagnostics.withBlurb (operandHint op)
+    & maybe id (Data.Ouro.Error.Diagnostics.withBlurb . snd) (Map.lookup op builtinArity)
 
 
 isNumber :: L.Expr -> Bool
