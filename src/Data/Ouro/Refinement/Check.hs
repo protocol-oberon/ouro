@@ -102,6 +102,24 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
                Nothing     -> notIn [] Nothing
                Just fields -> everyKey fields pairs
 
+    -- <k ↦ p>: a record whose value at k is in p, checked as a record type of that one key;
+    -- with a position, an array whose element there is in p, counted from 0
+    R.At (R.KeyAt key) keyType
+        -> case L.asRecord evaluatedVal of
+               Nothing     -> notIn [] Nothing
+               Just fields -> everyKey fields [(key, keyType)]
+
+    R.At (R.PositionAt i) elementType
+        -> case L.asArray evaluatedVal of
+               Nothing -> notIn [] Nothing
+               Just items
+                   | i < length items -> everyElement elementType [(i + 1, items !! i)]
+                   | otherwise        -> failRefinement ty ("an array of " <> T.pack (show (length items)) <> " elements") [] Nothing
+
+    -- ?x: a value in its type, the name bound where the type is checked, never part of the check
+    R.Bind _ bound
+        -> checkValue ev role bound typePos pos evaluatedVal
+
     where
     -- What the value's check against a part of the type answered
     inType :: R.Type -> EvalM Answer

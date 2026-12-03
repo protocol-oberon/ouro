@@ -280,6 +280,20 @@ pArrow = lexeme . withPos $ do
                             (fail "'->' is written apart from what follows it: (-> x f)")
 
 
+-- '|->', the ASCII spelling of ↦, read as at, as ↦ is. It is a token of its own, read before a
+-- symbol can stop at its '>' and the '>' close an infix form, as '->' is; glued to a name,
+-- |->x, it is an error.
+pMapsTo :: Parser Tkn.Token
+pMapsTo = lexeme . withPos $ do
+    startOffset <- M.getOffset
+    _           <- try (string "|->")
+    next        <- optional (lookAhead symbolChar)
+    case next of
+        Nothing -> pure (Tkn.Symbol "at")
+        Just _  -> M.region (\err -> M.setErrorOffset startOffset err)
+                            (fail "'|->' is written apart from what follows it: <k |-> p>")
+
+
 -- Private bindings in a let, written '$name value'. The name is any symbol, so the
 -- binding can be referred to by that symbol.
 pBinding :: Parser Tkn.Token
@@ -315,11 +329,12 @@ symbolName = do
                         "⊢"   -> "assert"
                         "|-"  -> "assert"
                         "∈"   -> "in"
+                        "↦"   -> "at"
                         name  -> T.pack name
     where
     -- They are not letters, so each is allowed to begin a symbol by name. '≠' names nothing:
     -- it is read so that its use is unbound, with a message naming neq
-    mathSymbols = "¬∧∨⋀⋁∀∃∄∪∩∖⊆⋃⋂⊨⊢∈≠" :: String
+    mathSymbols = "¬∧∨⋀⋁∀∃∄∪∩∖⊆⋃⋂⊨⊢∈↦≠" :: String
 
 
 -- A character a symbol may hold after its first
@@ -337,6 +352,7 @@ pSingleToken =  pDelims
             <|> pRetired
             <|> pHole
             <|> pArrow
+            <|> pMapsTo
             <|> pLiterals
             <|> pSymbol
 

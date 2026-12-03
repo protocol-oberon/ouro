@@ -618,7 +618,7 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": {\"label\": \"a\", \"part\": []}}")
     , ("other keys are left alone",                 compilesToJSON "(document g (:r <(:label \"a\" :note 1) ⊢ (record :label text)>))"
                                                                    "{\"r\": {\"label\": \"a\", \"note\": 1}}")
-    , ("a value that is no record is refused",      failsWith "expectedRefinement = \"(record :label text)\""
+    , ("a value that is no record is refused",      failsWith "expectedRefinement = \"(record <label \\8614 text>)\""
                                                               "(document g (:r <\"x\" ⊢ (record :label text)>))")
     , ("a missing key is named",                    failsWith "a record without label"
                                                               "(document g (:r <(:note 1) ⊢ (record :label text)>))")
@@ -628,6 +628,23 @@ operators = Group "Operators: operands and desugaring"
                                                               "(document g (:r <(:part 1) ⊢ (record :label text :part array)>))")
     , ("(record) is every record",                  compilesToJSON "(document g (:a <(make record) ⊢ (record)> :b <(:k 1) ∈ (record)> :c <1 ∈ (record)>))"
                                                                    "{\"a\": {}, \"b\": true, \"c\": false}")
+
+      -- Maplet types, <k ↦ p>: a record type is built from them, and alone one asks the value at
+      -- its key, or the element at its position; |-> spells ↦, and both read as at
+    , ("a record type of maplet types",             compilesToJSON "(document g (:r <(:label \"a\" :part ()) ⊢ (record <label ↦ text> <part ↦ array>)>))"
+                                                                   "{\"r\": {\"label\": \"a\", \"part\": []}}")
+    , ("and so is written in messages",             failsWith "expectedRefinement = \"(record <label \\8614 text>)\""
+                                                              "(document g (:r <(:label 1) ⊢ (record <label |-> text>)>))")
+    , ("alone, the value at a key",                 compilesToJSON "(document g (:a <(:x 1) ∈ <x ↦ number>> :b <(:x 1) ∈ <x |-> text>> :c <(:y 1) ∈ <x ↦ number>> :d <1 ∈ <x ↦ number>>))"
+                                                                   "{\"a\": true, \"b\": false, \"c\": false, \"d\": false}")
+    , ("or the element at a position, from 0",      compilesToJSON "(document g (:a <(make array 1 \"a\") ∈ <1 ↦ text>> :b <(make array 1 \"a\") ∈ <0 ↦ text>> :c <(make array 1) ∈ <3 ↦ text>>))"
+                                                                   "{\"a\": true, \"b\": false, \"c\": false}")
+    , ("beyond the end, the array's length is named", failsWith "given = \"an array of 1 elements\""
+                                                              "(document g (:r <(make array 1) ⊢ <3 ↦ text>>))")
+    , ("↦ is at",                                   compilesToJSON "(document g (:r <(:x 1) ∈ (at x number)>))"
+                                                                   "{\"r\": true}")
+    , ("(has k) is the records with the key",       compilesToJSON "(document g (:a <(:x 1) ∈ (has x)> :b <(:y 1) ∈ (has x)> :c <(:x 1) ∈ (record <x ↦ value>)>))"
+                                                                   "{\"a\": true, \"b\": false, \"c\": true}")
     , ("nested, and in a union",                    compilesToJSON "(document g (:a <(:t (:b \"x\")) ∈ (record :t (record :b text))> :b <(:n 1) ∈ (∪ (record :s text) (record :n number))>))"
                                                                    "{\"a\": true, \"b\": true}")
     , ("in a binder",                               compilesToJSON "(define/procedure label-of ⊢ text (<r ⊢ (record :label text)>) (get r label)) (document g (:r (label-of (:label \"a\"))))"

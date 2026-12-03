@@ -43,6 +43,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `ouro/prelude` that a project's prelude does not pass on is unbound with a message saying so,
   and how to pass it on. A name the prelude leaves out is not warned of when defined.
   <!-- mxpwkzry -->
+- Maplet types, `<label ↦ line>`, written `|->` in ASCII and read as `at`: a record type is
+  built from them, `(record <label ↦ line> <id ↦ uri>)`, and messages write record types so.
+  Alone, `<x ↦ number>` is the records whose value at `x` is a number, and with a position,
+  `<1 ↦ text>`, the arrays whose element at 1, counted from 0, is a text. `(has x)` is the
+  records with the key `x`, whatever its value. `(record :label line)` is still read.
+  <!-- rzqtzoqk -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->

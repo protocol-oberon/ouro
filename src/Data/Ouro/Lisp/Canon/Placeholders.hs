@@ -59,7 +59,7 @@ placeholders = \case
 -- Forms with their own structure, whose arguments are not values a hole could stand for
 holeFreeForms :: [Text]
 holeFreeForms = [ "%attr", "case", "context", "define/constant", "define/procedure", "define/refinement", "document", "fn", "graph", "inlay", "let", "thru"
-                , "%binder" ]
+                , "%binder", "at" ]
 
 
 -- An argument that is a hole, or a hole asserted a type. A rest hole is not a parameter,

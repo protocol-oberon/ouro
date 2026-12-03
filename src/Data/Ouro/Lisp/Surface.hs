@@ -2,8 +2,9 @@
 module Data.Ouro.Lisp.Surface where
 
 import           Data.Ouro.Refinement.Requirement (Role)
-import           Data.Ouro.Refinement.Type        (Type (..), refinementNamed)
+import           Data.Ouro.Refinement.Type        (Place (..), Refinement (RValue), Type (..), refinementNamed)
 import           Data.Text                        (Text)
+import qualified Data.Text                        as T
 import           Text.Megaparsec                  (SourcePos)
 
 
@@ -47,9 +48,32 @@ readType = \case
     Form _ [Symbol _ "array", element]
         -> ArrayOf <$> readType element
 
-    -- (record :k p …): the records with at least these keys, each read as a type, no key twice
+    -- (record <k ↦ p> …), and the old (record :k p …): the records with at least these keys,
+    -- each read as a type, no key twice
     Form _ (Symbol _ "record" : written)
         -> RecordOf <$> (traverse keyed written >>= distinct)
+
+    -- <k ↦ p>, (at k p) once infix is read: a record whose value at k is in p, or, with a
+    -- position, an array whose element there is
+    Form _ [Symbol _ "at", place, written]
+        -> At <$> placeOf place <*> readType written
+
+    -- (has k): the records with the key, whatever its value
+    Form _ [Symbol _ "has", Symbol _ key]
+        -> Right (RecordOf [(key, Named RValue)])
+
+    -- ?x: any value, named x where the type is checked; ? alone names nothing. A rest hole,
+    -- ?..x, is no type
+    Hole pos hole
+        | "?.." `T.isPrefixOf` hole -> Left (Hole pos hole)
+        | otherwise                 -> Right (binder hole (Named RValue))
+
+    -- <?x ⊢ p>, (assert ?x p) once infix is read: a value in p, named x
+    Form _ [Symbol _ "assert", Hole pos hole, written]
+        | not ("?.." `T.isPrefixOf` hole)
+        -> binder hole <$> readType written
+        | otherwise
+        -> Left (Hole pos hole)
 
     -- ∪ ∩ ∖ of two types, by their names as the infix pass writes them
     Form _ [Symbol _ op, a, b]
@@ -75,11 +99,26 @@ readType = \case
         op : operand : more -> (op, operand) : pairs more
         _rest               -> []
 
-    -- A record type's pair, :k p, as the parser reads it, (%attr "k" p): its type read, and
-    -- its form kept, so that a key written twice is reported where it is
+    -- A record type's maplet type, <k ↦ p>, or its old pair, :k p, as the parser reads it,
+    -- (%attr "k" p): its type read, and its form kept, so that a key written twice is reported
+    -- where it is. A position names no key of a record.
     keyed = \case
         pair@(Form _ [Symbol _ "%attr", Literal _ (Str key), ty]) -> (\t -> (key, t, pair)) <$> readType ty
+        pair@(Form _ [Symbol _ "at", Symbol _ key, ty])         -> (\t -> (key, t, pair)) <$> readType ty
+        Form pos (Symbol _ "%infix" : first : rest)               -> keyed (foldl (\acc (op, operand) -> Form pos [op, acc, operand]) first (pairs rest))
         other                                                     -> Left other
+
+    -- A place: a key, written as a name, or a whole number, a position
+    placeOf = \case
+        Symbol _ key                       -> Right (KeyAt key)
+        Literal _ (Num n)
+            | n >= 0, n == fromInteger (round n) -> Right (PositionAt (round n))
+        other                              -> Left other
+
+    -- A hole's name without its ?: none for ? alone, which names nothing and binds nothing
+    binder hole ty = case T.dropWhile (== '?') hole of
+        ""   -> ty
+        name -> Bind name ty
 
     -- No key written twice: the second is given back
     distinct = go []

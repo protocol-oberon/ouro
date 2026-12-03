@@ -391,6 +391,8 @@ typeNames scope pos ty args = case ty of
     R.Minus a b        -> typeNames scope pos a args <> typeNames scope pos b args
     R.ArrayOf element  -> typeNames scope pos element (fmap (map partOf) args)
     R.RecordOf pairs   -> foldMap (\(_, t) -> typeNames scope pos t (fmap (map partOf) args)) pairs
+    R.At _ t           -> typeNames scope pos t (fmap (map partOf) args)
+    R.Bind _ t         -> typeNames scope pos t args
 
 
 -- A refinement's name names a refinement of the module, titled: never a binding around it,

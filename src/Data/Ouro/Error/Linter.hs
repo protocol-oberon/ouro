@@ -294,6 +294,8 @@ emptyRecords pos = \case
     R.RecordOf []    -> [OuroWarning pos emptyRecordType]
     R.RecordOf pairs -> concatMap (emptyRecords pos . snd) pairs
     R.ArrayOf  t     -> emptyRecords pos t
+    R.At       _ t   -> emptyRecords pos t
+    R.Bind     _ t   -> emptyRecords pos t
     R.Union    a b   -> emptyRecords pos a <> emptyRecords pos b
     R.Inter    a b   -> emptyRecords pos a <> emptyRecords pos b
     R.Minus    a b   -> emptyRecords pos a <> emptyRecords pos b

@@ -1,6 +1,7 @@
 module Data.Ouro.Refinement.Type where
 
 import           Data.Text    (Text)
+import qualified Data.Text    as T
 import           GHC.Generics (Generic)
 
 
@@ -12,7 +13,16 @@ data Type
     | Inter    Type Type        -- (∩ a b): in a and in b
     | Minus    Type Type        -- (∖ a b): in a and not in b
     | ArrayOf  Type             -- (array p): an array whose every element is in p
-    | RecordOf [(Text, Type)]   -- (record :k p …): a record with at least these keys, each in its type
+    | RecordOf [(Text, Type)]   -- (record <k ↦ p> …): a record with at least these keys, each in its type
+    | At       Place Type       -- <k ↦ p>: a record whose value at k is in p, or an array whose element at i is
+    | Bind     Text Type        -- ?x, or <?x ⊢ p>: a value in p, named x where the type is checked
+    deriving (Show, Eq, Ord, Generic)
+
+
+-- Where <k ↦ p> looks: a record's key, written, or an array's position, counted from 0
+data Place
+    = KeyAt      Text
+    | PositionAt Int
     deriving (Show, Eq, Ord, Generic)
 
 
@@ -66,7 +76,18 @@ renderType = \case
     Inter    a b     -> "(∩ " <> renderType a <> " " <> renderType b <> ")"
     Minus    a b     -> "(∖ " <> renderType a <> " " <> renderType b <> ")"
     ArrayOf  element -> "(array " <> renderType element <> ")"
-    RecordOf pairs   -> "(record" <> foldMap (\(key, t) -> " :" <> key <> " " <> renderType t) pairs <> ")"
+    RecordOf pairs   -> "(record" <> foldMap (\(key, t) -> " <" <> key <> " ↦ " <> renderType t <> ">") pairs <> ")"
+    At       place t -> "<" <> renderPlace place <> " ↦ " <> renderType t <> ">"
+    Bind     name t  -> case t of
+                            Named RValue -> "?" <> name
+                            _narrower    -> "<?" <> name <> " ⊢ " <> renderType t <> ">"
+
+
+-- A place as <k ↦ p> writes it
+renderPlace :: Place -> Text
+renderPlace = \case
+    KeyAt      key -> key
+    PositionAt i   -> T.pack (show i)
 
 
 -- A refinement as a message writes it: by its name, as a type is written
