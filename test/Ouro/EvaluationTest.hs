@@ -39,6 +39,8 @@ tests = Group "Evaluation Tests (Surface to Higher IR)"
     , ("evaluates (+ 2 2) via env mapping",            prop_add_primitive)
     , ("evaluates (gt 10 5) via env mapping",           prop_gt_primitive)
     , ("evaluates (eq true true) for identity",        prop_eq_primitive)
+    , ("a prelude's primitive is its built-in, named", prop_primitive_named)
+    , ("as is one the compiler puts in scope",         prop_kernel_named)
     , ("all over written comparisons is their and",    prop_all_comparisons)
 
     , ("routes to the correct branch in (case ...)",   prop_case_routing)
@@ -115,6 +117,16 @@ prop_eq_primitive :: Property
 prop_eq_primitive = withTests 1 . property $ do
     let expr = S.Form dummyPos [ S.Symbol dummyPos "eq", S.Literal dummyPos (S.Bool True), S.Literal dummyPos (S.Bool True) ]
     runEval expr === L.Primitive (I.Boolean True)
+
+-- A primitive carries its built-in's name, which its signature is found by. Functions are
+-- never equal, so the value is compared as shown.
+prop_primitive_named :: Property
+prop_primitive_named = withTests 1 . property $
+    show (runEval (S.Symbol dummyPos "-")) === "PrimitiveOp \"-\" <native_function>"
+
+prop_kernel_named :: Property
+prop_kernel_named = withTests 1 . property $
+    show (runEval (S.Symbol dummyPos "years")) === "PrimitiveOp \"years\" <native_function>"
 
 
 -- A comparison takes two operands, so a chain is written as all over its neighbouring pairs,

@@ -172,7 +172,7 @@ definedThere evaluator pos name (home, original) =
     case Map.lookup original (L.importedNatives home) of
         Just builtin
             -> case Map.lookup builtin primitiveRegistry of
-                   Just handler -> pure (L.PrimitiveOp handler)
+                   Just handler -> pure (L.PrimitiveOp builtin handler)
                    Nothing      -> astCorruption name ("The primitive names no built-in: " <> builtin <> ".")
                                    & OuroError pos
                                    & L.EvalError
@@ -218,7 +218,7 @@ lookupPrelude
 lookupPrelude evaluator pos name env =
     case (env ^. L.modulePrelude >>= (`L.definedIn` name), kernelBuiltin name) of
         (Just found, _)      -> definedThere evaluator pos name found
-        (Nothing, Just op)   -> pure (L.PrimitiveOp op)
+        (Nothing, Just op)   -> pure (L.PrimitiveOp name op)
         (Nothing, Nothing)   -> unboundName name (Set.toList (allEnvKeys env))
                                 & OuroError pos
                                 & L.EvalError

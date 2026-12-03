@@ -237,7 +237,7 @@ validateAST' gPos path valueGraph = case valueGraph of
 -- drawn in the tree of built-in refinements, data required and its kind given
 unserialisableBlurb :: Text -> L.Expr -> Text
 unserialisableBlurb location = \case
-    f@(PrimitiveOp _)     -> functionHint f
+    f@PrimitiveOp {}      -> functionHint f
     f@FunctionClosure {}  -> functionHint f
     _compileTimeOnly      -> "The value at " <> location <> " only exists during compilation and has no JSON representation."
     where

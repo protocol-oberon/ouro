@@ -643,7 +643,7 @@ shifted direction utc d = L.Primitive (I.String (I.renderDate (D.shiftBy directi
 -- so any answer 'eq' gave would be misleading
 isFunction :: L.Expr -> Bool
 isFunction = \case
-              L.PrimitiveOp _             -> True
+              L.PrimitiveOp {}            -> True
               L.FunctionClosure {}        -> True
               _notAFunction               -> False
 

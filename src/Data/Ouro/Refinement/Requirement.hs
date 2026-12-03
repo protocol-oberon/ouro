@@ -21,8 +21,9 @@ data Role
 -- The function a requirement belongs to, as it is called: how it is identified, never what
 -- kind it is, so a procedure and a refinement are named alike
 data Callee
-    = Defined Text  -- A defined function, by its name as written: a procedure or a refinement
-    | Lambda        -- A fn
+    = Defined Text    -- A defined function, by its name as written: a procedure or a refinement
+    | Primitive Text  -- A built-in, by its name in the primitive registry: text/length, +
+    | Lambda          -- A fn
     deriving (Show, Eq, Ord, Generic)
 
 

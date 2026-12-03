@@ -36,7 +36,7 @@ refinementOf =
          -> case kind of
                 M.Procedure  -> "procedure"
                 M.Refinement -> "refinement"
-     PrimitiveOp _          -> "procedure"
+     PrimitiveOp {}         -> "procedure"
      Attr        _ _        -> "an attribute pair"
      EvalError   _          -> "an error"
 
@@ -74,7 +74,7 @@ kindOf =
          -> case kind of
                 M.Procedure  -> Just R.RProcedure
                 M.Refinement -> Just R.RRefinement
-     PrimitiveOp _          -> Just R.RProcedure
+     PrimitiveOp {}         -> Just R.RProcedure
      Attr        _ _        -> Nothing
      EvalError   _          -> Nothing
 
@@ -176,9 +176,9 @@ hasKind refinement value = case (refinement, value) of
     (R.RRecord,     _) | isJust (L.asRecord value)           -> True
     (R.RArray,      _) | isJust (L.asArray value)            -> True
     (R.RFunction,   FunctionClosure {})                      -> True
-    (R.RFunction,   PrimitiveOp _)                           -> True
+    (R.RFunction,   PrimitiveOp {})                          -> True
     (R.RProcedure,  FunctionClosure _ M.Procedure _ _ _ _)   -> True
-    (R.RProcedure,  PrimitiveOp _)                           -> True
+    (R.RProcedure,  PrimitiveOp {})                          -> True
     (R.RRefinement, FunctionClosure _ M.Refinement _ _ _ _)  -> True
     _notOfTheKind                                            -> False
 

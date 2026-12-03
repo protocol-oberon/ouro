@@ -795,7 +795,7 @@ applyFunction pos exprs =
                    FunctionClosure closureEnv _ name params resultType bodyExprs
                        -> evalFunction evalExpr closureEnv pos (S.exprPos operatorExpr) name params resultType bodyExprs argumentExprs
 
-                   PrimitiveOp nativeFunc
+                   PrimitiveOp _ nativeFunc
                        -> do
                           evaledArgs <- mapM evalExpr argumentExprs
                           env        <- ask
@@ -1095,7 +1095,7 @@ imageOf root = foldM step (valuesOf root)
 callable :: L.Expr -> Bool
 callable = \case
     FunctionClosure {} -> True
-    PrimitiveOp _      -> True
+    PrimitiveOp {}     -> True
     _notAFunction      -> False
 
 

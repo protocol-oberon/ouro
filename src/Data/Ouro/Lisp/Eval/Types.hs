@@ -110,7 +110,9 @@ data Expr where
     Attr        :: Text             -> Expr           -> Expr
     Array       :: [Expr]                             -> Expr
 
-    PrimitiveOp :: NativeFunction -> Expr
+    -- A built-in, by its name in the primitive registry, so its signature can be found and a
+    -- failure can name it
+    PrimitiveOp :: Text -> NativeFunction -> Expr
 
     -- A function, closed over the frame it is defined in, with its kind, a procedure or a
     -- refinement, kept from its definition so that membership in procedure and refinement is
@@ -193,7 +195,7 @@ instance Eq Expr where
     Array  a     == Array  b     = a == b
 
     -- Eval only leaves
-    PrimitiveOp _       == PrimitiveOp _       = False
+    PrimitiveOp _ _     == PrimitiveOp _ _     = False
     EvalError   a       == EvalError   b       = a  == b
 
     -- Function Macro
@@ -208,7 +210,7 @@ instance Show Expr where
     Record      meta kvs   -> showString "Record "    . showsPrec 11 meta . showChar ' ' . showsPrec 11 kvs
     Attr        k    v     -> showString "Attr "      . showsPrec 11 k    . showChar ' ' . showsPrec 11 v
     Array       arr        -> showString "Array "     . showsPrec 11 arr
-    PrimitiveOp _          -> showString "PrimitiveOp <native_function>"
+    PrimitiveOp name _     -> showString "PrimitiveOp " . showsPrec 11 name . showString " <native_function>"
 
     FunctionClosure _ kind (name, _) args result bodies -> showString "FunctionClosure <env> " . showsPrec 11 kind . showChar ' ' . showsPrec 11 name . showChar ' ' . showsPrec 11 args . showChar ' ' . showsPrec 11 result . showChar ' ' . showsPrec 11 bodies
 
@@ -268,7 +270,7 @@ humanReadableType =
     \case
      Primitive   p      -> "a " <> describePrimitive p
      Array       elems  -> describeArray elems
-     PrimitiveOp _      -> "a built-in procedure"
+     PrimitiveOp {}     -> "a built-in procedure"
      EvalError   _      -> "an Error"
      Record      _ _    -> "a Record"
      Attr        _ _    -> "an unbound Attribute pair"

@@ -596,8 +596,9 @@ blameText role = case Ref.blame role of
 -- A function as a message names it
 calleeText :: Ref.Callee -> Text
 calleeText = \case
-    Ref.Defined name -> name
-    Ref.Lambda       -> "a fn"
+    Ref.Defined name   -> name
+    Ref.Primitive name -> name
+    Ref.Lambda         -> "a fn"
 
 
 -- A failure's trail, each step a branch of the check tree, the last saying what was found there
