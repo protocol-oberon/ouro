@@ -1,0 +1,12 @@
+Warning [WRN0013]: The type (∩ number text) holds no value
+  ┌── │WRN0013-EmptyType.ouro:1:39│
+  │
+1 │ (define/procedure year ⊢ number (<y ⊢ (∩ number text)>) y)
+  │                                       ^
+  │                                       Empty: (∩ number text)
+  │ 
+
+No value is in (∩ number text): kinds that share no value, such as number and text, two different values, or a key whose type holds
+nothing, are met in it. A value asserted to be in it always fails, and one asked always answers false. It will be an error from 0.9.0.0.
+
+Perhaps ∪ was meant, a value in either of them, where ∩ asks for a value in both.

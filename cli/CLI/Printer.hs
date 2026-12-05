@@ -230,7 +230,7 @@ splitErrorContext = \case
     -- renders failures generically.
     Typing (RefinementFailed _ _ outside)
         -> ( "Refinement Failed"
-           , [ labeled "required: " (highlightDiagnostic (Ref.renderType (Ref.required outside)))
+           , [ labeled "required: " (highlightDiagnostic (simplified (Ref.required outside)))
              , labeled "given:    " (highlightDiagnostic (Ref.given outside))
              , labeled "in:       " (pretty (roleText (Ref.role outside)))
              , labeled "blaming:  " (pretty (blameText (Ref.role outside)))
@@ -611,7 +611,7 @@ trailLines steps found = zipWith3 trailLine [0 ..] steps (replicate (length step
 trailLine :: Int -> Ref.Step -> Maybe Text -> Doc OuroStyle
 trailLine depth step found =
     pretty (T.replicate (2 * depth) " " <> "└─ " <> part (Ref.stepPart step) <> ": ")
-    <> highlightDiagnostic (Ref.renderType (Ref.stepType step))
+    <> highlightDiagnostic (simplified (Ref.stepType step))
     <> maybe mempty (\what -> pretty (", given " <> what)) found
     where
     part = \case
@@ -621,6 +621,11 @@ trailLine depth step found =
         Ref.Body name    -> "inside " <> name
         Ref.Asks name    -> name <> " asks"
         Ref.Whole        -> "the value"
+
+
+-- A type as a message writes it, as simply as the built-ins allow: the same set of values
+simplified :: Ref.Type -> Text
+simplified = Ref.renderType . Ref.simplify Ref.builtInsOnly
 
 
 -- A position in words: "1st", "2nd", "3rd", "4th", "11th"
@@ -776,6 +781,16 @@ splitWarningContext ctx =
         Lint (BodyIsAType _ binder)
             -> ( title
                , [ labeled "Write: " (pretty binder) ]
+               , Just blurb
+               )
+        Lint (EmptyType written)
+            -> ( title
+               , [ labeled "Empty: " (highlightDiagnostic written) ]
+               , Just blurb
+               )
+        Lint (UnreachableBranch because)
+            -> ( title
+               , [ labeled "Because: " (pretty because) ]
                , Just blurb
                )
         Semantic (ElidedPropertyAssign key construct)

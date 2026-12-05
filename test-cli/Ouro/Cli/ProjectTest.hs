@@ -352,6 +352,8 @@ releaseRemovals = Group "Releases: what a version removes"
       -- Asking is matching: a record type is built from maplet types, and a record is asked
     , ("0.9.0.0: (record :k p) is gone",            removedBy [0, 9] $ refused "(define/procedure f ⊢ number (<r ⊢ (record :x number)>) 1) (document g (:r (f (make record :x 1))))")
     , ("0.9.0.0: and record patterns",              removedBy [0, 9] $ refused "(document g (:r (case (make record :x 1) ((:x ?v) v) (otherwise 0))))")
+      -- The lattice: a type that holds no value is an error where it is written, never reached
+    , ("0.9.0.0: an empty type is an error",        removedBy [0, 9] $ refused "(define/procedure f (<x ⊢ (∩ number text)>) x) (document g (:ok 1))")
     ]
     where
     removedBy release removal = withTests 1 . property $

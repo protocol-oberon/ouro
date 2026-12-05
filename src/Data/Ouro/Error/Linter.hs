@@ -4,7 +4,9 @@ module Data.Ouro.Error.Linter where
 
 import           Data.Char                   (isDigit, isLower, isUpper, toLower)
 import qualified Data.Map.Strict             as Map
-import           Data.Ouro.Error.Diagnostics (bodyIsAType, bodyOfTrue, deprecatedSyntax, emptyRecordType, notKebabCase,
+import           Data.List                   (find)
+import           Data.Ouro.Error.Diagnostics (bodyIsAType, bodyOfTrue, deprecatedSyntax, emptyRecordType, emptyType,
+                                              notKebabCase, unreachableBranch,
                                               parenthesisedResult,
                                               procedureOfNoParameters,
                                               refinementOverValue,
@@ -19,7 +21,10 @@ import           Data.Ouro.Lisp.Function     (specialForms)
 import qualified Data.Ouro.Lisp.Module.Types as M
 import qualified Data.Ouro.Lisp.Surface      as S
 import qualified Data.Ouro.Lisp.Tokens       as Tkn
+import           Data.Ouro.Refinement.Check  (singletonInBuiltIn)
+import qualified Data.Ouro.Refinement.Lattice as Lat
 import qualified Data.Ouro.Refinement.Type   as R
+import qualified Data.Set                    as Set
 import           Data.Text                   (Text)
 import qualified Data.Text                   as T
 import           Lens.Micro                  ((^.))
@@ -141,10 +146,32 @@ lintModule ouroModule =
               | M.SomeFunction (M.Function _ _ _ _ params _ (S.Form _ bodyExprs)) <- Map.elems (ouroModule ^. M.functionRegistry) ]
     <> concat [ lintPatterns expr
               | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
-    <> concat [ lintBody name subject domain body
+    <> concat [ lintBody known name subject domain body
               | M.SomeFunction (M.Function M.RefinementKind _ name _ [param] _ (S.Form _ [body]))
                     <- Map.elems (ouroModule ^. M.functionRegistry)
               , S.Param subject (Just (_, domain)) Nothing <- [param] ]
+    <> concat [ concatMap (lintCases known (typedParameters params bodyExprs)) bodyExprs
+              | M.SomeFunction (M.Function _ _ _ _ params _ (S.Form _ bodyExprs))
+                    <- Map.elems (ouroModule ^. M.functionRegistry) ]
+    <> concat [ lintCases known Map.empty expr
+              | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
+    where
+    known = knownOf ouroModule
+
+
+-- What the lattice knows of a module: whether a value written in a type is in a built-in, as a
+-- value is checked, and the domain each of its refinements declares. An imported refinement is
+-- not yet read, so nothing is known of it.
+knownOf :: M.Module -> Lat.Known
+knownOf ouroModule = Lat.Known
+    { Lat.singletonIn    = singletonInBuiltIn
+    , Lat.declaredDomain = \name -> Map.lookup name domains
+    }
+    where
+    domains = Map.fromList
+        [ (name, ty)
+        | M.SomeFunction (M.Function M.RefinementKind _ name _ (S.Param _ (Just (_, ty)) _ : _) _ _)
+              <- Map.elems (ouroModule ^. M.functionRegistry) ]
 
 
 -- A function named after a name the module's prelude puts in scope, which it replaces, warned of
@@ -277,20 +304,27 @@ isRecordPattern = \case
 -- asked of its subject, and, or and not over <x ∈ T>, (has x k) and (eq x "a"), which its binder
 -- says, the domain met with it. Read off the body as written, before Canon, never off what it
 -- computes: whether any other body adds anything is undecidable, and nothing is said of it.
--- Comparisons wait until a relation given its argument is a type.
-lintBody :: Text -> Text -> R.Type -> S.Expr -> [OuroWarning]
-lintBody name subject domain body = case (body, bodyType body) of
+-- Comparisons wait until a relation given its argument is a type. A type the domain lies within
+-- is a body always true, which adds nothing; one meeting the domain in nothing, a refinement no
+-- value is in.
+lintBody :: Lat.Known -> Text -> Text -> R.Type -> S.Expr -> [OuroWarning]
+lintBody known name subject domain body = case (body, bodyType body) of
     (S.Literal pos (S.Bool True), _)
         -> [OuroWarning pos (bodyOfTrue name)]
 
     (_, Just asked)
+        | Lat.within known domain asked
+        -> [OuroWarning (S.exprPos body) (bodyOfTrue name)]
+        | Lat.holdsNothing known (within asked)
+        -> [OuroWarning (S.exprPos body) (emptyType (R.renderType (within asked)))]
+        | otherwise
         -> [OuroWarning (S.exprPos body) (bodyIsAType name (binder asked))]
 
     _theRefinementsOwn
         -> []
 
     where
-    binder asked = "<" <> subject <> " ⊢ " <> R.renderType (within asked) <> ">"
+    binder asked = "<" <> subject <> " ⊢ " <> R.renderType (Lat.simplify known (within asked)) <> ">"
 
     bodyType = \case
         S.Form _ [S.Symbol _ "and", a, b] -> R.Inter <$> bodyType a <*> bodyType b
@@ -322,6 +356,91 @@ lintBody name subject domain body = case (body, bodyType body) of
         (R.Named R.RValue, _)                    -> asked
         (_, R.Minus (R.Named R.RValue) excluded) -> R.Minus domain excluded
         _otherwise                               -> R.Inter domain asked
+
+
+-- A case's branches that are never taken: one asking a type that meets the subject's in nothing,
+-- the subject a parameter of a declared type or a value written; and one asking a type within
+-- an earlier branch's, which takes every value it would. A branch asks a type when its head is
+-- (∈ T) or a value, its singleton; any other head, a guard, a pattern or otherwise, asks nothing
+-- the lattice reads, and is passed over. A type that holds nothing is the empty-type warning's.
+-- Read before Canon, where a case is as written.
+lintCases :: Lat.Known -> Map.Map Text R.Type -> S.Expr -> [OuroWarning]
+lintCases known params = \case
+    S.Form _ (S.Symbol _ "case" : subject : branches)
+        -> unreachable [] branches <> concatMap (lintCases known params) (subject : branches)
+        where
+        subjectType = case subject of
+            S.Symbol _ name       -> Map.lookup name params
+            S.Literal _ (S.Str _) -> typeOf subject
+            S.Literal _ (S.Num _) -> typeOf subject
+            _unknown              -> Nothing
+
+        unreachable earlier = \case
+            branch : rest
+                | Just (pos, asked) <- askedBy branch, not (Lat.holdsNothing known asked)
+                -> let next = unreachable (earlier <> [asked]) rest
+                   in case (subjectType, find (Lat.within known asked) earlier) of
+                          (Just ty, _)
+                              | Lat.holdsNothing known (R.Inter ty asked)
+                              -> OuroWarning pos (unreachableBranch (neverIn ty asked)) : next
+                          (_, Just taken)
+                              -> OuroWarning pos (unreachableBranch (takenBy taken)) : next
+                          _reachable
+                              -> next
+                | otherwise
+                -> unreachable earlier rest
+            []
+                -> []
+
+        neverIn ty asked = "the subject is in " <> R.renderType ty
+                        <> ", which shares no value with " <> R.renderType asked
+        takenBy taken    = "an earlier branch, asking " <> R.renderType taken <> ", takes every value it would"
+
+    S.Form _ items        -> concatMap (lintCases known params) items
+    S.Asserted _ _ inner  -> lintCases known params inner
+    _leaf                 -> []
+
+    where
+    -- The type a well-formed branch asks: (∈ T), or a value written, its singleton. A malformed
+    -- branch is the parser's to report.
+    askedBy = \case
+        S.Form _ [S.Form hPos [S.Symbol _ "in", written], _body] -> (,) hPos <$> typeOf written
+        S.Form _ [value@(S.Literal hPos lit), _body]
+            | scalar lit                                          -> (,) hPos <$> typeOf value
+        _asksNoType                                               -> Nothing
+
+    typeOf = either (const Nothing) Just . S.readType
+
+    scalar = \case
+        S.Str  _ -> True
+        S.Num  _ -> True
+        S.Bool _ -> True
+        _empty   -> False
+
+
+-- A function's parameters declared with a type, by name, that its body never binds again: a
+-- name a let, a fn, a pattern's hole or a binder binds anywhere in the body is left out, so a
+-- case on it is never read against the wrong type
+typedParameters :: [S.Param] -> [S.Expr] -> Map.Map Text R.Type
+typedParameters params body =
+    Map.fromList [ (name, ty) | S.Param name (Just (_, ty)) Nothing <- params, Set.notMember name rebound ]
+    where
+    rebound = Set.fromList (concatMap bound body)
+
+    bound = \case
+        S.Form _ [S.Symbol _ "%binder", S.Literal _ (S.Str name)] -> [name]
+        S.Form _ (S.Symbol _ "fn" : S.Form _ ps : rest)          -> concatMap names ps <> concatMap bound rest
+        S.Hole _ hole                                            -> [T.dropWhile (`elem` ['?', '.']) hole]
+        S.Form _ items                                           -> concatMap bound items
+        S.Asserted _ _ inner                                     -> bound inner
+        _leaf                                                    -> []
+
+    names = \case
+        S.Symbol _ name      -> [name]
+        S.Form _ items       -> concatMap names items
+        S.Asserted _ _ inner -> names inner
+        S.Hole _ hole        -> [T.dropWhile (`elem` ['?', '.']) hole]
+        _leaf                -> []
 
 
 -- The old spellings of a shift, each warned of with the operation that replaces it: + and -
@@ -376,16 +495,24 @@ lintShifts = \case
 -- Checks the types written in the module after Canon, when an assertion in an expression,
 -- <x ⊢ (record)>, and a fn's binder are typed nodes too: every parameter's and result's type,
 -- and every assertion in a function's or a graph's body. (record), a record type with no
--- keys, is every record, which record already says. And a refinement declared over value,
+-- keys, is every record, which record already says. A type that holds no value, as far as the
+-- lattice knows, is warned of where it is written. And a refinement declared over value,
 -- <x ⊢ value>, says nothing about its subject.
 lintTypes :: M.Module -> [OuroWarning]
 lintTypes ouroModule =
-       concat [ concatMap paramType params <> resultType result <> assertedTypes body
+       concat [ concatMap paramType params <> resultType result <> assertedTypes written body
               | M.SomeFunction (M.Function _ _ _ _ params result body) <- Map.elems (ouroModule ^. M.functionRegistry) ]
     <> concatMap overValueDomain (Map.elems (ouroModule ^. M.functionRegistry))
-    <> concat [ assertedTypes expr
+    <> concat [ assertedTypes written expr
               | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
     where
+    known = knownOf ouroModule
+
+    -- A type where it is written: (record) in it, or nothing in it at all
+    written pos ty = emptyRecords pos ty <> case Lat.holdsNothing known ty of
+        True  -> [OuroWarning pos (emptyType (R.renderType ty))]
+        False -> []
+
     -- A refinement whose subject, its first parameter, is declared over value
     overValueDomain :: M.SomeFunction -> [OuroWarning]
     overValueDomain = \case
@@ -396,19 +523,20 @@ lintTypes ouroModule =
             -> []
 
     paramType = \case
-        S.Param _ (Just (pos, ty)) _ -> emptyRecords pos ty
+        S.Param _ (Just (pos, ty)) _ -> written pos ty
         _untyped                     -> []
 
     resultType = \case
-        Just (pos, ty) -> emptyRecords pos ty
+        Just (pos, ty) -> written pos ty
         Nothing        -> []
 
 
--- Every assertion in an expression, however deep: a fn's binders are among them after Canon
-assertedTypes :: S.Expr -> [OuroWarning]
-assertedTypes = \case
-    S.Asserted pos ty inner -> emptyRecords pos ty <> assertedTypes inner
-    S.Form     _ items      -> concatMap assertedTypes items
+-- Every assertion in an expression, however deep, its type checked as given: a fn's binders and
+-- the types ∈ asks are among them after Canon
+assertedTypes :: (SourcePos -> R.Type -> [OuroWarning]) -> S.Expr -> [OuroWarning]
+assertedTypes check = \case
+    S.Asserted pos ty inner -> check pos ty <> assertedTypes check inner
+    S.Form     _ items      -> concatMap (assertedTypes check) items
     _leaf                   -> []
 
 

@@ -85,8 +85,12 @@ renderType = \case
     Inter    a b     -> "(∩ " <> renderType a <> " " <> renderType b <> ")"
     Minus    a b     -> "(∖ " <> renderType a <> " " <> renderType b <> ")"
     ArrayOf  element -> "(array " <> renderType element <> ")"
-    RecordOf pairs   -> "(record" <> foldMap (\(key, t) -> " <" <> key <> " ↦ " <> renderType t <> ">") pairs <> ")"
-    At       place t -> "<" <> renderPlace place <> " ↦ " <> renderType t <> ">"
+    RecordOf pairs   -> case pairs of
+                            [(key, Named RValue)] -> "(has " <> key <> ")"
+                            _keys                 -> "(record" <> foldMap maplet pairs <> ")"
+    At       place t -> case (place, t) of
+                            (KeyAt key, Named RValue) -> "(has " <> key <> ")"
+                            _atAPlace                 -> "<" <> renderPlace place <> " ↦ " <> renderType t <> ">"
     Bind     name t  -> case t of
                             Named RValue -> "?" <> name
                             _narrower    -> "<?" <> name <> " ⊢ " <> renderType t <> ">"
@@ -98,6 +102,8 @@ renderType = \case
                             IsBoolean b -> case b of
                                                True  -> "true"
                                                False -> "false"
+    where
+    maplet (key, t) = " <" <> key <> " ↦ " <> renderType t <> ">"
 
 
 -- The names a type's binders give, where each names one value: under a maplet or a record

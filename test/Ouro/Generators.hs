@@ -7,6 +7,7 @@
 -- though not data, so that comparing its elements can refuse.
 module Ouro.Generators
 ( genOf
+, genData
 , inType
 ) where
 

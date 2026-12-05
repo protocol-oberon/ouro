@@ -16,6 +16,7 @@ import           Data.Ouro.Error.Types            (BuildError (..), ErrorContext
                                                    WarningContext (..))
 import           Data.Ouro.Internal.Utils         (rankBySimilarity)
 import qualified Data.Ouro.Lisp.Eval.Types        as L
+import           Data.Ouro.Refinement.Lattice     (builtInsOnly, simplify)
 import           Data.Ouro.Refinement.Requirement (Failure (..))
 import           Data.Ouro.Refinement.Type        (renderType)
 import qualified Data.Ouro.Refinement.Type        as R
@@ -115,10 +116,10 @@ refinementMismatch expected actual = Typing $ RefinementMismatch
     }
 
 -- A value outside a requirement, a signature's or an assertion's: the failure as data, its two
--- texts read off it
+-- texts read off it, the type as simply as the built-ins allow
 requirementFailed :: Failure -> ErrorContext
 requirementFailed outside = Typing $ RefinementFailed
-    { expectedRefinement = renderType (required outside)
+    { expectedRefinement = renderType (simplify builtInsOnly (required outside))
     , actualRefinement   = given outside
     , failure            = outside
     }
@@ -684,6 +685,14 @@ bodyOfTrue = Lint . BodyOfTrue
 bodyIsAType :: Text -> Text -> WarningContext
 bodyIsAType name binder = Lint (BodyIsAType name binder)
 
+-- Create a warning for a type that holds no value
+emptyType :: Text -> WarningContext
+emptyType = Lint . EmptyType
+
+-- Create a warning for a case branch that is never taken, and why
+unreachableBranch :: Text -> WarningContext
+unreachableBranch = Lint . UnreachableBranch
+
 -- Create a compile-time elided property assignment semantic warning
 elidedPropertyAssign :: Text -> Text -> WarningContext
 elidedPropertyAssign key construct = Semantic $ ElidedPropertyAssign
@@ -781,9 +790,21 @@ warningBlurb = \case
         <> "Perhaps write the kinds it is about: (define/refinement " <> name <> " (<x ⊢ data>) ...), or (<r ⊢ record>)."
 
     Lint (BodyOfTrue name)
-        -> "A refinement whose body is true holds of every value in its domain, so its signature says everything "
-        <> "and the body adds nothing. A refinement with no body is its domain, its doc the rule.\n\n"
+        -> "A refinement whose body holds of every value in its domain, true, or a type the domain already lies "
+        <> "within, adds nothing to its signature, which says everything. A refinement with no body is its "
+        <> "domain, its doc the rule.\n\n"
         <> "Perhaps leave the body out: (define/refinement " <> name <> " <x ⊢ …> (doc \"...\"))."
+
+    Lint (EmptyType written)
+        -> "No value is in " <> written <> ": kinds that share no value, such as number and text, two different "
+        <> "values, or a key whose type holds nothing, are met in it. A value asserted to be in it always fails, "
+        <> "and one asked always answers false. It will be an error from 0.9.0.0.\n\n"
+        <> "Perhaps ∪ was meant, a value in either of them, where ∩ asks for a value in both."
+
+    Lint (UnreachableBranch because)
+        -> "A case takes the first branch whose question its subject answers, so this branch is never taken: "
+        <> because <> ".\n\n"
+        <> "Perhaps remove it, or move it before the branch that takes its values."
 
     Lint (BodyIsAType name binder)
         -> "A body that only asks types of its subject, joined by and, or and not, is itself a type, which the "
@@ -818,8 +839,10 @@ warningSummary = \case
     Lint EmptyRecordType                -> "(record) is the type record"
     Lint TripleQuotedString             -> "Ouro has no triple-quoted strings"
     Lint (RefinementOverValue name)     -> "The refinement '" <> name <> "' is declared over value, which says nothing"
-    Lint (BodyOfTrue name)              -> "The body of the refinement '" <> name <> "' is true, which adds nothing"
+    Lint (BodyOfTrue name)              -> "The body of the refinement '" <> name <> "' adds nothing to its signature"
     Lint (BodyIsAType name _)           -> "The body of the refinement '" <> name <> "' is a type"
+    Lint (EmptyType written)            -> "The type " <> written <> " holds no value"
+    Lint (UnreachableBranch _)          -> "This branch is never taken"
     Semantic (ElidedPropertyAssign k _) -> "Property assignment '" <> k <> "' binds to an elided value"
     Vocab (UnboundTypeReference t _)    -> "Unbound schema type reference '" <> t <> "'"
 

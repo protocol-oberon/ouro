@@ -15,9 +15,12 @@ module Data.Ouro.Refinement
     , module Data.Ouro.Refinement.Value
       -- * Checking
     , module Data.Ouro.Refinement.Check
+      -- * The lattice of types: what is decided from what is written
+    , module Data.Ouro.Refinement.Lattice
     ) where
 
 import           Data.Ouro.Refinement.Check
+import           Data.Ouro.Refinement.Lattice
 import           Data.Ouro.Refinement.Requirement
 import           Data.Ouro.Refinement.Type
 import           Data.Ouro.Refinement.Value

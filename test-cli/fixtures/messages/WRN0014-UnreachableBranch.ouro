@@ -1,0 +1,7 @@
+(define/refinement person <p ⊢ (record <type ↦ "Person"> <_label ↦ text>)> (doc "A Linked Art Person."))
+(define/procedure credit ⊢ text (<who ⊢ record>)
+  (case who
+    ((∈ record) "someone")
+    ((∈ person) "a person")
+    (otherwise  "anonymous")))
+(document g (:r (credit (:type "Person" :_label "Manet"))))

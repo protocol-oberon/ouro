@@ -4,7 +4,7 @@ module Data.Ouro.Refinement.Check where
 
 import           Data.Function                    ((&))
 import           Data.Functor                     ((<&>))
-import           Data.Maybe                       (fromMaybe)
+import           Data.Maybe                       (fromMaybe, isNothing)
 import           Data.Ouro.Error.Diagnostics      (requirementFailed, typeMismatchHint, withBlurb)
 import           Data.Ouro.Error.Types            (ErrorContext (..), OuroError (..), TypeError (..))
 import           Data.Ouro.Internal.Duration      (Duration (negative), parseDuration)
@@ -342,6 +342,19 @@ throughStep step = \case
 -- Nothing when it is in it: a kind by the value's shape, line by its characters, uri and date by
 -- parsing a text, which passes on as itself, never converted. A refinement defined in Ouro is
 -- asked by calling it, never here.
+-- Whether a value written in a type is in a built-in refinement, decided as a value is checked;
+-- Nothing for a refinement defined in Ouro, which only running it decides
+singletonInBuiltIn :: R.Refinement -> R.Singleton -> Maybe Bool
+singletonInBuiltIn refinement written = case refinement of
+    R.RDefined _ -> Nothing
+    _builtIn     -> Just (isNothing (builtInProblem refinement value))
+    where
+    value = case written of
+        R.IsText    s -> Primitive (I.String s)
+        R.IsNumber  n -> Primitive (I.Number n)
+        R.IsBoolean b -> Primitive (I.Boolean b)
+
+
 builtInProblem :: R.Refinement -> L.Expr -> Maybe (Text, Text)
 builtInProblem refinement value = case (refinement, value) of
     (R.RLine, Primitive (I.String rawText))

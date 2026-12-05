@@ -1,0 +1,380 @@
+module Data.Ouro.Refinement.Lattice
+( Known (..)
+, builtInsOnly
+, Kind (..)
+, Shape (..)
+, shape
+, holdsNothing
+, member
+, within
+, simplify
+) where
+
+import           Data.List                  (foldl')
+import           Data.Maybe                 (isNothing)
+import           Data.Ouro.Refinement.Type  (Place (..), Refinement (..), Singleton (..), Type (..), binderNames)
+import           Data.Ouro.Refinement.Value (Node (..), builtIns)
+import           Data.Set                   (Set)
+import qualified Data.Set                   as Set
+import           Data.Text                  (Text)
+
+
+-- Types are sets of values ordered by inclusion, a lattice: ∩ its meet, ∪ its join, the type no
+-- value is in its bottom. What is decided here is decided from what is written, never from a
+-- value: the built-ins' kinds, which no value shares, and the order the built-ins are drawn in;
+-- record and array types by width and depth; singletons; and the domain a refinement defined in
+-- Ouro declares, which its body can only narrow. Every answer is sound and none is complete:
+-- where inclusion is not known it is not claimed, so a type is never called empty, nor one type
+-- within another, unless it is.
+
+
+-- What is known beyond the kinds: whether a value written in a type is in a built-in refinement
+-- that more than its kind decides, uri, date, duration, line; and the domain a refinement defined
+-- in Ouro declares its subject with. Nothing is unknown, never taken for a yes or a no.
+data Known = Known
+    { singletonIn    :: Refinement -> Singleton -> Maybe Bool
+    , declaredDomain :: Text -> Maybe Type
+    }
+
+
+-- The kinds alone, and the order of the built-ins: what a message knows with no module at hand
+builtInsOnly :: Known
+builtInsOnly = Known
+    { singletonIn    = \_ _ -> Nothing
+    , declaredDomain = const Nothing
+    }
+
+
+-- The kinds of value, which share no value: every value has exactly one
+data Kind = KText | KNumber | KBoolean | KRecord | KArray | KProcedure | KRefinement
+    deriving (Show, Eq, Ord, Enum, Bounded)
+
+
+-- An upper bound on the values a type holds: some kinds, or a finite set of values. Empty, it
+-- holds none.
+data Shape
+    = Kinds  (Set Kind)
+    | Values (Set Singleton)
+    deriving (Show, Eq)
+
+
+-- The values a type may hold, an upper bound: a value outside it is outside the type
+shape :: Known -> Type -> Shape
+shape known = shapeOf known Set.empty
+
+
+shapeOf :: Known -> Set Text -> Type -> Shape
+shapeOf known seen = \case
+    -- A refinement defined in Ouro holds no more than its domain; one met again, all kinds
+    Named (RDefined name)
+        | Set.notMember name seen, Just domain <- declaredDomain known name
+        -> shapeOf known (Set.insert name seen) domain
+        | otherwise
+        -> Kinds everyKind
+
+    Named refinement
+        -> Kinds (kindsOf refinement)
+
+    Is value
+        -> Values (Set.singleton value)
+
+    Union a b
+        -> joined (go a) (go b)
+
+    -- A finite set met with a type keeps the values not known to be outside it
+    Inter a b
+        -> case (go a, go b) of
+               (Values vs, _)      -> Values (Set.filter (\v -> memberOf known seen v b /= Just False) vs)
+               (_, Values vs)      -> Values (Set.filter (\v -> memberOf known seen v a /= Just False) vs)
+               (Kinds k, Kinds k') -> Kinds (Set.intersection k k')
+
+    -- Only a whole kind, or a value known to be in what is taken away, leaves for certain
+    Minus a b
+        -> case go a of
+               Values vs -> Values (Set.filter (\v -> memberOf known seen v b /= Just True) vs)
+               Kinds k   -> Kinds (k `Set.difference` wholeKindsOf b)
+
+    -- The empty array is in every array type, so none is empty
+    ArrayOf _
+        -> Kinds (Set.singleton KArray)
+
+    -- A key whose type holds nothing is a key no record can have
+    RecordOf pairs
+        | any (isEmpty . go . snd) pairs -> nothing
+        | otherwise                      -> Kinds (Set.singleton KRecord)
+
+    At (KeyAt _) t
+        | isEmpty (go t) -> nothing
+        | otherwise      -> Kinds (Set.singleton KRecord)
+
+    At (PositionAt _) t
+        | isEmpty (go t) -> nothing
+        | otherwise      -> Kinds (Set.singleton KArray)
+
+    Bind _ t
+        -> go t
+
+    where
+    go = shapeOf known seen
+
+    nothing = Kinds Set.empty
+
+    joined (Kinds k) (Kinds k')    = Kinds (Set.union k k')
+    joined (Values v) (Values v')  = Values (Set.union v v')
+    joined (Kinds k) (Values vs)   = Kinds (Set.union k (Set.map singletonKind vs))
+    joined (Values vs) (Kinds k)   = Kinds (Set.union k (Set.map singletonKind vs))
+
+    -- The kinds a type holds every value of
+    wholeKindsOf = \case
+        Named refinement | wholeKind refinement -> kindsOf refinement
+        Union a b                                -> Set.union (wholeKindsOf a) (wholeKindsOf b)
+        Bind _ t                                 -> wholeKindsOf t
+        _partOfAKind                             -> Set.empty
+
+
+-- Whether a type holds no value, as far as is known: true only when it holds none
+holdsNothing :: Known -> Type -> Bool
+holdsNothing known = isEmpty . shape known
+
+
+isEmpty :: Shape -> Bool
+isEmpty = \case
+    Kinds k   -> Set.null k
+    Values vs -> Set.null vs
+
+
+-- Whether a value written in a type is in another type: Nothing when it is not known
+member :: Known -> Singleton -> Type -> Maybe Bool
+member known = memberOf known Set.empty
+
+
+memberOf :: Known -> Set Text -> Singleton -> Type -> Maybe Bool
+memberOf known seen value = \case
+    -- In a refinement defined in Ouro only if in its domain, and then its body decides
+    Named (RDefined name)
+        | Set.notMember name seen, Just domain <- declaredDomain known name
+        -> case memberOf known (Set.insert name seen) value domain of
+               Just False -> Just False
+               _maybe     -> Nothing
+        | otherwise
+        -> Nothing
+
+    Named refinement
+        | Set.notMember (singletonKind value) (kindsOf refinement) -> Just False
+        | wholeKind refinement                                    -> Just True
+        | otherwise                                               -> singletonIn known refinement value
+
+    Is written   -> Just (written == value)
+    Union a b    -> anyOf (go a) (go b)
+    Inter a b    -> allOf (go a) (go b)
+    Minus a b    -> allOf (go a) (not <$> go b)
+    ArrayOf _    -> Just False
+    RecordOf _   -> Just False
+    At _ _       -> Just False
+    Bind _ t     -> go t
+
+    where
+    go = memberOf known seen value
+
+    anyOf (Just True) _          = Just True
+    anyOf _ (Just True)          = Just True
+    anyOf (Just False) (Just False) = Just False
+    anyOf _ _                    = Nothing
+
+    allOf (Just False) _         = Just False
+    allOf _ (Just False)         = Just False
+    allOf (Just True) (Just True) = Just True
+    allOf _ _                    = Nothing
+
+
+-- Whether every value of the first type is in the second, as far as is known: true only when
+-- it is. Binders name values and leave the set as it is.
+within :: Known -> Type -> Type -> Bool
+within known = withinOf known Set.empty
+
+
+withinOf :: Known -> Set Text -> Type -> Type -> Bool
+withinOf known seen a b
+    | a == b                  = True
+    | holdsNothing known a    = True
+    | otherwise               = case (a, b) of
+        (_, Named RValue)     -> True
+        (Bind _ x, _)         -> go x b
+        (_, Bind _ y)         -> go a y
+        (Union x y, _)        -> go x b && go y b
+        (_, Inter x y)        -> go a x && go a y
+        (Is value, _)         -> member known value b == Just True
+        (_, Minus x y)        -> go a x && holdsNothing known (Inter a y)
+
+        -- A meet is within what either side is within; a difference, what its first side is
+        (Inter x y, _)
+            | go x b || go y b -> True
+        (Minus x _, _)
+            | go x b           -> True
+        (_, Union x y)
+            | go a x || go a y -> True
+
+        -- A refinement defined in Ouro is within its domain, the declared edge
+        (Named (RDefined name), _)
+            | Set.notMember name seen, Just domain <- declaredDomain known name
+            , withinOf known (Set.insert name seen) domain b
+            -> True
+
+        (Named r, Named r')
+            | builtIn r, builtIn r' -> builtInWithin r r'
+
+        -- Within a whole kind when it holds no other kind
+        (_, Named r')
+            | wholeKind r', kindsHeld a `Set.isSubsetOf` kindsOf r' -> True
+
+        -- Records by width and depth: each key the second asks, the first asks too, narrower
+        _   | Just pa <- recordPairs a, Just pb <- recordPairs b
+            -> all (\(key, tb) -> any (`go` tb) [ ta | (k, ta) <- pa, k == key ]) pb
+
+        (ArrayOf x, ArrayOf y)                        -> go x y
+        (At (PositionAt i) x, At (PositionAt j) y)    -> i == j && go x y
+        _otherwise                                    -> False
+
+    where
+    go = withinOf known seen
+
+    kindsHeld t = case shape known t of
+        Kinds k   -> k
+        Values vs -> Set.map singletonKind vs
+
+
+-- A type written as simply as what is known allows, the same set of values: in a meet, an
+-- operand another lies within says nothing more, and record types side by side are one; in a
+-- join, an operand within another adds nothing. Of two that are the same set, the first is
+-- kept, and an operand that names a part with a binder is never dropped.
+simplify :: Known -> Type -> Type
+simplify known = go
+    where
+    go = \case
+        Inter a b    -> rebuild Inter (records (pruned narrower (conjuncts (Inter (go a) (go b)))))
+        Union a b    -> rebuild Union (pruned wider (disjuncts (Union (go a) (go b))))
+        Minus a b    -> Minus (go a) (go b)
+        ArrayOf t    -> ArrayOf (go t)
+        RecordOf ps  -> RecordOf [ (key, go t) | (key, t) <- ps ]
+        At place t   -> At place (go t)
+        Bind name t  -> Bind name (go t)
+        other        -> other
+
+    conjuncts = \case
+        Inter a b -> conjuncts a <> conjuncts b
+        t         -> [t]
+
+    disjuncts = \case
+        Union a b -> disjuncts a <> disjuncts b
+        t         -> [t]
+
+    -- In a meet, t goes when another operand lies within it; in a join, when it lies within another
+    narrower u t = within known u t
+    wider u t    = within known t u
+
+    pruned covers ts =
+        case [ t | (i, t) <- indexed, not (any (dropping i t) indexed) ] of
+            []   -> ts
+            kept -> kept
+        where
+        indexed = zip [0 :: Int ..] ts
+        dropping i t (j, u) = j /= i && null (binderNames t) && covers u t && (not (covers t u) || j < i)
+
+    -- Record types side by side, (record <a ↦ p>) and <b ↦ q>, are one record type, a key
+    -- written in both met
+    records ts = case [ ps | Just ps <- map recordLike ts ] of
+        _ : _ : _ -> merged ts
+        _oneOrNone -> ts
+        where
+        merged = \case
+            t : rest
+                | Just _ <- recordLike t -> RecordOf (combined (concat [ ps | Just ps <- map recordLike (t : rest) ]))
+                                            : [ u | u <- rest, isNothing (recordLike u) ]
+                | otherwise              -> t : merged rest
+            []  -> []
+
+    recordLike = \case
+        RecordOf ps         -> Just ps
+        At (KeyAt key) t    -> Just [(key, t)]
+        _notARecordType     -> Nothing
+
+    combined = foldl' (\acc (key, t) -> case lookup key acc of
+                                            Just u  -> [ (k, metAt key u t k v) | (k, v) <- acc ]
+                                            Nothing -> acc <> [(key, t)]) []
+
+    metAt key u t k v = case k == key of
+        True  -> Inter u t
+        False -> v
+
+    rebuild op = \case
+        t : ts -> foldl' op t ts
+        []     -> Named RValue
+
+
+-- The pairs of a record type, or of record types met: the keys asked and their types
+recordPairs :: Type -> Maybe [(Text, Type)]
+recordPairs = \case
+    Named RRecord       -> Just []
+    RecordOf ps         -> Just ps
+    At (KeyAt key) t    -> Just [(key, t)]
+    Inter a b           -> (<>) <$> recordPairs a <*> recordPairs b
+    Bind _ t            -> recordPairs t
+    _notARecordType     -> Nothing
+
+
+-- The kinds a built-in refinement holds values of
+kindsOf :: Refinement -> Set Kind
+kindsOf = \case
+    RText       -> Set.singleton KText
+    RLine       -> Set.singleton KText
+    RUri        -> Set.singleton KText
+    RDate       -> Set.singleton KText
+    RDuration   -> Set.singleton KText
+    RNumber     -> Set.singleton KNumber
+    RBoolean    -> Set.singleton KBoolean
+    RRecord     -> Set.singleton KRecord
+    RArray      -> Set.singleton KArray
+    RProcedure  -> Set.singleton KProcedure
+    RRefinement -> Set.singleton KRefinement
+    RFunction   -> Set.fromList [KProcedure, KRefinement]
+    RData       -> Set.fromList [KText, KNumber, KBoolean, KRecord, KArray]
+    RValue      -> everyKind
+    RDefined _  -> everyKind
+
+
+everyKind :: Set Kind
+everyKind = Set.fromList [minBound .. maxBound]
+
+
+-- A refinement that holds every value of its kinds, decided by a value's kind alone
+wholeKind :: Refinement -> Bool
+wholeKind = \case
+    RLine      -> False
+    RUri       -> False
+    RDate      -> False
+    RDuration  -> False
+    RDefined _ -> False
+    _whole     -> True
+
+
+builtIn :: Refinement -> Bool
+builtIn = \case
+    RDefined _ -> False
+    _builtIn   -> True
+
+
+singletonKind :: Singleton -> Kind
+singletonKind = \case
+    IsText    _ -> KText
+    IsNumber  _ -> KNumber
+    IsBoolean _ -> KBoolean
+
+
+-- Whether a built-in lies within another, by the order they are drawn in: the second is the
+-- first or above it
+builtInWithin :: Refinement -> Refinement -> Bool
+builtInWithin r r' = maybe False (elem r') (pathTo builtIns)
+    where
+    pathTo (Node here _ children)
+        | here == r = Just [here]
+        | otherwise = (here :) <$> foldr (\child found -> maybe (pathTo child) Just found) Nothing children

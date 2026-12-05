@@ -584,6 +584,27 @@ data LinterWarning
       { typedBodyOf :: Text -- The refinement's name
       , typedBinder :: Text -- The subject's binder with the body's type, <x ⊢ (∩ D T)>
       }
+
+    -- LINT WARNING: AN EMPTY TYPE
+    -- Occurs when a type written holds no value, as far as the lattice knows: kinds that share
+    -- no value met, (∩ number text), two different values met, or a key no record can have. A
+    -- value asserted to be in it always fails, and one asked always answers false. An error at
+    -- 0.9.0.0, since making it one changes what compiles.
+    --
+    -- * Remediation: Issue warning. Name the type.
+    | EmptyType
+      { emptyTypeWritten :: Text -- The type, as written
+      }
+
+    -- LINT WARNING: AN UNREACHABLE BRANCH
+    -- Occurs when a case branch can never be taken: its type shares no value with the case's
+    -- subject, a parameter of a declared type, or lies within an earlier branch's, which takes
+    -- every value it would.
+    --
+    -- * Remediation: Issue warning. Say which, and why.
+    | UnreachableBranch
+      { unreachableBecause :: Text -- Why it is never taken
+      }
     deriving (Show, Eq, Ord, Generic)
 
 

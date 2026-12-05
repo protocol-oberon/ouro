@@ -11,6 +11,7 @@ import qualified Ouro.FunctionTest   as Function
 import qualified Ouro.ImportTest     as Import
 import qualified Ouro.LanguageTest   as Language
 import qualified Ouro.LetTest        as Let
+import qualified Ouro.LatticeTest    as Lattice
 import qualified Ouro.RefinementTest as Refinement
 import qualified Ouro.ScopingTest    as Scoping
 import qualified Ouro.SignatureTest  as Signature
@@ -103,6 +104,9 @@ main = withUtf8Console $ do
         , Refinement.requirements
         , Refinement.kinds
         , Refinement.bodyless
+        -- The lattice of types: sound by property, and its checks where types are written
+        , Lattice.soundness
+        , Lattice.checks
         , Language.durations
         -- Built-ins: their signatures' generators, and each result of its result type
         , Signature.generators

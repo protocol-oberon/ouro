@@ -67,11 +67,24 @@ version is 0.x, a new minor version may break programs, and each change that doe
   is warned of (`WRN0011`), and a body that only asks types of its subject, `and`, `or` and `not`
   over `∈`, `has` and `eq` of a text or a number, is warned of with the binder that says it
   (`WRN0012`). <!-- ztkvvzyw -->
+- Types are read as a lattice, decided from what is written, soundly: what is not known is not
+  claimed. A type that holds no value, `(∩ number text)`, two different values met, or a key no
+  record can have, is warned of where it is written (`WRN0013`), and will be an error from
+  0.9.0.0. A `case` branch never taken is warned of (`WRN0014`): one whose type shares no value
+  with the subject's, a parameter of a declared type, and one within an earlier branch's, a value
+  written twice, `(∈ person)` after `(∈ record)`. A refinement's body that its domain already
+  lies within adds nothing (`WRN0011`), and one that meets it in nothing holds of no value
+  (`WRN0013`). <!-- yzlmwxvz -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->
 
 ### Changed
+- Messages write a type as simply as the built-ins allow, the same set of values: an operand of
+  `∩` that another lies within is left out, one of `∪` within another too, record types side by
+  side are one, and a record type of one key of any value is `(has k)`. A failure's "required"
+  and a body's suggested binder read so: `<w ⊢ (record <classified_as ↦ value> <type ↦
+  "HumanMadeObject">)>`, not `(∩ record (∩ …))`. <!-- yzlmwxvz -->
 - Linked Art's patterns are in `linked-art/`, beside `aat/`: `linked-art/base`, `vocab`, `time`,
   `object`, `actor`, `provenance`, `exhibition` and `digital`, which were `std/`'s. A module's
   qualifier is its path's last part, so calls read as before, `base/name`; only the imports

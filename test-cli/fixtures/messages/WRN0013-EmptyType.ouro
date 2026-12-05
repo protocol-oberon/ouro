@@ -1,0 +1,2 @@
+(define/procedure year ⊢ number (<y ⊢ (∩ number text)>) y)
+(document g (:ok 1))

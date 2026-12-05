@@ -49,13 +49,13 @@ bodyless = Group "Refinements: body-less, true by their signature"
     , ("a body-less refinement is not warned of",    compilesWithoutWarnings (person <> "(document g (:r <(make record :type \"Person\") ⊢ person>))"))
 
       -- A body that adds nothing to the signature
-    , ("a body of true is warned of",                warnsWith "The body of the refinement 'short' is true, which adds nothing"
+    , ("a body of true is warned of",                warnsWith "The body of the refinement 'short' adds nothing to its signature"
                                                               "(define/refinement short (<x ⊢ text>) (doc \"Short.\") true) (document g (:ok 1))")
-    , ("a body that is a type is too, as its binder", warnsWith "(define/refinement painting <w ⊢ (∩ record (∩ (record <classified_as ↦ value>) <type ↦ \"HumanMadeObject\">))> (doc \"...\"))"
+    , ("a body that is a type is too, as its binder", warnsWith "(define/refinement painting <w ⊢ (record <classified_as ↦ value> <type ↦ \"HumanMadeObject\">)> (doc \"...\"))"
                                                               "(define/refinement painting (<w ⊢ record>) (doc \"A painting.\") (and <w ∈ (has classified_as)> <w ∈ <type ↦ \"HumanMadeObject\">>)) (document g (:ok 1))")
-    , ("has, eq, or and not read as their types",    warnsWith "<x ⊢ (∖ record (∪ <a ↦ value> <type ↦ \"Group\">))>"
+    , ("has, eq, or and not read as their types",    warnsWith "<x ⊢ (∖ record (∪ (has a) <type ↦ \"Group\">))>"
                                                               "(define/refinement other (<x ⊢ record>) (doc \"Other.\") (not (or (has x a) (∈ x <type ↦ \"Group\">)))) (document g (:ok 1))")
-    , ("a text compared is its singleton",           warnsWith "<x ⊢ (∩ text (∪ \"print\" \"painting\"))>"
+    , ("a text compared is its singleton",           warnsWith "<x ⊢ (∪ \"print\" \"painting\")>"
                                                               "(define/refinement kind (<x ⊢ text>) (doc \"A kind.\") (or (eq x \"print\") (eq x \"painting\"))) (document g (:ok 1))")
     , ("a body computing anything else is not",      warnsWithout "The body of the refinement"
                                                               "(import std/text) (define/refinement short (<x ⊢ text>) (doc \"Short.\") (lt (text/length x) 10)) (document g (:ok 1))")

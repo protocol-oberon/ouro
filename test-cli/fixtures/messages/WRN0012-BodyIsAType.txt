@@ -3,12 +3,12 @@ Warning [WRN0012]: The body of the refinement 'painting' is a type
   │
 3 │   (and <w ∈ (has classified_as)> <w ∈ <type ↦ "HumanMadeObject">>))
   │   ^
-  │   Write: <w ⊢ (∩ record (∩ (record <classified_as ↦ value>) <type ↦ "HumanMadeObject">))>
+  │   Write: <w ⊢ (record <classified_as ↦ value> <type ↦ "HumanMadeObject">)>
   │ 
 
 A body that only asks types of its subject, joined by and, or and not, is itself a type, which the
 subject's binder can say: a refinement with no body is its domain, and a failure is then reported with
 the trail down to the part that failed.
 
-Perhaps write it as its type, the body left out: (define/refinement painting <w ⊢ (∩ record (∩ (record
-<classified_as ↦ value>) <type ↦ "HumanMadeObject">))> (doc "...")).
+Perhaps write it as its type, the body left out: (define/refinement painting <w ⊢ (record
+<classified_as ↦ value> <type ↦ "HumanMadeObject">)> (doc "...")).
