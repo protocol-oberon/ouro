@@ -857,6 +857,16 @@ evaluateGuards eval env pos target attempts branches =
                case pattern of
                    S.Symbol _ "otherwise" -> eval body
 
+                   -- A branch asking a refinement with binders, ((∈ <_label ↦ ?l>) l): the
+                   -- target in it takes the branch, the parts the binders name bound around
+                   -- its body; outside it tries the next
+                   S.Form _ [S.Symbol _ "%when", S.Form _ [S.Symbol _ (S.asks -> True), _subject, S.Asserted typePos ty (S.Hole _ "%subject")]]
+                        | not (null (R.binderNames ty))
+                        -> checkRefinement evaluator Asked ty typePos typePos target >>= \case
+                               EvalError (OuroError _ ctx) | isOutside ctx -> evaluateGuards eval env pos target (attempts + 1) rest
+                               err@(EvalError _)                         -> pure err
+                               _inIt                                     -> boundAround (S.exprPos pattern) (R.bindersOf ty target) body
+
                    -- A condition, written by the desugarer from (when cond) or a guard: true
                    -- takes the branch, false tries the next, and anything else is an error
                    S.Form _ [S.Symbol _ "%when", cond]
@@ -877,16 +887,7 @@ evaluateGuards eval env pos target attempts branches =
                           case matchRes of
                               Left  err              -> pure $ EvalError err
                               Right (Left _mismatch) -> evaluateGuards eval env pos target (attempts + 1) rest
-                              -- The holes are bound, as already-evaluated promises, in a new frame around the branch body
-                              Right (Right bindings) -> do
-                                                       scope        <- ask
-                                                       patternFrame <- allocValues (\names -> scope
-                                                                                              & L.localScope       .~ names
-                                                                                              & L.functionRegistry .~ Map.empty
-                                                                                              & L.parentEnv        .~ Just scope)
-                                                                                   (S.exprPos pattern)
-                                                                                   bindings
-                                                       local (const patternFrame) (eval body)
+                              Right (Right bindings) -> boundAround (S.exprPos pattern) bindings body
 
                    -- If just a literal is passed in we can default to eq
                    S.Literal lpos _
@@ -909,6 +910,19 @@ evaluateGuards eval env pos target attempts branches =
                & OuroError pos
                & EvalError
                & pure
+
+    where
+    -- A branch's body, with the names its pattern's holes or its refinement's binders give
+    -- bound, as already-evaluated promises, in a new frame around it
+    boundAround at bindings body = do
+        scope <- ask
+        frame <- allocValues (\names -> scope
+                                        & L.localScope       .~ names
+                                        & L.functionRegistry .~ Map.empty
+                                        & L.parentEnv        .~ Just scope)
+                             at
+                             bindings
+        local (const frame) (eval body)
 
 
 -- The function a name defines, unqualified, and the frame it is defined in: found in the

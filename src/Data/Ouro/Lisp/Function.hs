@@ -104,6 +104,14 @@ checkParams pos params = do
                      & OuroError pos
                      & Left
         Nothing   -> Right ()
+    case [ (tPos, name) | S.Param _ (Just (tPos, ty)) _ <- params, name <- R.strayBinders ty ] of
+        (tPos, name) : _ -> lexicalError ("The binder ?" <> name <> " names no one value.")
+                            & withBlurb ( "A binder names a part found where its type holds: at a maplet's key or position, "
+                                       <> "<label ↦ ?l>. Under ∪ either side may be the one that holds, under (array p) every "
+                                       <> "element is one, and the right of ∖ never holds, so a binder there names nothing." )
+                            & OuroError tPos
+                            & Left
+        []               -> Right ()
 
     where
     checkPattern pattern
@@ -116,6 +124,7 @@ checkParams pos params = do
               & Left
 
     bound param = maybe [S.paramName param] holeNames (S.paramPattern param)
+                  <> foldMap (R.binderNames . snd) (S.paramType param)
 
     -- The names a pattern's holes bind: '?' binds nothing, '?name' and '?..name' bind 'name'
     holeNames = \case

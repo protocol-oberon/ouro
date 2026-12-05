@@ -100,6 +100,34 @@ renderType = \case
                                                False -> "false"
 
 
+-- The names a type's binders give, where each names one value: under a maplet or a record
+-- type, either side of ∩, and the left of ∖. Under ∪, (array p) or the right of ∖ a binder
+-- would name no one value, and is a stray (see 'strayBinders').
+binderNames :: Type -> [Text]
+binderNames = \case
+    Bind name t    -> name : binderNames t
+    At _ t         -> binderNames t
+    RecordOf pairs -> concatMap (binderNames . snd) pairs
+    Inter a b      -> binderNames a <> binderNames b
+    Minus a _      -> binderNames a
+    _namesNone     -> []
+
+-- The binders written where they would name no one value: under ∪, either side of which may be
+-- the one that holds; under (array p), each element; and the right of ∖, which never holds
+strayBinders :: Type -> [Text]
+strayBinders = \case
+    Bind _ t       -> strayBinders t
+    At _ t         -> strayBinders t
+    RecordOf pairs -> concatMap (strayBinders . snd) pairs
+    Inter a b      -> strayBinders a <> strayBinders b
+    Minus a b      -> strayBinders a <> everyBinder b
+    Union a b      -> everyBinder a <> everyBinder b
+    ArrayOf t      -> everyBinder t
+    _namesNone     -> []
+    where
+    everyBinder t = binderNames t <> strayBinders t
+
+
 -- A place as <k ↦ p> writes it
 renderPlace :: Place -> Text
 renderPlace = \case

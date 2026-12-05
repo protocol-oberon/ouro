@@ -52,6 +52,13 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - Singletons: a text, a number or a boolean written in a type is that one value, so a maplet type
   can fix a key's value, `(record <type ↦ "Person">)`, and a union of such types is told apart
   by the data, `(∪ (record <type ↦ "Person">) (record <type ↦ "Group">))`. <!-- vmwyrrtv -->
+- Binders, `?l`: a part named where a refinement holds. In a parameter's type,
+  `<r ⊢ <_label ↦ ?l>>`, the value at `_label` is `l` in the body, and an argument without it
+  is the caller's error; in a `case` branch, `((∈ (record <type ↦ "Person"> <_label ↦ ?l>))
+  l)`, the branch is taken when the subject is in the refinement, its binders bound around the
+  body. Binders nest, `<0 ↦ <name ↦ ?n>>`, and hold types, `<_label ↦ <?l ⊢ line>>`. A binder
+  under `∪` or `(array p)` names no one value and is an error, and recursion through one
+  descends, as through a pattern's hole. <!-- yvnvzlwr -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->
@@ -111,6 +118,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   pattern, `((?first ?..rest))`, until vectors. <!-- wyvkyuns -->
 
 ### Fixed
+- A hole took a following `>` into its name, so `<k ↦ ?v>` did not close; a hole's name holds
+  no `<` or `>`. <!-- yvnvzlwr -->
 - A unit given an amount that is not finite, `(days (* 1e308 10))`, wrote a duration of 309
   digits; it is refused, a finite number of days required (gap 63). <!-- xtrtllmq -->
 - A shift that moved a date before the year 0, `(shift/backward "0001-01-01T00:00:00Z" (years

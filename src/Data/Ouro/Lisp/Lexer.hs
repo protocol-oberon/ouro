@@ -193,7 +193,8 @@ pHole = lexeme . withPos $ do
                            -- Look for exactly two dots for the variadic capture
                            dots <- optional (char '.' >> char '.')
 
-                           rest <- many (alphaNumChar <|> oneOf ("_-+*/<>=!?&|~'" :: String))
+                           -- No '<' or '>', so a hole ends where an infix form closes: <k ↦ ?v>
+                           rest <- many (alphaNumChar <|> oneOf ("_-+*/=!?&|~'" :: String))
 
                            -- Reconstruct the string based on whether the dots were found
                            let prefix = case dots of

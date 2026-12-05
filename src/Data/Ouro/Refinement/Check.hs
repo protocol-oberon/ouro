@@ -239,6 +239,21 @@ checkDefined ev role typePos pos name v = domainOf ev name >>= \case
 
 -- A value outside a requirement, at the value: the failure as data, the text the printer shows
 -- read off it, and how to put it right
+-- The values a type's binders name, read off a value already found to be in the type, so every
+-- part a binder names is there: the value itself at ?x, the value at a maplet type's key or
+-- position, each of a record type's. Only binders that name one value are read (see
+-- 'R.binderNames').
+bindersOf :: R.Type -> L.Expr -> [(Text, L.Expr)]
+bindersOf ty value = case ty of
+    R.Bind name t           -> (name, value) : bindersOf t value
+    R.At (R.KeyAt key) t    -> foldMap (bindersOf t) (L.asRecord value >>= lookup key)
+    R.At (R.PositionAt i) t -> foldMap (bindersOf t) (foldMap (take 1 . drop i) (L.asArray value))
+    R.RecordOf pairs        -> concat [ foldMap (bindersOf t) (L.asRecord value >>= lookup key) | (key, t) <- pairs ]
+    R.Inter a b             -> bindersOf a value <> bindersOf b value
+    R.Minus a _             -> bindersOf a value
+    _namesNone              -> []
+
+
 refinementFailure :: SourcePos -> Q.Failure -> Text -> L.Expr
 refinementFailure pos failure blurb =
     requirementFailed failure

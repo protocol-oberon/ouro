@@ -655,6 +655,31 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": true}")
     , ("a singleton is written as the value",       failsWith "expectedRefinement = \"(record <type \\8614 \\\"Person\\\">)\""
                                                               "(document g (:r <(:type \"Group\") ⊢ (record <type ↦ \"Person\">)>))")
+
+      -- Binders, ?x: a part named where the refinement holds, in a parameter's type or a case
+      -- branch's, bound around the body; the subject keeps its own name
+    , ("a parameter's type names the parts it reads", compilesToJSON "(define/procedure span (<r ⊢ (record <begin ↦ ?b> <end ↦ ?e>)>) (make array b e)) (document g (:r (span (:begin \"a\" :end \"b\"))))"
+                                                                   "{\"r\": [\"a\", \"b\"]}")
+    , ("a binder can hold a type",                  compilesToJSON "(define/procedure label-of (<r ⊢ <_label ↦ <?l ⊢ line>>>) l) (document g (:r (label-of (:_label \"Manet\"))))"
+                                                                   "{\"r\": \"Manet\"}")
+    , ("a part outside it is the caller's",         failsWith "role = ArgumentOf (Defined \"label-of\") 1"
+                                                              "(define/procedure label-of (<r ⊢ <_label ↦ ?l>>) l) (document g (:r (label-of (:name \"Manet\"))))")
+    , ("a case branch names what it asks",          compilesToJSON "(define/procedure describe (r) (case r ((∈ (record <type ↦ \"Person\"> <_label ↦ ?l>)) (++ \"a person: \" l)) ((∈ <_label ↦ ?l>) l) (otherwise \"nothing\"))) (document g (:a (describe (:type \"Person\" :_label \"M\")) :b (describe (:type \"Group\" :_label \"X\")) :c (describe 3)))"
+                                                                   "{\"a\": \"a person: M\", \"b\": \"X\", \"c\": \"nothing\"}")
+    , ("binders nest, and name positions",          compilesToJSON "(define/procedure first-name (xs) (case xs ((∈ <0 ↦ <name ↦ ?n>>) n) (otherwise \"none\"))) (document g (:a (first-name (make array (:name \"Spring\"))) :b (first-name (make array 1))))"
+                                                                   "{\"a\": \"Spring\", \"b\": \"none\"}")
+    , ("a binder's name is bound once",             failsWith "The parameter 'r' is bound more than once."
+                                                              "(define/procedure f (<r ⊢ <a ↦ ?r>>) r) (document g (:r 1))")
+    , ("a binder under ∪ names no one value",       failsWith "The binder ?x names no one value."
+                                                              "(define/procedure f (<r ⊢ (∪ <a ↦ ?x> <b ↦ ?y>)>) x) (document g (:r 1))")
+    , ("as under (array p)",                        failsWith "The binder ?x names no one value."
+                                                              "(define/procedure f (<r ⊢ (array <a ↦ ?x>)>) r) (document g (:r 1))")
+    , ("a branch's binders are its own",            failsWith "variableName = \"y\""
+                                                              "(define/procedure f (r) (case r ((∈ <a ↦ ?x>) y) (otherwise 1))) (document g (:r (f (:a 1))))")
+    , ("recursion through a binder descends",       compilesToJSON "(define/procedure depth ⊢ number (n) (case n ((∈ <part ↦ ?p>) (+ 1 (depth p))) (otherwise 0))) (document g (:r (depth (:part (:part (:x 1))))))"
+                                                                   "{\"r\": 2}")
+    , ("a hole ends where infix closes",            compilesToJSON "(define/procedure f (<r ⊢ <a ↦ ?x>>) x) (document g (:r (f (:a 1))))"
+                                                                   "{\"r\": 1}")
     , ("nested, and in a union",                    compilesToJSON "(document g (:a <(:t (:b \"x\")) ∈ (record :t (record :b text))> :b <(:n 1) ∈ (∪ (record :s text) (record :n number))>))"
                                                                    "{\"a\": true, \"b\": true}")
     , ("in a binder",                               compilesToJSON "(define/procedure label-of ⊢ text (<r ⊢ (record :label text)>) (get r label)) (document g (:r (label-of (:label \"a\"))))"

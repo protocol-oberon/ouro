@@ -30,6 +30,7 @@ import           Data.Ouro.Lisp.Function     (callee, functionBody,
                                               removedLocalDefn, requiredArgument,
                                               requiredResult)
 import qualified Data.Ouro.Lisp.Surface      as S
+import           Data.Ouro.Refinement.Check  (bindersOf)
 import qualified Data.Ouro.Refinement.Type   as R
 import qualified Data.Set                    as Set
 import           Data.Text                   (Text)
@@ -468,6 +469,8 @@ evalFunction evaluator closureEnv pos site fnId@(name, _) params resultType body
 -- called, whether or not the body uses its holes, as a typed argument is checked. The
 -- holes are bound, as already-evaluated values, in one frame around the body. A value
 -- the pattern does not match is the caller's mistake, so it is reported at the argument.
+-- A parameter whose type has binders, <r ⊢ (record <_label ↦ ?l>)>, has its argument
+-- checked, and the parts the binders name bound in the same frame.
 --
 -- The values written in a pattern are evaluated where the function is defined, so they
 -- cannot see the function's parameters: a pattern describes its own argument, and a
@@ -503,6 +506,12 @@ destructure evaluator' closureEnv functionEnv pos name = go []
                                         Left  err              -> pure (Left err)
                                         Right (Right bindings) -> go (bound <> bindings) rest
                                         Right (Left mismatch)  -> pure (Left (mismatchError name (S.exprPos arg) mismatch))
+
+            | Just (_, ty) <- S.paramType param
+            , not (null (R.binderNames ty))
+            -> evaluator' functionEnv (S.Symbol (S.exprPos arg) (S.paramName param)) >>= \case
+                   EvalError err -> pure (Left err)
+                   value         -> go (bound <> bindersOf ty value) rest
 
             | otherwise
             -> go bound rest

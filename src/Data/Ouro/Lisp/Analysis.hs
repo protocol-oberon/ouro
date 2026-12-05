@@ -273,11 +273,15 @@ parameters :: Scope -> [Size] -> [S.Param] -> S.Expr -> Found
 parameters closure sizes params body =
     case mconcat <$> traverse (pattern closure) [ p | Just p <- map S.paramPattern params ] of
         Nothing                    -> mempty
-        Just (patternFound, holes) -> contracts <> patternFound <> names (sized given (within (Set.fromList (map S.paramName params) <> holes) closure)) body
+        Just (patternFound, holes) -> contracts <> patternFound <> names (sized given (within (Set.fromList (map S.paramName params) <> holes <> binders) closure)) body
     where
     contracts = mconcat [ typeNames closure tPos ty Nothing | S.Param _ (Just (tPos, ty)) _ <- params ]
 
+    -- The names a parameter's type binds, <r ⊢ (record <_label ↦ ?l>)>, each a part of the argument
+    binders = Set.fromList [ name | S.Param _ (Just (_, ty)) _ <- params, name <- R.binderNames ty ]
+
     given = Map.unions [ Map.insert (S.paramName p) argument (foldMap (`holeSizes` argument) (S.paramPattern p))
+                         <> Map.fromList [ (name, partOf argument) | Just (_, ty) <- [S.paramType p], name <- R.binderNames ty ]
                        | (p, argument) <- zip params (sizes <> repeat Map.empty) ]
 
 
@@ -655,13 +659,23 @@ parametersOf registry called = Map.lookup called registry >>= \case
 branch :: Scope -> Size -> S.Expr -> Found
 branch scope target = \case
     S.Form _ [S.Symbol _ "otherwise", body]                   -> names scope body
-    S.Form _ [S.Form _ [S.Symbol _ "%when", condition], body] -> names scope condition <> names scope body
+    S.Form _ [S.Form _ [S.Symbol _ "%when", condition], body] -> names scope condition <> names (asked condition) body
     S.Form _ [p, body]
         | S.isPatternForm p                                   -> case pattern scope p of
                                                                      Just (found, holes) -> found <> names (sized (holeSizes p target) (within holes scope)) body
                                                                      Nothing             -> mempty
     S.Form _ [S.Literal _ _, body]                            -> names scope body
     _rejected                                                 -> mempty
+
+    where
+    -- A branch asking a refinement, ((∈ <_label ↦ ?l>) l): its binders are bound around its
+    -- body, each a part of the target
+    asked = \case
+        S.Form _ [S.Symbol _ (S.asks -> True), _subject, S.Asserted _ ty _]
+            -> let binders = R.binderNames ty
+               in sized (Map.fromList [ (name, partOf target) | name <- binders ]) (within (Set.fromList binders) scope)
+        _condition
+            -> scope
 
 
 -- A record's attribute pairs see each other, but never themselves (see 'frame'). Its context
