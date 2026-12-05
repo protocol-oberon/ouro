@@ -455,8 +455,14 @@ evalFunction evaluator closureEnv pos site fnId@(name, _) params resultType body
                    -- Evaluate an expression in an explicit environment
                    evaluator' currentEnv expr' = local (const currentEnv) (evaluator expr')
 
-               -- The body is one expression: the function's result, under its return type
-               case functionBody name pos bodyExprs of
+               -- The body is one expression: the function's result, under its return type. A
+               -- refinement true by its signature has none, the only function that may, and
+               -- answers true once its argument, the subject, is in its domain
+               let written = case bodyExprs of
+                                 []        -> [S.Literal pos (S.Bool True)]
+                                 _theBody  -> bodyExprs
+
+               case functionBody name pos written of
                    Left  err    -> pure (EvalError err)
                    Right result -> destructure evaluator' closureEnv functionEnv pos name (zip params actualArgs) >>= \case
                                        Left  err     -> pure (EvalError err)

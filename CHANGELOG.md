@@ -59,6 +59,14 @@ version is 0.x, a new minor version may break programs, and each change that doe
   body. Binders nest, `<0 ↦ <name ↦ ?n>>`, and hold types, `<_label ↦ <?l ⊢ line>>`. A binder
   under `∪` or `(array p)` names no one value and is an error, and recursion through one
   descends, as through a pattern's hole. <!-- yvnvzlwr -->
+- Body-less refinements: a refinement whose signature says everything leaves its body out, and is
+  its domain, `(define/refinement person <p ⊢ (record <type ↦ "Person">)> (doc "A person."))`,
+  its subject written bare or in parentheses. Where a type names it, its domain is checked in
+  the role it is required in, so a value outside it is the refinement's own failure, with the
+  trail through the domain and the doc as the rule; `∈` answers by the domain. A body of `true`
+  is warned of (`WRN0011`), and a body that only asks types of its subject, `and`, `or` and `not`
+  over `∈`, `has` and `eq` of a text or a number, is warned of with the binder that says it
+  (`WRN0012`). <!-- ztkvvzyw -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->
@@ -127,6 +135,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   yet: `size` and slices give the first their refinement in 0.8.2.0. <!-- qsvnwoqz -->
 
 ### Fixed
+- A refinement naming itself in its subject's type, at a key or an element, `<part ↦ (array
+  name-tree)>`, was refused as a recursion that might never finish, though it checks only parts
+  of its subject; it goes down, and is accepted (gap 67). <!-- ztkvvzyw -->
 - A hole took a following `>` into its name, so `<k ↦ ?v>` did not close; a hole's name holds
   no `<` or `>`. <!-- yvnvzlwr -->
 - A unit given an amount that is not finite, `(days (* 1e308 10))`, wrote a duration of 309

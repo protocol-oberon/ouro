@@ -4,7 +4,7 @@ module Data.Ouro.Error.Linter where
 
 import           Data.Char                   (isDigit, isLower, isUpper, toLower)
 import qualified Data.Map.Strict             as Map
-import           Data.Ouro.Error.Diagnostics (deprecatedSyntax, emptyRecordType, notKebabCase,
+import           Data.Ouro.Error.Diagnostics (bodyIsAType, bodyOfTrue, deprecatedSyntax, emptyRecordType, notKebabCase,
                                               parenthesisedResult,
                                               procedureOfNoParameters,
                                               refinementOverValue,
@@ -141,6 +141,10 @@ lintModule ouroModule =
               | M.SomeFunction (M.Function _ _ _ _ params _ (S.Form _ bodyExprs)) <- Map.elems (ouroModule ^. M.functionRegistry) ]
     <> concat [ lintPatterns expr
               | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
+    <> concat [ lintBody name subject domain body
+              | M.SomeFunction (M.Function M.RefinementKind _ name _ [param] _ (S.Form _ [body]))
+                    <- Map.elems (ouroModule ^. M.functionRegistry)
+              , S.Param subject (Just (_, domain)) Nothing <- [param] ]
 
 
 -- A function named after a name the module's prelude puts in scope, which it replaces, warned of
@@ -267,6 +271,57 @@ isRecordPattern = \case
     isRest = \case
         S.Hole _ name -> "?.." `T.isPrefixOf` name
         _other        -> False
+
+
+-- A refinement's body that adds nothing to its signature: true, which leaves it out, or a type
+-- asked of its subject, and, or and not over <x ∈ T>, (has x k) and (eq x "a"), which its binder
+-- says, the domain met with it. Read off the body as written, before Canon, never off what it
+-- computes: whether any other body adds anything is undecidable, and nothing is said of it.
+-- Comparisons wait until a relation given its argument is a type.
+lintBody :: Text -> Text -> R.Type -> S.Expr -> [OuroWarning]
+lintBody name subject domain body = case (body, bodyType body) of
+    (S.Literal pos (S.Bool True), _)
+        -> [OuroWarning pos (bodyOfTrue name)]
+
+    (_, Just asked)
+        -> [OuroWarning (S.exprPos body) (bodyIsAType name (binder asked))]
+
+    _theRefinementsOwn
+        -> []
+
+    where
+    binder asked = "<" <> subject <> " ⊢ " <> R.renderType (within asked) <> ">"
+
+    bodyType = \case
+        S.Form _ [S.Symbol _ "and", a, b] -> R.Inter <$> bodyType a <*> bodyType b
+        S.Form _ [S.Symbol _ "or", a, b]  -> R.Union <$> bodyType a <*> bodyType b
+        S.Form _ [S.Symbol _ "not", a]    -> R.Minus (R.Named R.RValue) <$> bodyType a
+
+        -- Of the subject: <x ∈ T>, prefix or infix, (has x k) and (eq x "a")
+        S.Form _ [S.Symbol _ "in", S.Symbol _ x, written]
+            | x == subject -> asType written
+        S.Form _ [S.Symbol _ "%infix", S.Symbol _ x, S.Symbol _ "in", written]
+            | x == subject -> asType written
+        S.Form _ [S.Symbol _ "has", S.Symbol _ x, S.Symbol _ key]
+            | x == subject -> Just (R.At (R.KeyAt key) (R.Named R.RValue))
+        S.Form _ [S.Symbol _ "eq", S.Symbol _ x, value@(S.Literal _ _)]
+            | x == subject -> singleton value
+
+        _notAType -> Nothing
+
+    asType written = either (const Nothing) Just (S.readType written)
+
+    -- A text or a number; a boolean in a type is refused
+    singleton value = case S.readType value of
+        Right ty@(R.Is (R.IsText _))   -> Just ty
+        Right ty@(R.Is (R.IsNumber _)) -> Just ty
+        _noSingleton                   -> Nothing
+
+    -- The domain met with the type asked: a complement taken within it, and value meeting nothing
+    within asked = case (domain, asked) of
+        (R.Named R.RValue, _)                    -> asked
+        (_, R.Minus (R.Named R.RValue) excluded) -> R.Minus domain excluded
+        _otherwise                               -> R.Inter domain asked
 
 
 -- The old spellings of a shift, each warned of with the operation that replaces it: + and -

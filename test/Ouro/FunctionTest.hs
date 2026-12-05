@@ -680,7 +680,7 @@ properties = Group "Properties: define/refinement"
                                                             "(define/refinement len (#array xs) true) (document g (:r 1))")
     , ("one without a doc is a warning",          warnsWith "The refinement 'titled' has no doc"
                                                             "(define/refinement titled (#record r) (has r _label)) (document g (:r 1))")
-    , ("one with a doc is not",                   compilesWithoutWarnings "(define/refinement titled (<r ⊢ record>) (doc \"Has a label.\") (has r _label)) (document g (:r 1))")
+    , ("one with a doc is not",                   compilesWithoutWarnings "(define/refinement titled <r ⊢ (record <_label ↦ value>)> (doc \"Has a label.\")) (document g (:r 1))")
 
       -- Written with a binder, a refinement keeps every rule
     , ("a binder gives it its contract",          compilesToJSON "(define/refinement titled (<r ⊢ record>) (has r _label)) (document g (:a (titled (:_label \"A\")) :b (titled (:x 1))))"

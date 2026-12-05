@@ -1,2 +1,2 @@
-(define/refinement titled (<r ⊢ record>) (has r _label))
+(define/refinement titled <r ⊢ (record <_label ↦ value>)>)
 (document g (:r (titled (:_label "A"))))

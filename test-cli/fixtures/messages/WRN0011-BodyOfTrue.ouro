@@ -1,0 +1,2 @@
+(define/refinement person (<p ⊢ (record <type ↦ "Person">)>) (doc "A Linked Art Person.") true)
+(document g (:r <(:type "Person") ⊢ person>))

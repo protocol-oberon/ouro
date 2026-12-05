@@ -676,6 +676,14 @@ tripleQuotedString = Lint TripleQuotedString
 refinementOverValue :: Text -> WarningContext
 refinementOverValue = Lint . RefinementOverValue
 
+-- Create a warning for a refinement whose body is true, which adds nothing to its signature
+bodyOfTrue :: Text -> WarningContext
+bodyOfTrue = Lint . BodyOfTrue
+
+-- Create a warning for a refinement whose body is a type, which its subject's binder can say
+bodyIsAType :: Text -> Text -> WarningContext
+bodyIsAType name binder = Lint (BodyIsAType name binder)
+
 -- Create a compile-time elided property assignment semantic warning
 elidedPropertyAssign :: Text -> Text -> WarningContext
 elidedPropertyAssign key construct = Semantic $ ElidedPropertyAssign
@@ -772,6 +780,18 @@ warningBlurb = \case
         <> "for a refinement that decides across kinds, but a narrower domain says more.\n\n"
         <> "Perhaps write the kinds it is about: (define/refinement " <> name <> " (<x ⊢ data>) ...), or (<r ⊢ record>)."
 
+    Lint (BodyOfTrue name)
+        -> "A refinement whose body is true holds of every value in its domain, so its signature says everything "
+        <> "and the body adds nothing. A refinement with no body is its domain, its doc the rule.\n\n"
+        <> "Perhaps leave the body out: (define/refinement " <> name <> " <x ⊢ …> (doc \"...\"))."
+
+    Lint (BodyIsAType name binder)
+        -> "A body that only asks types of its subject, joined by and, or and not, is itself a type, which the "
+        <> "subject's binder can say: a refinement with no body is its domain, and a failure is then reported "
+        <> "with the trail down to the part that failed.\n\n"
+        <> "Perhaps write it as its type, the body left out: "
+        <> "(define/refinement " <> name <> " " <> binder <> " (doc \"...\"))."
+
     Semantic (ElidedPropertyAssign key construct)
         -> "The expression assigned to the property attribute '" <> key <> "' evaluates exclusively to a compile-time '"
         <> construct <> "' block. Because elided control structures leave zero footprint in final binary payloads, "
@@ -798,6 +818,8 @@ warningSummary = \case
     Lint EmptyRecordType                -> "(record) is the type record"
     Lint TripleQuotedString             -> "Ouro has no triple-quoted strings"
     Lint (RefinementOverValue name)     -> "The refinement '" <> name <> "' is declared over value, which says nothing"
+    Lint (BodyOfTrue name)              -> "The body of the refinement '" <> name <> "' is true, which adds nothing"
+    Lint (BodyIsAType name _)           -> "The body of the refinement '" <> name <> "' is a type"
     Semantic (ElidedPropertyAssign k _) -> "Property assignment '" <> k <> "' binds to an elided value"
     Vocab (UnboundTypeReference t _)    -> "Unbound schema type reference '" <> t <> "'"
 

@@ -768,6 +768,16 @@ splitWarningContext ctx =
                , [ labeled "Over value: " (highlightDiagnostic name) ]
                , Just blurb
                )
+        Lint (BodyOfTrue name)
+            -> ( title
+               , [ labeled "Body-less: " (highlightDiagnostic name) ]
+               , Just blurb
+               )
+        Lint (BodyIsAType _ binder)
+            -> ( title
+               , [ labeled "Write: " (pretty binder) ]
+               , Just blurb
+               )
         Semantic (ElidedPropertyAssign key construct)
             -> ( title
                , [ labeled "Omitted Attribute: " (highlightDiagnostic key)

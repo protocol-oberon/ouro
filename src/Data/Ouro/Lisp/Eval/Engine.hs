@@ -702,11 +702,16 @@ evaluator = Evaluator
 
 -- The type a refinement defined in Ouro asks of its subject, when its body is that question and
 -- nothing else, <x ∈ T> of its first parameter, as Canon leaves it, where T is written, and the
--- refinement's doc; Nothing for any other body, or a name that names no refinement
+-- refinement's doc; Nothing for any other body, or a name that names no refinement. A refinement
+-- with no body is its domain, so it asks its subject's type: it unfolds to its signature.
 refinementAskedType :: Text -> EvalM (Maybe (SourcePos, R.Type, Maybe Text))
 refinementAskedType name = do
     env <- ask
     case findFunction name env of
+        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ doc (subject : _) _ (S.Form _ [])))
+            | Just (typePos, ty) <- S.paramType subject
+            -> pure (Just (typePos, ty, doc))
+
         Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ doc (subject : _) _
                     (S.Form _ [S.Form _ [S.Symbol _ (S.asks -> True), S.Symbol _ asked, S.Asserted typePos ty (S.Hole _ "%subject")]])))
             | asked == S.paramName subject
@@ -718,13 +723,20 @@ refinementAskedType name = do
 
 -- The type a refinement defined in Ouro declares its subject with, its first parameter's, and
 -- where it is written; Nothing for a subject declared without one, or a name that names no
--- refinement, which running it reports
+-- refinement, which running it reports. A refinement with no body has none apart from the type
+-- it asks, its domain, which is checked as the refinement itself, in the role it is required in.
 refinementDomain :: Text -> EvalM (Maybe (SourcePos, R.Type))
 refinementDomain name = do
     env <- ask
     case findFunction name env of
-        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ _ (subject : _) _ _)) -> pure (S.paramType subject)
-        _otherwise                                                                   -> pure Nothing
+        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ _ _ _ (S.Form _ [])))
+            -> pure Nothing
+
+        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ _ (subject : _) _ _))
+            -> pure (S.paramType subject)
+
+        _otherwise
+            -> pure Nothing
 
 
 -- Runs a refinement defined in Ouro, titled, on a value, for the checker: its answer, true or

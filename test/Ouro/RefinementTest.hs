@@ -1,6 +1,7 @@
 module Ouro.RefinementTest
 ( requirements
 , kinds
+, bodyless
 ) where
 
 import qualified Data.Ouro.Internal.Expr   as I
@@ -9,8 +10,61 @@ import qualified Data.Ouro.Refinement      as R
 import           Data.Text                 (Text)
 import qualified Data.Text                 as T
 import           Hedgehog
-import           Utils                     (compilesToJSON, failsWith, importsFailTimes,
-                                            warnsWith, warnsWithout)
+import           Utils                     (compilesToJSON, compilesWithoutWarnings, failsWith,
+                                            importsFailTimes, warnsWith, warnsWithout)
+
+
+-- A refinement true by its signature has no body: it is its domain, written bare or in
+-- parentheses, and unfolds to it where it is checked, so a value outside it is the
+-- refinement's own failure, in the role it is required in, its doc the rule. A body that is
+-- true, or a type asked of the subject, is warned of, pointing to the binder.
+bodyless :: Group
+bodyless = Group "Refinements: body-less, true by their signature"
+    [ ("a refinement with no body is its domain",    compilesToJSON (person <> "(document g (:r <(make record :type \"Person\") ⊢ person>))")
+                                                                    "{\"r\": {\"type\": \"Person\"}}")
+    , ("its subject may be in parentheses",          compilesToJSON "(define/refinement person (<p ⊢ (record <type ↦ \"Person\">)>) (doc \"A person.\")) (document g (:r <(make record :type \"Person\") ⊢ person>))"
+                                                                    "{\"r\": {\"type\": \"Person\"}}")
+    , ("outside it, the assertion is blamed",        failsWith "role = Assertion"
+                                                              (person <> "(document g (:r <(make record :type \"Group\") ⊢ person>))"))
+    , ("with its doc as the rule",                   failsWith "rule = Just \"A person.\""
+                                                              (person <> "(document g (:r <(make record :type \"Group\") ⊢ person>))"))
+    , ("and the trail through its domain",           failsWith "Asks \"person\""
+                                                              (person <> "(document g (:r <(make record :type \"Group\") ⊢ person>))"))
+    , ("as an argument, the caller",                 failsWith "role = ArgumentOf (Defined \"named\") 1"
+                                                              (person <> "(define/procedure named (<p ⊢ person>) 1) (document g (:r (named (make record :type \"Group\"))))"))
+    , ("asked, it answers by its domain",            compilesToJSON (person <> "(document g (:a <(make record :type \"Person\") ∈ person> :b <(make record :type \"Group\") ∈ person> :c <1 ∈ person>))")
+                                                                    "{\"a\": true, \"b\": false, \"c\": false}")
+    , ("a case branch asks it",                      compilesToJSON (person <> "(document g (:r (case (make record :type \"Person\") ((∈ person) \"a person\") (otherwise \"other\"))))")
+                                                                    "{\"r\": \"a person\"}")
+    , ("called, it is true in its domain",           compilesToJSON (person <> "(document g (:r (person (make record :type \"Person\"))))")
+                                                                    "{\"r\": true}")
+    , ("it may recurse through its domain",          compilesToJSON (nameTree <> "(document g (:r <(make record :type \"Name\" :part (make array (make record :type \"Name\" :content \"Manet\"))) ⊢ name-tree>))")
+                                                                    "{\"r\": {\"type\": \"Name\", \"part\": [{\"type\": \"Name\", \"content\": \"Manet\"}]}}")
+    , ("and fails on a part outside it",             failsWith "rule = Just \"A Name, whose parts are Names.\""
+                                                              (nameTree <> "(document g (:r <(make record :type \"Name\" :part (make array (make record :type \"Name\" :contents \"Manet\"))) ⊢ name-tree>))"))
+    , ("an unknown refinement in its domain is named", failsWith "titeld"
+                                                              "(define/refinement t <x ⊢ titeld> (doc \"t\")) (document g (:ok 1))")
+    , ("a procedure still needs a body",             failsWith "has no result expression"
+                                                              "(define/procedure f (x)) (document g (:ok 1))")
+    , ("a body-less refinement is not warned of",    compilesWithoutWarnings (person <> "(document g (:r <(make record :type \"Person\") ⊢ person>))"))
+
+      -- A body that adds nothing to the signature
+    , ("a body of true is warned of",                warnsWith "The body of the refinement 'short' is true, which adds nothing"
+                                                              "(define/refinement short (<x ⊢ text>) (doc \"Short.\") true) (document g (:ok 1))")
+    , ("a body that is a type is too, as its binder", warnsWith "(define/refinement painting <w ⊢ (∩ record (∩ (record <classified_as ↦ value>) <type ↦ \"HumanMadeObject\">))> (doc \"...\"))"
+                                                              "(define/refinement painting (<w ⊢ record>) (doc \"A painting.\") (and <w ∈ (has classified_as)> <w ∈ <type ↦ \"HumanMadeObject\">>)) (document g (:ok 1))")
+    , ("has, eq, or and not read as their types",    warnsWith "<x ⊢ (∖ record (∪ <a ↦ value> <type ↦ \"Group\">))>"
+                                                              "(define/refinement other (<x ⊢ record>) (doc \"Other.\") (not (or (has x a) (∈ x <type ↦ \"Group\">)))) (document g (:ok 1))")
+    , ("a text compared is its singleton",           warnsWith "<x ⊢ (∩ text (∪ \"print\" \"painting\"))>"
+                                                              "(define/refinement kind (<x ⊢ text>) (doc \"A kind.\") (or (eq x \"print\") (eq x \"painting\"))) (document g (:ok 1))")
+    , ("a body computing anything else is not",      warnsWithout "The body of the refinement"
+                                                              "(import std/text) (define/refinement short (<x ⊢ text>) (doc \"Short.\") (lt (text/length x) 10)) (document g (:ok 1))")
+    , ("nor one asking of another value",            warnsWithout "The body of the refinement"
+                                                              "(define/refinement same (<x ⊢ text>) (doc \"Same.\") (eq \"a\" x)) (document g (:ok 1))")
+    ]
+    where
+    person   = "(define/refinement person <p ⊢ (record <type ↦ \"Person\">)> (doc \"A person.\")) "
+    nameTree = "(define/refinement name-tree <n ⊢ (∪ (record <type ↦ \"Name\"> <content ↦ text>) (record <type ↦ \"Name\"> <part ↦ (array name-tree)>))> (doc \"A Name, whose parts are Names.\")) "
 
 
 -- A value outside a requirement is a Refinement Failed, which keeps, as data, what was required,

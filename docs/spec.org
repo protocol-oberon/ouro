@@ -3534,13 +3534,16 @@ A number can be infinite, ~(* 1e308 10)~, and a unit given one writes a duration
 
 /Fixed/ (2026-12-03): a shift that would move a date before the year 0 is refused, "a date from the year 0 on" required, by every built-in that shifts a date back: the shifts, and the old spellings, =+=, =-= and =shift= (=Builtins.dated=; the signatures' =BeforeYearZero=).
 
-** OPEN A refinement recursive through its subject's type is refused
+** FIXED A refinement recursive through its subject's type is refused
 :PROPERTIES:
 :ID:       67
 :FOUND:    2026-12-05
-:PINNED:   =gap 67= in =knownGaps=
+:FIXED_IN: 0.8.1.0
+:PINNED:   =gap 67 (fixed)= in =knownGaps=
 :END:
 A refinement that names itself in its subject's type, at a key or in an array's elements, ~<n ⊢ (∪ (record <type ↦ "Name"> <content ↦ text>) (record <type ↦ "Name"> <part ↦ (array name-tree)>))>~, is refused as a recursive call that might never finish, though checking the type applies it to parts of the subject only, which descends. The analysis names the refinements in a parameter's type with the argument's size unknown (=Analysis.parameters=, its =contracts=), rather than as the parameter itself, so the parts =typeNames= takes of it are unknown too. A recursive refinement must recurse in its body instead. Found while outlining body-less refinements, where a recursive refinement's domain is all it has (2026-12-05).
+
+/Fixed/ (2026-12-05): a parameter's type is named with the size its argument has, so a refinement it names at a key or an element is called on a part of the argument, and one named in its own subject's type goes down (=Analysis.parameters=).
 
 * Appendix C: Benchmarks
 :PROPERTIES:

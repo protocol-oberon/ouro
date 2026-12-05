@@ -1,0 +1,11 @@
+Warning [WRN0011]: The body of the refinement 'person' is true, which adds nothing
+  ┌── │WRN0011-BodyOfTrue.ouro:1:91│
+  │
+1 │ (define/refinement person (<p ⊢ (record <type ↦ "Person">)>) (doc "A Linked Art Person.") true)
+  │                                                                                           ^
+  │                                                                                           Body-less: person
+  │ 
+
+A refinement whose body is true holds of every value in its domain, so its signature says everything and the body adds nothing. A refinement with no body is its domain, its doc the rule.
+
+Perhaps leave the body out: (define/refinement person <x ⊢ …> (doc "...")).

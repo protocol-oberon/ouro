@@ -175,12 +175,19 @@ analyseModule prelude imported ouroModule =
             Nothing -> mempty
 
     -- A body the parser rejected is reported by the parser. The return type is read as an
-    -- assertion on the body, which is how it is checked: a call of its refinement on the result
+    -- assertion on the body, which is how it is checked: a call of its refinement on the result.
+    -- A refinement true by its signature has no body, so its parameters' types are all there is.
     function :: SomeFunction -> Found
     function (SomeFunction (Function _ pos name _ params resultType body)) =
         case body of
-            S.Form _ exprs | Right result <- functionBody name pos exprs -> parameters (inside (Defn name) root) ownParameters params (returned resultType result)
-            _rejected                                                     -> mempty
+            S.Form bodyPos []
+                -> parameters (inside (Defn name) root) ownParameters params (S.Literal bodyPos (S.Bool True))
+
+            S.Form _ exprs | Right result <- functionBody name pos exprs
+                -> parameters (inside (Defn name) root) ownParameters params (returned resultType result)
+
+            _rejected
+                -> mempty
 
     returned resultType result = maybe result (\(tPos, ty) -> S.Asserted tPos ty result) resultType
 
@@ -268,14 +275,17 @@ route next start goal = fromMaybe [start, goal] (search Set.empty start)
 -- each parameter's size, as the function is called. The values in a pattern are read in the
 -- scope the function is written in, which cannot see its parameters. A malformed pattern
 -- stops the call before the body, so the body is not looked into. A parameter's refinement
--- is asserted on an argument of a size unknown here.
+-- is asserted on its argument, of the size the call gives it.
 parameters :: Scope -> [Size] -> [S.Param] -> S.Expr -> Found
 parameters closure sizes params body =
     case mconcat <$> traverse (pattern closure) [ p | Just p <- map S.paramPattern params ] of
         Nothing                    -> mempty
         Just (patternFound, holes) -> contracts <> patternFound <> names (sized given (within (Set.fromList (map S.paramName params) <> holes <> binders) closure)) body
     where
-    contracts = mconcat [ typeNames closure tPos ty Nothing | S.Param _ (Just (tPos, ty)) _ <- params ]
+    -- A parameter's type is asserted on its argument, so a refinement it names at a key or an
+    -- element is called on a part of the argument: one named in its own subject's type goes down
+    contracts = mconcat [ typeNames closure tPos ty (Just [argument])
+                        | (S.Param _ (Just (tPos, ty)) _, argument) <- zip params (sizes <> repeat Map.empty) ]
 
     -- The names a parameter's type binds, <r ⊢ (record <_label ↦ ?l>)>, each a part of the argument
     binders = Set.fromList [ name | S.Param _ (Just (_, ty)) _ <- params, name <- R.binderNames ty ]

@@ -565,6 +565,25 @@ data LinterWarning
     | RefinementOverValue
       { overValue :: Text  -- The refinement's name
       }
+
+    -- LINT WARNING: A REFINEMENT'S BODY OF TRUE
+    -- Occurs when a refinement's body is true: its signature says everything, so the body adds
+    -- nothing, and a refinement with no body is its domain.
+    --
+    -- * Remediation: Issue warning. Suggest leaving the body out.
+    | BodyOfTrue
+      { trueBodyOf :: Text -- The refinement's name
+      }
+
+    -- LINT WARNING: A REFINEMENT'S BODY THAT IS A TYPE
+    -- Occurs when a refinement's body only asks types of its subject, joined by and, or and not:
+    -- it is a type, which the subject's binder can say, the body left out.
+    --
+    -- * Remediation: Issue warning. Suggest the binder with the type.
+    | BodyIsAType
+      { typedBodyOf :: Text -- The refinement's name
+      , typedBinder :: Text -- The subject's binder with the body's type, <x ⊢ (∩ D T)>
+      }
     deriving (Show, Eq, Ord, Generic)
 
 

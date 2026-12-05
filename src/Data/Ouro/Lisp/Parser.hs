@@ -225,7 +225,7 @@ pHigherExpression = do
                          case Tkn.tokenType kwTkn of
                              Tkn.DefineProcedure  -> pDefn ProcedureKind  pArgs     (Tkn.pos startTkn)
                              Tkn.DefineConstant   -> pDefn ProcedureKind  (pure []) (Tkn.pos startTkn)
-                             Tkn.DefineRefinement -> pDefn RefinementKind pArgs     (Tkn.pos startTkn)
+                             Tkn.DefineRefinement -> pDefn RefinementKind pSubject  (Tkn.pos startTkn)
                              Tkn.Document         -> pGraph (Tkn.pos startTkn)
                              Tkn.RetiredGraph     -> pGraph (Tkn.pos startTkn)
                              Tkn.Import           -> pImport (Tkn.pos startTkn)
@@ -268,10 +268,12 @@ pDefn kind params pos = do
     (doc, results) <- lift (functionDoc name body)
 
     -- A body is exactly one result expression, checked against the return type when the
-    -- function is called
-    result <- lift (functionBody name pos results)
+    -- function is called. A refinement true by its signature has none, and is its domain.
+    resultExprs <- case (kind, results) of
+                       (RefinementKind, []) -> pure []
+                       _withABody           -> (: []) <$> lift (functionBody name pos results)
 
-    pure $ PFunction (SomeFunction (Function kind pos name doc args retType (S.Form pos [result])))
+    pure $ PFunction (SomeFunction (Function kind pos name doc args retType (S.Form pos resultExprs)))
 
 
 -- A function's return type, between its name and its parameters: ⊢ and its refinement,
@@ -451,6 +453,21 @@ pArgs = do
                                    F.& OuroError (Tkn.pos t)
                                    F.& Left
                                    F.& lift
+
+
+-- A refinement's parameters, (<p ⊢ T>), or its subject written bare, <p ⊢ T>, a refinement
+-- being about one value
+pSubject :: Parser [S.Param]
+pSubject = do
+    stream <- remainingTokens
+    case stream of
+        t : rest | Tkn.tokenType t == Tkn.OpenAngle
+            -> do
+               consume rest
+               binder <- parseInfix (Tkn.pos t)
+               (: []) <$> lift (binderParam 1 (Tkn.pos t) binder)
+        _parenthesised
+            -> pArgs
 
 
 -- A parameter written as a binder, <n ⊢ number>, read as an infix expression: a name or a
