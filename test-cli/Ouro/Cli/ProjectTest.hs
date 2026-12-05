@@ -345,6 +345,7 @@ releaseRemovals = Group "Releases: what a version removes"
       -- it is refused, the signature property's exemption for it (SignatureTest.negativeUnit) goes
     , ("0.9.0.0: a unit of a negative amount is refused", removedBy [0, 9] $ refused "(document g (:r (days -2)))")
       -- The reads retired with get-or: get and has read one key, a step at a time
+    , ("0.9.0.0: get is gone, binders in its place", removedBy [0, 9] $ refused "(document g (:r (get (make record :x 1) x)))")
     , ("0.9.0.0: get-or is gone",                   removedBy [0, 9] $ refused "(document g (:r (get-or (make record :x 1) 0 x)))")
     , ("0.9.0.0: and a path in get or has",         removedBy [0, 9] $ refused "(document g (:a (get (make record :x (make record :y 1)) x y) :b (has (make record :x 1) x y)))")
     , ("0.9.0.0: and an index in get or has",       removedBy [0, 9] $ refused "(document g (:a (get (make array 1) 0) :b (has (make array 1) 0)))")

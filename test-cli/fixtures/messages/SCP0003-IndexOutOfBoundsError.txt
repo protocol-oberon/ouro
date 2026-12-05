@@ -1,15 +1,15 @@
-Warning [WRN0001]: 'an index in get' is now written 'an array pattern, ((?first ?..rest)), or case'
+Warning [WRN0001]: 'get' is now written 'a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)'
   ┌── │SCP0003-IndexOutOfBoundsError.ouro:1:18│
   │
 1 │ (document g (:r (get () 5)))
   │                  ^
-  │                  Instead: an array pattern, ((?first ?..rest)), or case
+  │                  Instead: a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)
   │ 
 
-'an index in get' still works, as 'an array pattern, ((?first ?..rest)), or case' does, and will be an error in a
-later version.
+'get' still works, as 'a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)' does, and will be an
+error in a later version.
 
-Perhaps write 'an array pattern, ((?first ?..rest)), or case' in its place.
+Perhaps write 'a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)' in its place.
 Error [SCP0003]: Index Out of Bounds
   ┌── │SCP0003-IndexOutOfBoundsError.ouro:1:25│
   │

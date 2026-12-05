@@ -174,23 +174,23 @@ lintKinds = \case
         <> [ (name, "array/" <> name) | name <- ["zip", "distinct", "union", "intersect", "setminus", "subset", "unions", "intersections"] ]
 
 
--- The reads retired until 0.9.0.0: get-or, whose key a type guarantees or whose default image or
--- case states, and a path or an index in get or has, which read one key: a path is a step at a
--- time, (-> r (get a) (get b)), or a nested record type, and an index waits for vectors. Read
--- by name, before Canon, so a get inside -> is read too.
+-- The reads retired until 0.9.0.0: get, whose part a binder names where the record is asked,
+-- in a parameter's type or a case branch's refinement; get-or, whose default image or case
+-- states; and a path or an index in has, which asks of one key, a path being a nested type.
+-- Read by name, before Canon, so a get inside -> is read too.
 lintPaths :: S.Expr -> [OuroWarning]
 lintPaths = \case
     S.Form _ (S.Symbol pos "get-or" : rest)
         -> OuroWarning pos (deprecatedSyntax "get-or" "image, or case with otherwise") : concatMap lintPaths rest
-    S.Form _ (S.Symbol pos form : target : path)
-        | form `elem` ["get", "has"], any isIndex path
-        -> OuroWarning pos (deprecatedSyntax ("an index in " <> form) "an array pattern, ((?first ?..rest)), or case")
-           : concatMap lintPaths (target : path)
-    S.Form _ (S.Symbol pos "get" : target : path@(_ : _ : _))
-        -> OuroWarning pos (deprecatedSyntax "a path in get" "get of one key, a step at a time: (-> r (get a) (get b))")
+    S.Form _ (S.Symbol pos "get" : rest)
+        -> OuroWarning pos (deprecatedSyntax "get" "a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)")
+           : concatMap lintPaths rest
+    S.Form _ (S.Symbol pos "has" : target : path)
+        | any isIndex path
+        -> OuroWarning pos (deprecatedSyntax "an index in has" "a position in a type, <0 ↦ value>")
            : concatMap lintPaths (target : path)
     S.Form _ (S.Symbol pos "has" : target : path@(_ : _ : _))
-        -> OuroWarning pos (deprecatedSyntax "a path in has" "has of one key, and a nested type, (record :a (has b))")
+        -> OuroWarning pos (deprecatedSyntax "a path in has" "has of one key, and a nested type, <a ↦ (has b)>")
            : concatMap lintPaths (target : path)
     S.Form _ items
         -> concatMap lintPaths items

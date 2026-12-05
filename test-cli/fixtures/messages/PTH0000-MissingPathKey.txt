@@ -1,3 +1,15 @@
+Warning [WRN0001]: 'get' is now written 'a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)'
+  ┌── │PTH0000-MissingPathKey.ouro:1:18│
+  │
+1 │ (document g (:r (get (:a 1) b)))
+  │                  ^
+  │                  Instead: a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)
+  │ 
+
+'get' still works, as 'a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)' does, and will be an
+error in a later version.
+
+Perhaps write 'a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)' in its place.
 Error [PTH0000]: Missing Path Key
   ┌── │PTH0000-MissingPathKey.ouro:1:29│
   │

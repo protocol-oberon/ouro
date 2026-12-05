@@ -110,6 +110,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   <!-- nxkxutws -->
 - `string`, text's old name: it still means `text`, warned of where it is written (`WRN0001`).
   `linked-art`'s and `std`'s modules write `text`. <!-- wtktmonv -->
+- `get`, warned of (`WRN0001`) until it is an error at 0.9.0.0: a record's part is named by a
+  binder where the record is asked, in a parameter's type, `<r ⊢ <_label ↦ ?l>>`, or a `case`
+  branch, `((∈ <_label ↦ ?l>) l)`. `linked-art/time`'s `between` reads its spans so.
+  <!-- vmpkrwok -->
 - `get-or`, and a path or an index in `get` or `has`, each warned of (`WRN0001`) until it is an
   error at 0.9.0.0. `get` and `has` read one key: a path is read a step at a time, `(-> r (get
   produced_by) (get carried_out_by))`, or stated as a nested type, `(record :produced_by (has

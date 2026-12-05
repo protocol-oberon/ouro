@@ -1392,15 +1392,15 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
       -- get of one key, has of one key and image's paths are not warned of
     , ("get-or is warned of",                    warnsWith "'get-or' is now written 'image, or case with otherwise'"
                                                            "(document g (:r (get-or (make record :x 1) 0 x)))")
-    , ("a path in get is warned of",             warnsWith "'a path in get' is now written 'get of one key, a step at a time: (-> r (get a) (get b))'"
-                                                           "(document g (:r (get (make record :x (make record :y 1)) x y)))")
-    , ("as in has",                              warnsWith "'a path in has' is now written 'has of one key, and a nested type, (record :a (has b))'"
+    , ("get is warned of, a binder in its place", warnsWith "'get' is now written 'a binder where the record is asked: <r \8866 <k \8614 ?v>>, or ((\8712 <k \8614 ?v>) \8230)'"
+                                                           "(document g (:r (get (make record :x 1) x)))")
+    , ("with a path or an index alike",          warnsWith "'get' is now written"
+                                                           "(document g (:a (get (make record :x (make record :y 1)) x y) :b (get (make array 1 2) 0)))")
+    , ("a path in has is warned of",             warnsWith "'a path in has' is now written 'has of one key, and a nested type, <a \8614 (has b)>'"
                                                            "(document g (:r (has (make record :x (make record :y 1)) x y)))")
-    , ("an index in get is warned of",           warnsWith "'an index in get' is now written 'an array pattern, ((?first ?..rest)), or case'"
-                                                           "(document g (:r (get (make array 1 2) 0)))")
-    , ("as in has",                              warnsWith "'an index in has' is now written"
+    , ("as is an index in has",                  warnsWith "'an index in has' is now written 'a position in a type, <0 \8614 value>'"
                                                            "(document g (:r (has (make array 1 2) 0)))")
-    , ("get and has of one key are not",         compilesWithoutWarnings "(document g (:a (get (make record :x 1) x) :b (has (make record :x 1) x) :c (-> (make record :x (make record :y 1)) (get x) (get y))))")
+    , ("has of one key is not",                  compilesWithoutWarnings "(document g (:b (has (make record :x 1) x)))")
     , ("nor is image's path",                    compilesWithoutWarnings "(document g (:r (image (make record :x (make record :y 1)) x y)))")
 
       -- indexes in paths

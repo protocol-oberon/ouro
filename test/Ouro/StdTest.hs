@@ -111,7 +111,7 @@ time = Group "linked-art/time: Linked Art's time spans"
                                                                  "(time/span \"soon\" \"later\")")
     , ("between is begun in one span, ended in another", timeToJSON4 "(time/between (time/day \"1848-08-01\") (time/span \"1848-09-09T00:00:00Z\" \"1848-09-30T23:59:59Z\"))"
                                                                   "1848-08-01T00:00:00Z" "1848-08-01T23:59:59Z" "1848-09-09T00:00:00Z" "1848-09-30T23:59:59Z")
-    , ("its spans are records with their bounds",  timeFailsWith "expectedRefinement = \"(record <begin_of_the_begin \\8614 date> <end_of_the_end \\8614 date>)\""
+    , ("its spans are records with their bounds",  timeFailsWith "expectedRefinement = \"(record <begin_of_the_begin \\8614 <?earliest \\8866 date>> <end_of_the_end \\8614 <?latest-start \\8866 date>>)\""
                                                                  "(time/between \"1848-08-01\" (time/year \"1848\"))")
     , ("day is a day, to its last second",         timeToJSON "(time/day \"1832-01-23\")"
                                                               "1832-01-23T00:00:00Z" "1832-01-23T23:59:59Z")

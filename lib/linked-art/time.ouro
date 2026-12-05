@@ -16,14 +16,15 @@
   (doc "A TimeSpan from the beginning of its beginning to the end of its end, both included: (span \"1881-01-01T00:00:00Z\" \"1881-12-31T23:59:59Z\").")
   (:type "TimeSpan" :begin_of_the_begin begin :end_of_the_end end))
 
-(define/procedure between ⊢ record (<beginning ⊢ (record :begin_of_the_begin date :end_of_the_end date)>
-                                    <ending ⊢ (record :begin_of_the_begin date :end_of_the_end date)>)
+(define/procedure between ⊢ record
+    (<beginning ⊢ (record <begin_of_the_begin ↦ <?earliest ⊢ date>> <end_of_the_end ↦ <?latest-start ⊢ date>>)>
+     <ending    ⊢ (record <begin_of_the_begin ↦ <?earliest-end ⊢ date>> <end_of_the_end ↦ <?latest ⊢ date>>)>)
   (doc "An uncertain span, begun at some time within one span and ended within another: (between (day \"1848-08-01\") (day \"1848-09-30\")).")
   (:type               "TimeSpan"
-   :begin_of_the_begin (get beginning begin_of_the_begin)
-   :end_of_the_begin   (get beginning end_of_the_end)
-   :begin_of_the_end   (get ending begin_of_the_begin)
-   :end_of_the_end     (get ending end_of_the_end)))
+   :begin_of_the_begin earliest
+   :end_of_the_begin   latest-start
+   :begin_of_the_end   earliest-end
+   :end_of_the_end     latest))
 
 (define/procedure day ⊢ record (<date ⊢ text>)
   (doc "A day, from its first second to its last: (day \"1832-01-23\").")
