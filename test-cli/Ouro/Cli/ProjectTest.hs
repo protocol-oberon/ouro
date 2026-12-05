@@ -349,6 +349,9 @@ releaseRemovals = Group "Releases: what a version removes"
     , ("0.9.0.0: get-or is gone",                   removedBy [0, 9] $ refused "(document g (:r (get-or (make record :x 1) 0 x)))")
     , ("0.9.0.0: and a path in get or has",         removedBy [0, 9] $ refused "(document g (:a (get (make record :x (make record :y 1)) x y) :b (has (make record :x 1) x y)))")
     , ("0.9.0.0: and an index in get or has",       removedBy [0, 9] $ refused "(document g (:a (get (make array 1) 0) :b (has (make array 1) 0)))")
+      -- Asking is matching: a record type is built from maplet types, and a record is asked
+    , ("0.9.0.0: (record :k p) is gone",            removedBy [0, 9] $ refused "(define/procedure f ⊢ number (<r ⊢ (record :x number)>) 1) (document g (:r (f (make record :x 1))))")
+    , ("0.9.0.0: and record patterns",              removedBy [0, 9] $ refused "(document g (:r (case (make record :x 1) ((:x ?v) v) (otherwise 0))))")
     ]
     where
     removedBy release removal = withTests 1 . property $

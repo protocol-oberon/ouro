@@ -714,7 +714,7 @@ operators = Group "Operators: operands and desugaring"
                                                               "(document g (:r (map ((:k 1)) (fn (<r ⊢ (record)>) r))))")
     , ("and nested in a type",                      warnsWith "(record) is the type record"
                                                               "(define/procedure f (<xs ⊢ (array (record))>) xs) (document g (:ok 1))")
-    , ("a record type with keys does not",          compilesWithoutWarnings "(define/procedure f (<r ⊢ (record :k text)>) r) (document g (:ok 1))")
+    , ("a record type with keys does not",          compilesWithoutWarnings "(define/procedure f (<r ⊢ (record <k ↦ text>)>) r) (document g (:ok 1))")
 
       -- prose: bar lines, a bar and a space or a bar alone at its line's end beginning each line of
       -- raw text, folded into one string where it is written
@@ -1402,6 +1402,21 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                            "(document g (:r (has (make array 1 2) 0)))")
     , ("has of one key is not",                  compilesWithoutWarnings "(document g (:b (has (make record :x 1) x)))")
     , ("nor is image's path",                    compilesWithoutWarnings "(document g (:r (image (make record :x (make record :y 1)) x y)))")
+
+      -- Retired until 0.9.0.0: (record :k p), and record patterns, which a refinement with
+      -- binders asks; array patterns wait for size and slices, a record's rest for anything
+    , ("(record :k p) is warned of",             warnsWith "'(record :k p)' is now written '(record <k \8614 p>)'"
+                                                           "(define/procedure f ⊢ number (<r ⊢ (record :x number)>) 1) (document g (:r (f (make record :x 1))))")
+    , ("(record <k ↦ p>) is not",                compilesWithoutWarnings "(define/procedure f ⊢ number (<r ⊢ (record <x ↦ number>)>) 1) (document g (:r (f (make record :x 1))))")
+    , ("a record pattern in case is warned of",  warnsWith "'a record pattern' is now written 'a refinement asked of the record: ((\8712 (record <k \8614 ?v>)) \8230)'"
+                                                           "(document g (:r (case (make record :x 1) ((:x ?v) v) (otherwise 0))))")
+    , ("as is a procedure's pattern parameter",  warnsWith "'a record pattern' is now written 'a binder in the parameter's type: <r \8866 (record <k \8614 ?v>)>'"
+                                                           "(define/procedure f ((:x ?v)) v) (document g (:r (f (make record :x 1))))")
+    , ("and a fn's",                             warnsWith "'a record pattern' is now written 'a binder in the parameter's type"
+                                                           "(document g (:r (map (make array (make record :x 1)) (fn ((:x ?v)) v))))")
+    , ("an array pattern is not, yet",           compilesWithoutWarnings "(document g (:r (case (make array 1 2) ((?a ?b) a) (otherwise 0))))")
+    , ("nor a record pattern with a rest",       compilesWithoutWarnings "(document g (:r (case (make record :x 1 :y 2) ((:x ?v ?..rest) rest) (otherwise 0))))")
+    , ("nor a branch asking a refinement",       compilesWithoutWarnings "(document g (:r (case (make record :x 1) ((\8712 <x \8614 ?v>) v) (otherwise 0))))")
 
       -- indexes in paths
     , ("get takes an index into an Array",       compilesToJSON "(document g (:r (get (:k ((:a 1) (:a 2))) k 1 a)))"

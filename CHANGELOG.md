@@ -115,11 +115,16 @@ version is 0.x, a new minor version may break programs, and each change that doe
   branch, `((∈ <_label ↦ ?l>) l)`. `linked-art/time`'s `between` reads its spans so.
   <!-- vmpkrwok -->
 - `get-or`, and a path or an index in `get` or `has`, each warned of (`WRN0001`) until it is an
-  error at 0.9.0.0. `get` and `has` read one key: a path is read a step at a time, `(-> r (get
-  produced_by) (get carried_out_by))`, or stated as a nested type, `(record :produced_by (has
-  carried_out_by))`. A key `get` reads is one a type guarantees, so it needs no default; `image`
-  reads a key as a set of values, a missing one the empty set, and an array is taken apart by its
-  pattern, `((?first ?..rest))`, until vectors. <!-- wyvkyuns -->
+  error at 0.9.0.0. `has` asks of one key, a path being a nested type, `<produced_by ↦ (has
+  carried_out_by)>`. A key a type guarantees needs no default; `image` reads a key as a set of
+  values, a missing one the empty set. <!-- wyvkyuns -->
+- `(record :k p)`, a record type's old spelling, warned of (`WRN0001`) until it is an error at
+  0.9.0.0: a record type is built from maplet types, `(record <k ↦ p>)`. <!-- qsvnwoqz -->
+- Record patterns, in a `case` branch, `((:_label ?l) …)`, or a parameter, warned of (`WRN0001`)
+  until they are errors at 0.9.0.0: a record pattern is open, so the refinement it writes in a
+  value's shape means the same, asked, `((∈ (record <_label ↦ ?l>)) …)`, or a binder in the
+  parameter's type. Array patterns, and a record pattern with a `?..rest` hole, are not warned of
+  yet: `size` and slices give the first their refinement in 0.8.2.0. <!-- qsvnwoqz -->
 
 ### Fixed
 - A hole took a following `>` into its name, so `<k ↦ ?v>` did not close; a hole's name holds

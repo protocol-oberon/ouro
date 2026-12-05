@@ -46,6 +46,11 @@ lintExpression =
      (Tkn.Token pos (Tkn.Symbol "string") : rest)
          -> OuroWarning pos (deprecatedSyntax "string" "text") : lintExpression rest
 
+     -- (record :k p), the old record type, now built from maplet types, (record <k ↦ p>). A
+     -- record form is only ever a type, values being made, so it cannot be read for one.
+     (Tkn.Token pos Tkn.OpenParen : Tkn.Token _ (Tkn.Symbol "record") : rest@(Tkn.Token _ (Tkn.Attr _) : _))
+         -> OuroWarning pos (deprecatedSyntax "(record :k p)" "(record <k ↦ p>)") : lintExpression rest
+
      -- The old hash-marked spellings still work until 0.8.0.0, each with a warning that names
      -- what replaces it. A refinement's, written as a definition's return type, is now ⊢ p
      (Tkn.Token _ definer : Tkn.Token _ (Tkn.Symbol _) : Tkn.Token pos (Tkn.RetiredRefinement p) : rest)
@@ -131,6 +136,11 @@ lintModule ouroModule =
               | M.SomeFunction (M.Function _ _ _ _ _ _ (S.Form _ bodyExprs)) <- Map.elems (ouroModule ^. M.functionRegistry) ]
     <> concat [ lintPaths expr
               | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
+    <> concat [ concatMap recordParameter [ p | S.Param _ _ (Just p) <- params ]
+                <> concatMap lintPatterns bodyExprs
+              | M.SomeFunction (M.Function _ _ _ _ params _ (S.Form _ bodyExprs)) <- Map.elems (ouroModule ^. M.functionRegistry) ]
+    <> concat [ lintPatterns expr
+              | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
 
 
 -- A function named after a name the module's prelude puts in scope, which it replaces, warned of
@@ -203,6 +213,60 @@ lintPaths = \case
     isIndex = \case
         S.Literal _ (S.Num _) -> True
         _other                -> False
+
+
+-- Record patterns, retired until 0.9.0.0: a case branch's, which a refinement with binders
+-- asks, ((∈ (record <k ↦ ?v>)) …), and a parameter's, a binder in its type. A record pattern
+-- is open, so the refinement means the same. Array patterns wait for size and slices, which
+-- give them their refinement, and a record pattern with a ?..rest hole has none yet. Read
+-- before Canon.
+lintPatterns :: S.Expr -> [OuroWarning]
+lintPatterns = \case
+    S.Form _ (S.Symbol _ "case" : subject : branches)
+        -> lintPatterns subject <> concatMap branch branches
+    S.Form _ [S.Symbol _ "fn", S.Form _ params, body]
+        -> concatMap recordParameter params <> lintPatterns body
+    S.Form _ items
+        -> concatMap lintPatterns items
+    S.Asserted _ _ inner
+        -> lintPatterns inner
+    _leaf
+        -> []
+
+    where
+    branch = \case
+        S.Form _ (pattern : body)
+            | isRecordPattern pattern
+            -> OuroWarning (S.exprPos pattern) (deprecatedSyntax "a record pattern" asked) : concatMap lintPatterns body
+        other
+            -> lintPatterns other
+
+    asked = "a refinement asked of the record: ((∈ (record <k ↦ ?v>)) …)"
+
+
+-- A parameter written as a record pattern, typed or not
+recordParameter :: S.Expr -> [OuroWarning]
+recordParameter = \case
+    S.Asserted _ _ inner
+        -> recordParameter inner
+    pattern
+        | isRecordPattern pattern
+        -> [OuroWarning (S.exprPos pattern) (deprecatedSyntax "a record pattern" typed)]
+        | otherwise
+        -> []
+    where
+    typed = "a binder in the parameter's type: <r ⊢ (record <k ↦ ?v>)>"
+
+
+-- A record pattern without a ?..rest hole, which a record type with binders says exactly
+isRecordPattern :: S.Expr -> Bool
+isRecordPattern = \case
+    S.Form _ elems -> any S.isAttrForm elems && not (any isRest elems)
+    _notAForm      -> False
+    where
+    isRest = \case
+        S.Hole _ name -> "?.." `T.isPrefixOf` name
+        _other        -> False
 
 
 -- The old spellings of a shift, each warned of with the operation that replaces it: + and -
