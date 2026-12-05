@@ -324,7 +324,7 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
             Found file source
                 -> do
                    tokens <- either (refute . pure) pure (LX.tokenize file source)
-                   tell (LN.lintExpression tokens)
+                   tell (LN.lintTokens tokens)
                    parsed <- either (refute . pure) pure (LP.parseModule tokens)
                    tell (LN.lintModule parsed)
                    let canonical = Canon.canonicalModule parsed

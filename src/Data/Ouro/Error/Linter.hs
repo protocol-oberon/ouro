@@ -1,4 +1,5 @@
-{-# LANGUAGE GADTs #-}
+{-# LANGUAGE DataKinds #-}
+{-# LANGUAGE GADTs     #-}
 
 module Data.Ouro.Error.Linter where
 
@@ -33,65 +34,65 @@ import           Text.Megaparsec             (SourcePos (sourceColumn, sourceLin
 
 -- Checks the tokens, for what the parsed tree does not keep. (WRN0000, a string after the old
 -- hash-marked empty record or array, was read here, and retired: gap 41.)
-lintExpression :: [Tkn.Token] -> [OuroWarning]
-lintExpression =
+lintTokens :: [Tkn.Token] -> [OuroWarning]
+lintTokens =
     \case
      -- A define/procedure of no parameters, (define/procedure c () value) or with a return
      -- type, (define/procedure c ⊢ string () value), is a constant: define/constant says so.
      -- The parsed tree does not keep which keyword was written, so it is found in the tokens.
      (Tkn.Token pos Tkn.OpenParen : more@(Tkn.Token _ Tkn.DefineProcedure : Tkn.Token _ (Tkn.Symbol name) : rest))
          | Tkn.Token _ Tkn.OpenParen : Tkn.Token _ Tkn.CloseParen : _ <- afterReturnType rest
-         -> OuroWarning pos (procedureOfNoParameters name) : lintExpression more
+         -> OuroWarning pos (procedureOfNoParameters name) : lintTokens more
 
      -- graph, the old name of document: it still works, with a warning that names document
      (Tkn.Token pos Tkn.RetiredGraph : rest)
-         -> OuroWarning pos (deprecatedSyntax "graph" "document") : lintExpression rest
+         -> OuroWarning pos (deprecatedSyntax "graph" "document") : lintTokens rest
 
      -- string, the old name of text, read as text wherever it is written
      (Tkn.Token pos (Tkn.Symbol "string") : rest)
-         -> OuroWarning pos (deprecatedSyntax "string" "text") : lintExpression rest
+         -> OuroWarning pos (deprecatedSyntax "string" "text") : lintTokens rest
 
      -- (record :k p), the old record type, now built from maplet types, (record <k ↦ p>). A
      -- record form is only ever a type, values being made, so it cannot be read for one.
      (Tkn.Token pos Tkn.OpenParen : Tkn.Token _ (Tkn.Symbol "record") : rest@(Tkn.Token _ (Tkn.Attr _) : _))
-         -> OuroWarning pos (deprecatedSyntax "(record :k p)" "(record <k ↦ p>)") : lintExpression rest
+         -> OuroWarning pos (deprecatedSyntax "(record :k p)" "(record <k ↦ p>)") : lintTokens rest
 
      -- The old hash-marked spellings still work until 0.8.0.0, each with a warning that names
      -- what replaces it. A refinement's, written as a definition's return type, is now ⊢ p
      (Tkn.Token _ definer : Tkn.Token _ (Tkn.Symbol _) : Tkn.Token pos (Tkn.RetiredRefinement p) : rest)
          | definer `elem` [Tkn.DefineProcedure, Tkn.DefineConstant]
-         -> OuroWarning pos (deprecatedSyntax ("#" <> p) ("⊢ " <> p)) : lintExpression rest
+         -> OuroWarning pos (deprecatedSyntax ("#" <> p) ("⊢ " <> p)) : lintTokens rest
      (Tkn.Token _ (Tkn.Symbol "fn") : Tkn.Token pos (Tkn.RetiredRefinement p) : rest)
-         -> OuroWarning pos (deprecatedSyntax ("#" <> p) ("⊢ " <> p)) : lintExpression rest
+         -> OuroWarning pos (deprecatedSyntax ("#" <> p) ("⊢ " <> p)) : lintTokens rest
 
      -- A refinement at the end of a form is satisfies's, which asks: a case head's
      -- (satisfies #p) is now (∈ p), and (satisfies x #p) is <x ∈ p>
      (Tkn.Token pos Tkn.OpenParen : Tkn.Token _ (Tkn.Symbol "satisfies") : Tkn.Token _ (Tkn.RetiredRefinement p)
         : rest@(Tkn.Token _ Tkn.CloseParen : _))
-         -> OuroWarning pos (deprecatedSyntax ("(satisfies #" <> p <> ")") ("(∈ " <> p <> ")")) : lintExpression rest
+         -> OuroWarning pos (deprecatedSyntax ("(satisfies #" <> p <> ")") ("(∈ " <> p <> ")")) : lintTokens rest
      (Tkn.Token pos (Tkn.RetiredRefinement p) : rest@(Tkn.Token _ Tkn.CloseParen : _))
-         -> OuroWarning pos (deprecatedSyntax ("(satisfies x #" <> p <> ")") ("<x ∈ " <> p <> ">")) : lintExpression rest
+         -> OuroWarning pos (deprecatedSyntax ("(satisfies x #" <> p <> ")") ("<x ∈ " <> p <> ">")) : lintTokens rest
 
      -- Anywhere else it asserts, as <x ⊢ p> does, of a value or a parameter
      (Tkn.Token pos (Tkn.RetiredRefinement p) : rest)
-         -> OuroWarning pos (deprecatedSyntax ("#" <> p) ("<x ⊢ " <> p <> ">")) : lintExpression rest
+         -> OuroWarning pos (deprecatedSyntax ("#" <> p) ("<x ⊢ " <> p <> ">")) : lintTokens rest
 
      (Tkn.Token pos Tkn.RetiredEmptyRecord : rest)
-         -> OuroWarning pos (deprecatedSyntax "#record-empty" "(make record)") : lintExpression rest
+         -> OuroWarning pos (deprecatedSyntax "#record-empty" "(make record)") : lintTokens rest
      (Tkn.Token pos Tkn.RetiredEmptyArray : rest)
-         -> OuroWarning pos (deprecatedSyntax "#array-empty" "(make array)") : lintExpression rest
+         -> OuroWarning pos (deprecatedSyntax "#array-empty" "(make array)") : lintTokens rest
 
      -- """Spring""": an empty string, then a string opening where it closed, two columns on,
      -- which only a triple quote writes; "" "x", written apart, is two strings
      (Tkn.Token pos (Tkn.String "") : rest@(Tkn.Token next (Tkn.String _) : more))
          | sourceLine next == sourceLine pos
          , unPos (sourceColumn next) == unPos (sourceColumn pos) + 2
-         -> OuroWarning pos tripleQuotedString : lintExpression more
+         -> OuroWarning pos tripleQuotedString : lintTokens more
          | otherwise
-         -> lintExpression rest
+         -> lintTokens rest
 
      -- Structural recursion to keep scanning down the token stream
-     (_ : rest) -> lintExpression rest
+     (_ : rest) -> lintTokens rest
      []         -> []
 
     where
@@ -106,57 +107,75 @@ lintExpression =
 
 -- lintModule.
 --
--- Checks the parsed functions and graphs. A function's result is one expression, and
--- parentheses around a single plain value make it an array: (fn () ("hello")) returns
--- ["hello"], which is rarely what was meant, unless a return type says what is meant. A
--- function named after a built-in or a special form
--- replaces it, which is allowed, as in Scheme, but worth saying. Functions and graphs are named in
--- kebab-case. A refinement has a doc, the rule a value that fails it is reported with.
+-- Checks the parsed functions and graphs, each as a whole and then each expression in it, read
+-- before Canon, as written.
 lintModule :: M.Module -> [OuroWarning]
 lintModule ouroModule =
-       concat [ maybe (lintResult name body) (const []) resultType <> lintFns body
-              | M.SomeFunction (M.Function _ _ name _ _ resultType (S.Form _ [body])) <- Map.elems (ouroModule ^. M.functionRegistry) ]
-    <> concat [ lintFns expr
-              | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
-    <> [ OuroWarning pos (shadowedBuiltin (kindName f) name Nothing)
-       | f@(M.SomeFunction (M.Function _ pos name _ _ _ _)) <- Map.elems (ouroModule ^. M.functionRegistry)
-       , name `elem` specialForms || name `elem` kernelNames ]
-    <> [ OuroWarning pos (notKebabCase (kindName f) name kebab)
-       | f@(M.SomeFunction (M.Function _ pos name _ _ _ _)) <- Map.elems (ouroModule ^. M.functionRegistry)
-       , Just kebab <- [kebabCase name] ]
-    <> [ OuroWarning pos (notKebabCase "document" name kebab)
-       | M.Graph pos name _ <- Map.elems (ouroModule ^. M.graphRegistry)
-       , Just kebab <- [kebabCase name] ]
-    <> [ OuroWarning pos (undocumentedRefinement name)
-       | M.SomeFunction (M.Function M.RefinementKind pos name Nothing _ _ _) <- Map.elems (ouroModule ^. M.functionRegistry) ]
-    <> concat [ concatMap lintShifts bodyExprs
-              | M.SomeFunction (M.Function _ _ _ _ _ _ (S.Form _ bodyExprs)) <- Map.elems (ouroModule ^. M.functionRegistry) ]
-    <> concat [ lintShifts expr
-              | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
-    <> concat [ concatMap lintKinds bodyExprs
-              | M.SomeFunction (M.Function _ _ _ _ _ _ (S.Form _ bodyExprs)) <- Map.elems (ouroModule ^. M.functionRegistry) ]
-    <> concat [ lintKinds expr
-              | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
-    <> concat [ concatMap lintPaths bodyExprs
-              | M.SomeFunction (M.Function _ _ _ _ _ _ (S.Form _ bodyExprs)) <- Map.elems (ouroModule ^. M.functionRegistry) ]
-    <> concat [ lintPaths expr
-              | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
-    <> concat [ concatMap recordParameter [ p | S.Param _ _ (Just p) <- params ]
-                <> concatMap lintPatterns bodyExprs
-              | M.SomeFunction (M.Function _ _ _ _ params _ (S.Form _ bodyExprs)) <- Map.elems (ouroModule ^. M.functionRegistry) ]
-    <> concat [ lintPatterns expr
-              | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
-    <> concat [ lintBody known name subject domain body
-              | M.SomeFunction (M.Function M.RefinementKind _ name _ [param] _ (S.Form _ [body]))
-                    <- Map.elems (ouroModule ^. M.functionRegistry)
-              , S.Param subject (Just (_, domain)) Nothing <- [param] ]
-    <> concat [ concatMap (lintCases known (typedParameters params bodyExprs)) bodyExprs
-              | M.SomeFunction (M.Function _ _ _ _ params _ (S.Form _ bodyExprs))
-                    <- Map.elems (ouroModule ^. M.functionRegistry) ]
-    <> concat [ lintCases known Map.empty expr
-              | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
+       concatMap (lintFunction known) (Map.elems (ouroModule ^. M.functionRegistry))
+    <> concatMap (lintGraph known)    (Map.elems (ouroModule ^. M.graphRegistry))
     where
     known = knownOf ouroModule
+
+
+-- A function: named after a built-in or a special form, it replaces it, which is allowed, as
+-- in Scheme, but worth saying; named in kebab-case; a record pattern among its parameters; each
+-- expression of its body. Its result is one expression, and parentheses around a single plain
+-- value make it an array, (fn () ("hello")) returning ["hello"], which is rarely what was
+-- meant, unless a return type says what is meant. A refinement has a doc, the rule a value that
+-- fails it is reported with, and a body that adds to its signature.
+lintFunction :: Lat.Known -> M.SomeFunction -> [OuroWarning]
+lintFunction known f@(M.SomeFunction (M.Function kind pos name doc params resultType written)) =
+       shadowing
+    <> named (kindName f) pos name
+    <> concatMap recordParameter [ p | S.Param _ _ (Just p) <- params ]
+    <> concatMap (lintExpression known (typedParameters params body)) body
+    <> result
+    <> refinement
+    where
+    -- The parser keeps a body as a form of its expressions, none for a refinement without one
+    body = case written of
+        S.Form _ exprs -> exprs
+        _notAForm      -> []
+
+    shadowing = case name `elem` specialForms || name `elem` kernelNames of
+        True  -> [OuroWarning pos (shadowedBuiltin (kindName f) name Nothing)]
+        False -> []
+
+    result = case (resultType, body) of
+        (Nothing, [expr]) -> lintResult name expr
+        _typedOrNone      -> []
+
+    refinement = case (kind, params, body) of
+        (M.RefinementKind, [S.Param subject (Just (_, domain)) Nothing], [expr])
+            -> undocumented <> lintBody known name subject domain expr
+        (M.RefinementKind, _, _)
+            -> undocumented
+        _procedure
+            -> []
+
+    undocumented = case doc of
+        Nothing -> [OuroWarning pos (undocumentedRefinement name)]
+        Just _  -> []
+
+
+-- A document: named in kebab-case, and its expression
+lintGraph :: Lat.Known -> M.HigherExpression 'M.GraphExpr -> [OuroWarning]
+lintGraph known (M.Graph pos name expr) =
+    named "document" pos name <> lintExpression known Map.empty expr
+
+
+-- An expression's lints, wherever it is written, read before Canon. A case is read against the
+-- types of the parameters around it, if there are any.
+lintExpression :: Lat.Known -> Map.Map Text R.Type -> S.Expr -> [OuroWarning]
+lintExpression known params expr =
+    concatMap ($ expr) [lintFns, lintShifts, lintKinds, lintPaths, lintPatterns, lintCases known params]
+
+
+-- A function's or a document's name, not in kebab-case
+named :: Text -> SourcePos -> Text -> [OuroWarning]
+named kind pos name = case kebabCase name of
+    Just kebab -> [OuroWarning pos (notKebabCase kind name kebab)]
+    Nothing    -> []
 
 
 -- What the lattice knows of a module: whether a value written in a type is in a built-in, as a

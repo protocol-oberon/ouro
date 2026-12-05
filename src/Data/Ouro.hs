@@ -127,7 +127,7 @@ compileUsing loader filename trgt content = compilationResult <$> runWriterT (ru
                              Right tkns   -> return tkns
 
                -- Pass 2: Linting
-               tell $ LN.lintExpression tokens
+               tell $ LN.lintTokens tokens
 
                -- Pass 3: Synatic Parsing
                ouroModule <- case LP.parseModule tokens of
