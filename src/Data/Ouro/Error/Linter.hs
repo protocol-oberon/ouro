@@ -26,7 +26,7 @@ import           Control.Monad.Reader        (runReader)
 import qualified Data.Ouro.Internal.Expr     as I
 import           Data.Ouro.Lisp.Canon.Guards (guardOperators)
 import           Data.Ouro.Lisp.Eval.Builtins (primitiveRegistry)
-import           Data.Ouro.Lisp.Eval.Signatures (relationRule)
+import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinSignatures, relationRule)
 import           Data.Ouro.Refinement.Check  (singletonInBuiltIn, singletonValue)
 import qualified Data.Ouro.Refinement.Lattice as Lat
 import qualified Data.Ouro.Refinement.Type   as R
@@ -116,10 +116,23 @@ lintTokens =
 -- before Canon, as written.
 lintModule :: M.Module -> [OuroWarning]
 lintModule ouroModule =
-       concatMap (lintFunction known) (Map.elems (ouroModule ^. M.functionRegistry))
-    <> concatMap (lintGraph known)    (Map.elems (ouroModule ^. M.graphRegistry))
+       concatMap (lintFunction known results) (Map.elems (ouroModule ^. M.functionRegistry))
+    <> concatMap (lintGraph known results)    (Map.elems (ouroModule ^. M.graphRegistry))
     where
     known = knownOf ouroModule
+
+    -- The results the module's functions declare, a refinement's boolean among them
+    results = Map.fromList [ (name, ty)
+                           | M.SomeFunction (M.Function _ _ name _ _ (Just (_, ty)) _)
+                                 <- Map.elems (ouroModule ^. M.functionRegistry) ]
+
+
+-- What is declared of the values a case may ask of: the parameters around it, by name, with
+-- their types, and the results the module's functions declare, a call's own
+data Declared = Declared
+    { declaredParams  :: Map.Map Text R.Type
+    , declaredResults :: Map.Map Text R.Type
+    }
 
 
 -- A function: named after a built-in or a special form, it replaces it, which is allowed, as
@@ -128,12 +141,12 @@ lintModule ouroModule =
 -- value make it an array, (fn () ("hello")) returning ["hello"], which is rarely what was
 -- meant, unless a return type says what is meant. A refinement has a doc, the rule a value that
 -- fails it is reported with, and a body that adds to its signature.
-lintFunction :: Lat.Known -> M.SomeFunction -> [OuroWarning]
-lintFunction known f@(M.SomeFunction (M.Function kind pos name doc params resultType written)) =
+lintFunction :: Lat.Known -> Map.Map Text R.Type -> M.SomeFunction -> [OuroWarning]
+lintFunction known results f@(M.SomeFunction (M.Function kind pos name doc params resultType written)) =
        shadowing
     <> named (kindName f) pos name
     <> concatMap recordParameter [ p | S.Param _ _ (Just p) <- params ]
-    <> concatMap (lintExpression known (typedParameters params body)) body
+    <> concatMap (lintExpression known (Declared (typedParameters params body) results)) body
     <> result
     <> refinement
     where
@@ -164,16 +177,16 @@ lintFunction known f@(M.SomeFunction (M.Function kind pos name doc params result
 
 
 -- A document: named in kebab-case, and its expression
-lintGraph :: Lat.Known -> M.HigherExpression 'M.GraphExpr -> [OuroWarning]
-lintGraph known (M.Graph pos name expr) =
-    named "document" pos name <> lintExpression known Map.empty expr
+lintGraph :: Lat.Known -> Map.Map Text R.Type -> M.HigherExpression 'M.GraphExpr -> [OuroWarning]
+lintGraph known results (M.Graph pos name expr) =
+    named "document" pos name <> lintExpression known (Declared Map.empty results) expr
 
 
 -- An expression's lints, wherever it is written, read before Canon. A case is read against the
 -- types of the parameters around it, if there are any.
-lintExpression :: Lat.Known -> Map.Map Text R.Type -> S.Expr -> [OuroWarning]
-lintExpression known params expr =
-    concatMap ($ expr) [lintFns, lintShifts, lintKinds, lintPaths, lintPatterns, lintHeads, lintCases known params]
+lintExpression :: Lat.Known -> Declared -> S.Expr -> [OuroWarning]
+lintExpression known declared expr =
+    concatMap ($ expr) [lintFns, lintShifts, lintKinds, lintPaths, lintPatterns, lintHeads, lintCases known declared]
 
 
 -- A function's or a document's name, not in kebab-case
@@ -435,16 +448,27 @@ lintHeads = \case
 -- (∈ T) or a value, its singleton; any other head, a guard, a pattern or otherwise, asks nothing
 -- the lattice reads, and is passed over. A type that holds nothing is the empty-type warning's.
 -- Read before Canon, where a case is as written.
-lintCases :: Lat.Known -> Map.Map Text R.Type -> S.Expr -> [OuroWarning]
-lintCases known params = \case
+lintCases :: Lat.Known -> Declared -> S.Expr -> [OuroWarning]
+lintCases known declared = \case
     S.Form _ (S.Symbol _ "case" : subject : branches)
-        -> unreachable [] branches <> concatMap (lintCases known params) (subject : branches)
+        -> unreachable [] branches <> concatMap (lintCases known declared) (subject : branches)
         where
+        -- The subject's type as declared: a parameter's; an assertion's, <x ⊢ T>; a call's
+        -- declared result, the module's function's before a built-in's, a defined function's
+        -- checked as it returns and a built-in's tested; a literal's singleton. A call of a
+        -- name a let binds is not told apart from the module's function, a let being rare there.
         subjectType = case subject of
-            S.Symbol _ name       -> Map.lookup name params
-            S.Literal _ (S.Str _) -> typeOf subject
-            S.Literal _ (S.Num _) -> typeOf subject
-            _unknown              -> Nothing
+            S.Symbol _ name                                           -> Map.lookup name (declaredParams declared)
+            S.Literal _ (S.Str _)                                     -> typeOf subject
+            S.Literal _ (S.Num _)                                     -> typeOf subject
+            S.Form _ [S.Symbol _ "%infix", _, S.Symbol _ "assert", t] -> typeOf t
+            S.Form _ [S.Symbol _ "assert", _, t]                      -> typeOf t
+            S.Form _ (S.Symbol _ f : _)                               -> declaredResult f
+            _unknown                                                  -> Nothing
+
+        declaredResult f = case Map.lookup f (declaredResults declared) of
+            Just ty -> Just ty
+            Nothing -> signatureResult <$> Map.lookup f builtinSignatures
 
         unreachable earlier = \case
             branch : rest
@@ -467,8 +491,8 @@ lintCases known params = \case
                         <> ", which shares no value with " <> R.renderType asked
         takenBy taken    = "an earlier branch, asking " <> R.renderType taken <> ", takes every value it would"
 
-    S.Form _ items        -> concatMap (lintCases known params) items
-    S.Asserted _ _ inner  -> lintCases known params inner
+    S.Form _ items        -> concatMap (lintCases known declared) items
+    S.Asserted _ _ inner  -> lintCases known declared inner
     _leaf                 -> []
 
     where

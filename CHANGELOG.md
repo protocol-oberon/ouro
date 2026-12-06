@@ -104,6 +104,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `(eq true)`, `(record <done ↦ true>)`. As the whole of a parameter's, a result's or an
   assertion's type, `<flag ⊢ true>`, it is warned of (`WRN0015`): a parameter fixed so is a
   constant in disguise, and the flag hides what it stands for. <!-- xozqmtqz -->
+- A `case`'s branches are judged against its subject's declared type wherever it is known: a
+  parameter's, an assertion's, `(case <x ⊢ number> …)`, or a call's declared result, a function's
+  or a built-in's, `(case (kind-of w) …)`, so a branch its subject never reaches is warned of
+  (`WRN0014`). <!-- tlxowqnn -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->

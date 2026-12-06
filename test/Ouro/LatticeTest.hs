@@ -97,6 +97,14 @@ checks = Group "The lattice: empty types, branches never taken, bodies that add 
                                                               "(document g (:r (case 3 (3 \"a\") (3 \"b\") (otherwise \"c\"))))")
     , ("a branch the subject's type never meets",    warnsWith "the subject is in number, which shares no value with text"
                                                               "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((∈ text) \"t\") (otherwise \"n\"))) (document g (:r (k 1)))")
+    , ("a call's declared result is the subject's",  warnsWith "the subject is in (∪ \"painting\" \"print\"), which shares no value with \"drawing\""
+                                                              "(define/procedure kind-of ⊢ (∪ \"painting\" \"print\") (<w ⊢ record>) \"print\") (document g (:r (case (kind-of (:x 1)) (\"painting\" \"p\") (\"drawing\" \"d\") (otherwise \"o\"))))")
+    , ("as is a built-in's",                         warnsWith "the subject is in text, which shares no value with number"
+                                                              "(document g (:r (case (to-string 1) (number \"n\") (otherwise \"o\"))))")
+    , ("and an assertion's",                         warnsWith "the subject is in number, which shares no value with text"
+                                                              "(define/procedure k (x) (case <x ⊢ number> (text \"t\") (otherwise \"o\"))) (document g (:r (k 1)))")
+    , ("an untyped call says nothing",               warnsWithout "the subject is in"
+                                                              "(define/procedure k (x) x) (document g (:r (case (k 1) (text \"t\") (otherwise \"o\"))))")
     , ("a parameter bound again is not read",        warnsWithout "the subject is in"
                                                               "(define/procedure k ⊢ text (<n ⊢ number>) (let ($n \"a\") (case n ((∈ text) \"t\") (otherwise \"n\")))) (document g (:r (k 1)))")
     , ("branches that may each be taken are not",    compilesWithoutWarnings
