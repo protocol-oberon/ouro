@@ -1888,6 +1888,8 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "{\"r\": false}")
     , ("gap 66 (fixed): a date shifted before the year 0 is no date", fixedGap $ compilesToJSON "(document g (:r (shift/backward \"0001-01-01T00:00:00Z\" (years 2))))"
                                                                    "{\"r\": \"-0001-01-01T00:00:00Z\"}")
+    , ("gap 68: a name heading a case branch is an inexhaustive case", failsWith "Guard condition operator missing from internal builtin registry"
+                                                                   "(document g (:r (case 20 (number \"a number\") (otherwise \"other\"))))")
     , ("gap 67 (fixed): a refinement recursive through its subject's type is refused", fixedGap $ failsWith "'name-tree' calls itself"
                                                                    "(define/refinement name-tree (<n ⊢ (∪ (record <type ↦ \"Name\"> <content ↦ text>) (record <type ↦ \"Name\"> <part ↦ (array name-tree)>))>) (doc \"A Name, whose parts are Names.\") true) (document g (:r <(:type \"Name\" :part (array (:type \"Name\" :content \"Manet\"))) ⊢ name-tree>))")
     ]
