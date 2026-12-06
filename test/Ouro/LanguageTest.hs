@@ -519,7 +519,7 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": \"https://a.org/b/c\"}")
     , ("a guard compares the target",               compilesToJSON "(define/procedure size (n) (case n ((gt 100) \"large\") ((lt 10) \"small\") (otherwise \"medium\"))) (document g (:a (size 150) :b (size 5) :c (size 50)))"
                                                                    "{\"a\": \"large\", \"b\": \"small\", \"c\": \"medium\"}")
-    , ("a guard takes one operand",                 failsWith "lt takes two operands, (lt a b)"
+    , ("a guard takes one operand",                 failsWith "IncorrectArity {nameOfFunc = \"lt\", expectNoArgs = 2, actualNoArgs = 3}"
                                                               "(document g (:r (case 5 ((lt 10 20) \"a\") (otherwise \"b\"))))")
     , ("two bounds are a when over all",            compilesToJSON "(document g (:r (case 5 ((when (all ((gt 5 1) (lt 5 10)))) \"a\") (otherwise \"b\")) :s (case 15 ((when (all ((gt 15 1) (lt 15 10)))) \"a\") (otherwise \"b\"))))"
                                                                    "{\"r\": \"a\", \"s\": \"b\"}")

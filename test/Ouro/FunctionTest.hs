@@ -95,8 +95,11 @@ plainNames = Group "Functions: names are plain symbols, in one namespace"
                                                              "(define/procedure eq (a b) true) (document g (:r (eq 1 2)))")
     , ("= is a name like any other, not eq",       compilesToJSON "(define/procedure = (a b) true) (document g (:r (= 1 2) :s (eq 1 2)))"
                                                                   "{\"r\": true, \"s\": false}")
-    , ("it replaces calls and guards alike",       compilesToJSON "(define/procedure eq (a b) true) (document g (:r (eq 1 2) :s (case 1 ((eq 2) \"guard\") (otherwise \"no\"))))"
-                                                                  "{\"r\": true, \"s\": \"guard\"}")
+    , ("it replaces calls",                        compilesToJSON "(define/procedure eq (a b) true) (document g (:r (eq 1 2)))"
+                                                                  "{\"r\": true}")
+      -- A comparison heading a branch asks it, as a relation, which a procedure is not
+    , ("and a branch asking it is refused",        failsWith "'eq' is a function, not a refinement"
+                                                              "(define/procedure eq (a b) true) (document g (:s (case 1 ((eq 2) \"guard\") (otherwise \"no\"))))")
     , ("other names do not warn",                  compilesWithoutWarnings "(define/procedure mine (a b) true) (document g (:r (mine 1 2)))")
 
       -- Functions and graphs are named in kebab-case, with a warning otherwise

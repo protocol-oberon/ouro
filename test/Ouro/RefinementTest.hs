@@ -53,6 +53,12 @@ relations = Group "Refinements: the built-in relations"
                                                                     "{\"a\": true, \"b\": false, \"c\": true}")
     , ("a case branch asks one",                     compilesToJSON "(document g (:r (case 5 ((∈ (gt 3)) \"big\") (otherwise \"small\"))))"
                                                                     "{\"r\": \"big\"}")
+    , ("as a comparison heading it does",            compilesToJSON "(document g (:a (case 5 ((gt 3) \"big\") (otherwise \"small\")) :b (case 1 ((gt 3) \"big\") (otherwise \"small\"))))"
+                                                                    "{\"a\": \"big\", \"b\": \"small\"}")
+    , ("a subject outside its domain takes the next", compilesToJSON "(document g (:r (case \"x\" ((gt 3) \"big\") (otherwise \"not a number\"))))"
+                                                                    "{\"r\": \"not a number\"}")
+    , ("a value computed is still a call",           compilesToJSON "(document g (:r (let ($limit 3) (case 5 ((gt limit) \"big\") (otherwise \"small\")))))"
+                                                                    "{\"r\": \"big\"}")
 
       -- What is written, checked where it is
     , ("an unknown relation, with the nearest",      failsWith "Unknown refinement: gtt"

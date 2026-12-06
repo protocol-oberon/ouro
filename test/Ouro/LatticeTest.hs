@@ -117,6 +117,10 @@ checks = Group "The lattice: empty types, branches never taken, bodies that add 
                                                               "(define/procedure f (<x ⊢ (∩ (geq 3) (leq 3))>) x) (document g (:ok 1))")
     , ("a branch within an earlier bound",           warnsWith "an earlier branch, asking (gt 1), takes every value it would"
                                                               "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((∈ (gt 1)) \"a\") ((∈ (gt 3)) \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
+    , ("a comparison heading a branch, too",         warnsWith "an earlier branch, asking (gt 3), takes every value it would"
+                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((gt 3) \"a\") (5 \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
+    , ("and against the subject's type",             warnsWith "the subject is in text, which shares no value with (gt 3)"
+                                                              "(define/procedure k ⊢ text (<s ⊢ text>) (case s ((gt 3) \"a\") (otherwise \"c\"))) (document g (:r (k \"x\")))")
     , ("a body that is a comparison is a type",      warnsWith "<x ⊢ (gt 1600)>"
                                                               "(define/refinement late (<x ⊢ number>) (doc \"Late.\") (gt x 1600)) (document g (:ok 1))")
     , ("written infix too",                          warnsWith "<x ⊢ (∩ (gt 1600) (lt 1900))>"

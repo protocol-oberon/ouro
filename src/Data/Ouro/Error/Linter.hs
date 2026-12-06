@@ -24,6 +24,7 @@ import qualified Data.Ouro.Lisp.Surface      as S
 import qualified Data.Ouro.Lisp.Tokens       as Tkn
 import           Control.Monad.Reader        (runReader)
 import qualified Data.Ouro.Internal.Expr     as I
+import           Data.Ouro.Lisp.Canon.Guards (guardOperators)
 import           Data.Ouro.Lisp.Eval.Builtins (primitiveRegistry)
 import           Data.Ouro.Lisp.Eval.Signatures (relationRule)
 import           Data.Ouro.Refinement.Check  (singletonInBuiltIn, singletonValue)
@@ -440,13 +441,20 @@ lintCases known params = \case
     _leaf                 -> []
 
     where
-    -- The type a well-formed branch asks: (∈ T), or a value written, its singleton. A malformed
-    -- branch is the parser's to report.
+    -- The type a well-formed branch asks: (∈ T), a comparison with values written, as Canon reads
+    -- one, or a value written, its singleton. A malformed branch is the parser's to report.
     askedBy = \case
         S.Form _ [S.Form hPos [S.Symbol _ "in", written], _body] -> (,) hPos <$> typeOf written
+        S.Form _ [section@(S.Form hPos (S.Symbol _ op : operands@(_ : _))), _body]
+            | op `elem` guardOperators, all writtenValue operands -> (,) hPos <$> typeOf section
         S.Form _ [value@(S.Literal hPos lit), _body]
             | scalar lit                                          -> (,) hPos <$> typeOf value
         _asksNoType                                               -> Nothing
+
+    writtenValue = \case
+        S.Literal _ (S.Str _) -> True
+        S.Literal _ (S.Num _) -> True
+        _computed             -> False
 
     typeOf = either (const Nothing) Just . S.readType
 

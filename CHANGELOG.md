@@ -95,6 +95,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->
 
 ### Changed
+- **Breaking**: a comparison with values written heading a `case` branch, `((gt 3) …)`, asks it,
+  as `((∈ (gt 3)) …)` does: a subject outside its domain, a text where a number is compared,
+  takes the next branch where it was an error, and a branch within an earlier one is warned of,
+  `(5 …)` after `((gt 3) …)`. A comparison of a value computed, `((gt limit) …)`, is still a call
+  on the subject. A module's procedure named as a comparison, `eq`, is refused heading a branch,
+  being no relation, where it was called. <!-- vskpkrvp -->
 - The built-ins that answer yes or no about their subject are relations, refinements of it given
   the rest: `lt`, `leq`, `gt`, `geq`, `eq`, `neq`, `date/before`, `date/after`, `text/contains`,
   `array/contains` and `size`. Each is called as before, and its value is of the refinement kind,
