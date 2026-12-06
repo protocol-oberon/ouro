@@ -4,6 +4,7 @@
 (export array/length
         array/contains
         array/join
+        array/size
         array/zip
         array/distinct
         array/union

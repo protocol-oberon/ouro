@@ -5,6 +5,7 @@ module Data.Ouro.Refinement.Value where
 import           Data.Maybe                  (isJust)
 import qualified Data.Ouro.Internal.Expr     as I
 import           Data.Ouro.Lisp.Eval.Types   (Expr (..))
+import           Data.Ouro.Lisp.Eval.Signatures (relationRule)
 import qualified Data.Ouro.Lisp.Eval.Types   as L
 import qualified Data.Ouro.Lisp.Module.Types as M
 import qualified Data.Ouro.Refinement.Type   as R
@@ -36,7 +37,9 @@ refinementOf =
          -> case kind of
                 M.Procedure  -> "procedure"
                 M.Refinement -> "refinement"
-     PrimitiveOp {}         -> "procedure"
+     PrimitiveOp name _
+         | isJust (relationRule name) -> "refinement"
+         | otherwise                  -> "procedure"
      Attr        _ _        -> "an attribute pair"
      EvalError   _          -> "an error"
 
@@ -74,7 +77,9 @@ kindOf =
          -> case kind of
                 M.Procedure  -> Just R.RProcedure
                 M.Refinement -> Just R.RRefinement
-     PrimitiveOp {}         -> Just R.RProcedure
+     PrimitiveOp name _
+         | isJust (relationRule name) -> Just R.RRefinement
+         | otherwise                  -> Just R.RProcedure
      Attr        _ _        -> Nothing
      EvalError   _          -> Nothing
 
@@ -178,8 +183,9 @@ hasKind refinement value = case (refinement, value) of
     (R.RFunction,   FunctionClosure {})                      -> True
     (R.RFunction,   PrimitiveOp {})                          -> True
     (R.RProcedure,  FunctionClosure _ M.Procedure _ _ _ _)   -> True
-    (R.RProcedure,  PrimitiveOp {})                          -> True
+    (R.RProcedure,  PrimitiveOp name _)                      -> not (isJust (relationRule name))
     (R.RRefinement, FunctionClosure _ M.Refinement _ _ _ _)  -> True
+    (R.RRefinement, PrimitiveOp name _)                      -> isJust (relationRule name)
     _notOfTheKind                                            -> False
 
     where

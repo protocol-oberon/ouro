@@ -161,7 +161,7 @@ stdModules = Group "Modules: std, each kind's operations"
     , ("std/text exports these",                   failsWith "exports: contains, ends-with, join-with, length, lower-case, pad-start, replace-all, slice, split, starts-with, trim, upper-case."
                                                              "(import std/text) (document g (:a (text/nope \"a\")))")
     , ("but not ++, always in scope",              failsWith "unexportedName = \"++\"" "(import std/text) (document g (:a (text/++ \"a\" \"b\")))")
-    , ("std/array exports these",                  failsWith "exports: contains, distinct, intersect, intersections, join, length, setminus, subset, union, unions, zip."
+    , ("std/array exports these",                  failsWith "exports: contains, distinct, intersect, intersections, join, length, setminus, size, subset, union, unions, zip."
                                                              "(import std/array) (document g (:a (array/nope 1)))")
     , ("a re-export takes its primitive's arguments", failsWith "expectNoArgs = 1" "(import std/text) (document g (:a (text/length \"a\" \"b\")))")
     , ("join-with joins texts with a separator",   compilesToJSON "(import std/text) (document g (:a (text/join-with (make array \"a\" \"b\" \"c\") \", \")))"

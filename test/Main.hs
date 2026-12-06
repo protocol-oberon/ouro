@@ -104,6 +104,7 @@ main = withUtf8Console $ do
         , Refinement.requirements
         , Refinement.kinds
         , Refinement.bodyless
+        , Refinement.relations
         -- The lattice of types: sound by property, and its checks where types are written
         , Lattice.soundness
         , Lattice.checks

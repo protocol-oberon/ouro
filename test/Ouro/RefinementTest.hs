@@ -2,6 +2,7 @@ module Ouro.RefinementTest
 ( requirements
 , kinds
 , bodyless
+, relations
 ) where
 
 import qualified Data.Ouro.Internal.Expr   as I
@@ -12,6 +13,25 @@ import qualified Data.Text                 as T
 import           Hedgehog
 import           Utils                     (compilesToJSON, compilesWithoutWarnings, failsWith,
                                             importsFailTimes, warnsWith, warnsWithout)
+
+
+-- A built-in that answers yes or no about its subject is a relation: a refinement of its first
+-- parameter given the rest, its value of the refinement kind, called as before
+relations :: Group
+relations = Group "Refinements: the built-in relations"
+    [ ("a comparison is a refinement",               compilesToJSON "(document g (:a <gt ∈ refinement> :b <gt ∈ procedure> :c <date/before ∈ refinement>))"
+                                                                    "{\"a\": true, \"b\": false, \"c\": true}")
+    , ("a procedure is not",                         compilesToJSON "(document g (:a <+ ∈ refinement> :b <++ ∈ procedure>))"
+                                                                    "{\"a\": false, \"b\": true}")
+    , ("each is called as before",                   compilesToJSON "(document g (:a (gt 3 1) :b (eq \"a\" \"b\") :c (date/after \"2020-01-01T00:00:00Z\" \"2019-01-01T00:00:00Z\")))"
+                                                                    "{\"a\": true, \"b\": false, \"c\": true}")
+    , ("size relates an array and its length",       compilesToJSON "(document g (:a (size (make array 1 2) 2) :b (size (make array) 0) :c (size (make array 1) 2)))"
+                                                                    "{\"a\": true, \"b\": true, \"c\": false}")
+    , ("its subject is an array",                    failsWith "role = ArgumentOf (Primitive \"size\") 1"
+                                                              "(document g (:r (size \"ab\" 2)))")
+    , ("and it is the array module's",               compilesToJSON "(import std/array) (document g (:r (array/size (make array 1) 1)))"
+                                                                    "{\"r\": true}")
+    ]
 
 
 -- A refinement true by its signature has no body: it is its domain, written bare or in

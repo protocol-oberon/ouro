@@ -20,7 +20,7 @@ primModules = Map.fromList
     [ ("ouro/prim/number",  same ["-", "*", "/", "gt", "geq", "lt", "leq", "min", "max"])
     , ("ouro/prim/text",    same ["++", "to-string", "split", "upper-case", "lower-case", "trim", "starts-with", "ends-with", "slice", "pad-start", "replace-all"]
                             <> own "text" ["length", "contains"])
-    , ("ouro/prim/array",   same ["zip", "distinct", "union", "intersect", "setminus", "subset", "unions", "intersections"]
+    , ("ouro/prim/array",   same ["size", "zip", "distinct", "union", "intersect", "setminus", "subset", "unions", "intersections"]
                             <> own "array" ["length", "contains", "join"])
     , ("ouro/prim/value",   same ["eq", "neq"])
     , ("ouro/prim/boolean", same ["not"])

@@ -5,6 +5,7 @@ module Data.Ouro.Lisp.Eval.Signatures
 , Signature (..)
 , builtinArity
 , builtinSignatures
+, relationRule
 ) where
 
 import qualified Data.Map                  as Map
@@ -23,11 +24,16 @@ import           Data.Text                 (Text)
 -- given arguments of its parameters' types, it refuses exactly when one of them is broken, and
 -- otherwise its result is of its result type. As types come to state a rule (the number tower a
 -- whole number, a dependent signature a slice's bounds), the rule moves into the signature.
+--
+-- A relation is a refinement of its first parameter, the subject, given the rest: a built-in
+-- that answers yes or no about its subject, (gt x 1600), and so a set, (gt 1600), in a type. It
+-- keeps the rule it states, the doc a failure reports.
 data Signature = Signature
     { signatureParams   :: [(Text, Type)]
     , signatureResult   :: Type
     , signatureHint     :: Text
     , signatureRefusals :: [Refusal]
+    , signatureRelation :: Maybe Text
     }
     deriving (Show, Eq)
 
@@ -68,8 +74,14 @@ builtinSignatures = Map.fromList $
        , ("*", sig [("a", number), ("b", number)] number (operandHint "*"))
        , ("/", sig [("a", number), ("b", number)] number (operandHint "/") `refusing` [DivisionByZero])
        ]
-    <> [ (op, sig [("a", number), ("b", number)] boolean (operandHint op)) | op <- ["gt", "geq", "lt", "leq"] ]
-    <> [ (op, sig [("a", data'), ("b", data')] boolean (operandHint op)) | op <- ["eq", "neq"] ]
+    <> [ (op, sig [("a", number), ("b", number)] boolean (operandHint op) `relating` rule)
+       | (op, rule) <- [ ("gt",  "A number greater than the one given.")
+                       , ("geq", "A number no less than the one given.")
+                       , ("lt",  "A number less than the one given.")
+                       , ("leq", "A number no greater than the one given.") ] ]
+    <> [ (op, sig [("a", data'), ("b", data')] boolean (operandHint op) `relating` rule)
+       | (op, rule) <- [ ("eq",  "The value given, compared by value.")
+                       , ("neq", "Any value but the one given, compared by value.") ] ]
     <> [ ("not", sig [("b", boolean)] boolean "not takes one Boolean: (not b).") ]
 
     -- Texts and arrays, each operation its own kind's
@@ -77,12 +89,17 @@ builtinSignatures = Map.fromList $
        , ("text/length", sig [("t", text)] number
              "text/length takes one text: (text/length \"Manet\").")
        , ("text/contains", sig [("t", text), ("part", text)] boolean
-             "text/contains takes a text, then the part to look for: (text/contains \"Amsterdam\" \"dam\").")
+             "text/contains takes a text, then the part to look for: (text/contains \"Amsterdam\" \"dam\")."
+             `relating` "A text holding the part given.")
        , ("array/length", sig [("xs", array)] number
              "array/length takes one array: (array/length xs).")
        , ("array/contains", sig [("xs", array), ("x", data')] boolean
              "array/contains takes an array, then the element to look for: (array/contains xs 2)."
-             `refusing` [Uncomparable])
+             `refusing` [Uncomparable]
+             `relating` "An array holding the value given.")
+       , ("size", sig [("xs", array), ("n", number)] boolean
+             "size takes an array, then a length: (size xs 3), or in a type (size 3)."
+             `relating` "An array of the length given.")
        , ("array/join", sig [("xs", array), ("ys", array)] array
              "array/join takes two arrays: (array/join xs ys).")
        ]
@@ -145,9 +162,11 @@ builtinSignatures = Map.fromList $
        , ("duration/add", sig [("a", duration), ("b", duration)] duration
              "duration/add takes two durations: (duration/add (days 1) (hours 2)).")
        , ("date/before", sig [("a", date), ("b", date)] boolean
-             "date/before takes two dates: (date/before a b), true when a comes before b.")
+             "date/before takes two dates: (date/before a b), true when a comes before b."
+             `relating` "A date before the one given.")
        , ("date/after", sig [("a", date), ("b", date)] boolean
-             "date/after takes two dates: (date/after a b), true when a comes after b.")
+             "date/after takes two dates: (date/after a b), true when a comes after b."
+             `relating` "A date after the one given.")
        ]
     <> [ (unit, sig [("n", number)] duration (unit <> " takes one Number: (" <> unit <> " 2).")
                 `refusing` [Fraction, NotFinite])
@@ -220,10 +239,18 @@ setHint name meaning many =
 
 -- A signature with no refusals, and one with these
 sig :: [(Text, Type)] -> Type -> Text -> Signature
-sig params result hint = Signature params result hint []
+sig params result hint = Signature params result hint [] Nothing
 
 refusing :: Signature -> [Refusal] -> Signature
 refusing s refusals = s { signatureRefusals = refusals }
+
+relating :: Signature -> Text -> Signature
+relating s rule = s { signatureRelation = Just rule }
+
+
+-- The rule a built-in relation states, by its name; Nothing for a procedure, or no built-in
+relationRule :: Text -> Maybe Text
+relationRule name = Map.lookup name builtinSignatures >>= signatureRelation
 
 
 -- The built-in refinements a signature names, and ∪ as a signature writes it

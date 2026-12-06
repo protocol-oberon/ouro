@@ -75,11 +75,18 @@ version is 0.x, a new minor version may break programs, and each change that doe
   written twice, `(∈ person)` after `(∈ record)`. A refinement's body that its domain already
   lies within adds nothing (`WRN0011`), and one that meets it in nothing holds of no value
   (`WRN0013`). <!-- yzlmwxvz -->
+- `size`, an array's length as a relation: `(size xs 3)` is `true` when `xs` has three elements.
+  In scope without an import, as the comparisons are, and `std/array`'s `array/size`.
+  <!-- tqwtoynm -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->
 
 ### Changed
+- The built-ins that answer yes or no about their subject are relations, refinements of it given
+  the rest: `lt`, `leq`, `gt`, `geq`, `eq`, `neq`, `date/before`, `date/after`, `text/contains`,
+  `array/contains` and `size`. Each is called as before, and its value is of the refinement kind,
+  `<gt ∈ refinement>`. <!-- tqwtoynm -->
 - Messages write a type as simply as the built-ins allow, the same set of values: an operand of
   `∩` that another lies within is left out, one of `∪` within another too, record types side by
   side are one, and a record type of one key of any value is `(has k)`. A failure's "required"

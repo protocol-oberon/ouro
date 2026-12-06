@@ -46,6 +46,7 @@ builtinRegistry = Map.fromList
                       , ("/",           handleDivision)
                       , ("geq",         handleGreaterEq)
                       , ("gt",          handleGreater)
+                      , ("size",        handleSize)
                       , ("leq",         handleLessEq)
                       , ("lt",          handleLess)
                       , ("eq",          handleEquality)
@@ -742,6 +743,22 @@ handleArrayLength pos = withArity "array/length" 1 counted pos
         [arr] | Just elements <- L.asArray arr -> number (length elements)
         other : _                              -> wrongArgument pos "an array" "array/length counts an array's elements: (array/length xs)." other
         []                                     -> wrongArgument pos "an array" "" (L.Array [])
+
+
+-- handleSize.
+--
+-- (size xs n): whether an array has n elements, the relation between an array and its length.
+-- In a type it takes a type of lengths, (size (gt 0)), which the checker reads.
+handleSize :: SourcePos -> [L.Expr] -> Reader Env L.Expr
+handleSize pos = withArity "size" 2 sized pos
+    where
+    sized = \case
+        [arr, L.Primitive (I.Number n)] | Just elements <- L.asArray arr -> boolean (fromIntegral (length elements) == n)
+        [arr, other] | Just _ <- L.asArray arr                         -> wrongArgument pos "a length" sizeBlurb other
+        other : _                                                       -> wrongArgument pos "an array" sizeBlurb other
+        []                                                              -> wrongArgument pos "an array" sizeBlurb (L.Array [])
+
+    sizeBlurb = "size takes the array first, then its length: (size xs 3)."
 
 
 -- handleTextContains and handleArrayContains.
