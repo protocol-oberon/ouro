@@ -45,6 +45,22 @@ heads = Group "Case: heads are types, asked of the subject"
     , ("as is a branch of alternatives",             warnsWith "'a branch of alternatives, ((a b) …)' is now written 'a union, ((∪ a b) …)'"
                                                               "(document g (:r (case \"a\" ((\"a\" \"b\") \"ab\") (otherwise \"o\"))))")
     , ("a raw head is not",                          compilesWithoutWarnings "(document g (:r (case 2 (number \"n\") (otherwise \"o\"))))")
+
+      -- Results: judged against the type the model states the case gives
+    , ("a case states what it gives",                compilesToJSON "(document g (:r (case ⊢ text 2 (number \"n\") (otherwise \"o\"))))"
+                                                                    "{\"r\": \"n\"}")
+    , ("a branch outside it fails as it returns",    failsWith "role = CaseResult"
+                                                              "(define/procedure k (x) x) (document g (:r (case ⊢ text 2 (number (k 5)) (otherwise \"o\"))))")
+    , ("and is reported where written, if known",    warnsWith "This branch gives 5, outside text"
+                                                              "(define/procedure k (x) (case ⊢ text x (number 5) (otherwise \"o\"))) (document g (:r (k \"a\")))")
+    , ("as against a function's result",             warnsWith "This branch gives 2, outside text"
+                                                              "(define/procedure f ⊢ text (x) (case x (1 \"one\") (otherwise 2))) (document g (:r (f 1)))")
+    , ("a result of kinds stated nowhere",           warnsWith "This case gives a text or a number, stated nowhere"
+                                                              "(define/procedure f (x) (case x (1 \"one\") (otherwise 2))) (document g (:r (f 1)))")
+    , ("stated as a union, it is not",               warnsWithout "stated nowhere"
+                                                              "(define/procedure f (x) (case ⊢ (∪ text number) x (1 \"one\") (otherwise 2))) (document g (:r (f 1)))")
+    , ("nor are results of one kind",                warnsWithout "stated nowhere"
+                                                              "(define/procedure f (x) (case x (1 \"one\") (otherwise \"2020-01-01T00:00:00Z\"))) (document g (:r (f 1)))")
     ]
     where
     person = "(define/refinement person <p ⊢ (record <type ↦ \"Person\">)> (doc \"A person.\")) "

@@ -627,6 +627,26 @@ data LinterWarning
       { crossingEarlier :: Text -- The earlier head, as written
       , crossingShared  :: Text -- What the two share, their meet
       }
+
+    -- LINT WARNING: A RESULT OUTSIDE THE STATED TYPE
+    -- Occurs when a case's branch gives a value of a type that shares nothing with the type the
+    -- model states the case gives, (case ⊢ text …) or the function's result: certain to fail if
+    -- the branch is taken. An error at 0.9.0.0, as an empty type is.
+    --
+    -- * Remediation: Issue warning, at the branch. Name what it gives and what is stated.
+    | ResultOutside
+      { resultGiven  :: Text -- The branch's result type, as known
+      , resultStated :: Text -- The type stated
+      }
+
+    -- LINT WARNING: AN UNSTATED RESULT
+    -- Occurs when a case's branches give values of more than one kind and nothing states what
+    -- the case gives: the model has not said what it holds, a gap in the blueprint.
+    --
+    -- * Remediation: Issue warning. Suggest stating it, (case ⊢ T …).
+    | UnstatedResult
+      { resultKinds :: Text -- The kinds the branches give, "a text or a number"
+      }
     deriving (Show, Eq, Ord, Generic)
 
 

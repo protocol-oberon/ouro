@@ -2,7 +2,8 @@ module Data.Ouro.Lisp.Canon.Typing
 ( typing
 ) where
 
-import qualified Data.Ouro.Lisp.Surface as S
+import qualified Data.Ouro.Lisp.Surface           as S
+import           Data.Ouro.Refinement.Requirement (Role (CaseResult))
 
 
 -- typing.
@@ -40,10 +41,21 @@ typing = \case
         | Right ty <- S.readType written
         -> typing (S.Form pos (fnHead : S.Asserted (S.exprPos written) ty params : body))
 
-    S.Form     pos items     -> S.Form     pos (map typing items)
-    S.Asserted pos ty inner  -> S.Asserted pos ty (typing inner)
-    leaf                     -> leaf
+    -- (case ⊢ T subject branch …): each branch's result required in T, as it returns, the case
+    -- blamed, its author having stated the type
+    S.Form pos (cSym@(S.Symbol _ (S.formName -> "case")) : S.Symbol _ "assert" : written : subject : branches)
+        | Right ty <- S.readType written
+        -> typing (S.Form pos (cSym : subject : map (resultIn (S.exprPos written) ty) branches))
+
+    S.Form     pos items          -> S.Form     pos (map typing items)
+    S.Asserted pos ty inner       -> S.Asserted pos ty (typing inner)
+    S.Required pos ty role inner  -> S.Required pos ty role (typing inner)
+    leaf                          -> leaf
 
     where
+    resultIn tPos ty = \case
+        S.Form bPos [head', body] -> S.Form bPos [head', S.Required tPos ty CaseResult body]
+        malformed                 -> malformed
+
     -- A refinement on its own, as the parser reads the old spelling at the end of a form
     subjectless tPos ty = S.Asserted tPos ty (S.Hole tPos "%subject")

@@ -48,9 +48,10 @@ connectives = \case
     S.Form pos [fnSym@(S.Symbol _ (S.formName -> "fn")), params, body]
         -> S.Form pos [fnSym, params, connectives body]
 
-    S.Form     pos items    -> S.Form     pos (map connectives items)
-    S.Asserted pos ty inner -> S.Asserted pos ty (connectives inner)
-    leaf                    -> leaf
+    S.Form     pos items         -> S.Form     pos (map connectives items)
+    S.Asserted pos ty inner      -> S.Asserted pos ty (connectives inner)
+    S.Required pos ty role inner -> S.Required pos ty role (connectives inner)
+    leaf                         -> leaf
 
     where
     -- Only a branch's body: its pattern is matched, not evaluated

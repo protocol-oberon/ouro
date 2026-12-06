@@ -700,6 +700,14 @@ booleanInSignature = Lint . BooleanInSignature
 crossingHeads :: Text -> Text -> WarningContext
 crossingHeads earlier shared = Lint (CrossingHeads earlier shared)
 
+-- Create a warning for a branch whose result lies outside the case's stated type
+resultOutside :: Text -> Text -> WarningContext
+resultOutside given stated = Lint (ResultOutside given stated)
+
+-- Create a warning for a case whose branches give more than one kind, its result unstated
+unstatedResult :: Text -> WarningContext
+unstatedResult = Lint . UnstatedResult
+
 -- Create a compile-time elided property assignment semantic warning
 elidedPropertyAssign :: Text -> Text -> WarningContext
 elidedPropertyAssign key construct = Semantic $ ElidedPropertyAssign
@@ -825,6 +833,16 @@ warningBlurb = \case
         <> "or nested, the narrower first.\n\n"
         <> "Perhaps write " <> shared <> " first, if it is a case of its own, or a difference, if it is not."
 
+    Lint (ResultOutside given stated)
+        -> "This branch gives " <> given <> ", which shares no value with " <> stated <> ", the type the case is "
+        <> "stated to give: it fails whenever the branch is taken. It will be an error from 0.9.0.0.\n\n"
+        <> "Perhaps the branch is wrong, or the stated type is too narrow."
+
+    Lint (UnstatedResult kinds)
+        -> "This case gives " <> kinds <> ", and nothing states what it gives: the model has not said what the "
+        <> "value holds, and nothing after it can rely on it.\n\n"
+        <> "Perhaps state it, (case ⊢ T subject …), a union if more than one kind is meant."
+
     Lint (BodyIsAType name binder)
         -> "A body that only asks types of its subject, joined by and, or and not, is itself a type, which the "
         <> "subject's binder can say: a refinement with no body is its domain, and a failure is then reported "
@@ -864,6 +882,8 @@ warningSummary = \case
     Lint (UnreachableBranch _)          -> "This branch is never taken"
     Lint (BooleanInSignature written)   -> "A boolean, " <> written <> ", is the whole of a type"
     Lint (CrossingHeads earlier _)      -> "This head crosses an earlier one, " <> earlier
+    Lint (ResultOutside given stated)   -> "This branch gives " <> given <> ", outside " <> stated
+    Lint (UnstatedResult kinds)         -> "This case gives " <> kinds <> ", stated nowhere"
     Semantic (ElidedPropertyAssign k _) -> "Property assignment '" <> k <> "' binds to an elided value"
     Vocab (UnboundTypeReference t _)    -> "Unbound schema type reference '" <> t <> "'"
 

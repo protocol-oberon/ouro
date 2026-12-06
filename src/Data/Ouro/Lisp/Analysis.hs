@@ -362,8 +362,9 @@ holeSizes p argument = Map.map (\case Smaller -> partOf argument; NoLarger -> ar
 -- an empty fallback, image and filter, no larger than the value they look into
 size :: Scope -> S.Expr -> Size
 size scope = \case
-    S.Symbol _ name      -> Map.findWithDefault Map.empty name (scopeSizes scope)
-    S.Asserted _ _ inner -> size scope inner
+    S.Symbol _ name        -> Map.findWithDefault Map.empty name (scopeSizes scope)
+    S.Asserted _ _ inner   -> size scope inner
+    S.Required _ _ _ inner -> size scope inner
     S.Form _ items
         | shadowsForm (bound scope) items                         -> Map.empty
     S.Form _ (S.Symbol _ "get" : target : _ : _)                  -> partOf (size scope target)
@@ -387,10 +388,11 @@ elementSize scope = partOf . size scope
 -- Every name in an expression resolves where it is written
 names :: Scope -> S.Expr -> Found
 names scope = \case
-    S.Symbol pos name       -> resolve scope pos name
-    S.Asserted pos ty inner -> typeNames scope pos ty (Just [size scope inner]) <> names scope inner
-    S.Form pos items        -> form scope pos items
-    _leaf                   -> mempty
+    S.Symbol pos name            -> resolve scope pos name
+    S.Asserted pos ty inner      -> typeNames scope pos ty (Just [size scope inner]) <> names scope inner
+    S.Required pos ty _ inner    -> typeNames scope pos ty (Just [size scope inner]) <> names scope inner
+    S.Form pos items             -> form scope pos items
+    _leaf                        -> mempty
 
 
 -- The refinements a type names, each resolved as 'refinementName' resolves one, however deep in

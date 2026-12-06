@@ -1,0 +1,5 @@
+(define/procedure label ⊢ text (<x ⊢ (∪ text number)>)
+  (case x
+    (text      x)
+    (otherwise 0)))
+(document g (:r (label "Manet")))

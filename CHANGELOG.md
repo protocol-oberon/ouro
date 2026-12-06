@@ -117,6 +117,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   ("print" …) ((∪ "painting" "print") …))`. Two heads that certainly share values, neither
   within the other, `((> 1850) …)` then `((< 1900) …)`, are warned of with what they share
   (`WRN0016`): heads are disjoint, or nested, the narrower first. <!-- qyuzpzqn -->
+- A `case` states what it gives, `(case ⊢ text subject …)`, as `fn` does: each branch's result
+  is checked against it as it returns, the case blamed. A branch whose result is known and
+  shares nothing with the stated type, or with the function's result when the case is its body,
+  is warned of where written (`WRN0017`), an error from 0.9.0.0; and a case whose branches give
+  more than one kind, with nothing stating what it gives, is warned of (`WRN0018`). <!-- qoolxkws -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->

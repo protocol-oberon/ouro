@@ -354,6 +354,7 @@ releaseRemovals = Group "Releases: what a version removes"
     , ("0.9.0.0: and record patterns",              removedBy [0, 9] $ refused "(document g (:r (case (make record :x 1) ((:x ?v) v) (otherwise 0))))")
       -- The lattice: a type that holds no value is an error where it is written, never reached
     , ("0.9.0.0: an empty type is an error",        removedBy [0, 9] $ refused "(define/procedure f (<x ⊢ (∩ number text)>) x) (document g (:ok 1))")
+    , ("0.9.0.0: and a branch outside its stated type", removedBy [0, 9] $ refused "(define/procedure k (x) (case ⊢ text x (number 5) (otherwise \"o\"))) (document g (:r (k \"a\")))")
     ]
     where
     removedBy release removal = withTests 1 . property $

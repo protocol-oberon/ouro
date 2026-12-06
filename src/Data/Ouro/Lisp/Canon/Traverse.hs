@@ -15,9 +15,10 @@ topDown :: (S.Expr -> S.Expr) -> S.Expr -> S.Expr
 topDown rule = go
     where
     go expr = case rule expr of
-        S.Form     pos items    -> S.Form     pos (map go items)
-        S.Asserted pos ty inner -> S.Asserted pos ty (go inner)
-        leaf                    -> leaf
+        S.Form     pos items         -> S.Form     pos (map go items)
+        S.Asserted pos ty inner      -> S.Asserted pos ty (go inner)
+        S.Required pos ty role inner -> S.Required pos ty role (go inner)
+        leaf                         -> leaf
 
 
 -- A rule that rewrites one form into another: a form's parts are rewritten first, then the
@@ -26,6 +27,7 @@ bottomUp :: (S.Expr -> S.Expr) -> S.Expr -> S.Expr
 bottomUp rule = go
     where
     go = \case
-        S.Form     pos items    -> rule (S.Form pos (map go items))
-        S.Asserted pos ty inner -> S.Asserted pos ty (go inner)
-        leaf                    -> leaf
+        S.Form     pos items         -> rule (S.Form pos (map go items))
+        S.Asserted pos ty inner      -> S.Asserted pos ty (go inner)
+        S.Required pos ty role inner -> S.Required pos ty role (go inner)
+        leaf                         -> leaf

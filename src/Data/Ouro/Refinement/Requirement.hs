@@ -15,6 +15,7 @@ data Role
     | ResultOf   Callee      -- What a function returns, under its return type
     | Assertion              -- <x ⊢ p>, a statement written in Ouro
     | Asked                  -- <x ∈ p>, a question: outside, the answer is false, never an error
+    | CaseResult             -- What a case's branch gives, under the case's result type, (case ⊢ T …)
     deriving (Show, Eq, Ord, Generic)
 
 
@@ -45,6 +46,7 @@ blame = \case
     ResultOf callee -> Called callee
     Assertion       -> Itself
     Asked           -> Itself
+    CaseResult      -> Itself
 
 
 -- Failure.

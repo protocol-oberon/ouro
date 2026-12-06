@@ -1,0 +1,5 @@
+(define/procedure dimension (kind)
+  (case kind
+    ("height"  "in centimetres")
+    (otherwise 0)))
+(document g (:r (dimension "height")))

@@ -582,15 +582,18 @@ roleText = \case
     Ref.ResultOf callee     -> "the result of " <> calleeText callee
     Ref.Assertion           -> "an assertion"
     Ref.Asked               -> "a question"
+    Ref.CaseResult          -> "a case's result"
 
 
 -- Who a failure blames, read off its role. A requirement written in Ouro can itself be wrong,
--- so a party other than the assertion is named on that assumption.
+-- so a party other than the assertion is named on that assumption. A case's result blames the
+-- case, whose author stated the type.
 blameText :: Ref.Role -> Text
-blameText role = case Ref.blame role of
-    Ref.Caller        -> "the caller (assuming the requirement is correct)"
-    Ref.Called callee -> calleeText callee <> " (assuming the requirement is correct)"
-    Ref.Itself        -> "the assertion"
+blameText role = case (role, Ref.blame role) of
+    (Ref.CaseResult, _)    -> "the case"
+    (_, Ref.Caller)        -> "the caller (assuming the requirement is correct)"
+    (_, Ref.Called callee) -> calleeText callee <> " (assuming the requirement is correct)"
+    (_, Ref.Itself)        -> "the assertion"
 
 
 -- A function as a message names it
@@ -801,6 +804,16 @@ splitWarningContext ctx =
         Lint (CrossingHeads _ shared)
             -> ( title
                , [ labeled "Shared: " (highlightDiagnostic shared) ]
+               , Just blurb
+               )
+        Lint (ResultOutside _ stated)
+            -> ( title
+               , [ labeled "Stated: " (highlightDiagnostic stated) ]
+               , Just blurb
+               )
+        Lint (UnstatedResult kinds)
+            -> ( title
+               , [ labeled "Gives: " (pretty kinds) ]
                , Just blurb
                )
         Semantic (ElidedPropertyAssign key construct)

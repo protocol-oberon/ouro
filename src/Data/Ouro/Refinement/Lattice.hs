@@ -6,6 +6,7 @@ module Data.Ouro.Refinement.Lattice
 , shape
 , holdsNothing
 , certainlyMeet
+, heldKinds
 , member
 , within
 , simplify
@@ -421,6 +422,13 @@ inInterval n (Interval (Bound lo inLo) (Bound hi inHi) nan)
         LT -> True
         EQ -> inHi
         GT -> False
+
+
+-- The kinds a type's values may be of, as far as is known
+heldKinds :: Known -> Type -> Set Kind
+heldKinds known t = case shape known t of
+    Kinds k   -> k
+    Values vs -> Set.map singletonKind vs
 
 
 -- Whether two types certainly share a value: a kind both hold whole, a value written known to

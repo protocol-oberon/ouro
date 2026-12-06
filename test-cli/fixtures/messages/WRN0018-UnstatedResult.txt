@@ -1,0 +1,12 @@
+Warning [WRN0018]: This case gives a text or a number, stated nowhere
+  ┌── │WRN0018-UnstatedResult.ouro:2:3│
+  │
+2 │   (case kind
+  │   ^
+  │   Gives: a text or a number
+  │ 
+
+This case gives a text or a number, and nothing states what it gives: the model has not said what the
+value holds, and nothing after it can rely on it.
+
+Perhaps state it, (case ⊢ T subject …), a union if more than one kind is meant.

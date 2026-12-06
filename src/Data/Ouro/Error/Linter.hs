@@ -8,7 +8,7 @@ import qualified Data.Map.Strict             as Map
 import           Data.List                   (find)
 import           Data.Ouro.Error.Diagnostics (bodyIsAType, bodyOfTrue, booleanInSignature, crossingHeads,
                                               deprecatedSyntax, emptyRecordType, emptyType, notKebabCase,
-                                              unreachableBranch,
+                                              resultOutside, unreachableBranch, unstatedResult,
                                               parenthesisedResult,
                                               procedureOfNoParameters,
                                               refinementOverValue,
@@ -133,6 +133,7 @@ lintModule ouroModule =
 data Declared = Declared
     { declaredParams  :: Map.Map Text R.Type
     , declaredResults :: Map.Map Text R.Type
+    , declaredContext :: Maybe R.Type   -- the type the expression's value goes into, a function's result
     }
 
 
@@ -147,7 +148,7 @@ lintFunction known results f@(M.SomeFunction (M.Function kind pos name doc param
        shadowing
     <> named (kindName f) pos name
     <> concatMap recordParameter [ p | S.Param _ _ (Just p) <- params ]
-    <> concatMap (lintExpression known (Declared (typedParameters params body) results)) body
+    <> concatMap (lintExpression known (Declared (typedParameters params body) results (snd <$> resultType))) body
     <> result
     <> refinement
     where
@@ -180,7 +181,7 @@ lintFunction known results f@(M.SomeFunction (M.Function kind pos name doc param
 -- A document: named in kebab-case, and its expression
 lintGraph :: Lat.Known -> Map.Map Text R.Type -> M.HigherExpression 'M.GraphExpr -> [OuroWarning]
 lintGraph known results (M.Graph pos name expr) =
-    named "document" pos name <> lintExpression known (Declared Map.empty results) expr
+    named "document" pos name <> lintExpression known (Declared Map.empty results Nothing) expr
 
 
 -- An expression's lints, wherever it is written, read before Canon. A case is read against the
@@ -301,7 +302,7 @@ lintPaths = \case
 -- before Canon.
 lintPatterns :: S.Expr -> [OuroWarning]
 lintPatterns = \case
-    S.Form _ (S.Symbol _ "case" : subject : branches)
+    S.Form _ (S.Symbol _ "case" : (caseOf -> Just (_, subject, branches)))
         -> lintPatterns subject <> concatMap branch branches
     S.Form _ [S.Symbol _ "fn", S.Form _ params, body]
         -> concatMap recordParameter params <> lintPatterns body
@@ -412,12 +413,21 @@ lintBody known name subject domain body = case (body, bodyType body) of
         _otherwise                               -> R.Inter domain asked
 
 
+-- A case's parts as written before Canon: the result type it states, if any, (case ⊢ T s …),
+-- its subject and its branches
+caseOf :: [S.Expr] -> Maybe (Maybe S.Expr, S.Expr, [S.Expr])
+caseOf = \case
+    S.Symbol _ "assert" : written : subject : branches -> Just (Just written, subject, branches)
+    subject : branches                                -> Just (Nothing, subject, branches)
+    []                                                -> Nothing
+
+
 -- A case's heads written another way, retired until 0.9.0.0: (∈ T), a head being a type written
 -- raw, (T …); and a branch of alternatives, (("a" "b") e), whose meaning is a union,
 -- ((∪ "a" "b") e). Read before Canon, which expands alternatives.
 lintHeads :: S.Expr -> [OuroWarning]
 lintHeads = \case
-    S.Form _ (S.Symbol _ "case" : subject : branches)
+    S.Form _ (S.Symbol _ "case" : (caseOf -> Just (_, subject, branches)))
         -> concatMap head' branches <> concatMap lintHeads (subject : branches)
     S.Form _ items
         -> concatMap lintHeads items
@@ -451,19 +461,49 @@ lintHeads = \case
 -- Read before Canon, where a case is as written.
 lintCases :: Lat.Known -> Declared -> S.Expr -> [OuroWarning]
 lintCases known declared = \case
-    S.Form _ (S.Symbol _ "case" : subject : branches)
-        -> unreachable [] branches <> concatMap (lintCases known declared) (subject : branches)
+    S.Form casePos (S.Symbol _ "case" : (caseOf -> Just (written, subject, branches)))
+        -> unreachable [] branches <> results <> concatMap (lintCases known inner) (subject : branches)
         where
-        -- The subject's type as declared: a parameter's; an assertion's, <x ⊢ T>; a call's
+        inner       = declared { declaredContext = Nothing }
+        subjectType = declaredType subject
+
+        -- The type the model states the case gives: its own, (case ⊢ T …), or the function's
+        -- result, the case its body. Each branch's result whose type is known is judged against
+        -- it, one disjoint reported at the branch; with none stated, results of more than one
+        -- kind are a type the model has not stated.
+        stated  = maybe (declaredContext declared) typeOf written
+        bodies  = [ body | S.Form _ [_, body] <- branches ]
+        results = case stated of
+            Just ty -> [ OuroWarning (S.exprPos body) (resultOutside (R.renderType given) (R.renderType ty))
+                       | body <- bodies, Just given <- [declaredType body]
+                       , Lat.holdsNothing known (R.Inter given ty) ]
+            Nothing -> case Set.toList (Set.unions [ Lat.heldKinds known t | Just t <- map declaredType bodies ]) of
+                           kinds@(_ : _ : _) -> [OuroWarning casePos (unstatedResult (kindsText kinds))]
+                           _oneOrNone        -> []
+
+        kindsText kinds = T.intercalate " or " [ "a " <> kindName' k | k <- kinds ]
+        kindName' = \case
+            Lat.KText       -> "text"
+            Lat.KNumber     -> "number"
+            Lat.KBoolean    -> "boolean"
+            Lat.KRecord     -> "record"
+            Lat.KArray      -> "sequence"
+            Lat.KProcedure  -> "procedure"
+            Lat.KRefinement -> "refinement"
+
+        -- An expression's type as declared: a parameter's; an assertion's, <x ⊢ T>; a call's
         -- declared result, the module's function's before a built-in's, a defined function's
-        -- checked as it returns and a built-in's tested; a literal's singleton. A call of a
-        -- name a let binds is not told apart from the module's function, a let being rare there.
-        subjectType = case subject of
+        -- checked as it returns and a built-in's tested; a case's that states one; a literal's
+        -- singleton. A call of a name a let binds is not told apart from the module's function,
+        -- a let being rare there.
+        declaredType expr = case expr of
             S.Symbol _ name                                           -> Map.lookup name (declaredParams declared)
-            S.Literal _ (S.Str _)                                     -> typeOf subject
-            S.Literal _ (S.Num _)                                     -> typeOf subject
+            S.Literal _ (S.Str _)                                     -> typeOf expr
+            S.Literal _ (S.Num _)                                     -> typeOf expr
+            S.Literal _ (S.Bool _)                                    -> typeOf expr
             S.Form _ [S.Symbol _ "%infix", _, S.Symbol _ "assert", t] -> typeOf t
             S.Form _ [S.Symbol _ "assert", _, t]                      -> typeOf t
+            S.Form _ (S.Symbol _ "case" : S.Symbol _ "assert" : t : _) -> typeOf t
             S.Form _ (S.Symbol _ f : _)                               -> declaredResult f
             _unknown                                                  -> Nothing
 
