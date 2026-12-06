@@ -11,7 +11,7 @@ import           Control.Monad.State.Strict     (gets, modify)
 import qualified Data.IntMap.Strict             as IntMap
 import           Data.Function                  ((&))
 import qualified Data.Map                       as Map
-import           Data.Maybe                     (fromMaybe)
+import           Data.Maybe                     (fromMaybe, listToMaybe, mapMaybe)
 import           Data.Ouro.Error.Diagnostics    (astCorruption,
                                                  indexOutOfBounds,
                                                  inexhaustiveCase,
@@ -864,8 +864,10 @@ evaluateGuards
     -> Int
     -> [S.Expr]
     -> EvalM L.Expr
-evaluateGuards eval env pos target attempts branches =
-    case branches of
+evaluateGuards eval env pos target attempts0 branches0 = walk [] attempts0 branches0
+    where
+    walk facts attempts branches =
+     case branches of
         [] -> inexhaustiveCase "Case statement fell through" attempts
               & withBlurb (inexhaustiveCaseBlurb attempts)
               & OuroError pos
@@ -875,26 +877,31 @@ evaluateGuards eval env pos target attempts branches =
         -- Deconstruct the next branch form
         (S.Form _ [pattern, body] : rest)
             -> do
+               let next answered = walk answered (attempts + 1) rest
+
                -- Catch the otherwise reserved keyword
                case pattern of
                    S.Symbol _ "otherwise" -> eval body
 
-                   -- A branch asking a refinement with binders, ((∈ <_label ↦ ?l>) l): the
-                   -- target in it takes the branch, the parts the binders name bound around
-                   -- its body; outside it tries the next
+                   -- A branch asking a type of the target, ((∈ <_label ↦ ?l>) l), (person …): in
+                   -- it takes the branch, the parts its binders name bound around its body;
+                   -- outside it tries the next. What the earlier heads answered may decide it
+                   -- without asking: false skips it, true takes it, unless it has binders to bind
                    S.Form _ [S.Symbol _ "%when", S.Form _ [S.Symbol _ (S.asks -> True), _subject, S.Asserted typePos ty (S.Hole _ "%subject")]]
-                        | not (null (R.binderNames ty))
-                        -> checkRefinement evaluator Asked ty typePos typePos target >>= \case
-                               EvalError (OuroError _ ctx) | isOutside ctx -> evaluateGuards eval env pos target (attempts + 1) rest
-                               err@(EvalError _)                         -> pure err
-                               _inIt                                     -> boundAround (S.exprPos pattern) (R.bindersOf ty target) body
+                        -> case decided facts ty of
+                               Just False -> next facts
+                               Just True | null (R.binderNames ty) -> eval body
+                               _undecided -> checkRefinement evaluator Asked ty typePos typePos target >>= \case
+                                   EvalError (OuroError _ ctx) | isOutside ctx -> next ((ty, False) : facts)
+                                   err@(EvalError _) -> pure err
+                                   _inIt             -> boundAround (S.exprPos pattern) (R.bindersOf ty target) body
 
                    -- A condition, written by the desugarer from (when cond) or a guard: true
                    -- takes the branch, false tries the next, and anything else is an error
                    S.Form _ [S.Symbol _ "%when", cond]
                         -> eval cond >>= \case
                                Primitive (I.Boolean True)  -> eval body
-                               Primitive (I.Boolean False) -> evaluateGuards eval env pos target (attempts + 1) rest
+                               Primitive (I.Boolean False) -> next facts
                                err@(EvalError _)           -> pure err
                                other                       -> refinementMismatch "boolean" (refinementOf other)
                                                               & withBlurb "A case condition answers true or false: ((when cond) result), or a comparison such as ((< 10) result)."
@@ -908,7 +915,7 @@ evaluateGuards eval env pos target attempts branches =
                           matchRes <- matchPattern eval pattern target
                           case matchRes of
                               Left  err              -> pure $ EvalError err
-                              Right (Left _mismatch) -> evaluateGuards eval env pos target (attempts + 1) rest
+                              Right (Left _mismatch) -> next facts
                               Right (Right bindings) -> boundAround (S.exprPos pattern) bindings body
 
                    -- If just a literal is passed in we can default to eq
@@ -918,7 +925,7 @@ evaluateGuards eval env pos target attempts branches =
                           case literalMatch env lpos target literal of
                               err@(EvalError _)          -> pure err
                               Primitive (I.Boolean True) -> eval body
-                              _nextCase                  -> evaluateGuards eval env pos target (attempts + 1) rest
+                              _nextCase                  -> next facts
 
 
                    invalidPattern
@@ -933,7 +940,29 @@ evaluateGuards eval env pos target attempts branches =
                & EvalError
                & pure
 
-    where
+    -- Whether what the earlier heads answered decides a head without asking it: in A, and A
+    -- within it, true; in A, and A meeting it in nothing, false; not in A, and it within A,
+    -- false. Refinements are pure and the target does not change, so an answer once given
+    -- holds; only true and false are kept, never an error.
+    decided facts ty = listToMaybe (mapMaybe (fromFact ty) facts)
+
+    fromFact ty (a, held) = case held of
+        True  | R.within known a ty                    -> Just True
+              | R.holdsNothing known (R.Inter a ty)    -> Just False
+        False | R.within known ty a                    -> Just False
+        _undecided                                     -> Nothing
+
+    -- What the lattice knows here: the built-ins, values written checked as values are, and the
+    -- domain each refinement in scope declares
+    known = R.builtInsOnly
+        { R.singletonIn    = R.singletonInBuiltIn
+        , R.declaredDomain = domainOf'
+        }
+
+    domainOf' name = case findFunction name env of
+        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ _ (subject : _) _ _)) -> snd <$> S.paramType subject
+        _notARefinement                                                              -> Nothing
+
     -- A branch's body, with the names its pattern's holes or its refinement's binders give
     -- bound, as already-evaluated promises, in a new frame around it
     boundAround at bindings body = do

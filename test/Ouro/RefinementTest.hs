@@ -46,6 +46,12 @@ heads = Group "Case: heads are types, asked of the subject"
                                                               "(document g (:r (case \"a\" ((\"a\" \"b\") \"ab\") (otherwise \"o\"))))")
     , ("a raw head is not",                          compilesWithoutWarnings "(document g (:r (case 2 (number \"n\") (otherwise \"o\"))))")
 
+      -- As it runs, what the earlier heads answered decides later ones, the branch taken the same
+    , ("a head within one that failed is not asked", compilesToJSON (person <> "(document g (:r (case (make record :x 1) (person \"p\") ((∩ person (has x)) \"px\") (record \"r\") (otherwise \"o\"))))")
+                                                                    "{\"r\": \"r\"}")
+    , ("a head the earlier ones leave open is",      compilesToJSON (person <> "(document g (:r (case (make record :type \"Person\" :x 1) ((has y) \"y\") ((∩ person (has x)) \"px\") (otherwise \"o\"))))")
+                                                                    "{\"r\": \"px\"}")
+
       -- Results: judged against the type the model states the case gives
     , ("a case states what it gives",                compilesToJSON "(document g (:r (case ⊢ text 2 (number \"n\") (otherwise \"o\"))))"
                                                                     "{\"r\": \"n\"}")

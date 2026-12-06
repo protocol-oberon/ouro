@@ -122,6 +122,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   shares nothing with the stated type, or with the function's result when the case is its body,
   is warned of where written (`WRN0017`), an error from 0.9.0.0; and a case whose branches give
   more than one kind, with nothing stating what it gives, is warned of (`WRN0018`). <!-- qoolxkws -->
+- As a `case` runs, a head the earlier heads already decide is not asked: one within a type the
+  subject was found not to be in, or sharing nothing with one it was found in. The branch taken
+  is the same; a refinement written in Ouro is run less often. <!-- xurumott -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->
