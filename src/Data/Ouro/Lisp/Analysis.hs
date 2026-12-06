@@ -32,7 +32,7 @@ import           Data.Ouro.Lisp.Analysis.Forms (BlockTarget (..), FrameEntry (..
                                                 isRestHole, isSubjectHole,
                                                 letBindings, param, shadowsForm)
 import           Data.Ouro.Lisp.Eval.Prelude   (defaultPrelude, kernelNames)
-import           Data.Ouro.Lisp.Eval.Signatures (builtinArity)
+import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinArity, builtinSignatures)
 import qualified Data.Ouro.Lisp.Eval.Types     as L
 import           Data.Ouro.Lisp.Function       (checkParams, functionBody,
                                                 isFunctionKeyword)
@@ -408,6 +408,46 @@ typeNames scope pos ty args = case ty of
     R.At _ t           -> typeNames scope pos t (fmap (map partOf) args)
     R.Bind _ t         -> typeNames scope pos t args
     R.Is _             -> mempty
+    R.Applied name ts  -> relationName scope pos name ts <> foldMap (\t -> typeNames scope pos t Nothing) ts
+
+
+-- A relation given all but its subject, (gt 1600), names a built-in relation, given the values
+-- its other parameters take, each written; size's, a type of lengths. A refinement of the module
+-- takes its subject alone until refinements of several parameters; a procedure is not one; any
+-- other name is unknown, with the nearest relation or refinement. A qualified name,
+-- number/gt, is not yet read.
+relationName :: Scope -> SourcePos -> Text -> [R.Type] -> Found
+relationName scope pos name args =
+    case (Map.lookup name (scopeFunctions scope), Map.lookup name builtinSignatures) of
+        (Just (SomeFunction (Function RefinementKind _ _ _ _ _ _)), _)
+            -> problem (OuroError pos (incorrectArity name 1 (1 + length args)))
+
+        (Just (SomeFunction (Function ProcedureKind _ _ _ _ _ _)), _)
+            -> problem (OuroError pos (notARefinement name))
+
+        (Nothing, Just (Signature (_ : params) _ _ _ (Just _)))
+            | length params /= length args
+            -> problem (OuroError pos (incorrectArity name (1 + length params) (1 + length args)))
+            | name /= "size", not (all written args)
+            -> problem (OuroError pos (lexicalError notAValue))
+            | otherwise
+            -> mempty
+
+        (Nothing, Just _)
+            -> problem (OuroError pos (notARefinement name))
+
+        (Nothing, Nothing)
+            | "/" `T.isInfixOf` name -> mempty
+            | otherwise              -> problem (OuroError pos (unknownRefinement name (relations <> refinements)))
+    where
+    notAValue = "A relation's argument in a type is a value written: (" <> name <> " 1600)."
+
+    written = \case
+        R.Is _     -> True
+        _notAValue -> False
+
+    relations   = [ n | (n, Signature _ _ _ _ (Just _)) <- Map.toList builtinSignatures ]
+    refinements = [ n | SomeFunction (Function RefinementKind _ n _ _ _ _) <- Map.elems (scopeFunctions scope) ]
 
 
 -- A refinement's name names a refinement of the module, titled: never a binding around it,

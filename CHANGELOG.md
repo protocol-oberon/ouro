@@ -78,6 +78,13 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - `size`, an array's length as a relation: `(size xs 3)` is `true` when `xs` has three elements.
   In scope without an import, as the comparisons are, and `std/array`'s `array/size`.
   <!-- tqwtoynm -->
+- Relations in types: a relation given all but its subject is a set, `<year ⊢ (∩ number (gt
+  1600))>`, asked, `<x ∈ (date/after "2020-01-01T00:00:00Z")>`, or in a record type, `(record
+  <begin_of_the_begin ↦ (date/after …)>)`. Its arguments are values written; `size`'s is a type
+  of lengths, `(size 3)`, `(size (gt 0))`. A value outside the relation's domain is outside it,
+  so `∈` answers `false`, and a failure reports the relation's rule. An unknown relation, a
+  module's refinement given arguments, an argument that is no value, and a boolean are each an
+  error where written. <!-- wonxlvlu -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->

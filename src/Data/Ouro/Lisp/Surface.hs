@@ -90,11 +90,25 @@ readType = \case
     Form pos (Symbol _ "%infix" : first : rest)
         -> readType (foldl (\acc (op, operand) -> Form pos [op, acc, operand]) first (pairs rest))
 
+    -- (gt 1600), (size (gt 0)): a relation given all but its subject, each argument read as a
+    -- type, a value as its singleton. A boolean states no meaning in a type, so it is none here;
+    -- a form headed by a type's own word is that word's, malformed.
+    Form _ (Symbol _ name : args@(_ : _))
+        | name `notElem` typeWords
+        -> case [ arg | arg@(Literal _ (Bool _)) <- args ] of
+               boolean : _ -> Left boolean
+               []          -> Applied name <$> traverse readType args
+
     -- Anything else is not a type
     other
         -> Left other
 
     where
+    -- The heads a type is written with, and the forms that make or bind a value, which a value
+    -- computed in a type waits for: no relation is named so
+    typeWords = [ "array", "record", "at", "has", "assert", "in", "union", "intersect", "setminus", "%infix"
+                , "make", "fn", "let", "case", "with", "adjoin", "image", "map", "filter", "fold" ]
+
     setOperation = \case
         "union"     -> Just Union
         "intersect" -> Just Inter

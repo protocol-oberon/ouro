@@ -31,6 +31,44 @@ relations = Group "Refinements: the built-in relations"
                                                               "(document g (:r (size \"ab\" 2)))")
     , ("and it is the array module's",               compilesToJSON "(import std/array) (document g (:r (array/size (make array 1) 1)))"
                                                                     "{\"r\": true}")
+
+      -- In a type, a relation given all but its subject, (gt 1600), is a set
+    , ("a section is asserted",                      compilesToJSON "(document g (:r <1700 ⊢ (gt 1600)>))"
+                                                                    "{\"r\": 1700}")
+    , ("and asked",                                  compilesToJSON "(document g (:a <1700 ∈ (gt 1600)> :b <1580 ∈ (gt 1600)> :c <\"x\" ∈ (gt 1600)>))"
+                                                                    "{\"a\": true, \"b\": false, \"c\": false}")
+    , ("outside it, the relation's rule",            failsWith "rule = Just \"A number greater than the one given.\""
+                                                              "(document g (:r <1580 ⊢ (gt 1600)>))")
+    , ("blaming the assertion",                      failsWith "role = Assertion"
+                                                              "(document g (:r <1580 ⊢ (gt 1600)>))")
+    , ("outside its domain too",                     failsWith "rule = Just \"A number greater than the one given.\""
+                                                              "(document g (:r <\"x\" ⊢ (gt 1600)>))")
+    , ("as a parameter's type, the caller",          failsWith "role = ArgumentOf (Defined \"y\") 1"
+                                                              "(define/procedure y (<n ⊢ (∩ number (gt 1600))>) n) (document g (:r (y 1500)))")
+    , ("at a key, with a date",                      failsWith "Key \"begin_of_the_begin\""
+                                                              "(define/procedure s ⊢ text (<r ⊢ (record <begin_of_the_begin ↦ (date/after \"2020-01-01T00:00:00Z\")>)>) \"ok\") (document g (:r (s (:begin_of_the_begin \"2019-05-01T00:00:00Z\"))))")
+    , ("each relation in a type",                    compilesToJSON "(document g (:a <\"b\" ∈ (eq \"b\")> :b <\"b\" ∈ (neq \"b\")> :c <2 ∈ (leq 2)> :d <\"Amsterdam\" ∈ (text/contains \"dam\")> :e <(make array 1 2) ∈ (array/contains 2)> :f <\"2020-01-01T00:00:00Z\" ∈ (date/before \"2021-01-01T00:00:00Z\")>))"
+                                                                    "{\"a\": true, \"b\": false, \"c\": true, \"d\": true, \"e\": true, \"f\": true}")
+    , ("size takes a type of lengths",               compilesToJSON "(document g (:a <(make array 1 2) ∈ (size 2)> :b <(make array) ∈ (size (gt 0))> :c <(make array 1) ∈ (size (gt 0))>))"
+                                                                    "{\"a\": true, \"b\": false, \"c\": true}")
+    , ("a case branch asks one",                     compilesToJSON "(document g (:r (case 5 ((∈ (gt 3)) \"big\") (otherwise \"small\"))))"
+                                                                    "{\"r\": \"big\"}")
+
+      -- What is written, checked where it is
+    , ("an unknown relation, with the nearest",      failsWith "Unknown refinement: gtt"
+                                                              "(document g (:r <1 ⊢ (gtt 3)>))")
+    , ("a refinement takes its subject alone",       failsWith "IncorrectArity"
+                                                              "(define/refinement titled <r ⊢ record> (doc \"t\")) (document g (:r <1 ⊢ (titled 3)>))")
+    , ("a procedure is no relation",                 failsWith "'double' is a function, not a refinement"
+                                                              "(define/procedure double (x) (* x 2)) (document g (:r <1 ⊢ (double 3)>))")
+    , ("a relation's argument is a value written",   failsWith "A relation's argument in a type is a value written"
+                                                              "(document g (:r <1 ⊢ (gt number)>))")
+    , ("with as many as it takes",                   failsWith "IncorrectArity"
+                                                              "(document g (:r <1 ⊢ (gt 1 2)>))")
+    , ("a boolean states no meaning there",          failsWith "A type is a refinement's name"
+                                                              "(define/procedure f (<x ⊢ (eq true)>) x) (document g (:r (f 1)))")
+    , ("a value made is no relation",                failsWith "A type is a refinement's name"
+                                                              "(define/procedure f (<x ⊢ (make array)>) x) (document g (:r (f 1)))")
     ]
 
 

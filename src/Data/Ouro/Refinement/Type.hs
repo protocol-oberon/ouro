@@ -17,6 +17,7 @@ data Type
     | At       Place Type       -- <k ↦ p>: a record whose value at k is in p, or an array whose element at i is
     | Bind     Text Type        -- ?x, or <?x ⊢ p>: a value in p, named x where the type is checked
     | Is       Singleton        -- "Person", 3, true: the one value written, as a value stands for its singleton
+    | Applied  Text [Type]      -- (gt 1600), (size (gt 0)): a relation given all but its subject, each argument a type
     deriving (Show, Eq, Ord, Generic)
 
 
@@ -102,6 +103,7 @@ renderType = \case
                             IsBoolean b -> case b of
                                                True  -> "true"
                                                False -> "false"
+    Applied  name args -> "(" <> T.unwords (name : map renderType args) <> ")"
     where
     maplet (key, t) = " <" <> key <> " ↦ " <> renderType t <> ">"
 

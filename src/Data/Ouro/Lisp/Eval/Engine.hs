@@ -32,7 +32,7 @@ import           Data.Ouro.Lisp.Analysis.Forms  (BlockTarget (..),
                                                  hasValidOtherwise,
                                                  isSubjectHole, letBindings,
                                                  param, shadowsForm)
-import           Data.Ouro.Lisp.Eval.Builtins   (distinctValues, handleEquality)
+import           Data.Ouro.Lisp.Eval.Builtins   (distinctValues, handleEquality, primitiveRegistry)
 import           Data.Ouro.Lisp.Eval.Pattern    (matchPattern)
 import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinSignatures)
 import           Data.Ouro.Lisp.Eval.Scope      (allocFrame, allocValues, boundIn,
@@ -697,7 +697,17 @@ evaluator = Evaluator
     { domainOf    = refinementDomain
     , askedTypeOf = refinementAskedType
     , runDefined  = runRefinement
+    , runRelation = relationCalled
     }
+
+
+-- A built-in relation called on its subject and the values a type gives it, for the checker:
+-- the subject is already in its domain, and the values are written, so its handler is called
+-- directly
+relationCalled :: SourcePos -> Text -> [L.Expr] -> EvalM L.Expr
+relationCalled pos name args = case Map.lookup name primitiveRegistry of
+    Just handler -> runReader (handler pos args) <$> ask
+    Nothing      -> pure (EvalError (OuroError pos (unknownRefinement name [])))
 
 
 -- The type a refinement defined in Ouro asks of its subject, when its body is that question and

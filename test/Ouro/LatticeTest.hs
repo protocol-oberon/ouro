@@ -1,9 +1,15 @@
+{-# LANGUAGE GADTs #-}
+
 module Ouro.LatticeTest
 ( soundness
 , checks
 ) where
 
+import           Control.Monad.Reader         (runReader)
+import qualified Data.Map.Strict              as Map
 import qualified Data.Ouro.Internal.Expr      as I
+import           Data.Ouro.Lisp.Eval.Builtins (primitiveRegistry)
+import           Text.Megaparsec              (initialPos)
 import qualified Data.Ouro.Lisp.Eval.Types    as L
 import qualified Data.Ouro.Refinement         as R
 import           Data.Text                    (Text)
@@ -44,7 +50,14 @@ soundness = Group "The lattice: sound, never claiming what is not so"
           inType (R.simplify known ty) value === inType ty value)
     ]
     where
-    known = R.Known { R.singletonIn = R.singletonInBuiltIn, R.declaredDomain = const Nothing }
+    known = R.Known { R.singletonIn    = R.singletonInBuiltIn
+                    , R.declaredDomain = const Nothing
+                    , R.relationHolds  = \name given value ->
+                          case Map.lookup name primitiveRegistry of
+                              Just handler -> case runReader (handler (initialPos "lattice") (map R.singletonValue (value : given))) L.emptyEnv of
+                                                  L.Primitive (I.Boolean held) -> Just held
+                                                  _noAnswer                    -> Nothing
+                              Nothing      -> Nothing }
 
 
 -- The lattice's checks where types are written: a type that holds no value, a case branch never

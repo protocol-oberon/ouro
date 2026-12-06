@@ -5,7 +5,10 @@ module Data.Ouro.Refinement.Check where
 import           Data.Function                    ((&))
 import           Data.Functor                     ((<&>))
 import           Data.Maybe                       (fromMaybe, isNothing)
-import           Data.Ouro.Error.Diagnostics      (requirementFailed, typeMismatchHint, withBlurb)
+import qualified Data.Map.Strict                  as Map
+import           Data.Ouro.Error.Diagnostics      (lexicalError, requirementFailed, typeMismatchHint, unknownRefinement,
+                                                   withBlurb)
+import           Data.Ouro.Lisp.Eval.Signatures   (Signature (..), builtinSignatures)
 import           Data.Ouro.Error.Types            (ErrorContext (..), OuroError (..), TypeError (..))
 import           Data.Ouro.Internal.Duration      (Duration (negative), parseDuration)
 import qualified Data.Ouro.Internal.Expr          as I
@@ -32,6 +35,8 @@ data Evaluator = Evaluator
       -- The type a refinement's body asks of its subject, <x ∈ T> and nothing else, where it is
       -- written, and the refinement's doc; Nothing for any other body
     , runDefined  :: SourcePos -> Text -> L.Expr -> EvalM (Either L.Expr (Bool, Maybe Text))
+    , runRelation :: SourcePos -> Text -> [L.Expr] -> EvalM L.Expr
+      -- A built-in relation called on its subject and the values given: true, false, or an error
     }
 
 
@@ -127,6 +132,10 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
                (R.IsNumber  n, Primitive (I.Number v))  | n == v -> pure evaluatedVal
                (R.IsBoolean b, Primitive (I.Boolean v)) | b == v -> pure evaluatedVal
                _otherValue                                       -> notIn [] Nothing
+
+    -- (gt 1600): a relation given all but its subject
+    R.Applied name args
+        -> checkApplied ev role ty typePos pos name args evaluatedVal
 
     where
     -- What the value's check against a part of the type answered
@@ -235,6 +244,56 @@ checkDefined ev role typePos pos name v = domainOf ev name >>= \case
         Just text -> name <> ": " <> text
         Nothing   -> name <> " has no doc, so the rule it asserts cannot be shown. "
                   <> "Perhaps write one: (define/refinement " <> name <> " (<r ⊢ record>) (doc \"...\") ...)."
+
+
+-- A built-in relation given all but its subject, (gt 1600): the value is first in the relation's
+-- domain, its first parameter's type, so a value outside it is outside the relation, which a
+-- question answers with false; then the relation is run on it and the values given, each
+-- argument a value written, its singleton. size's argument is a type of lengths, which the
+-- array's length is asked. Outside, the failure is the relation's own, its rule the doc. A name
+-- no built-in relation has is reported by the analysis; a refinement of several parameters
+-- defined in Ouro waits for them.
+checkApplied :: Evaluator -> Q.Role -> R.Type -> SourcePos -> SourcePos -> Text -> [R.Type] -> L.Expr -> EvalM L.Expr
+checkApplied ev role ty typePos pos name args v =
+    case Map.lookup name builtinSignatures of
+        Just (Signature ((_, domain) : _) _ _ _ (Just rule))
+            -> checkRefinement ev role domain typePos pos v <&> answerOf >>= \case
+                   In         -> related rule
+                   Out _ _    -> pure (outside rule)
+                   Broken err -> pure err
+
+        _notARelation
+            -> pure (EvalError (OuroError typePos (unknownRefinement name [])))
+
+    where
+    related rule = case (name, args) of
+        ("size", [lengths])
+            -> case L.asArray v of
+                   Just items -> lengthOf items <&> answerOf <&> \case
+                                     In         -> v
+                                     Out _ _    -> outside rule
+                                     Broken err -> err
+                   Nothing    -> pure (outside rule)
+            where
+            lengthOf items = checkRefinement ev role lengths typePos pos (Primitive (I.Number (fromIntegral (length items))))
+
+        _valuesGiven
+            -> case traverse written args of
+                   Just values -> runRelation ev typePos name (v : values) <&> \case
+                                      Primitive (I.Boolean True)  -> v
+                                      Primitive (I.Boolean False) -> outside rule
+                                      err@(EvalError _)           -> err
+                                      _notAnAnswer                -> outside rule
+                   Nothing     -> pure (EvalError (OuroError typePos (lexicalError
+                                      ("A relation's argument in a type is a value written: (" <> name <> " 1600)."))))
+
+    -- A value written as an argument, its singleton's value
+    written = \case
+        R.Is value -> Just (singletonValue value)
+        _notAValue -> Nothing
+
+    outside rule =
+        refinementFailure pos (failureOf role ty typePos v (aValue v) (Just rule)) (name <> ": " <> rule)
 
 
 -- A value outside a requirement, at the value: the failure as data, the text the printer shows
@@ -347,12 +406,15 @@ throughStep step = \case
 singletonInBuiltIn :: R.Refinement -> R.Singleton -> Maybe Bool
 singletonInBuiltIn refinement written = case refinement of
     R.RDefined _ -> Nothing
-    _builtIn     -> Just (isNothing (builtInProblem refinement value))
-    where
-    value = case written of
-        R.IsText    s -> Primitive (I.String s)
-        R.IsNumber  n -> Primitive (I.Number n)
-        R.IsBoolean b -> Primitive (I.Boolean b)
+    _builtIn     -> Just (isNothing (builtInProblem refinement (singletonValue written)))
+
+
+-- The value a type writes, its singleton's one value
+singletonValue :: R.Singleton -> L.Expr
+singletonValue = \case
+    R.IsText    s -> Primitive (I.String s)
+    R.IsNumber  n -> Primitive (I.Number n)
+    R.IsBoolean b -> Primitive (I.Boolean b)
 
 
 builtInProblem :: R.Refinement -> L.Expr -> Maybe (Text, Text)

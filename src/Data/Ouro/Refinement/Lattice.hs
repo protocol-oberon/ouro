@@ -11,7 +11,9 @@ module Data.Ouro.Refinement.Lattice
 ) where
 
 import           Data.List                  (foldl')
+import qualified Data.Map.Strict            as Map
 import           Data.Maybe                 (isNothing)
+import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinSignatures)
 import           Data.Ouro.Refinement.Type  (Place (..), Refinement (..), Singleton (..), Type (..), binderNames)
 import           Data.Ouro.Refinement.Value (Node (..), builtIns)
 import           Data.Set                   (Set)
@@ -34,6 +36,8 @@ import           Data.Text                  (Text)
 data Known = Known
     { singletonIn    :: Refinement -> Singleton -> Maybe Bool
     , declaredDomain :: Text -> Maybe Type
+    , relationHolds  :: Text -> [Singleton] -> Singleton -> Maybe Bool
+      -- Whether a built-in relation, given these values, holds of a value written
     }
 
 
@@ -42,6 +46,7 @@ builtInsOnly :: Known
 builtInsOnly = Known
     { singletonIn    = \_ _ -> Nothing
     , declaredDomain = const Nothing
+    , relationHolds  = \_ _ _ -> Nothing
     }
 
 
@@ -114,6 +119,13 @@ shapeOf known seen = \case
     Bind _ t
         -> go t
 
+    -- A relation holds no more than its domain; size of no length, nothing
+    Applied name args
+        -> case (relationDomain name, name, args) of
+               (Just _, "size", [lengths]) | isEmpty (go lengths) -> nothing
+               (Just domain, _, _)                                -> go domain
+               (Nothing, _, _)                                    -> Kinds everyKind
+
     where
     go = shapeOf known seen
 
@@ -173,8 +185,20 @@ memberOf known seen value = \case
     At _ _       -> Just False
     Bind _ t     -> go t
 
+    -- In a relation if in its domain and the relation, given the values written, holds of it
+    Applied name args
+        -> case relationDomain name of
+               Just domain | go domain == Just False -> Just False
+               Just _ | Just values <- traverse written args
+                                                   -> relationHolds known name values value
+               _unknown                            -> Nothing
+
     where
     go = memberOf known seen value
+
+    written = \case
+        Is v       -> Just v
+        _notAValue -> Nothing
 
     anyOf (Just True) _          = Just True
     anyOf _ (Just True)          = Just True
@@ -258,6 +282,7 @@ simplify known = go
         RecordOf ps  -> RecordOf [ (key, go t) | (key, t) <- ps ]
         At place t   -> At place (go t)
         Bind name t  -> Bind name (go t)
+        Applied n ts -> Applied n (map go ts)
         other        -> other
 
     conjuncts = \case
@@ -320,6 +345,13 @@ recordPairs = \case
     Inter a b           -> (<>) <$> recordPairs a <*> recordPairs b
     Bind _ t            -> recordPairs t
     _notARecordType     -> Nothing
+
+
+-- A built-in relation's domain, its subject's type; Nothing for any other name
+relationDomain :: Text -> Maybe Type
+relationDomain name = case Map.lookup name builtinSignatures of
+    Just (Signature ((_, domain) : _) _ _ _ (Just _)) -> Just domain
+    _notARelation                                     -> Nothing
 
 
 -- The kinds a built-in refinement holds values of

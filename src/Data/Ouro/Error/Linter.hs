@@ -22,14 +22,17 @@ import           Data.Ouro.Lisp.Function     (specialForms)
 import qualified Data.Ouro.Lisp.Module.Types as M
 import qualified Data.Ouro.Lisp.Surface      as S
 import qualified Data.Ouro.Lisp.Tokens       as Tkn
-import           Data.Ouro.Refinement.Check  (singletonInBuiltIn)
+import           Control.Monad.Reader        (runReader)
+import qualified Data.Ouro.Internal.Expr     as I
+import           Data.Ouro.Lisp.Eval.Builtins (primitiveRegistry)
+import           Data.Ouro.Refinement.Check  (singletonInBuiltIn, singletonValue)
 import qualified Data.Ouro.Refinement.Lattice as Lat
 import qualified Data.Ouro.Refinement.Type   as R
 import qualified Data.Set                    as Set
 import           Data.Text                   (Text)
 import qualified Data.Text                   as T
 import           Lens.Micro                  ((^.))
-import           Text.Megaparsec             (SourcePos (sourceColumn, sourceLine), unPos)
+import           Text.Megaparsec             (SourcePos (sourceColumn, sourceLine), initialPos, unPos)
 
 
 -- Checks the tokens, for what the parsed tree does not keep. (WRN0000, a string after the old
@@ -185,8 +188,18 @@ knownOf :: M.Module -> Lat.Known
 knownOf ouroModule = Lat.Known
     { Lat.singletonIn    = singletonInBuiltIn
     , Lat.declaredDomain = \name -> Map.lookup name domains
+    , Lat.relationHolds  = relationHolds
     }
     where
+    -- A built-in relation run on values written, as a value is checked: pure, so it is decided
+    relationHolds name given value = case Map.lookup name primitiveRegistry of
+        Just handler -> case runReader (handler here (map singletonValue (value : given))) L.emptyEnv of
+                            L.Primitive (I.Boolean held) -> Just held
+                            _noAnswer                    -> Nothing
+        Nothing      -> Nothing
+
+    here = initialPos "lattice"
+
     domains = Map.fromList
         [ (name, ty)
         | M.SomeFunction (M.Function M.RefinementKind _ name _ (S.Param _ (Just (_, ty)) _ : _) _ _)
@@ -569,6 +582,7 @@ emptyRecords pos = \case
     R.At       _ t   -> emptyRecords pos t
     R.Bind     _ t   -> emptyRecords pos t
     R.Is       _     -> []
+    R.Applied  _ ts  -> concatMap (emptyRecords pos) ts
     R.Union    a b   -> emptyRecords pos a <> emptyRecords pos b
     R.Inter    a b   -> emptyRecords pos a <> emptyRecords pos b
     R.Minus    a b   -> emptyRecords pos a <> emptyRecords pos b
