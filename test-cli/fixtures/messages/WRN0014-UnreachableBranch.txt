@@ -1,7 +1,7 @@
 Warning [WRN0014]: This branch is never taken
   ┌── │WRN0014-UnreachableBranch.ouro:5:6│
   │
-5 │     ((∈ person) "a person")
+5 │     (person    "a person")
   │      ^
   │      Because: an earlier branch, asking record, takes every value it would
   │ 

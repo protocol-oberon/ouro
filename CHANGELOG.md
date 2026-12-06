@@ -95,6 +95,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `<x ⊢ (> 1600)>`, while `<x ⊢ p>` still delimits infix, its brackets written against their
   operands. `≤`, `≥` and `≠` are `leq`, `geq` and `neq`; `<=`, `>=` and `/=` are errors that
   name them. <!-- ruupllly -->
+- A `case` branch's head is a type, written raw, asked of the subject, the first that holds
+  taken: a refinement's name, `(person …)`, a built-in, `(number …)`, a set expression, `((∪
+  "painting" "print") …)`, a record or maplet type, `(<_label ↦ ?l> l)`, its binders bound, and
+  a binder naming the subject, `(<?n ⊢ number> (* n 2))`. A value written is matched as before,
+  `true` and `false` among them. <!-- onwupxup -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->
@@ -149,6 +154,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   :begin_of_the_begin date :end_of_the_end date)`, where it required a record. <!-- wyvkyuns -->
 
 ### Deprecated
+- `(∈ T)` heading a `case` branch, now `T` alone, and a branch of alternatives, `(("a" "b") e)`,
+  now a union, `((∪ "a" "b") e)`: each warned of (`WRN0001`) until it is an error at 0.9.0.0.
+  <!-- onwupxup -->
 - Importing Linked Art's modules by their old paths, `(import std/base)`: each still imports the
   same module, warned of with the path to write, `linked-art/base` (`WRN0001`), until it is an
   error. <!-- slsmuykw -->
@@ -178,6 +186,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   yet: `size` and slices give the first their refinement in 0.8.2.0. <!-- qsvnwoqz -->
 
 ### Fixed
+- A name heading a `case` branch, `(number …)`, failed as an inexhaustive case with an internal
+  message; it is a type, asked of the subject (gap 68). <!-- onwupxup -->
 - A refinement naming itself in its subject's type, at a key or an element, `<part ↦ (array
   name-tree)>`, was refused as a recursion that might never finish, though it checks only parts
   of its subject; it goes down, and is accepted (gap 67). <!-- ztkvvzyw -->

@@ -3545,13 +3545,16 @@ A refinement that names itself in its subject's type, at a key or in an array's 
 
 /Fixed/ (2026-12-05): a parameter's type is named with the size its argument has, so a refinement it names at a key or an element is called on a part of the argument, and one named in its own subject's type goes down (=Analysis.parameters=).
 
-** OPEN A name heading a case branch is an inexhaustive case
+** FIXED A name heading a case branch is an inexhaustive case
 :PROPERTIES:
 :ID:       68
 :FOUND:    2026-12-06
-:PINNED:   =gap 68= in =knownGaps=
+:FIXED_IN: 0.8.1.0
+:PINNED:   =gap 68 (fixed)= in =knownGaps=
 :END:
 A branch headed by a bare name, a built-in type, a refinement or a value bound by =let=, ~(case 20 (number "a number") (otherwise "other"))~, fails as an inexhaustive case, "Guard condition operator missing from internal builtin registry", with no branch checked, though =otherwise= follows. No branch reading takes a lone name: it is neither a value written, a pattern, nor a guard's call, and falls through to the evaluator's last case. Found while asking whether =∈= could be implicit in a branch's head (2026-12-06).
+
+/Fixed/ (2026-12-06): a branch's head is a type written raw, a name among them, and asks itself of the subject, as =(∈ T)= did (=Canon.Guards=).
 
 * Appendix C: Benchmarks
 :PROPERTIES:

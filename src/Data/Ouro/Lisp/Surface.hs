@@ -92,9 +92,10 @@ readType = \case
 
     -- (gt 1600), (size (gt 0)): a relation given all but its subject, each argument read as a
     -- type, a value as its singleton. A boolean states no meaning in a type, so it is none here;
-    -- a form headed by a type's own word is that word's, malformed.
+    -- a form headed by a type's own word is that word's, malformed, and one headed by a name
+    -- Canon writes, %attr among them, is no relation.
     Form _ (Symbol _ name : args@(_ : _))
-        | name `notElem` typeWords
+        | name `notElem` typeWords, not ("%" `T.isPrefixOf` name)
         -> case [ arg | arg@(Literal _ (Bool _)) <- args ] of
                boolean : _ -> Left boolean
                []          -> Applied name <$> traverse readType args

@@ -3,6 +3,7 @@ module Ouro.RefinementTest
 , kinds
 , bodyless
 , relations
+, heads
 ) where
 
 import qualified Data.Ouro.Internal.Expr   as I
@@ -13,6 +14,40 @@ import qualified Data.Text                 as T
 import           Hedgehog
 import           Utils                     (compilesToJSON, compilesWithoutWarnings, failsWith,
                                             importsFailTimes, warnsWith, warnsWithout)
+
+
+-- A case takes its subject's type apart: each head a type written raw, asked of the subject,
+-- the first that holds taken
+heads :: Group
+heads = Group "Case: heads are types, asked of the subject"
+    [ ("a built-in type heads a branch",             compilesToJSON "(document g (:a (case 2 (text \"t\") (number \"n\") (otherwise \"o\")) :b (case \"x\" (number \"n\") (otherwise \"o\"))))"
+                                                                    "{\"a\": \"n\", \"b\": \"o\"}")
+    , ("as does a refinement",                       compilesToJSON (person <> "(document g (:a (case (make record :type \"Person\") (person \"p\") (otherwise \"o\")) :b (case 1 (person \"p\") (otherwise \"o\"))))")
+                                                                    "{\"a\": \"p\", \"b\": \"o\"}")
+    , ("a set expression",                           compilesToJSON "(document g (:r (case \"print\" ((∪ \"painting\" \"print\") \"art\") (otherwise \"other\"))))"
+                                                                    "{\"r\": \"art\"}")
+    , ("a record type",                              compilesToJSON "(document g (:r (case (make record :type \"Group\") ((record <type ↦ \"Group\">) \"g\") (otherwise \"o\"))))"
+                                                                    "{\"r\": \"g\"}")
+    , ("a maplet type, its binder bound",            compilesToJSON "(document g (:r (case (make record :_label \"Manet\") (<_label ↦ ?l> l) (otherwise \"none\"))))"
+                                                                    "{\"r\": \"Manet\"}")
+    , ("a binder names the narrowed subject",        compilesToJSON "(document g (:r (case 5 (<?n ⊢ number> (* n 2)) (otherwise 0))))"
+                                                                    "{\"r\": 10}")
+    , ("a boolean value heads a branch",             compilesToJSON "(document g (:a (case true (true \"yes\") (otherwise \"no\")) :b (case (gt 1 2) (true \"yes\") (otherwise \"no\"))))"
+                                                                    "{\"a\": \"yes\", \"b\": \"no\"}")
+    , ("a value written is matched as before",       compilesToJSON "(document g (:r (case 3 (3 \"three\") (otherwise \"o\"))))"
+                                                                    "{\"r\": \"three\"}")
+    , ("a name no refinement has is unknown",        failsWith "Unknown refinement: limit"
+                                                              "(document g (:r (let ($limit 3) (case 3 (limit \"same\") (otherwise \"o\")))))")
+
+      -- Written another way, retired until 0.9.0.0
+    , ("(∈ T) heading a branch is warned of",        warnsWith "'(∈ T) heading a branch' is now written 'T alone, a head being a type: (T …)'"
+                                                              "(document g (:r (case 2 ((∈ number) \"n\") (otherwise \"o\"))))")
+    , ("as is a branch of alternatives",             warnsWith "'a branch of alternatives, ((a b) …)' is now written 'a union, ((∪ a b) …)'"
+                                                              "(document g (:r (case \"a\" ((\"a\" \"b\") \"ab\") (otherwise \"o\"))))")
+    , ("a raw head is not",                          compilesWithoutWarnings "(document g (:r (case 2 (number \"n\") (otherwise \"o\"))))")
+    ]
+    where
+    person = "(define/refinement person <p ⊢ (record <type ↦ \"Person\">)> (doc \"A person.\")) "
 
 
 -- A built-in that answers yes or no about its subject is a relation: a refinement of its first

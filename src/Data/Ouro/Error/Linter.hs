@@ -173,7 +173,7 @@ lintGraph known (M.Graph pos name expr) =
 -- types of the parameters around it, if there are any.
 lintExpression :: Lat.Known -> Map.Map Text R.Type -> S.Expr -> [OuroWarning]
 lintExpression known params expr =
-    concatMap ($ expr) [lintFns, lintShifts, lintKinds, lintPaths, lintPatterns, lintCases known params]
+    concatMap ($ expr) [lintFns, lintShifts, lintKinds, lintPaths, lintPatterns, lintHeads, lintCases known params]
 
 
 -- A function's or a document's name, not in kebab-case
@@ -398,6 +398,37 @@ lintBody known name subject domain body = case (body, bodyType body) of
         _otherwise                               -> R.Inter domain asked
 
 
+-- A case's heads written another way, retired until 0.9.0.0: (∈ T), a head being a type written
+-- raw, (T …); and a branch of alternatives, (("a" "b") e), whose meaning is a union,
+-- ((∪ "a" "b") e). Read before Canon, which expands alternatives.
+lintHeads :: S.Expr -> [OuroWarning]
+lintHeads = \case
+    S.Form _ (S.Symbol _ "case" : subject : branches)
+        -> concatMap head' branches <> concatMap lintHeads (subject : branches)
+    S.Form _ items
+        -> concatMap lintHeads items
+    S.Asserted _ _ inner
+        -> lintHeads inner
+    _leaf
+        -> []
+
+    where
+    head' = \case
+        S.Form _ [S.Form hPos [S.Symbol _ "in", _], _]
+            -> [OuroWarning hPos (deprecatedSyntax "(∈ T) heading a branch" "T alone, a head being a type: (T …)")]
+        S.Form _ [S.Form hPos alternatives@(_ : _ : _), _]
+            | all isValue alternatives
+            -> [OuroWarning hPos (deprecatedSyntax "a branch of alternatives, ((a b) …)" "a union, ((∪ a b) …)")]
+        _otherHead
+            -> []
+
+    isValue = \case
+        S.Literal _ (S.Str _)  -> True
+        S.Literal _ (S.Num _)  -> True
+        S.Literal _ (S.Bool _) -> True
+        _notAValue             -> False
+
+
 -- A case's branches that are never taken: one asking a type that meets the subject's in nothing,
 -- the subject a parameter of a declared type or a value written; and one asking a type within
 -- an earlier branch's, which takes every value it would. A branch asks a type when its head is
@@ -449,6 +480,10 @@ lintCases known params = \case
             | op `elem` guardOperators, all writtenValue operands -> (,) hPos <$> typeOf section
         S.Form _ [value@(S.Literal hPos lit), _body]
             | scalar lit                                          -> (,) hPos <$> typeOf value
+        S.Form _ [name@(S.Symbol hPos n), _body]
+            | n /= "otherwise"                                    -> (,) hPos <$> typeOf name
+        S.Form _ [written@(S.Form hPos (S.Symbol _ op : _)), _body]
+            | op `notElem` ("when" : "satisfies" : guardOperators) -> (,) hPos <$> typeOf written
         _asksNoType                                               -> Nothing
 
     writtenValue = \case

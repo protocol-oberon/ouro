@@ -3,11 +3,14 @@ module Data.Ouro.Lisp.Canon.Guards
 , guards
 ) where
 
+import           Data.Maybe                        (isJust)
 import           Data.Ouro.Lisp.Canon.Connectives  (connectives)
 import           Data.Ouro.Lisp.Canon.Placeholders (placeholders)
 import           Data.Ouro.Lisp.Canon.Traverse     (topDown)
 import qualified Data.Ouro.Lisp.Surface            as S
+import qualified Data.Ouro.Refinement.Type         as R
 import           Data.Text                         (Text)
+import qualified Data.Text                         as T
 
 
 -- guards.
@@ -58,10 +61,10 @@ guards = topDown $ \case
             -> S.Form bPos [S.Form gPos [S.Symbol wPos "%when", whenForm], body]
         S.Form bPos [section@(S.Form gPos (S.Symbol _ op : operands@(_ : _))), body]
             | op `elem` guardOperators, all written operands, Right ty <- S.readType section
-            -> S.Form bPos [ S.Form gPos [ S.Symbol gPos "%when"
-                                         , S.Form gPos [ S.Symbol gPos "%in", S.Symbol gPos "%target"
-                                                       , S.Asserted gPos ty (S.Hole gPos "%subject") ] ]
-                           , body ]
+            -> asking bPos gPos ty body
+        S.Form bPos [head', body]
+            | Just ty <- typeHead head'
+            -> asking bPos (S.exprPos head') ty body
         S.Form bPos [S.Form gPos (opNode@(S.Symbol _ op) : operands), body]
             | S.formName op `elem` guardHeads
             -> S.Form bPos [ S.Form gPos [S.Symbol gPos "%when", evaluated (S.Form gPos (opNode : S.Symbol gPos "%target" : operands))]
@@ -69,9 +72,36 @@ guards = topDown $ \case
         branch
             -> branch
 
+    -- The branch asking its head of the target, as (∈ T) does, binders bound in it
+    asking bPos gPos ty body =
+        S.Form bPos [ S.Form gPos [ S.Symbol gPos "%when"
+                                  , S.Form gPos [ S.Symbol gPos "%in", S.Symbol gPos "%target"
+                                                , S.Asserted gPos ty (S.Hole gPos "%subject") ] ]
+                    , body ]
+
+    -- A head that is a type, asked of the target: a refinement's name, a set expression, a record
+    -- or maplet type, binders and all. Not otherwise; not a value written, which is matched as
+    -- written; not a pattern, nor a condition, a question or a comparison, each read as before
+    typeHead = \case
+        S.Symbol _ "otherwise"
+            -> Nothing
+        head'@(S.Symbol _ _)
+            -> either (const Nothing) Just (S.readType head')
+        head'@(S.Form _ (S.Symbol _ op : _))
+            | S.formName op `notElem` ("when" : guardHeads)
+            -> either (const Nothing) Just (S.readType head')
+
+        -- <?n ⊢ number>, which 'typing' has already made an assertion: a binder, as written
+        S.Asserted _ ty (S.Hole _ hole)
+            | Just name <- T.stripPrefix "?" hole, not (T.null name), not (".." `T.isPrefixOf` name)
+            -> Just (R.Bind name ty)
+        _notAType
+            -> Nothing
+
     comparesTarget = \case
-        S.Form _ [S.Form _ (S.Symbol _ op : _), _] -> S.formName op `elem` guardHeads
-        _notAGuard                                 -> False
+        S.Form _ [S.Form _ (S.Symbol _ op : _), _] | S.formName op `elem` guardHeads -> True
+        S.Form _ [head', _]                                                          -> isJust (typeHead head')
+        _notAGuard                                                                   -> False
 
     guardHeads = "in" : "satisfies" : guardOperators
 

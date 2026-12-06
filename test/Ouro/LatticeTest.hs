@@ -100,7 +100,7 @@ checks = Group "The lattice: empty types, branches never taken, bodies that add 
     , ("a parameter bound again is not read",        warnsWithout "the subject is in"
                                                               "(define/procedure k ⊢ text (<n ⊢ number>) (let ($n \"a\") (case n ((∈ text) \"t\") (otherwise \"n\")))) (document g (:r (k 1)))")
     , ("branches that may each be taken are not",    compilesWithoutWarnings
-                                                              (person <> "(define/procedure k ⊢ text (<r ⊢ record>) (case r ((∈ person) \"p\") ((∈ record) \"r\") (otherwise \"o\"))) (document g (:r (k (:x 1))))"))
+                                                              (person <> "(define/procedure k ⊢ text (<r ⊢ record>) (case r (person \"p\") (record \"r\") (otherwise \"o\"))) (document g (:r (k (:x 1))))"))
 
       -- Bodies
     , ("a body its domain lies within adds nothing", warnsWith "The body of the refinement 'always' adds nothing to its signature"

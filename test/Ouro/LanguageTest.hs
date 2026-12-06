@@ -1422,7 +1422,7 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                            "(document g (:r (map (make array (make record :x 1)) (fn ((:x ?v)) v))))")
     , ("an array pattern is not, yet",           compilesWithoutWarnings "(document g (:r (case (make array 1 2) ((?a ?b) a) (otherwise 0))))")
     , ("nor a record pattern with a rest",       compilesWithoutWarnings "(document g (:r (case (make record :x 1 :y 2) ((:x ?v ?..rest) rest) (otherwise 0))))")
-    , ("nor a branch asking a refinement",       compilesWithoutWarnings "(document g (:r (case (make record :x 1) ((\8712 <x \8614 ?v>) v) (otherwise 0))))")
+    , ("nor a branch asking a refinement",       compilesWithoutWarnings "(document g (:r (case (make record :x 1) (<x \8614 ?v> v) (otherwise 0))))")
 
       -- indexes in paths
     , ("get takes an index into an Array",       compilesToJSON "(document g (:r (get (:k ((:a 1) (:a 2))) k 1 a)))"
@@ -1888,7 +1888,7 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "{\"r\": false}")
     , ("gap 66 (fixed): a date shifted before the year 0 is no date", fixedGap $ compilesToJSON "(document g (:r (shift/backward \"0001-01-01T00:00:00Z\" (years 2))))"
                                                                    "{\"r\": \"-0001-01-01T00:00:00Z\"}")
-    , ("gap 68: a name heading a case branch is an inexhaustive case", failsWith "Guard condition operator missing from internal builtin registry"
+    , ("gap 68 (fixed): a name heading a case branch is an inexhaustive case", fixedGap $ failsWith "Guard condition operator missing from internal builtin registry"
                                                                    "(document g (:r (case 20 (number \"a number\") (otherwise \"other\"))))")
     , ("gap 67 (fixed): a refinement recursive through its subject's type is refused", fixedGap $ failsWith "'name-tree' calls itself"
                                                                    "(define/refinement name-tree (<n ⊢ (∪ (record <type ↦ \"Name\"> <content ↦ text>) (record <type ↦ \"Name\"> <part ↦ (array name-tree)>))>) (doc \"A Name, whose parts are Names.\") true) (document g (:r <(:type \"Name\" :part (array (:type \"Name\" :content \"Manet\"))) ⊢ name-tree>))")
