@@ -793,6 +793,11 @@ splitWarningContext ctx =
                , [ labeled "Because: " (pretty because) ]
                , Just blurb
                )
+        Lint (BooleanInSignature written)
+            -> ( title
+               , [ labeled "Flag: " (highlightDiagnostic written) ]
+               , Just blurb
+               )
         Semantic (ElidedPropertyAssign key construct)
             -> ( title
                , [ labeled "Omitted Attribute: " (highlightDiagnostic key)

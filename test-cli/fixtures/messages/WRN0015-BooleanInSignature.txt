@@ -1,0 +1,12 @@
+Warning [WRN0015]: A boolean, true, is the whole of a type
+  ┌── │WRN0015-BooleanInSignature.ouro:1:63│
+  │
+1 │ (define/procedure painted ⊢ record (<work ⊢ record> <framed ⊢ true>)
+  │                                                               ^
+  │                                                               Flag: true
+  │ 
+
+A value typed true can only be that one boolean: a parameter fixed so is a constant in disguise, and the flag hides what it stands for. A boolean is a value like
+any other in a case's head or a record type; in a signature or an assertion it says least.
+
+Perhaps state it with a refinement or a classification, and keep boolean for the type of the flag.

@@ -100,6 +100,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   "painting" "print") …)`, a record or maplet type, `(<_label ↦ ?l> l)`, its binders bound, and
   a binder naming the subject, `(<?n ⊢ number> (* n 2))`. A value written is matched as before,
   `true` and `false` among them. <!-- onwupxup -->
+- A boolean is a value like any other in a type, its singleton a set like any other's:
+  `(eq true)`, `(record <done ↦ true>)`. As the whole of a parameter's, a result's or an
+  assertion's type, `<flag ⊢ true>`, it is warned of (`WRN0015`): a parameter fixed so is a
+  constant in disguise, and the flag hides what it stands for. <!-- xozqmtqz -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->

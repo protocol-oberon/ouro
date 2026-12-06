@@ -692,6 +692,10 @@ emptyType = Lint . EmptyType
 unreachableBranch :: Text -> WarningContext
 unreachableBranch = Lint . UnreachableBranch
 
+-- Create a warning for a parameter, a result or an assertion typed by a boolean value
+booleanInSignature :: Text -> WarningContext
+booleanInSignature = Lint . BooleanInSignature
+
 -- Create a compile-time elided property assignment semantic warning
 elidedPropertyAssign :: Text -> Text -> WarningContext
 elidedPropertyAssign key construct = Semantic $ ElidedPropertyAssign
@@ -805,6 +809,12 @@ warningBlurb = \case
         <> because <> ".\n\n"
         <> "Perhaps remove it, or move it before the branch that takes its values."
 
+    Lint (BooleanInSignature written)
+        -> "A value typed " <> written <> " can only be that one boolean: a parameter fixed so is a constant in "
+        <> "disguise, and the flag hides what it stands for. A boolean is a value like any other in a case's head "
+        <> "or a record type; in a signature or an assertion it says least.\n\n"
+        <> "Perhaps state it with a refinement or a classification, and keep boolean for the type of the flag."
+
     Lint (BodyIsAType name binder)
         -> "A body that only asks types of its subject, joined by and, or and not, is itself a type, which the "
         <> "subject's binder can say: a refinement with no body is its domain, and a failure is then reported "
@@ -842,6 +852,7 @@ warningSummary = \case
     Lint (BodyIsAType name _)           -> "The body of the refinement '" <> name <> "' is a type"
     Lint (EmptyType written)            -> "The type " <> written <> " holds no value"
     Lint (UnreachableBranch _)          -> "This branch is never taken"
+    Lint (BooleanInSignature written)   -> "A boolean, " <> written <> ", is the whole of a type"
     Semantic (ElidedPropertyAssign k _) -> "Property assignment '" <> k <> "' binds to an elided value"
     Vocab (UnboundTypeReference t _)    -> "Unbound schema type reference '" <> t <> "'"
 

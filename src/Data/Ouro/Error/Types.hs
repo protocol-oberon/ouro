@@ -605,6 +605,17 @@ data LinterWarning
     | UnreachableBranch
       { unreachableBecause :: Text -- Why it is never taken
       }
+
+    -- LINT WARNING: A BOOLEAN AS A SIGNATURE'S TYPE
+    -- Occurs when a parameter, a result or an assertion is typed by a boolean value, <flag ⊢ true>:
+    -- a parameter fixed by its type is a constant in disguise, and the flag hides what it stands
+    -- for, Harper's boolean blindness. A boolean is a value like any other elsewhere, its
+    -- singleton a set like any other, in a case's head or a record type.
+    --
+    -- * Remediation: Issue warning. Suggest a refinement or a classification.
+    | BooleanInSignature
+      { booleanWritten :: Text -- The type, as written
+      }
     deriving (Show, Eq, Ord, Generic)
 
 

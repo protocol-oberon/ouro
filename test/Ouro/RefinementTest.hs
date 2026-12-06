@@ -106,8 +106,16 @@ relations = Group "Refinements: the built-in relations"
                                                               "(document g (:r <1 ⊢ (gt number)>))")
     , ("with as many as it takes",                   failsWith "IncorrectArity"
                                                               "(document g (:r <1 ⊢ (gt 1 2)>))")
-    , ("a boolean states no meaning there",          failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<x ⊢ (eq true)>) x) (document g (:r (f 1)))")
+    , ("a boolean is a value there like any other",  compilesToJSON "(document g (:a <true ∈ (eq true)> :b <false ∈ (eq true)>))"
+                                                                    "{\"a\": true, \"b\": false}")
+    , ("as the whole of a signature's type, warned", warnsWith "A boolean, (eq true), is the whole of a type"
+                                                              "(define/procedure f (<x ⊢ (eq true)>) x) (document g (:r (f true)))")
+    , ("as is a boolean written",                    warnsWith "A boolean, true, is the whole of a type"
+                                                              "(define/procedure f (<flag ⊢ true>) flag) (document g (:r (f true)))")
+    , ("but not inside a record type",               warnsWithout "is the whole of a type"
+                                                              "(define/procedure f (<r ⊢ (record <done ↦ true>)>) r) (document g (:r (f (:done true))))")
+    , ("nor in a question",                          warnsWithout "is the whole of a type"
+                                                              "(document g (:r <true ∈ true>))")
     , ("a value made is no relation",                failsWith "A type is a refinement's name"
                                                               "(define/procedure f (<x ⊢ (make array)>) x) (document g (:r (f 1)))")
     ]

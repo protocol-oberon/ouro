@@ -6,8 +6,8 @@ module Data.Ouro.Error.Linter where
 import           Data.Char                   (isDigit, isLower, isUpper, toLower)
 import qualified Data.Map.Strict             as Map
 import           Data.List                   (find)
-import           Data.Ouro.Error.Diagnostics (bodyIsAType, bodyOfTrue, deprecatedSyntax, emptyRecordType, emptyType,
-                                              notKebabCase, unreachableBranch,
+import           Data.Ouro.Error.Diagnostics (bodyIsAType, bodyOfTrue, booleanInSignature, deprecatedSyntax,
+                                              emptyRecordType, emptyType, notKebabCase, unreachableBranch,
                                               parenthesisedResult,
                                               procedureOfNoParameters,
                                               refinementOverValue,
@@ -582,10 +582,10 @@ lintShifts = \case
 -- <x ⊢ value>, says nothing about its subject.
 lintTypes :: M.Module -> [OuroWarning]
 lintTypes ouroModule =
-       concat [ concatMap paramType params <> resultType result <> assertedTypes written body
+       concat [ concatMap paramType params <> resultType result <> assertedTypes written body <> assertions body
               | M.SomeFunction (M.Function _ _ _ _ params result body) <- Map.elems (ouroModule ^. M.functionRegistry) ]
     <> concatMap overValueDomain (Map.elems (ouroModule ^. M.functionRegistry))
-    <> concat [ assertedTypes written expr
+    <> concat [ assertedTypes written expr <> assertions expr
               | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
     where
     known = knownOf ouroModule
@@ -594,6 +594,21 @@ lintTypes ouroModule =
     written pos ty = emptyRecords pos ty <> case Lat.holdsNothing known ty of
         True  -> [OuroWarning pos (emptyType (R.renderType ty))]
         False -> []
+
+    -- A boolean as the whole of a parameter's, a result's or an assertion's type, <flag ⊢ true>,
+    -- (eq true): a constant in disguise. A question's type, a case head's among them, asks of a
+    -- value, and is not one; nor is a boolean inside a record type, the data's own shape.
+    flagged pos ty = case ty of
+        R.Is (R.IsBoolean _)                      -> [OuroWarning pos (booleanInSignature (R.renderType ty))]
+        R.Applied "eq" [R.Is (R.IsBoolean _)]     -> [OuroWarning pos (booleanInSignature (R.renderType ty))]
+        R.Bind _ t                                -> flagged pos t
+        _statesMore                               -> []
+
+    assertions = \case
+        S.Asserted _ _ (S.Hole _ "%subject") -> []
+        S.Asserted pos ty inner              -> flagged pos ty <> assertions inner
+        S.Form _ items                       -> concatMap assertions items
+        _leaf                                -> []
 
     -- A refinement whose subject, its first parameter, is declared over value
     overValueDomain :: M.SomeFunction -> [OuroWarning]
@@ -605,11 +620,11 @@ lintTypes ouroModule =
             -> []
 
     paramType = \case
-        S.Param _ (Just (pos, ty)) _ -> written pos ty
+        S.Param _ (Just (pos, ty)) _ -> written pos ty <> flagged pos ty
         _untyped                     -> []
 
     resultType = \case
-        Just (pos, ty) -> written pos ty
+        Just (pos, ty) -> written pos ty <> flagged pos ty
         Nothing        -> []
 
 

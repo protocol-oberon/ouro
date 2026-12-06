@@ -1,0 +1,3 @@
+(define/procedure painted ⊢ record (<work ⊢ record> <framed ⊢ true>)
+  (with work :framed framed))
+(document g (:r (painted (:type "HumanMadeObject") true)))
