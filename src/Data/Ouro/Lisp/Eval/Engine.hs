@@ -12,7 +12,7 @@ import qualified Data.IntMap.Strict             as IntMap
 import           Data.Function                  ((&))
 import qualified Data.Map                       as Map
 import           Data.Maybe                     (fromMaybe, listToMaybe, mapMaybe)
-import           Data.Ouro.Error.Diagnostics    (astCorruption,
+import           Data.Ouro.Error.Diagnostics    (astCorruption, incorrectArity,
                                                  indexOutOfBounds,
                                                  inexhaustiveCase,
                                                  inexhaustiveCaseBlurb,
@@ -698,6 +698,9 @@ evaluator = Evaluator
     , askedTypeOf = refinementAskedType
     , runDefined  = runRefinement
     , runRelation = relationCalled
+    , outsideSlot = argumentOutside
+    , definedAt   = refinementDefined
+    , boundValue  = nameBound
     }
 
 
@@ -714,18 +717,20 @@ relationCalled pos name args = case Map.lookup name primitiveRegistry of
 -- nothing else, <x ∈ T> of its first parameter, as Canon leaves it, where T is written, and the
 -- refinement's doc; Nothing for any other body, or a name that names no refinement. A refinement
 -- with no body is its domain, so it asks its subject's type: it unfolds to its signature.
-refinementAskedType :: Text -> EvalM (Maybe (SourcePos, R.Type, Maybe Text))
-refinementAskedType name = do
+refinementAskedType :: Text -> [R.Type] -> EvalM (Maybe (SourcePos, R.Type, Maybe Text))
+refinementAskedType name given = do
     env <- ask
     case findFunction name env of
-        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ doc (subject : _) _ (S.Form _ [])))
+        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ doc params@(subject : _) _ (S.Form _ [])))
             | Just (typePos, ty) <- S.paramType subject
-            -> pure (Just (typePos, ty, doc))
+            , Just asked <- appliedTo params given ty
+            -> pure (Just (typePos, asked, doc))
 
-        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ doc (subject : _) _
+        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ doc params@(subject : _) _
                     (S.Form _ [S.Form _ [S.Symbol _ (S.asks -> True), S.Symbol _ asked, S.Asserted typePos ty (S.Hole _ "%subject")]])))
             | asked == S.paramName subject
-            -> pure (Just (typePos, ty, doc))
+            , Just askedGiven <- appliedTo params given ty
+            -> pure (Just (typePos, askedGiven, doc))
 
         _otherwise
             -> pure Nothing
@@ -735,18 +740,57 @@ refinementAskedType name = do
 -- where it is written; Nothing for a subject declared without one, or a name that names no
 -- refinement, which running it reports. A refinement with no body has none apart from the type
 -- it asks, its domain, which is checked as the refinement itself, in the role it is required in.
-refinementDomain :: Text -> EvalM (Maybe (SourcePos, R.Type))
-refinementDomain name = do
+refinementDomain :: Text -> [R.Type] -> EvalM (Maybe (SourcePos, R.Type))
+refinementDomain name given = do
     env <- ask
     case findFunction name env of
         Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ _ _ _ (S.Form _ [])))
             -> pure Nothing
 
-        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ _ (subject : _) _ _))
-            -> pure (S.paramType subject)
+        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ _ params@(subject : _) _ _))
+            -> pure $ do
+                   (typePos, ty) <- S.paramType subject
+                   (,) typePos <$> appliedTo params given ty
 
         _otherwise
             -> pure Nothing
+
+
+-- A type written in a refinement's parameters, with the arguments it is given put in place by
+-- the names its parameters after the subject have; Nothing given more or fewer than it takes
+appliedTo :: [S.Param] -> [R.Type] -> R.Type -> Maybe R.Type
+appliedTo params given ty = R.instantiate (map S.paramName (drop 1 params)) ty given
+
+
+-- Whether a name names a refinement defined in Ouro, where a type is checked
+refinementDefined :: Text -> EvalM Bool
+refinementDefined name = do
+    env <- ask
+    pure $ case findFunction name env of
+        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ _ _ _ _)) -> True
+        _notARefinement                                                   -> False
+
+
+-- What a name is bound to where a type is checked: a frame's binding, outward, forced, or a
+-- constant of the module, its value, as (size n) and (gt cutoff) read it. A refinement's name,
+-- or any function's but a constant's, is bound to nothing here: a type names it.
+nameBound :: SourcePos -> Text -> EvalM (Maybe L.Expr)
+nameBound pos name = do
+    env <- ask
+    case inFrames env of
+        Just addr
+            -> Just <$> force evalExpr pos addr
+
+        Nothing
+            -> case findFunction name env of
+                   Just (_, M.SomeFunction (M.Function M.ProcedureKind _ _ _ [] _ _))
+                       -> Just <$> evalExpr (S.Symbol pos name)
+                   _notAConstant
+                       -> pure Nothing
+    where
+    inFrames env = case Map.lookup name (env ^. L.localScope) of
+        Just (L.Promised addr) -> Just addr
+        Nothing                -> env ^. L.parentEnv >>= inFrames
 
 
 -- Runs a refinement defined in Ouro, titled, on a value, for the checker: its answer, true or
@@ -756,23 +800,41 @@ refinementDomain name = do
 -- written, as the analysis found the call, so a refinement asserting itself on a part of its
 -- value is accepted. The analysis reports a name that names no refinement, so the errors here
 -- are not reached from a compile.
-runRefinement :: SourcePos -> Text -> L.Expr -> EvalM (Either L.Expr (Bool, Maybe Text))
-runRefinement typePos name v = do
+--
+-- Given arguments, (vector number 3), each is bound as its parameter, a refinement argument as
+-- the type given and a data argument as its singleton's value, and checked against its type as
+-- any argument is. Every parameter's type has them put in place first: a parameter's type is
+-- checked where the call is written, which never binds the refinement's own names.
+runRefinement :: SourcePos -> Text -> [R.Type] -> L.Expr -> EvalM (Either L.Expr (Bool, Maybe Text))
+runRefinement typePos name given v = do
     env <- ask
     case findFunction name env of
+        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ _ params _ _))
+            | length (drop 1 params) /= length given
+            -> incorrectArity name (length params) (1 + length given)
+               & OuroError typePos
+               & EvalError
+               & Left
+               & pure
+
         Just (fnEnv, M.SomeFunction (M.Function M.RefinementKind fnPos _ doc params result (S.Form _ bodyExprs)))
             -> do
-               -- The refinement and the value are bound under names that cannot be
-               -- written in Ouro, and the refinement is called as any function is, so
+               -- The refinement, the value and its arguments are bound under names that cannot
+               -- be written in Ouro, and the refinement is called as any function is, so
                -- arity, its signature and the recursion check apply
+               let arguments = [ ("%argument-" <> T.pack (show i), argumentValue parameter ty)
+                               | (i, parameter, ty) <- zip3 [1 :: Int ..] (drop 1 params) given ]
+                   closure   = FunctionClosure fnEnv M.Refinement (name, fnPos)
+                                               (map (typeGivenIn params) params) result bodyExprs
                frame  <- allocValues (\names -> env
                                               & L.localScope       .~ names
                                               & L.functionRegistry .~ Map.empty
                                               & L.parentEnv        .~ Just env)
                                      typePos
-                                     [("%refinement", FunctionClosure fnEnv M.Refinement (name, fnPos) params result bodyExprs), ("%refinement-value", v)]
+                                     ([("%refinement", closure), ("%refinement-value", v)] <> arguments)
                answer <- local (const frame) $
-                             applyFunction typePos [S.Symbol typePos "%refinement", S.Symbol typePos "%refinement-value"]
+                             applyFunction typePos (map (S.Symbol typePos)
+                                                        ("%refinement" : "%refinement-value" : map fst arguments))
                pure $ case answer of
                    Primitive (I.Boolean held) -> Right (held, doc)
                    -- Its body is checked as a boolean, so anything else is an error
@@ -798,6 +860,54 @@ runRefinement typePos name v = do
                & EvalError
                & Left
                & pure
+
+    where
+    -- A parameter whose type has the arguments put in place
+    typeGivenIn params parameter =
+        parameter { S.paramType = fmap (\(at, ty) -> (at, fromMaybe ty (appliedTo params given ty)))
+                                       (S.paramType parameter) }
+
+
+-- An argument a type gives a refinement, as the value its parameter is bound to: a refinement
+-- argument the type given; a data argument its singleton's value. Anything else in a data slot
+-- is a type, which its parameter's check refuses.
+argumentValue :: S.Param -> R.Type -> L.Expr
+argumentValue parameter ty = case (S.paramType parameter, ty) of
+    (Just (_, R.Named R.RRefinement), _) -> TypeValue ty
+    (_, R.Is written)                    -> R.singletonValue written
+    _notAValue                           -> TypeValue ty
+
+
+-- The first argument a type gives a refinement defined in Ouro outside its parameter's type, the
+-- arguments put in place in it, as its error, through a step naming the argument, so that a
+-- question asking the refinement is never answered false for it. Nothing when each is in its slot.
+argumentOutside :: SourcePos -> Text -> [R.Type] -> EvalM (Maybe L.Expr)
+argumentOutside typePos name given = do
+    env <- ask
+    case findFunction name env of
+        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ _ params@(_subject : arguments) _ _))
+            | length arguments == length given
+            -> firstOutside [ (i, parameter, ty, at, slot)
+                            | (i, parameter, ty) <- zip3 [1 ..] arguments given
+                            , Just (at, written) <- [S.paramType parameter]
+                            , let slot = fromMaybe written (appliedTo params given written) ]
+
+        _noArguments
+            -> pure Nothing
+
+    where
+    firstOutside = \case
+        []
+            -> pure Nothing
+
+        (i, parameter, ty, at, slot) : rest
+            -> checkRefinement evaluator (ArgumentOf (R.Defined name) (i + 1)) slot at typePos
+                                   (argumentValue parameter ty)
+               >>= \case
+                   err@(EvalError _) -> pure (Just (R.throughStep given' err))
+                   _inItsSlot        -> firstOutside rest
+            where
+            given' = R.Step typePos (R.Given name (i + 1)) (R.Applied name given)
 
 
 -- applyFunction.
@@ -959,9 +1069,11 @@ evaluateGuards eval env pos target attempts0 branches0 = walk [] attempts0 branc
         , R.declaredDomain = domainOf'
         }
 
-    domainOf' name = case findFunction name env of
-        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ _ (subject : _) _ _)) -> snd <$> S.paramType subject
-        _notARefinement                                                              -> Nothing
+    domainOf' name given = case findFunction name env of
+        Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ _ params@(subject : _) _ _))
+            -> S.paramType subject >>= appliedTo params given . snd
+        _notARefinement
+            -> Nothing
 
     -- A branch's body, with the names its pattern's holes or its refinement's binders give
     -- bound, as already-evaluated promises, in a new frame around it

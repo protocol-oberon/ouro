@@ -15,6 +15,7 @@ import qualified Data.Ouro.Internal.Expr          as I
 import           Data.Ouro.Internal.Uri           (mkUri, uriParsed)
 import           Data.Ouro.Lisp.Eval.Types        (EvalM, Expr (..))
 import qualified Data.Ouro.Lisp.Eval.Types        as L
+import qualified Data.Ouro.Lisp.Module.Types      as M
 import qualified Data.Ouro.Refinement.Requirement as Q
 import qualified Data.Ouro.Refinement.Type        as R
 import           Data.Ouro.Refinement.Value       (aValue, hasKind, kindOf, refinementOf, refinementTree)
@@ -30,13 +31,23 @@ import qualified Text.URI                         as URI
 -- a procedure, a body that fails). The checker is given it, so that checking never depends on
 -- the evaluator: layer 1 meets layer 0 here, and only here.
 data Evaluator = Evaluator
-    { domainOf    :: Text -> EvalM (Maybe (SourcePos, R.Type))
-    , askedTypeOf :: Text -> EvalM (Maybe (SourcePos, R.Type, Maybe Text))
-      -- The type a refinement's body asks of its subject, <x ∈ T> and nothing else, where it is
-      -- written, and the refinement's doc; Nothing for any other body
-    , runDefined  :: SourcePos -> Text -> L.Expr -> EvalM (Either L.Expr (Bool, Maybe Text))
+    { domainOf    :: Text -> [R.Type] -> EvalM (Maybe (SourcePos, R.Type))
+      -- A refinement defined in Ouro: its subject's type, given its arguments, each put in place
+    , askedTypeOf :: Text -> [R.Type] -> EvalM (Maybe (SourcePos, R.Type, Maybe Text))
+      -- The type a refinement's body asks of its subject, <x ∈ T> and nothing else, its arguments
+      -- put in place, where it is written, and the refinement's doc; Nothing for any other body
+    , runDefined  :: SourcePos -> Text -> [R.Type] -> L.Expr -> EvalM (Either L.Expr (Bool, Maybe Text))
+      -- A refinement defined in Ouro run on a value and the arguments a type gives it
+    , outsideSlot :: SourcePos -> Text -> [R.Type] -> EvalM (Maybe L.Expr)
+      -- The first argument a type gives a refinement defined in Ouro outside its parameter's
+      -- type, as its error; Nothing when each is in its slot
     , runRelation :: SourcePos -> Text -> [L.Expr] -> EvalM L.Expr
       -- A built-in relation called on its subject and the values given: true, false, or an error
+    , definedAt   :: Text -> EvalM Bool
+      -- Whether a name names a refinement defined in Ouro, where the type is checked
+    , boundValue  :: SourcePos -> Text -> EvalM (Maybe L.Expr)
+      -- What a name is bound to where a type is checked: a frame's, outward, or a constant's
+      -- value; Nothing for a refinement's name, or a name nothing binds
     }
 
 
@@ -58,7 +69,15 @@ checkValue :: Evaluator -> Q.Role -> R.Type -> SourcePos -> SourcePos -> L.Expr 
 checkValue ev role ty typePos pos evaluatedVal = case ty of
     R.Named refinement
         -> case refinement of
-               R.RDefined name -> checkDefined ev role typePos pos name evaluatedVal
+               R.RDefined name -> boundValue ev typePos name >>= \case
+                   -- A refinement's argument, <x ∈ p>: the type it was given, its names already
+                   -- those of where it was given, so none is looked for again here
+                   Just (TypeValue given)
+                       -> checkValue ev { boundValue = \_ _ -> pure Nothing } role given typePos pos evaluatedVal
+                   Just (FunctionClosure _ M.Refinement (given, _) _ _ _)
+                       -> checkDefined ev role typePos pos given [] evaluatedVal
+                   _aRefinementsName
+                       -> checkDefined ev role typePos pos name [] evaluatedVal
                builtIn         -> case builtInProblem builtIn evaluatedVal of
                                       Nothing              -> pure evaluatedVal
                                       Just (actual, blurb) -> pure (refinementFailure pos (failureOf role (R.Named builtIn) typePos evaluatedVal actual Nothing) blurb)
@@ -203,15 +222,23 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
 -- A refinement whose body only asks a type of its subject, <x ∈ T>, is not run: the value is
 -- checked against T directly, which answers as the body would, and outside it the failure keeps
 -- the trail down through T, the type it asks as its first step.
-checkDefined :: Evaluator -> Q.Role -> SourcePos -> SourcePos -> Text -> L.Expr -> EvalM L.Expr
-checkDefined ev role typePos pos name v = domainOf ev name >>= \case
-    Just (domainPos, domain) -> checkRefinement ev (Q.ArgumentOf (Q.Defined name) 1) domain domainPos pos v >>= \case
-                                    err@(EvalError _) -> pure err
-                                    _inDomain         -> answer
-    Nothing                  -> answer
+--
+-- Given arguments, (vector number 3), each is checked against its parameter's type first, so an
+-- argument that cannot be given is the error, never a domain it puts in place that nothing is in;
+-- then each is put in place in the domain and the type asked, and bound when it is run. The
+-- refinement is named as applied.
+checkDefined :: Evaluator -> Q.Role -> SourcePos -> SourcePos -> Text -> [R.Type] -> L.Expr -> EvalM L.Expr
+checkDefined ev role typePos pos name arguments v = outsideSlot ev typePos name arguments >>= \case
+    Just err -> pure err
+    Nothing  -> domainOf ev name arguments >>= \case
+        Just (domainPos, domain) -> checkRefinement ev (Q.ArgumentOf (Q.Defined name) 1) domain domainPos pos v
+                                    >>= \case
+                                        err@(EvalError _) -> pure err
+                                        _inDomain         -> answer
+        Nothing                  -> answer
 
     where
-    answer = askedTypeOf ev name >>= \case
+    answer = askedTypeOf ev name arguments >>= \case
         Just (askedPos, asked, doc) -> checkRefinement ev role asked askedPos pos v <&> asking askedPos asked doc
         Nothing                     -> run
 
@@ -228,7 +255,7 @@ checkDefined ev role typePos pos name v = domainOf ev name >>= \case
         _inAsked
             -> v
 
-    run = runDefined ev typePos name v <&> \case
+    run = runDefined ev typePos name arguments v <&> \case
         Right (True, _)    -> v
         Right (False, doc) -> outside doc [] Nothing
         Left err           -> throughStep (Q.Step typePos (Q.Body name) refinement) err
@@ -236,7 +263,9 @@ checkDefined ev role typePos pos name v = domainOf ev name >>= \case
     outside doc below found =
         refinementFailure pos ((failureOf role refinement typePos v given doc) { Q.trail = below, Q.found = found }) (rule doc)
 
-    refinement = R.Named (R.RDefined name)
+    refinement = case arguments of
+                     []       -> R.Named (R.RDefined name)
+                     _applied -> R.Applied name arguments
     given      = aValue v
 
     -- The refinement's doc, stated as the rule it asserts
@@ -251,22 +280,31 @@ checkDefined ev role typePos pos name v = domainOf ev name >>= \case
 -- question answers with false; then the relation is run on it and the values given, each
 -- argument a value written, its singleton. size's argument is a type of lengths, which the
 -- array's length is asked. Outside, the failure is the relation's own, its rule the doc. A name
--- no built-in relation has is reported by the analysis; a refinement of several parameters
--- defined in Ouro waits for them.
+-- no built-in relation has is reported by the analysis.
+--
+-- A refinement defined in Ouro, (vector number 3), comes before a built-in of its name, and is
+-- checked as a refinement by its name is, given its arguments. Either way, a name an argument
+-- writes is what it is bound to where the type is written: a refinement's own argument, or a
+-- constant, (size n), (gt cutoff), so a value a refinement is given is passed on as its singleton.
 checkApplied :: Evaluator -> Q.Role -> R.Type -> SourcePos -> SourcePos -> Text -> [R.Type] -> L.Expr -> EvalM L.Expr
-checkApplied ev role ty typePos pos name args v =
-    case Map.lookup name builtinSignatures of
-        Just (Signature ((_, domain) : _) _ _ _ (Just rule))
+checkApplied ev role ty typePos pos name written v = do
+    args    <- traverse (boundHere ev typePos) written
+    defined <- definedAt ev name
+    case (defined, Map.lookup name builtinSignatures) of
+        (True, _)
+            -> checkDefined ev role typePos pos name args v
+
+        (False, Just (Signature ((_, domain) : _) _ _ _ (Just rule)))
             -> checkRefinement ev role domain typePos pos v <&> answerOf >>= \case
-                   In         -> related rule
+                   In         -> related args rule
                    Out _ _    -> pure (outside rule)
                    Broken err -> pure err
 
-        _notARelation
+        (False, _notARelation)
             -> pure (EvalError (OuroError typePos (unknownRefinement name [])))
 
     where
-    related rule = case (name, args) of
+    related args rule = case (name, args) of
         ("size", [lengths])
             -> case L.asArray v of
                    Just items -> lengthOf items <&> answerOf <&> \case
@@ -278,7 +316,7 @@ checkApplied ev role ty typePos pos name args v =
             lengthOf items = checkRefinement ev role lengths typePos pos (Primitive (I.Number (fromIntegral (length items))))
 
         _valuesGiven
-            -> case traverse written args of
+            -> case traverse valueWritten args of
                    Just values -> runRelation ev typePos name (v : values) <&> \case
                                       Primitive (I.Boolean True)  -> v
                                       Primitive (I.Boolean False) -> outside rule
@@ -288,12 +326,36 @@ checkApplied ev role ty typePos pos name args v =
                                       ("A relation's argument in a type is a value written: (" <> name <> " 1600)."))))
 
     -- A value written as an argument, its singleton's value
-    written = \case
+    valueWritten = \case
         R.Is value -> Just (singletonValue value)
         _notAValue -> Nothing
 
     outside rule =
         refinementFailure pos (failureOf role ty typePos v (aValue v) (Just rule)) (name <> ": " <> rule)
+
+
+-- A type given as an argument with each name it writes put in place by what the name is bound to
+-- where the type is written: a type a refinement was given, the refinement a closure is, or a
+-- value, as its singleton. A name nothing binds is a refinement's, kept.
+boundHere :: Evaluator -> SourcePos -> R.Type -> EvalM R.Type
+boundHere ev typePos ty = do
+    bound <- traverse (\name -> fmap ((,) name) <$> boundTo name) (R.definedNames ty)
+    pure (R.substitute (Map.fromList [ found | Just found <- bound ]) ty)
+    where
+    boundTo name = boundValue ev typePos name <&> \case
+        Just (TypeValue given)                                 -> Just given
+        Just (FunctionClosure _ M.Refinement (given, _) _ _ _) -> Just (R.Named (R.RDefined given))
+        Just value                                             -> R.Is <$> singletonOf value
+        Nothing                                                -> Nothing
+
+
+-- A value as a type writes it: a text, a number or a boolean; Nothing for any other
+singletonOf :: L.Expr -> Maybe R.Singleton
+singletonOf = \case
+    Primitive (I.String  s) -> Just (R.IsText s)
+    Primitive (I.Number  n) -> Just (R.IsNumber n)
+    Primitive (I.Boolean b) -> Just (R.IsBoolean b)
+    _notWritable            -> Nothing
 
 
 -- A value outside a requirement, at the value: the failure as data, the text the printer shows
@@ -488,8 +550,9 @@ isOutside = \case
 
     where
     inBody = \case
-        Q.Body _   -> True
-        _otherPart -> False
+        Q.Body _    -> True
+        Q.Given _ _ -> True
+        _otherPart  -> False
 
 
 -- Whether an error is a value lacking a refinement, a requirement's or a built-in operand's,

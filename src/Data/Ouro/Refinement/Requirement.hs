@@ -86,5 +86,7 @@ data Part
     | Missing Text -- A key the record does not have
     | Body Text    -- Inside a refinement's body, by the refinement's name: an error there, never an answer
     | Asks Text    -- The type a refinement asks of its subject, by the refinement's name: the value outside it
+    | Given Text Int -- An argument a type gives a refinement, by its name and place, counted from 1,
+                     -- the subject first: outside its parameter's type, an error, never an answer
     | Whole        -- The value itself
     deriving (Show, Eq, Ord, Generic)

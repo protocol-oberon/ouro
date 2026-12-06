@@ -1,0 +1,10 @@
+(define/refinement vector <xs ⊢ (∩ (array p) (size n))> (<p ⊢ refinement> <n ⊢ number>)
+  (doc "A sequence of exactly n elements, each in p."))
+
+(define/procedure rgb (<channels ⊢ (vector number 3)>) channels)
+
+(define/constant two ⊢ text "two")
+
+(document g
+  (:short (rgb (make array 1 "x" 3))
+   :wrong <(make array 1 2) ∈ (vector number two)>))

@@ -109,6 +109,7 @@ main = withUtf8Console $ do
         -- The lattice of types: sound by property, and its checks where types are written
         , Lattice.soundness
         , Lattice.checks
+        , Lattice.substitution
         , Language.durations
         -- Built-ins: their signatures' generators, and each result of its result type
         , Signature.generators

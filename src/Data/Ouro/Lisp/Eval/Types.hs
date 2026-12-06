@@ -120,6 +120,10 @@ data Expr where
     -- result, if it has one
     FunctionClosure :: Env -> M.FunctionDeclaration -> FunctionId -> [S.Param] -> Maybe (SourcePos, R.Type) -> [S.Expr] -> Expr
 
+    -- A type a refinement is given as its argument, (vector number 3)'s number: a refinement,
+    -- as a defined one's closure is, its names those of where it was written. Never data.
+    TypeValue   :: R.Type -> Expr
+
     -- An error, where the value would have been
     EvalError   :: OuroError -> Expr
 
@@ -201,6 +205,9 @@ instance Eq Expr where
     -- Function Macro
     FunctionClosure {} == FunctionClosure {} = False
 
+    -- A type given as an argument, by the type as written
+    TypeValue a == TypeValue b = a == b
+
     -- Catch-all for shape mismatches
     _ == _ = False
 
@@ -213,6 +220,8 @@ instance Show Expr where
     PrimitiveOp name _     -> showString "PrimitiveOp " . showsPrec 11 name . showString " <native_function>"
 
     FunctionClosure _ kind (name, _) args result bodies -> showString "FunctionClosure <env> " . showsPrec 11 kind . showChar ' ' . showsPrec 11 name . showChar ' ' . showsPrec 11 args . showChar ' ' . showsPrec 11 result . showChar ' ' . showsPrec 11 bodies
+
+    TypeValue ty -> showString "TypeValue " . showsPrec 11 ty
 
     EvalError err -> showString "EvalError " . showsPrec 11 err
 
@@ -278,6 +287,7 @@ humanReadableType =
          -> case kind of
                 M.Procedure  -> "a procedure"
                 M.Refinement -> "a refinement"
+     TypeValue   ty     -> "the type " <> R.renderType ty
 
 -- Evaluates the root Array
 describeArray :: [Expr] -> Text

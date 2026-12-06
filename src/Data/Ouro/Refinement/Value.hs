@@ -40,6 +40,7 @@ refinementOf =
      PrimitiveOp name _
          | isJust (relationRule name) -> "refinement"
          | otherwise                  -> "procedure"
+     TypeValue   _          -> "refinement"
      Attr        _ _        -> "an attribute pair"
      EvalError   _          -> "an error"
 
@@ -80,6 +81,7 @@ kindOf =
      PrimitiveOp name _
          | isJust (relationRule name) -> Just R.RRefinement
          | otherwise                  -> Just R.RProcedure
+     TypeValue   _          -> Just R.RRefinement
      Attr        _ _        -> Nothing
      EvalError   _          -> Nothing
 
@@ -186,7 +188,9 @@ hasKind refinement value = case (refinement, value) of
     (R.RProcedure,  PrimitiveOp name _)                      -> not (isJust (relationRule name))
     (R.RRefinement, FunctionClosure _ M.Refinement _ _ _ _)  -> True
     (R.RRefinement, PrimitiveOp name _)                      -> isJust (relationRule name)
-    _notOfTheKind                                            -> False
+    (R.RFunction,   TypeValue _)                             -> True
+    (R.RRefinement, TypeValue _)                             -> True
+    _notOfTheKind                                           -> False
 
     where
     -- A text (a uri and a date among them), a number, a boolean, a record or an array

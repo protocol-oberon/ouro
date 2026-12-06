@@ -14,6 +14,7 @@ module Data.Ouro.Lisp.Function
 , patternParam
 , refinementParams
 , refinementResult
+, untypedArguments
 , removedAttrForm
 , removedContextForm
 , removedLocalDefn
@@ -448,31 +449,69 @@ refinementResult pos = \case
                          & Left
 
 
--- A refinement is about one value, which it is given with a type, never a function:
--- (define/refinement titled (<r ⊢ record>) ...). A parameter has no position of its own, so one
--- without a type is reported at the refinement.
+-- A refinement's body that opens with a list of bare names, (kind): its arguments, most likely,
+-- written without the types every argument has, so the parser read them as its body
+untypedArguments :: Text -> SourcePos -> [Text] -> Either OuroError a
+untypedArguments name pos written =
+    lexicalError ("The refinement '" <> name <> "' has more than one result expression.")
+    & withBlurb ( "If (" <> T.unwords written <> ") are its arguments, each needs a type, written after the "
+               <> "subject: (" <> T.unwords [ "<" <> a <> " ⊢ text>" | a <- written ] <> ")." )
+    & OuroError pos
+    & Left
+
+
+-- A refinement is about one value, its subject, which it is given with a type, never a function:
+-- (define/refinement titled <r ⊢ record> ...). Its arguments, written after it, are each typed,
+-- data or a refinement, never a procedure, so the refinement stays first-order; and named, a
+-- pattern's parts being read in the body. A parameter has no position of its own, so one without
+-- a type is reported at the refinement. The parser has refused a refinement with no subject.
 refinementParams :: Text -> SourcePos -> [S.Param] -> Either OuroError ()
 refinementParams name pos = \case
-    [S.Param _ (Just (typePos, R.Named R.RFunction)) _]
-        -> lexicalError "A refinement is about data, so its parameter cannot be function."
-           & withBlurb "Give it the value it is about, with a type: (define/refinement titled (<r ⊢ record>) ...)."
-           & OuroError typePos
-           & Left
-    [S.Param _ (Just _) _]
-        -> Right ()
-    -- A pattern's name cannot be written in Ouro, so it is not named
-    [S.Param _ Nothing (Just _)]
-        -> lexicalError ("The pattern parameter of the refinement '" <> name <> "' has no type.")
-           & withBlurb "Type the pattern in its binder: (define/refinement pair (<(?a ?b) ⊢ array>) ...)."
-           & OuroError pos
-           & Left
-    [S.Param param Nothing Nothing]
-        -> lexicalError ("The parameter '" <> param <> "' of the refinement '" <> name <> "' has no type.")
-           & withBlurb ("Every parameter of a refinement has one, so the refinement is checked on data: a binder such as <" <> param <> " ⊢ record>.")
-           & OuroError pos
-           & Left
-    _otherCount
-        -> lexicalError ("The refinement '" <> name <> "' takes one parameter, the value it is about.")
-           & withBlurb "A refinement is about one value, so it has one parameter: (define/refinement titled (<r ⊢ record>) ...)."
-           & OuroError pos
-           & Left
+    subject : arguments -> subjectOf subject >> traverse_ argumentOf arguments
+    []                  -> Right ()
+
+    where
+    subjectOf = \case
+        S.Param _ (Just (typePos, R.Named R.RFunction)) _
+            -> lexicalError "A refinement is about data, so its parameter cannot be function."
+               & withBlurb "Give it the value it is about, with a type: (define/refinement titled (<r ⊢ record>) ...)."
+               & OuroError typePos
+               & Left
+        S.Param _ (Just _) _
+            -> Right ()
+
+        -- A pattern's name cannot be written in Ouro, so it is not named
+        S.Param _ Nothing (Just _)
+            -> lexicalError ("The pattern parameter of the refinement '" <> name <> "' has no type.")
+               & withBlurb "Type the pattern in its binder: (define/refinement pair (<(?a ?b) ⊢ array>) ...)."
+               & OuroError pos
+               & Left
+        S.Param param Nothing Nothing
+            -> lexicalError ("The parameter '" <> param <> "' of the refinement '" <> name <> "' has no type.")
+               & withBlurb ( "Every parameter of a refinement has one, so the refinement is checked on data: "
+                          <> "a binder such as <" <> param <> " ⊢ record>." )
+               & OuroError pos
+               & Left
+
+    -- A procedure or any function as an argument is refused before a typed argument is accepted,
+    -- both being typed; a pattern, typed or not, is refused as such
+    argumentOf = \case
+        S.Param _ (Just (typePos, R.Named kind)) _
+            | kind `elem` [R.RFunction, R.RProcedure]
+            -> lexicalError ( "An argument of the refinement '" <> name <> "' is data or a refinement, never "
+                           <> R.renderRefinement kind <> "." )
+               & withBlurb "A refinement stays first-order: give it a value, or a refinement as <p ⊢ refinement>."
+               & OuroError typePos
+               & Left
+        S.Param _ _ (Just _)
+            -> lexicalError ("An argument of the refinement '" <> name <> "' is named, never a pattern.")
+               & withBlurb "Name it, and read its parts in the refinement's body."
+               & OuroError pos
+               & Left
+        S.Param param Nothing Nothing
+            -> lexicalError ("The argument '" <> param <> "' of the refinement '" <> name <> "' has no type.")
+               & withBlurb ("Every argument of a refinement has one: a binder such as <" <> param <> " ⊢ text>.")
+               & OuroError pos
+               & Left
+        S.Param _ (Just _) Nothing
+            -> Right ()

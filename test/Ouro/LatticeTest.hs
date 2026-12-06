@@ -3,6 +3,7 @@
 module Ouro.LatticeTest
 ( soundness
 , checks
+, substitution
 ) where
 
 import           Control.Monad.Reader         (runReader)
@@ -71,7 +72,7 @@ soundness = Group "The lattice: sound, never claiming what is not so"
     ]
     where
     known = R.Known { R.singletonIn    = R.singletonInBuiltIn
-                    , R.declaredDomain = const Nothing
+                    , R.declaredDomain = \_ _ -> Nothing
                     , R.relationHolds  = \name given value ->
                           case Map.lookup name primitiveRegistry of
                               Just handler -> case runReader (handler (initialPos "lattice") (map R.singletonValue (value : given))) L.emptyEnv of
@@ -166,6 +167,77 @@ checks = Group "The lattice: empty types, branches never taken, bodies that add 
     ]
     where
     person = "(define/refinement person <p ⊢ (record <type ↦ \"Person\"> <_label ↦ text>)> (doc \"A person.\")) "
+
+
+-- A refinement applied to its arguments names its subject's type with each put in place, by name,
+-- wherever it is written as a type; nothing else is touched
+substitution :: Group
+substitution = Group "The lattice: a refinement applied, its arguments put in place"
+    [ ("with nothing given, a type is unchanged", property $ do
+          ty <- forAll genType
+          R.substitute Map.empty ty === ty)
+
+    , ("every argument is put in place", property $ do
+          ty     <- forAll genTemplate
+          filler <- forAll genType
+          assert (not (naming "p" (R.substitute (Map.singleton "p" filler) ty))))
+
+    , ("a vector names an array of its length", withTests 1 . property $
+          R.instantiate ["p", "n"] vector [R.Named R.RNumber, R.Is (R.IsNumber 3)]
+          === Just (R.Inter (R.ArrayOf (R.Named R.RNumber)) (R.Applied "size" [R.Is (R.IsNumber 3)])))
+
+    , ("given more or fewer, none", withTests 1 . property $
+          R.instantiate ["p", "n"] vector [R.Named R.RNumber] === Nothing)
+
+    , ("a name no argument has is kept", withTests 1 . property $
+          R.instantiate ["p"] (R.ArrayOf (R.Named (R.RDefined "colour"))) [R.Named R.RText]
+          === Just (R.ArrayOf (R.Named (R.RDefined "colour"))))
+
+    , ("a binder keeps its name", withTests 1 . property $
+          R.instantiate ["p"] (R.At (R.PositionAt 0) (R.Bind "p" (R.Named (R.RDefined "p")))) [R.Named R.RText]
+          === Just (R.At (R.PositionAt 0) (R.Bind "p" (R.Named R.RText))))
+
+    , ("arguments passed through are put in place in turn", withTests 1 . property $
+          -- (define/refinement same <xs ⊢ (vector q m)> …), applied as (same text 2)
+          let same = R.instantiate ["q", "m"] (R.Applied "vector" [R.Named (R.RDefined "q"), R.Named (R.RDefined "m")])
+                                   [R.Named R.RText, R.Is (R.IsNumber 2)]
+          in  (same >>= \case
+                   R.Applied "vector" args -> R.instantiate ["p", "n"] vector args
+                   _notVector              -> Nothing)
+              === Just (R.Inter (R.ArrayOf (R.Named R.RText)) (R.Applied "size" [R.Is (R.IsNumber 2)])))
+    ]
+    where
+    -- (define/refinement vector <xs ⊢ (∩ (array p) (size n))> (<p ⊢ refinement> <n ⊢ number>))
+    vector = R.Inter (R.ArrayOf (R.Named (R.RDefined "p"))) (R.Applied "size" [R.Named (R.RDefined "n")])
+
+    -- Whether a type still names the argument anywhere
+    naming name = \case
+        R.Named (R.RDefined n) -> n == name
+        R.Union a b            -> naming name a || naming name b
+        R.Inter a b            -> naming name a || naming name b
+        R.Minus a b            -> naming name a || naming name b
+        R.ArrayOf t            -> naming name t
+        R.RecordOf ps          -> any (naming name . snd) ps
+        R.At _ t               -> naming name t
+        R.Bind _ t             -> naming name t
+        R.Applied _ ts         -> any (naming name) ts
+        R.Is _                 -> False
+        R.Named _              -> False
+
+
+-- Types as genType makes them, with the argument p written among their leaves
+genTemplate :: Gen R.Type
+genTemplate = Gen.recursive Gen.choice
+    [ pure (R.Named (R.RDefined "p"))
+    , genType ]
+    [ R.Union <$> genTemplate <*> genTemplate
+    , R.Inter <$> genTemplate <*> genTemplate
+    , R.Minus <$> genTemplate <*> genTemplate
+    , R.ArrayOf <$> genTemplate
+    , R.Applied "size" . pure <$> genTemplate
+    , R.RecordOf <$> Gen.list (Range.linear 1 2) ((,) <$> Gen.element keys <*> genTemplate)
+    , R.At . R.KeyAt <$> Gen.element keys <*> genTemplate
+    , R.Bind "x" <$> genTemplate ]
 
 
 -- Types over the built-ins, singletons, record and array types, and ∪ ∩ ∖, with values written

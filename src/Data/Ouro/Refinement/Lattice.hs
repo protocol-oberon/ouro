@@ -37,7 +37,9 @@ import           Data.Text                  (Text)
 -- in Ouro declares its subject with. Nothing is unknown, never taken for a yes or a no.
 data Known = Known
     { singletonIn    :: Refinement -> Singleton -> Maybe Bool
-    , declaredDomain :: Text -> Maybe Type
+    , declaredDomain :: Text -> [Type] -> Maybe Type
+      -- A refinement defined in Ouro: its subject's type, given its arguments, each put in place;
+      -- Nothing for a name no refinement has, or given more or fewer than it takes
     , relationHolds  :: Text -> [Singleton] -> Singleton -> Maybe Bool
       -- Whether a built-in relation, given these values, holds of a value written
     }
@@ -47,7 +49,7 @@ data Known = Known
 builtInsOnly :: Known
 builtInsOnly = Known
     { singletonIn    = \_ _ -> Nothing
-    , declaredDomain = const Nothing
+    , declaredDomain = \_ _ -> Nothing
     , relationHolds  = \_ _ _ -> Nothing
     }
 
@@ -72,12 +74,19 @@ shape known = shapeOf known Set.empty
 
 shapeOf :: Known -> Set Text -> Type -> Shape
 shapeOf known seen = \case
-    -- A refinement defined in Ouro holds no more than its domain; one met again, all kinds
+    -- A refinement defined in Ouro holds no more than its domain, given its arguments; one met
+    -- again, all kinds
     Named (RDefined name)
-        | Set.notMember name seen, Just domain <- declaredDomain known name
+        | Set.notMember name seen, Just domain <- declaredDomain known name []
         -> shapeOf known (Set.insert name seen) domain
         | otherwise
         -> Kinds everyKind
+
+    Applied name args
+        | Just domain <- declaredDomain known name args
+        -> case Set.member name seen of
+               False -> shapeOf known (Set.insert name seen) domain
+               True  -> Kinds everyKind
 
     Named refinement
         -> Kinds (kindsOf refinement)
@@ -164,12 +173,19 @@ memberOf :: Known -> Set Text -> Singleton -> Type -> Maybe Bool
 memberOf known seen value = \case
     -- In a refinement defined in Ouro only if in its domain, and then its body decides
     Named (RDefined name)
-        | Set.notMember name seen, Just domain <- declaredDomain known name
+        | Set.notMember name seen, Just domain <- declaredDomain known name []
         -> case memberOf known (Set.insert name seen) value domain of
                Just False -> Just False
                _maybe     -> Nothing
         | otherwise
         -> Nothing
+
+    -- So too given its arguments: outside its domain with them in place, outside it
+    Applied name args
+        | Just domain <- declaredDomain known name args
+        -> case (Set.member name seen, memberOf known (Set.insert name seen) value domain) of
+               (False, Just False) -> Just False
+               _maybe              -> Nothing
 
     Named refinement
         | Set.notMember (singletonKind value) (kindsOf refinement) -> Just False
@@ -243,7 +259,12 @@ withinOf known seen a b
 
         -- A refinement defined in Ouro is within its domain, the declared edge
         (Named (RDefined name), _)
-            | Set.notMember name seen, Just domain <- declaredDomain known name
+            | Set.notMember name seen, Just domain <- declaredDomain known name []
+            , withinOf known (Set.insert name seen) domain b
+            -> True
+
+        (Applied name args, _)
+            | Set.notMember name seen, Just domain <- declaredDomain known name args
             , withinOf known (Set.insert name seen) domain b
             -> True
 

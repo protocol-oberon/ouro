@@ -17,7 +17,7 @@ import           Data.Ouro.Error.Diagnostics (lexicalError, missingAttributeValu
 import           Data.Ouro.Error.Types       (ErrorContext (..), OuroError (..),
                                               SyntaxError (..))
 import           Data.Ouro.Internal.Utils    (rankBySimilarity)
-import           Data.Ouro.Lisp.Function     (checkFunctionName, checkParams,
+import           Data.Ouro.Lisp.Function     (checkFunctionName, checkParams, untypedArguments,
                                               duplicateFunction, functionBody,
                                               functionDoc, graphBody,
                                               isFunctionKeyword, patternParam,
@@ -270,10 +270,24 @@ pDefn kind params pos = do
     -- A body is exactly one result expression, checked against the return type when the
     -- function is called. A refinement true by its signature has none, and is its domain.
     resultExprs <- case (kind, results) of
-                       (RefinementKind, []) -> pure []
-                       _withABody           -> (: []) <$> lift (functionBody name pos results)
+                       (RefinementKind, [])
+                           -> pure []
+
+                       -- A list of bare names, then more: most likely arguments written without
+                       -- their types, which the subject's argument list never is
+                       (RefinementKind, S.Form listPos names@(_ : _) : _ : _)
+                           | Just untyped <- traverse bareName names
+                           -> lift (untypedArguments name listPos untyped)
+
+                       _withABody
+                           -> (: []) <$> lift (functionBody name pos results)
 
     pure $ PFunction (SomeFunction (Function kind pos name doc args retType (S.Form pos resultExprs)))
+
+    where
+    bareName = \case
+        S.Symbol _ written -> Just written
+        _notAName          -> Nothing
 
 
 -- A function's return type, between its name and its parameters: ⊢ and its refinement,
@@ -455,19 +469,60 @@ pArgs = do
                                    F.& lift
 
 
--- A refinement's parameters, (<p ⊢ T>), or its subject written bare, <p ⊢ T>, a refinement
--- being about one value
+-- A refinement's parameters, the subject first: written bare, <s ⊢ D>, then its arguments in a
+-- list, (<a ⊢ T> …), if it has any; or the subject alone in parentheses, (<s ⊢ D>). Several in
+-- one list are refused, the subject being written apart from its arguments, as its type may
+-- name them; and so is an empty list after the subject, a refinement of no arguments writing none.
 pSubject :: Parser [S.Param]
 pSubject = do
     stream <- remainingTokens
     case stream of
+        -- <s ⊢ D>, written bare: the subject, then its arguments, if a list of binders follows
         t : rest | Tkn.tokenType t == Tkn.OpenAngle
             -> do
                consume rest
-               binder <- parseInfix (Tkn.pos t)
-               (: []) <$> lift (binderParam 1 (Tkn.pos t) binder)
-        _parenthesised
+               binder  <- parseInfix (Tkn.pos t)
+               subject <- lift (binderParam 1 (Tkn.pos t) binder)
+               (subject :) <$> pArguments
+
+        -- (<s ⊢ D>): the subject alone, in parentheses; none or several is refused
+        t : _
+            -> do
+               params <- pArgs
+               case params of
+                   [_]            -> pure params
+                   _noneOrSeveral -> lift (writtenApart (Tkn.pos t))
+
+        -- The end of the file, which pArgs reports
+        []
             -> pArgs
+
+    where
+    -- After a bare subject: (<a ⊢ T> …) is its arguments; () is refused; anything else is the
+    -- refinement's doc or body, left for them
+    pArguments = do
+        stream <- remainingTokens
+        case stream of
+            open : next : _
+                | is Tkn.OpenParen open, is Tkn.OpenAngle next  -> pArgs
+                | is Tkn.OpenParen open, is Tkn.CloseParen next -> lift (noArguments (Tkn.pos open))
+            _theBody
+                -> pure []
+
+    is kind t = Tkn.tokenType t == kind
+
+    writtenApart pos =
+        lexicalError "A refinement's subject is written apart from its arguments."
+        F.& withBlurb ( "Write the subject first, then its arguments in a list: "
+                     <> "(define/refinement name <s ⊢ D> (<a ⊢ T> …) …)." )
+        F.& OuroError pos
+        F.& Left
+
+    noArguments pos =
+        lexicalError "A refinement of no arguments writes none: the subject alone, <s ⊢ D>."
+        F.& OuroError pos
+        F.& Left
+
 
 
 -- A parameter written as a binder, <n ⊢ number>, read as an infix expression: a name or a

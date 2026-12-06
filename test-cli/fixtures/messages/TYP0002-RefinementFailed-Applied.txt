@@ -1,0 +1,26 @@
+Error [TYP0002]: Refinement Failed
+  ┌── │TYP0002-RefinementFailed-Applied.ouro:9:16│
+  │
+9 │   (:short (rgb (make array 1 "x" 3))
+  │                ^
+  │                required: (vector number 3)
+  │                given:    an array
+  │                in:       the 1st argument of rgb
+  │                blaming:  the caller (assuming the requirement is correct)
+  │                └─ vector asks: (∩ (array number) (size 3))
+  │                  └─ the value: (array number)
+  │                    └─ element 2: number, given text
+  │ 
+
+vector: A sequence of exactly n elements, each in p.
+Error [TYP0002]: Refinement Failed
+   ┌── │TYP0002-RefinementFailed-Applied.ouro:10:31│
+   │
+10 │    :wrong <(make array 1 2) ∈ (vector number two)>))
+   │                               ^
+   │                               required: number
+   │                               given:    text
+   │                               in:       the 3rd argument of vector
+   │                               blaming:  the caller (assuming the requirement is correct)
+   │                               └─ vector's argument 3: (vector number "two")
+   │ 

@@ -1,8 +1,9 @@
 module Data.Ouro.Refinement.Type where
 
-import           Data.Text    (Text)
-import qualified Data.Text    as T
-import           GHC.Generics (Generic)
+import qualified Data.Map.Strict as Map
+import           Data.Text       (Text)
+import qualified Data.Text       as T
+import           GHC.Generics    (Generic)
 
 
 -- A requirement, as a signature or an assertion writes it: a refinement by its name, or one
@@ -134,6 +135,49 @@ strayBinders = \case
     _namesNone     -> []
     where
     everyBinder t = binderNames t <> strayBinders t
+
+
+-- The type a refinement names, given its arguments: its subject's type with each put in place,
+-- (vector number 3) naming (∩ (array number) (size 3)). Given more or fewer than it takes, none.
+instantiate :: [Text] -> Type -> [Type] -> Maybe Type
+instantiate names subjectType args =
+    case length names == length args of
+        True  -> Just (substitute (Map.fromList (zip names args)) subjectType)
+        False -> Nothing
+
+-- The names a type writes where a type is, each a refinement defined in Ouro or an argument a
+-- refinement is given: titled, p and n in (∩ (array p) (size n))
+definedNames :: Type -> [Text]
+definedNames = \case
+    Named (RDefined name) -> [name]
+    Union a b             -> definedNames a <> definedNames b
+    Inter a b             -> definedNames a <> definedNames b
+    Minus a b             -> definedNames a <> definedNames b
+    ArrayOf t             -> definedNames t
+    RecordOf ps           -> concatMap (definedNames . snd) ps
+    At _ t                -> definedNames t
+    Bind _ t              -> definedNames t
+    Applied _ ts          -> concatMap definedNames ts
+    _namesNone            -> []
+
+-- Each of a refinement's arguments put in place by what it is given, wherever its name is
+-- written as a type: a refinement argument by that type, a data argument by its singleton, which
+-- is how a value is written in a type. A type binds no type's name, a binder naming a value, so
+-- nothing put in place is captured; a relation's name is never an argument's.
+substitute :: Map.Map Text Type -> Type -> Type
+substitute given = go
+    where
+    go = \case
+        Named (RDefined name) | Just t <- Map.lookup name given -> t
+        Union a b    -> Union (go a) (go b)
+        Inter a b    -> Inter (go a) (go b)
+        Minus a b    -> Minus (go a) (go b)
+        ArrayOf t    -> ArrayOf (go t)
+        RecordOf ps  -> RecordOf [ (key, go t) | (key, t) <- ps ]
+        At place t   -> At place (go t)
+        Bind name t  -> Bind name (go t)
+        Applied n ts -> Applied n (map go ts)
+        other        -> other
 
 
 -- A place as <k ↦ p> writes it

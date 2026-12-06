@@ -666,9 +666,9 @@ properties = Group "Properties: define/refinement"
                                                             "(define/refinement p (#function f) true) (document g (:r 1))")
     , ("which is reported at the contract",       failsWith "line 1, col 23"
                                                             "(define/refinement p (#function f) true) (document g (:r 1))")
-    , ("a refinement takes one parameter",        failsWith "The refinement 'p' takes one parameter, the value it is about."
+    , ("a subject is written apart from its arguments", failsWith "A refinement's subject is written apart from its arguments."
                                                             "(define/refinement p (#number a #number b) true) (document g (:r 1))")
-    , ("not none",                                failsWith "The refinement 'p' takes one parameter, the value it is about."
+    , ("and is never missing",                    failsWith "A refinement's subject is written apart from its arguments."
                                                             "(define/refinement p () true) (document g (:r 1))")
 
       -- Otherwise it is a function as any other
@@ -694,8 +694,97 @@ properties = Group "Properties: define/refinement"
                                                             "(define/refinement p ⊢ boolean (<n ⊢ number>) true) (document g (:r 1))")
     , ("and a binder of function is refused",     failsWith "A refinement is about data, so its parameter cannot be function."
                                                             "(define/refinement p (<f ⊢ function>) true) (document g (:r 1))")
+
+      -- Its arguments, written in a list after its subject, are given where it is called
+    , ("a refinement takes arguments",            compilesToJSON "(define/refinement above <x ⊢ number> (<n ⊢ number>) (doc \"d\") (gt x n)) (document g (:a (above 3 1) :b (above 1 3)))"
+                                                                 "{\"a\": true, \"b\": false}")
+    , ("a refinement of none writes no list",     failsWith "A refinement of no arguments writes none: the subject alone"
+                                                            "(define/refinement p <n ⊢ number> () true) (document g (:r 1))")
+    , ("an argument is never a procedure",        failsWith "An argument of the refinement 'p' is data or a refinement, never procedure."
+                                                            "(define/refinement p <n ⊢ number> (<f ⊢ procedure>) true) (document g (:r 1))")
+    , ("which is reported at its type",           failsWith "line 1, col 41"
+                                                            "(define/refinement p <n ⊢ number> (<f ⊢ procedure>) true) (document g (:r 1))")
+    , ("nor a function",                          failsWith "An argument of the refinement 'p' is data or a refinement, never function."
+                                                            "(define/refinement p <n ⊢ number> (<f ⊢ function>) true) (document g (:r 1))")
+    , ("nor a pattern",                           failsWith "An argument of the refinement 'p' is named, never a pattern."
+                                                            "(define/refinement p <n ⊢ number> (<(?a ?b) ⊢ array>) true) (document g (:r 1))")
+    , ("arguments without types are explained",   failsWith "If (kind source) are its arguments, each needs a type"
+                                                            "(define/refinement p <r ⊢ record> (kind source) (doc \"d\") true) (document g (:r 1))")
+
+      -- In its subject's type and its body, an argument given a refinement is a type, and one
+      -- given data a value, written as a relation's argument
+    , ("a vector is defined",                     compilesToJSON "(define/refinement vector <xs ⊢ (∩ (array p) (size n))> (<p ⊢ refinement> <n ⊢ number>) (doc \"A sequence of n elements, each in p.\")) (document g (:r 1))"
+                                                                 "{\"r\": 1}")
+    , ("a refinement argument is asked in the body", compilesToJSON "(define/refinement in-it <x ⊢ number> (<p ⊢ refinement>) (doc \"d\") <x ∈ p>) (document g (:r 1))"
+                                                                    "{\"r\": 1}")
+    , ("a value argument is a relation's",        compilesToJSON "(define/refinement after <x ⊢ (gt n)> (<n ⊢ number>) (doc \"d\")) (document g (:r 1))"
+                                                                 "{\"r\": 1}")
+    , ("but never a type",                        failsWith "'n' is a value the refinement is given, not a type."
+                                                            "(define/refinement p <xs ⊢ (array n)> (<n ⊢ number>) (doc \"d\")) (document g (:r 1))")
+    , ("and a refinement argument never a value", failsWith "A relation's argument in a type is a value written: (gt 1600)."
+                                                            "(define/refinement p <x ⊢ (gt q)> (<q ⊢ refinement>) (doc \"d\")) (document g (:r 1))")
+    , ("a misspelt argument has the nearest",     failsWith "Perhaps you meant 'year'."
+                                                            "(define/refinement p <x ⊢ (gt yeer)> (<year ⊢ number>) (doc \"d\")) (document g (:r 1))")
+    , ("a procedure's parameters are no types",   failsWith "Unknown refinement: p"
+                                                            "(define/procedure f (<p ⊢ refinement>) <1 ⊢ p>) (document g (:r 1))")
+
+      -- Applied in a type, a refinement is given as many arguments as it takes, each by its slot:
+      -- a refinement slot any type, a literal its singleton; a data slot a value
+    , ("a refinement is applied in a type",       compilesToJSON (vector <> "(define/procedure f (<rgb ⊢ (vector number 3)>) rgb) (document g (:r 1))")
+                                                                 "{\"r\": 1}")
+    , ("a literal fills a refinement slot",       compilesToJSON (vector <> "(define/procedure f (<rgb ⊢ (vector (∪ \"red\" \"blue\") 2)>) rgb) (document g (:r 1))")
+                                                                 "{\"r\": 1}")
+    , ("it is given all its arguments",           failsWith "IncorrectArity {nameOfFunc = \"vector\", expectNoArgs = 3, actualNoArgs = 2}"
+                                                            (vector <> "(define/procedure f (<rgb ⊢ (vector number)>) rgb) (document g (:r 1))"))
+    , ("a data slot takes a value",               failsWith "The argument 'n' of the refinement 'vector' is a value written"
+                                                            (vector <> "(define/procedure f (<rgb ⊢ (vector number text)>) rgb) (document g (:r 1))"))
+    , ("a refinement slot's names are resolved",  failsWith "Unknown refinement: colour"
+                                                            (vector <> "(define/procedure f (<rgb ⊢ (vector colour 3)>) rgb) (document g (:r 1))"))
+    , ("arguments are passed through",            compilesToJSON (vector <> "(define/refinement same <xs ⊢ (vector q m)> (<q ⊢ refinement> <m ⊢ number>) (doc \"d\")) (document g (:r 1))")
+                                                                 "{\"r\": 1}")
+    , ("a data argument never to a refinement slot", failsWith "'m' is a value the refinement is given, not a type."
+                                                               (vector <> "(define/refinement same <xs ⊢ (vector m 3)> (<m ⊢ number>) (doc \"d\")) (document g (:r 1))"))
+    , ("applied to itself, it must go down",      failsWith "a terminating function call"
+                                                            "(define/refinement loops <x ⊢ (loops p)> (<p ⊢ refinement>) (doc \"d\")) (document g (:r 1))")
+    , ("as into its elements",                    compilesToJSON "(define/refinement nested <xs ⊢ (array (nested p))> (<p ⊢ refinement>) (doc \"d\")) (document g (:r 1))"
+                                                                 "{\"r\": 1}")
+    , ("a binder is named apart from the arguments", failsWith "The parameter 'p' is bound more than once."
+                                                               "(define/refinement r <xs ⊢ <0 ↦ ?p>> (<p ⊢ refinement>) (doc \"d\")) (document g (:r 1))")
+
+      -- Checked, a refinement applied is its subject's type with its arguments put in place, and
+      -- its body run with them bound; each argument in its parameter's type first
+    , ("an applied refinement is checked",        compilesToJSON (vector <> "(document g (:a <(make array 1 2 3) ∈ (vector number 3)> :b <(make array 1 2) ∈ (vector number 3)> :c <(make array \"a\" \"b\" \"c\") ∈ (vector number 3)>))")
+                                                                 "{\"a\": true, \"b\": false, \"c\": false}")
+    , ("outside it, its doc is the rule",         failsWith "A sequence of n elements, each in p."
+                                                            (vector <> "(define/procedure f (<rgb ⊢ (vector number 3)>) rgb) (document g (:r (f (make array 1 2))))"))
+    , ("named as applied",                        failsWith "expectedRefinement = \"(vector number 3)\""
+                                                            (vector <> "(define/procedure f (<rgb ⊢ (vector number 3)>) rgb) (document g (:r (f (make array 1 2))))"))
+    , ("an argument outside its slot is an error", failsWith "stepPart = Given \"vector\" 3"
+                                                             (vector <> "(define/constant two ⊢ text \"two\") (document g (:a <(make array 1 2) ∈ (vector number two)>))"))
+    , ("refused before, where a value is written", failsWith "The argument 'n' of the refinement 'vector' is given \\\"three\\\", which is never in its type, number."
+                                                             (vector <> "(define/procedure f (<x ⊢ (vector number \"three\")>) x) (document g (:r 1))"))
+    , ("through a refinement its slot names",     failsWith "is given 9, which is never in its type, short."
+                                                            "(define/refinement short <n ⊢ (lt 5)> (doc \"d\")) (define/refinement r <xs ⊢ array> (<n ⊢ short>) (doc \"d\")) (define/procedure f (<x ⊢ (r 9)>) x) (document g (:r 1))")
+    , ("the lattice reads it, its arguments in place", warnsWith "The type (∩ (vector number 3) text) holds no value"
+                                                                 (vector <> "(define/procedure f (<x ⊢ (∩ (vector number 3) text)>) x) (document g (:r 1))"))
+    , ("a constant is a value given",             compilesToJSON (vector <> "(define/constant width ⊢ number 2) (document g (:a <(make array 1 2) ∈ (vector number width)> :b <3 ∈ (gt width)> :c <1 ∈ (gt width)>))")
+                                                                 "{\"a\": true, \"b\": true, \"c\": false}")
+    , ("arguments passed through are checked",    compilesToJSON (vector <> "(define/refinement same <xs ⊢ (vector q m)> (<q ⊢ refinement> <m ⊢ number>) (doc \"d\")) (document g (:a <(make array \"x\" \"y\") ∈ (same text 2)> :b <(make array 1 2) ∈ (same text 2)>))")
+                                                                 "{\"a\": true, \"b\": false}")
+    , ("a refinement argument is asked in its body", compilesToJSON (inIt <> "(document g (:a <3 ∈ (in-it number)> :b <\"x\" ∈ (in-it number)> :c <\"red\" ∈ (in-it (∪ \"red\" \"blue\"))>))")
+                                                                    "{\"a\": true, \"b\": false, \"c\": true}")
+    , ("as a refinement of the module given",     compilesToJSON (small <> inIt <> "(document g (:a <2 ∈ (in-it small)> :b <5 ∈ (in-it small)>))")
+                                                                 "{\"a\": true, \"b\": false}")
+    , ("by an argument of its name",              compilesToJSON (small <> "(define/refinement in-it <x ⊢ number> (<small ⊢ refinement>) (doc \"d\") <x ∈ small>) (document g (:a <2 ∈ (in-it small)> :b <5 ∈ (in-it small)>))")
+                                                                 "{\"a\": true, \"b\": false}")
+    , ("and called with it as a value",           compilesToJSON (small <> inIt <> "(document g (:a (in-it 2 small) :b (in-it 5 small)))")
+                                                                 "{\"a\": true, \"b\": false}")
     ]
     where
+    vector = "(define/refinement vector <xs ⊢ (∩ (array p) (size n))> (<p ⊢ refinement> <n ⊢ number>) (doc \"A sequence of n elements, each in p.\")) "
+    inIt   = "(define/refinement in-it <x ⊢ data> (<p ⊢ refinement>) (doc \"d\") <x ∈ p>) "
+    small  = "(define/refinement small <n ⊢ (lt 3)> (doc \"Below 3.\")) "
+
     kindOf m = ( kind <$> Map.lookup "titled" (M._functionRegistry m)
                , kind <$> Map.lookup "f" (M._functionRegistry m) )
     kind :: M.SomeFunction -> T.Text

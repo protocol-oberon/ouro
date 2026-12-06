@@ -20,7 +20,7 @@ import           Data.Graph                    (SCC (..), stronglyConnComp)
 import           Data.List                     (sortOn)
 import qualified Data.Map.Strict               as Map
 import           Data.Maybe                    (fromMaybe, isJust, mapMaybe)
-import           Data.Ouro.Error.Diagnostics   (incorrectArity, lexicalError, notARefinement,
+import           Data.Ouro.Error.Diagnostics   (closest, incorrectArity, lexicalError, notARefinement,
                                                 notExported, notInPrelude, recursiveCall,
                                                 unboundName, unknownRefinement,
                                                 unknownQualifier, withBlurb)
@@ -44,6 +44,8 @@ import           Data.Ouro.Lisp.Module.Types   (Declaration (..),
                                                 functionRegistry, graphRegistry,
                                                 splitQualified)
 import qualified Data.Ouro.Lisp.Surface        as S
+import           Data.Ouro.Refinement.Check    (singletonInBuiltIn)
+import qualified Data.Ouro.Refinement.Lattice  as Lat
 import qualified Data.Ouro.Refinement.Type     as R
 import qualified Data.Set                      as Set
 import           Data.Text                     (Text)
@@ -72,6 +74,12 @@ data Rel = NoLarger | Smaller
 -- What is known of a value's size: how it relates to each parameter of the function it is
 -- written in, by the parameter's place. Nothing known is no entry.
 type Size = Map.Map Int Rel
+
+-- What a refinement's argument is, by its declared type: a refinement, <p ⊢ refinement>, which names
+-- a type wherever one is written; or data, <n ⊢ number>, a value, written as a relation's argument
+data Argument
+    = TypeArg
+    | ValueArg
 
 -- A part of a value: smaller than whatever the value is no larger than
 partOf :: Map.Map k Rel -> Map.Map k Rel
@@ -115,6 +123,7 @@ data Scope = Scope
     , scopePrelude   :: Maybe L.Imported
     , scopeOwner     :: Maybe Node
     , scopeSizes     :: Map.Map Text Size
+    , scopeArguments :: Map.Map Text Argument
     }
 
 -- Whether a binding around this point has the name: a local or a function of the module
@@ -163,7 +172,7 @@ analyseModule prelude imported ouroModule =
                     <> foldMap graph    (Map.elems (ouroModule ^. graphRegistry))
                     <> foldMap reexport (ouroModule ^. exports)
 
-    root = Scope Map.empty (ouroModule ^. functionRegistry) imported prelude Nothing Map.empty
+    root = Scope Map.empty (ouroModule ^. functionRegistry) imported prelude Nothing Map.empty Map.empty
 
     -- A qualified export is an import's function, re-exported: its qualifier names an import
     -- (SCP0007) and its name one of that module's exports (SCP0008), reported at the export.
@@ -177,19 +186,33 @@ analyseModule prelude imported ouroModule =
     -- A body the parser rejected is reported by the parser. The return type is read as an
     -- assertion on the body, which is how it is checked: a call of its refinement on the result.
     -- A refinement true by its signature has no body, so its parameters' types are all there is.
+    -- A refinement's arguments are known throughout it, its subject's type included.
     function :: SomeFunction -> Found
-    function (SomeFunction (Function _ pos name _ params resultType body)) =
+    function (SomeFunction (Function kind pos name _ params resultType body)) =
         case body of
             S.Form bodyPos []
-                -> parameters (inside (Defn name) root) ownParameters params (S.Literal bodyPos (S.Bool True))
+                -> parameters scope ownParameters params (S.Literal bodyPos (S.Bool True))
 
             S.Form _ exprs | Right result <- functionBody name pos exprs
-                -> parameters (inside (Defn name) root) ownParameters params (returned resultType result)
+                -> parameters scope ownParameters params (returned resultType result)
 
             _rejected
                 -> mempty
+        where
+        scope = (inside (Defn name) root) { scopeArguments = argumentsOf kind params }
 
     returned resultType result = maybe result (\(tPos, ty) -> S.Asserted tPos ty result) resultType
+
+    -- A refinement's arguments, every parameter after its subject: one typed refinement names a type,
+    -- any other a value. A procedure's parameters are not arguments, and nor is a subject.
+    argumentsOf :: FunctionKind declared -> [S.Param] -> Map.Map Text Argument
+    argumentsOf kind params =
+        case (kind, params) of
+            (RefinementKind, _subject : arguments)
+                -> Map.fromList [ (S.paramName argument, argumentKind argument) | argument <- arguments ]
+
+            _noArguments
+                -> Map.empty
 
     graph :: HigherExpression 'GraphExpr -> Found
     graph (Graph _ _ body) = names root body
@@ -410,19 +433,70 @@ typeNames scope pos ty args = case ty of
     R.At _ t           -> typeNames scope pos t (fmap (map partOf) args)
     R.Bind _ t         -> typeNames scope pos t args
     R.Is _             -> mempty
-    R.Applied name ts  -> relationName scope pos name ts <> foldMap (\t -> typeNames scope pos t Nothing) ts
+    R.Applied name ts  -> relationName scope pos name ts args
+                       <> foldMap (\t -> typeNames scope pos t Nothing) (typesGiven scope name ts)
+
+
+-- What the lattice knows where a type is written: the built-ins, a value written checked as a
+-- value is, and the domain each refinement of the module declares, given its arguments
+latticeOf :: Scope -> Lat.Known
+latticeOf scope = Lat.builtInsOnly
+    { Lat.singletonIn    = singletonInBuiltIn
+    , Lat.declaredDomain = \name given -> case Map.lookup name (scopeFunctions scope) of
+          Just (SomeFunction (Function RefinementKind _ _ _ (S.Param _ (Just (_, ty)) _ : arguments) _ _))
+              -> R.instantiate (map S.paramName arguments) ty given
+          _notARefinement
+              -> Nothing
+    }
+
+
+-- What a refinement's argument is, by its declared type: a refinement slot, <p ⊢ refinement>, or a
+-- data slot, any other
+argumentKind :: S.Param -> Argument
+argumentKind argument =
+    case S.paramType argument of
+        Just (_, R.Named R.RRefinement) -> TypeArg
+        _data                           -> ValueArg
+
+
+-- The arguments of a relation or a refinement applied in a type that are types, whose names are
+-- resolved: a refinement's in its refinement slots, when it is given as many as it takes; any
+-- other's, every argument but a value a refinement around it is given
+typesGiven :: Scope -> Text -> [R.Type] -> [R.Type]
+typesGiven scope name ts =
+    case Map.lookup name (scopeFunctions scope) of
+        Just (SomeFunction (Function RefinementKind _ _ _ (_subject : arguments) _ _))
+            | length arguments == length ts
+            -> [ t | (argument, t) <- zip arguments ts, TypeArg <- [argumentKind argument] ]
+
+        _otherwise
+            -> filter (not . namedValue scope) ts
+
+
+-- A value written by its name where a relation takes a value: one a refinement is given,
+-- <n ⊢ number>, (size n), or a constant of the module, (gt cutoff). An argument comes first, so
+-- one given a refinement is never a constant of its name.
+namedValue :: Scope -> R.Type -> Bool
+namedValue scope = \case
+    R.Named (R.RDefined name)
+        -> case (Map.lookup name (scopeArguments scope), Map.lookup name (scopeFunctions scope)) of
+               (Just ValueArg, _)                                                     -> True
+               (Nothing, Just (SomeFunction (Function ProcedureKind _ _ _ [] _ _)))   -> True
+               _notAValue                                                             -> False
+    _notAName
+        -> False
 
 
 -- A relation given all but its subject, (gt 1600), names a built-in relation, given the values
--- its other parameters take, each written; size's, a type of lengths. A refinement of the module
--- takes its subject alone until refinements of several parameters; a procedure is not one; any
--- other name is unknown, with the nearest relation or refinement. A qualified name,
--- number/gt, is not yet read.
-relationName :: Scope -> SourcePos -> Text -> [R.Type] -> Found
-relationName scope pos name args =
+-- its other parameters take, each written; size's, a type of lengths. A refinement of the module,
+-- (vector number 3), is given its arguments the same way, each by its slot, and is called on the
+-- subject, of the size given; a procedure is not one; any other name is unknown, with the nearest
+-- relation or refinement. A qualified name, number/gt, is not yet read.
+relationName :: Scope -> SourcePos -> Text -> [R.Type] -> Maybe [Size] -> Found
+relationName scope pos name args sizes =
     case (Map.lookup name (scopeFunctions scope), Map.lookup name builtinSignatures) of
-        (Just (SomeFunction (Function RefinementKind _ _ _ _ _ _)), _)
-            -> problem (OuroError pos (incorrectArity name 1 (1 + length args)))
+        (Just (SomeFunction (Function RefinementKind _ _ _ params _ _)), _)
+            -> givenArguments (drop 1 params)
 
         (Just (SomeFunction (Function ProcedureKind _ _ _ _ _ _)), _)
             -> problem (OuroError pos (notARefinement name))
@@ -442,11 +516,52 @@ relationName scope pos name args =
             | "/" `T.isInfixOf` name -> mempty
             | otherwise              -> problem (OuroError pos (unknownRefinement name (relations <> refinements)))
     where
-    notAValue = "A relation's argument in a type is a value written: (" <> name <> " 1600)."
+    notAValue = "A relation's argument in a type is a value written: (" <> name <> " 1600)." <> nearestArgument args
 
+    -- A refinement given as many arguments as it takes: a refinement slot takes any type, which
+    -- 'typesGiven' resolves, and a data slot a value. Its subject is of the size given, and its
+    -- arguments of none known
+    givenArguments arguments
+        | length arguments /= length args
+            = problem (OuroError pos (incorrectArity name (1 + length arguments) (1 + length args)))
+        | (argument, given) : _ <- notValues
+            = problem (OuroError pos (lexicalError (notAValueFor argument <> nearestArgument [given])))
+        | (argument, value, slot) : _ <- outsideSlots
+            = problem (OuroError pos (lexicalError (outsideSlotFor argument value slot)))
+        | otherwise
+            = naming scope (Defn name) pos (fmap (\subject -> take 1 subject <> (Map.empty <$ arguments)) sizes)
+        where
+        notValues = [ (argument, given) | (argument, given) <- zip arguments args
+                                        , ValueArg <- [argumentKind argument], not (written given) ]
+
+        -- A value written that the lattice finds outside its parameter's type, the arguments put
+        -- in place in it: never in its slot, whenever the type is checked
+        outsideSlots = [ (argument, value, slot)
+                       | (argument, R.Is value) <- zip arguments args
+                       , Just (_, declared) <- [S.paramType argument]
+                       , let slot = fromMaybe declared (R.instantiate (map S.paramName arguments) declared args)
+                       , Lat.member (latticeOf scope) value slot == Just False ]
+
+    outsideSlotFor argument value slot =
+        "The argument '" <> S.paramName argument <> "' of the refinement '" <> name <> "' is given "
+        <> R.renderType (R.Is value) <> ", which is never in its type, " <> R.renderType slot <> "."
+
+    notAValueFor argument =
+        "The argument '" <> S.paramName argument <> "' of the refinement '" <> name <> "' is a value written: "
+        <> "a literal, a constant, or one the refinement around it is given."
+
+    -- A name that is none of the refinement's arguments: perhaps one of its values, misspelt
+    nearestArgument given =
+        case [ n | R.Named (R.RDefined n) <- given, Map.notMember n (scopeArguments scope) ] of
+            misspelt : _
+                -> closest misspelt [ a | (a, ValueArg) <- Map.toList (scopeArguments scope) ]
+            _noneMisspelt
+                -> ""
+
+    -- A value written, or the name of one: an argument the refinement is given, or a constant
     written = \case
         R.Is _     -> True
-        _notAValue -> False
+        arg        -> namedValue scope arg
 
     relations   = [ n | (n, Signature _ _ _ _ (Just _)) <- Map.toList builtinSignatures ]
     refinements = [ n | SomeFunction (Function RefinementKind _ n _ _ _ _) <- Map.elems (scopeFunctions scope) ]
@@ -457,18 +572,32 @@ relationName scope pos name args =
 -- built-in name; a function of the procedure kind is not one. An assertion is a call of its
 -- refinement on the value it asserts, of the size given (unknown for a signature's), so a
 -- refinement asserting itself must go down into a value too. An imported refinement,
--- people/titled, is not yet read, and a built-in refinement names nothing.
+-- people/titled, is not yet read, and a built-in refinement names nothing. Inside a refinement,
+-- its own arguments come first: one given a refinement is the type it is given, naming no
+-- function of the module; one given data is a value, never a type.
 refinementName :: Scope -> SourcePos -> R.Refinement -> Maybe [Size] -> Found
 refinementName scope pos refinement args = case refinement of
     R.RDefined name
-        -> case Map.lookup name (scopeFunctions scope) of
-               Just (SomeFunction (Function RefinementKind _ _ _ _ _ _)) -> naming scope (Defn name) pos args
-               Just (SomeFunction (Function ProcedureKind _ _ _ _ _ _))  -> problem (OuroError pos (notARefinement name))
-               Nothing                                                   -> problem (OuroError pos (unknownRefinement name refinements))
+        -> case (Map.lookup name (scopeArguments scope), Map.lookup name (scopeFunctions scope)) of
+               (Just TypeArg, _)
+                   -> mempty
+               (Just ValueArg, _)
+                   -> problem (OuroError pos (valueAsType name))
+               (Nothing, Just (SomeFunction (Function RefinementKind _ _ _ _ _ _)))
+                   -> naming scope (Defn name) pos args
+               (Nothing, Just (SomeFunction (Function ProcedureKind _ _ _ _ _ _)))
+                   -> problem (OuroError pos (notARefinement name))
+               (Nothing, Nothing)
+                   -> problem (OuroError pos (unknownRefinement name refinements))
     _builtIn
         -> mempty
     where
     refinements = [ name | SomeFunction (Function RefinementKind _ name _ _ _ _) <- Map.elems (scopeFunctions scope) ]
+
+    valueAsType name =
+        lexicalError ("'" <> name <> "' is a value the refinement is given, not a type.")
+        & withBlurb ( "Give it to a relation in the type, (size " <> name <> "), or declare it a refinement: <"
+                   <> name <> " ⊢ refinement>." )
 
 
 -- A name: one bound around it, a function of the module, or a built-in; or, qualified, a

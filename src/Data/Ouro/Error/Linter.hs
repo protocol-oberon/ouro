@@ -199,12 +199,13 @@ named kind pos name = case kebabCase name of
 
 
 -- What the lattice knows of a module: whether a value written in a type is in a built-in, as a
--- value is checked, and the domain each of its refinements declares. An imported refinement is
--- not yet read, so nothing is known of it.
+-- value is checked, and the domain each of its refinements declares, given its arguments. An
+-- imported refinement is not yet read, so nothing is known of it.
 knownOf :: M.Module -> Lat.Known
 knownOf ouroModule = Lat.Known
     { Lat.singletonIn    = singletonInBuiltIn
-    , Lat.declaredDomain = \name -> Map.lookup name domains
+    , Lat.declaredDomain = \name given -> Map.lookup name domains
+                                          >>= \(arguments, ty) -> R.instantiate arguments ty given
     , Lat.relationHolds  = relationHolds
     }
     where
@@ -217,9 +218,10 @@ knownOf ouroModule = Lat.Known
 
     here = initialPos "lattice"
 
+    -- Each refinement's arguments' names, every parameter after its subject, and its subject's type
     domains = Map.fromList
-        [ (name, ty)
-        | M.SomeFunction (M.Function M.RefinementKind _ name _ (S.Param _ (Just (_, ty)) _ : _) _ _)
+        [ (name, (map S.paramName arguments, ty))
+        | M.SomeFunction (M.Function M.RefinementKind _ name _ (S.Param _ (Just (_, ty)) _ : arguments) _ _)
               <- Map.elems (ouroModule ^. M.functionRegistry) ]
 
 
