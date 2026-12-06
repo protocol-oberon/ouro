@@ -90,6 +90,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (`WRN0014`), and `(∩ (gt 1) (gt 3))` is written `(gt 3)`. A refinement's body that compares
   its subject with a value written is a type, `(gt x 1600)` suggested as `<x ⊢ (gt 1600)>`
   (`WRN0012`). <!-- zykoulql -->
+- `<` and `>` are `lt` and `gt` when written apart: `<` with a space or a `)` after it, `>` with
+  a space or a `(` before it and a space or a `)` after. So `(< 1 2)`, `<year > 1600>` and
+  `<x ⊢ (> 1600)>`, while `<x ⊢ p>` still delimits infix, its brackets written against their
+  operands. `≤`, `≥` and `≠` are `leq`, `geq` and `neq`; `<=`, `>=` and `/=` are errors that
+  name them. <!-- ruupllly -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->

@@ -565,11 +565,13 @@ pExpr = do
                              -- A range's '..' is read by the form around it; anywhere else it has no meaning
                              Tkn.DotDot         -> lift (Left (misplacedRange (Tkn.pos t)))
 
-                             -- An infix expression, <a lt b>, read to its '>'; a '>' alone closes
-                             -- none, and is most likely a comparison's old name
+                             -- An infix expression, <a < b>, read to its '>'; a '>' alone closes
+                             -- none, and is most likely gt written against its operand
                              Tkn.OpenAngle      -> consume ts >> parseInfix (Tkn.pos t)
                              Tkn.CloseAngle     -> lexicalError "This '>' closes no '<'."
-                                                   & withBlurb "A comparison is a word: (gt a b), and (geq a b) for at least."
+                                                   & withBlurb ( "As gt, '>' is written apart, a space or a '(' before "
+                                                              <> "it and a space or a ')' after: (> a b), <a > b>. "
+                                                              <> "Written against an operand, it closes infix." )
                                                    & OuroError (Tkn.pos t)
                                                    & Left
                                                    & lift

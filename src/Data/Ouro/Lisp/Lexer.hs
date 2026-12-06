@@ -1,7 +1,8 @@
 
 module Data.Ouro.Lisp.Lexer where
 
-import           Data.Char                  (isLetter)
+import           Data.Char                  (isLetter, isSpace)
+import qualified Data.IntSet                as IntSet
 import           Data.Functor               (void)
 import qualified Data.List.NonEmpty         as NE
 import           Data.Ouro.Error.Types      (ErrorContext (..), OuroError (..),
@@ -49,19 +50,30 @@ lexeme = L.lexeme sc
 
 -- Rigid Structural Syntax Elements. Ouro has no brackets: '[' and ']' are errors where they
 -- are written, which say how an array is written. '<' and '>' delimit an infix expression,
--- <a op b>, its '<' written against the first operand: so a '<', '<=' or '>=' with a space
--- after it can only be a comparison's old name, and is an error that names its word.
-pDelims :: Parser Tkn.Token
-pDelims = lexeme . withPos $ choice
+-- <a op b>, its '<' written against the first operand and its '>' against the last. So a '<'
+-- with a space or a ')' after it is lt, and a '>' with a space or a '(' before it and a space
+-- or a ')' after it is gt: <x < 3>, (> 1600). Whether a '>' follows a space is read off the
+-- input before lexing, the offsets given. '<=' and '>=' are ≤ and ≥'s old names.
+pDelims :: IntSet.IntSet -> Parser Tkn.Token
+pDelims gtAt = lexeme . withPos $ choice
                              [ Tkn.OpenParen    <$ char '('
                              , Tkn.CloseParen   <$ char ')'
                              , Tkn.DotDot       <$ string ".."
                              , noBrackets
                              , oldComparison
+                             , try (Tkn.Symbol "lt" <$ char '<' <* lookAhead apart)
+                             , try (do offset <- M.getOffset
+                                       _      <- char '>'
+                                       case IntSet.member offset gtAt of
+                                           True  -> Tkn.Symbol "gt" <$ lookAhead apart
+                                           False -> fail "a '>' closing infix")
                              , Tkn.OpenAngle    <$ char '<'
                              , Tkn.CloseAngle   <$ char '>'
                              ]
     where
+    -- What follows a comparison: a space, a ')' or the end
+    apart = () <$ spaceChar <|> () <$ char ')' <|> eof
+
     noBrackets :: Parser Tkn.TokenType
     noBrackets = do
                  startOffset <- M.getOffset
@@ -72,15 +84,19 @@ pDelims = lexeme . withPos $ choice
     oldComparison :: Parser Tkn.TokenType
     oldComparison = do
                     startOffset <- M.getOffset
-                    written     <- try (choice (map string ["<=", ">=", "<"]) <* lookAhead (() <$ spaceChar <|> () <$ char ')' <|> eof))
-                    M.region (\err -> M.setErrorOffset startOffset err)
-                             (fail (T.unpack ("'" <> written <> "' is now '" <> word written <> "': (" <> word written <> " a b)")))
+                    written     <- try (choice (map string ["<=", ">="]) <* lookAhead apart)
+                    M.region (\err -> M.setErrorOffset startOffset err) (fail (T.unpack (renamed written)))
 
-    word :: Text -> Text
+    renamed written = "'" <> written <> "' is now '" <> symbol written <> "': ("
+                   <> symbol written <> " a b), or (" <> word written <> " a b)"
+
+    symbol, word :: Text -> Text
+    symbol = \case
+        "<=" -> "≤"
+        _geq -> "≥"
     word = \case
         "<=" -> "leq"
-        ">=" -> "geq"
-        _lt  -> "lt"
+        _geq -> "geq"
 
 
 -- Core Operational Keywords & Symbols. A keyword that only begins a longer name
@@ -331,11 +347,13 @@ symbolName = do
                         "|-"  -> "assert"
                         "∈"   -> "in"
                         "↦"   -> "at"
+                        "≤"   -> "leq"
+                        "≥"   -> "geq"
+                        "≠"   -> "neq"
                         name  -> T.pack name
     where
-    -- They are not letters, so each is allowed to begin a symbol by name. '≠' names nothing:
-    -- it is read so that its use is unbound, with a message naming neq
-    mathSymbols = "¬∧∨⋀⋁∀∃∄∪∩∖⊆⋃⋂⊨⊢∈↦≠" :: String
+    -- They are not letters, so each is allowed to begin a symbol by name
+    mathSymbols = "¬∧∨⋀⋁∀∃∄∪∩∖⊆⋃⋂⊨⊢∈↦≤≥≠" :: String
 
 
 -- A character a symbol may hold after its first
@@ -343,8 +361,8 @@ symbolChar :: Parser Char
 symbolChar = alphaNumChar <|> oneOf ("_-+*/=!?&|~':" :: String)
 
 
-pSingleToken :: Parser Tkn.Token
-pSingleToken =  pDelims
+pSingleToken :: IntSet.IntSet -> Parser Tkn.Token
+pSingleToken gtAt =  pDelims gtAt
             <|> pBarLines
             <|> pCoreKeywords
             <|> pDefinitionWords
@@ -361,11 +379,15 @@ pSingleToken =  pDelims
 -- Reads a source file's tokens, or its first lexical error as an OuroError at its position
 tokenize :: String -> Text -> Either OuroError [Tkn.Token]
 tokenize filename input =
-    case runParser (sc *> many pSingleToken <* eof) filename input of
+    case runParser (sc *> many (pSingleToken gtAt) <* eof) filename input of
         Right tokens -> Right tokens
         Left bundle  -> Left (translateLexError bundle)
 
     where
+    -- The offsets of each '>' with a space or a '(' before it, which can be gt and not close infix
+    gtAt = IntSet.fromList [ i | (i, before, c) <- zip3 [1 ..] (T.unpack input) (drop 1 (T.unpack input))
+                               , c == '>', isSpace before || before == '(' ]
+
     translateLexError :: ParseErrorBundle T.Text Void -> OuroError
     translateLexError bundle =
         let -- Extract the primary parsing error sequence

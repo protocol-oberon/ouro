@@ -785,22 +785,28 @@ operators = Group "Operators: operands and desugaring"
     , ("two strings written apart do not warn",     compilesWithoutWarnings "(document g (:r (\"\" \"x\")))")
     , ("nor does an empty string",                  compilesWithoutWarnings "(document g (:r \"\"))")
 
-      -- Comparisons are words. '<' and '>' delimit an infix expression, its '<' written
-      -- against the first operand, so each old name is an error that names its word
-    , ("< is now lt",                               failsWith "'<' is now 'lt': (lt a b)"
-                                                              "(document g (:r (< 1 2)))")
-    , ("<= is now leq",                             failsWith "'<=' is now 'leq': (leq a b)"
+      -- '<' and '>' delimit an infix expression, its '<' written against the first operand and
+      -- its '>' against the last; written apart, they are lt and gt. ≤ ≥ ≠ are leq geq neq
+    , ("< apart is lt",                             compilesToJSON "(document g (:a (< 1 2) :b <2 < 1> :c (map (make array 1 3) (< ? 2))))"
+                                                                    "{\"a\": true, \"b\": false, \"c\": [true, false]}")
+    , ("> apart is gt",                             compilesToJSON "(document g (:a (> 1 2) :b <2 > 1>))"
+                                                                    "{\"a\": false, \"b\": true}")
+    , ("as a relation in a type",                   compilesToJSON "(document g (:a <1700 ⊢ (> 1600)> :b <5 ∈ (< 3)> :c (case 5 ((> 3) \"big\") (otherwise \"small\"))))"
+                                                                    "{\"a\": 1700, \"b\": false, \"c\": \"big\"}")
+    , ("infix inside infix is unchanged",           compilesToJSON "(document g (:r <<1 < 2> and <3 > 2>>))"
+                                                                    "{\"r\": true}")
+    , ("≤ ≥ ≠ are leq geq neq",                     compilesToJSON "(document g (:a (≤ 2 2) :b <3 ≥ 4> :c (≠ 1 2) :d <5 ⊢ (∩ (≥ 1) (≤ 9))>))"
+                                                                    "{\"a\": true, \"b\": false, \"c\": true, \"d\": 5}")
+    , ("<= is now ≤",                               failsWith "'<=' is now '\\8804': (\\8804 a b), or (leq a b)"
                                                               "(document g (:r (<= 1 2)))")
-    , (">= is now geq",                             failsWith "'>=' is now 'geq': (geq a b)"
+    , (">= is now ≥",                               failsWith "'>=' is now '\\8805': (\\8805 a b), or (geq a b)"
                                                               "(document g (:r (>= 1 2)))")
-    , ("> closes no <, and names gt",               failsWith "A comparison is a word: (gt a b)"
-                                                              "(document g (:r (> 1 2)))")
+    , ("a > against its operand closes no <",       failsWith "As gt, '>' is written apart"
+                                                              "(document g (:r (1> 2)))")
     , ("= is now eq",                               failsWith "'=' is now 'eq': (eq a b)"
                                                               "(document g (:r (= 1 2)))")
-    , ("/= is now neq",                             failsWith "'/=' is now 'neq': (neq a b)"
+    , ("/= is now ≠",                               failsWith "'/=' is now '\\8800': (\\8800 a b), or (neq a b)"
                                                               "(document g (:r (/= 1 2)))")
-    , ("≠ is now neq",                              failsWith "' is now 'neq': (neq a b)"
-                                                              "(document g (:r (≠ 1 2)))")
 
       -- <a op b> is (op a b), as SRFI 105's {a op b}: no precedence, nesting written, and a
       -- chain only where a left fold means something

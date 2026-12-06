@@ -140,8 +140,8 @@ unboundIdentifier var = Scope $ ScopeError { variableName = var }
 
 -- A name nothing binds where it is written, with the nearest of the names that are in scope
 -- there, if one is near. An old name says what it is now instead: list, the Array
--- constructor (gap 55), and =, /= and ≠, the comparisons, which are words. A module that
--- defines its own list binds it, so this is never said of that list.
+-- constructor (gap 55), and = and /=, eq and neq's. A module that defines its own list binds
+-- it, so this is never said of that list.
 -- A name ouro/prelude puts in scope that the project's own prelude does not pass on
 notInPrelude :: Text -> Text -> ErrorContext
 notInPrelude name prelude =
@@ -165,8 +165,7 @@ unboundName name inScope =
 
     renamed = [ ("list", "'array': (array 1 2 3)")
               , ("=",    "'eq': (eq a b)")
-              , ("/=",   "'neq': (neq a b)")
-              , ("≠",    "'neq': (neq a b)") ]
+              , ("/=",   "'≠': (≠ a b), or (neq a b)") ]
 
 
 -- A refinement's name that names no refinement: with the nearest of the module's refinements and
