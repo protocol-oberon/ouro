@@ -6,8 +6,9 @@ module Data.Ouro.Error.Linter where
 import           Data.Char                   (isDigit, isLower, isUpper, toLower)
 import qualified Data.Map.Strict             as Map
 import           Data.List                   (find)
-import           Data.Ouro.Error.Diagnostics (bodyIsAType, bodyOfTrue, booleanInSignature, deprecatedSyntax,
-                                              emptyRecordType, emptyType, notKebabCase, unreachableBranch,
+import           Data.Ouro.Error.Diagnostics (bodyIsAType, bodyOfTrue, booleanInSignature, crossingHeads,
+                                              deprecatedSyntax, emptyRecordType, emptyType, notKebabCase,
+                                              unreachableBranch,
                                               parenthesisedResult,
                                               procedureOfNoParameters,
                                               refinementOverValue,
@@ -470,26 +471,46 @@ lintCases known declared = \case
             Just ty -> Just ty
             Nothing -> signatureResult <$> Map.lookup f builtinSignatures
 
+        -- What reaches each branch: the subject's type met with its head, less the earlier heads.
+        -- Nothing, the branch is never taken, its head disjoint from the subject or covered by
+        -- the earlier heads, one or several together; otherwise a head certainly sharing values
+        -- with an earlier one, neither within the other, crosses it.
         unreachable earlier = \case
             branch : rest
                 | Just (pos, asked) <- askedBy branch, not (Lat.holdsNothing known asked)
-                -> let next = unreachable (earlier <> [asked]) rest
-                   in case (subjectType, find (Lat.within known asked) earlier) of
-                          (Just ty, _)
-                              | Lat.holdsNothing known (R.Inter ty asked)
+                -> let next     = unreachable (earlier <> [asked]) rest
+                       reaching = maybe asked (`R.Inter` asked) subjectType
+                   in case (subjectType, find (Lat.within known reaching) earlier, earlier) of
+                          (Just ty, _, _)
+                              | Lat.holdsNothing known reaching
                               -> OuroWarning pos (unreachableBranch (neverIn ty asked)) : next
-                          (_, Just taken)
+                          (_, Just taken, _)
                               -> OuroWarning pos (unreachableBranch (takenBy taken)) : next
+                          (_, Nothing, first : more)
+                              | Lat.within known reaching (foldl R.Union first more)
+                              -> OuroWarning pos (unreachableBranch (takenByAll earlier)) : next
                           _reachable
-                              -> next
+                              -> crossings pos asked earlier <> next
                 | otherwise
                 -> unreachable earlier rest
             []
                 -> []
 
+        -- The first earlier head this one crosses, if any: certainly sharing values, neither
+        -- within the other
+        crossings pos asked earlier =
+            take 1 [ OuroWarning pos (crossingHeads (R.renderType e) (shared e))
+                   | e <- earlier
+                   , Lat.certainlyMeet known e asked
+                   , not (Lat.within known e asked), not (Lat.within known asked e) ]
+            where
+            shared e = R.renderType (Lat.simplify known (R.Inter e asked))
+
         neverIn ty asked = "the subject is in " <> R.renderType ty
                         <> ", which shares no value with " <> R.renderType asked
         takenBy taken    = "an earlier branch, asking " <> R.renderType taken <> ", takes every value it would"
+        takenByAll heads = "the earlier branches, asking " <> T.intercalate ", " (map R.renderType heads)
+                        <> ", take every value it would between them"
 
     S.Form _ items        -> concatMap (lintCases known declared) items
     S.Asserted _ _ inner  -> lintCases known declared inner

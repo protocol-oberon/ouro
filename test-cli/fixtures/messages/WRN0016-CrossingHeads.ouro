@@ -1,0 +1,6 @@
+(define/procedure period ⊢ text (<year ⊢ number>)
+  (case year
+    ((> 1850)  "late")
+    ((< 1900)  "early")
+    (otherwise "unknown")))
+(document g (:r (period 1870)))

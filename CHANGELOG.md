@@ -112,6 +112,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   holds is held whole by it, `(> 3)` within `(∪ number text)`, and numbers' bounds are unions of
   intervals, merged where they meet, so `(≥ 0)` lies within `(∪ (> 3) (≤ 3))`. NaN is within
   only a union that holds it. <!-- lzpsytpy -->
+- What reaches a `case` branch is its subject's type met with its head, less the earlier heads:
+  a branch the earlier ones cover between them is never taken (`WRN0014`), `(("painting" …)
+  ("print" …) ((∪ "painting" "print") …))`. Two heads that certainly share values, neither
+  within the other, `((> 1850) …)` then `((< 1900) …)`, are warned of with what they share
+  (`WRN0016`): heads are disjoint, or nested, the narrower first. <!-- qyuzpzqn -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->

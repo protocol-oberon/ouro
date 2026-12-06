@@ -616,6 +616,17 @@ data LinterWarning
     | BooleanInSignature
       { booleanWritten :: Text -- The type, as written
       }
+
+    -- LINT WARNING: CROSSING HEADS
+    -- Occurs when two of a case's heads certainly share values and neither lies within the other,
+    -- (titled …) then (dated …): a value in both takes the first, which nothing on the page says.
+    -- Heads are disjoint, any order then the same, or nested, the narrower first.
+    --
+    -- * Remediation: Issue warning. Show what they share; suggest it first, or a difference.
+    | CrossingHeads
+      { crossingEarlier :: Text -- The earlier head, as written
+      , crossingShared  :: Text -- What the two share, their meet
+      }
     deriving (Show, Eq, Ord, Generic)
 
 

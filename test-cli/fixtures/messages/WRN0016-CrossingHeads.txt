@@ -1,0 +1,13 @@
+Warning [WRN0016]: This head crosses an earlier one, (gt 1850)
+  ┌── │WRN0016-CrossingHeads.ouro:4:6│
+  │
+4 │     ((< 1900)  "early")
+  │      ^
+  │      Shared: (∩ (gt 1850) (lt 1900))
+  │ 
+
+This head and an earlier one, (gt 1850), share values, and neither lies within the other: a value in (∩
+(gt 1850) (lt 1900)) takes the earlier branch, which nothing on the page says. Heads are disjoint, or
+nested, the narrower first.
+
+Perhaps write (∩ (gt 1850) (lt 1900)) first, if it is a case of its own, or a difference, if it is not.

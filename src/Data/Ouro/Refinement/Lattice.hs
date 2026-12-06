@@ -5,6 +5,7 @@ module Data.Ouro.Refinement.Lattice
 , Shape (..)
 , shape
 , holdsNothing
+, certainlyMeet
 , member
 , within
 , simplify
@@ -420,6 +421,22 @@ inInterval n (Interval (Bound lo inLo) (Bound hi inHi) nan)
         LT -> True
         EQ -> inHi
         GT -> False
+
+
+-- Whether two types certainly share a value: a kind both hold whole, a value written known to
+-- be in both, or numbers' bounds whose meet holds some. Never claimed when unknown, so false is
+-- "not known to", not "do not".
+certainlyMeet :: Known -> Type -> Type -> Bool
+certainlyMeet known a b =
+    not (Set.null (Set.intersection (wholeKindsOf a) (wholeKindsOf b)))
+    || witnessed a b || witnessed b a
+    || maybe False (any (not . emptyInterval)) (meets <$> intervals a <*> intervals b)
+    where
+    meets xs ys = [ meetIntervals x y | x <- xs, y <- ys ]
+
+    witnessed x y = case shape known x of
+        Values vs -> any (\v -> member known v x == Just True && member known v y == Just True) (Set.toList vs)
+        Kinds _   -> False
 
 
 -- The kinds a type holds every value of: a whole kind's, and a union's of them

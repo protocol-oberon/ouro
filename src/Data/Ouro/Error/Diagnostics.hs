@@ -696,6 +696,10 @@ unreachableBranch = Lint . UnreachableBranch
 booleanInSignature :: Text -> WarningContext
 booleanInSignature = Lint . BooleanInSignature
 
+-- Create a warning for a case head crossing an earlier one, and what they share
+crossingHeads :: Text -> Text -> WarningContext
+crossingHeads earlier shared = Lint (CrossingHeads earlier shared)
+
 -- Create a compile-time elided property assignment semantic warning
 elidedPropertyAssign :: Text -> Text -> WarningContext
 elidedPropertyAssign key construct = Semantic $ ElidedPropertyAssign
@@ -815,6 +819,12 @@ warningBlurb = \case
         <> "or a record type; in a signature or an assertion it says least.\n\n"
         <> "Perhaps state it with a refinement or a classification, and keep boolean for the type of the flag."
 
+    Lint (CrossingHeads earlier shared)
+        -> "This head and an earlier one, " <> earlier <> ", share values, and neither lies within the other: a "
+        <> "value in " <> shared <> " takes the earlier branch, which nothing on the page says. Heads are disjoint, "
+        <> "or nested, the narrower first.\n\n"
+        <> "Perhaps write " <> shared <> " first, if it is a case of its own, or a difference, if it is not."
+
     Lint (BodyIsAType name binder)
         -> "A body that only asks types of its subject, joined by and, or and not, is itself a type, which the "
         <> "subject's binder can say: a refinement with no body is its domain, and a failure is then reported "
@@ -853,6 +863,7 @@ warningSummary = \case
     Lint (EmptyType written)            -> "The type " <> written <> " holds no value"
     Lint (UnreachableBranch _)          -> "This branch is never taken"
     Lint (BooleanInSignature written)   -> "A boolean, " <> written <> ", is the whole of a type"
+    Lint (CrossingHeads earlier _)      -> "This head crosses an earlier one, " <> earlier
     Semantic (ElidedPropertyAssign k _) -> "Property assignment '" <> k <> "' binds to an elided value"
     Vocab (UnboundTypeReference t _)    -> "Unbound schema type reference '" <> t <> "'"
 

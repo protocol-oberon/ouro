@@ -798,6 +798,11 @@ splitWarningContext ctx =
                , [ labeled "Flag: " (highlightDiagnostic written) ]
                , Just blurb
                )
+        Lint (CrossingHeads _ shared)
+            -> ( title
+               , [ labeled "Shared: " (highlightDiagnostic shared) ]
+               , Just blurb
+               )
         Semantic (ElidedPropertyAssign key construct)
             -> ( title
                , [ labeled "Omitted Attribute: " (highlightDiagnostic key)

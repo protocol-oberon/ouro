@@ -55,6 +55,14 @@ soundness = Group "The lattice: sound, never claiming what is not so"
               (_, True) -> assert (inType b value)
               _neither  -> success)
 
+    , ("types certainly meeting are never disjoint", withTests 2000 . property $ do
+          a <- forAll genType
+          b <- forAll genType
+          cover 2 "certainly meeting" (R.certainlyMeet known a b)
+          case R.certainlyMeet known a b of
+              True  -> assert (not (R.holdsNothing known (R.Inter a b)))
+              False -> success)
+
     , ("a simplified type holds the same values", withTests 2000 . property $ do
           ty    <- forAll genType
           value <- forAll genValue
@@ -133,6 +141,18 @@ checks = Group "The lattice: empty types, branches never taken, bodies that add 
                                                               "(define/refinement late (<x ⊢ number>) (doc \"Late.\") (gt x 1600)) (document g (:ok 1))")
     , ("written infix too",                          warnsWith "<x ⊢ (∩ (gt 1600) (lt 1900))>"
                                                               "(define/refinement period (<x ⊢ number>) (doc \"A period.\") (and <x gt 1600> <x lt 1900>)) (document g (:ok 1))")
+    , ("covered by several earlier branches",        warnsWith "the earlier branches, asking \"painting\", \"print\", take every value it would between them"
+                                                              "(define/procedure k (x) (case x (\"painting\" \"a\") (\"print\" \"b\") ((∪ \"painting\" \"print\") \"c\") (otherwise \"d\"))) (document g (:r (k \"x\")))")
+    , ("NaN alone still reaches a branch",           warnsWithout "never taken"
+                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((> 3) \"a\") ((≤ 3) \"b\") (number \"c\") (otherwise \"d\"))) (document g (:r (k 1)))")
+    , ("heads that cross are warned of",             warnsWith "This head crosses an earlier one, (gt 1)"
+                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((> 1) \"a\") ((< 5) \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
+    , ("with what they share",                       warnsWith "a value in (∩ (gt 1) (lt 5)) takes the earlier branch"
+                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((> 1) \"a\") ((< 5) \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
+    , ("heads nested narrower first are not",        warnsWithout "crosses"
+                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((> 3) \"a\") ((> 1) \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
+    , ("nor heads the lattice cannot relate",        warnsWithout "crosses"
+                                                              "(define/refinement titled <r ⊢ (has _label)> (doc \"t\")) (define/refinement dated <r ⊢ (has timespan)> (doc \"d\")) (define/procedure k ⊢ text (<r ⊢ record>) (case r (titled \"t\") (dated \"d\") (otherwise \"o\"))) (document g (:r (k (:x 1))))")
     , ("a bound within a union of bounds",           warnsWith "an earlier branch, asking (∪ (gt 3) (leq 3)), takes every value it would"
                                                               "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((∪ (> 3) (≤ 3)) \"a\") ((≥ 0) \"b\") (otherwise \"c\"))) (document g (:r (k 1)))")
     , ("a type within a union of its kinds",         warnsWith "an earlier branch, asking (∪ number text), takes every value it would"
