@@ -48,7 +48,7 @@ soundness = Group "The lattice: sound, never claiming what is not so"
           b     <- forAll genBounds
           n     <- forAll (Gen.element [-1, 0, 0.5, 1, 2, 2.5, 3, 1 / 0, -1 / 0, 0 / 0])
           let value = L.Primitive (I.Number n)
-          cover 5 "empty" (R.holdsNothing known a)
+          cover 2 "empty" (R.holdsNothing known a)
           cover 5 "within" (R.within known a b)
           case (R.holdsNothing known a, R.within known a b && inType a value) of
               (True, _) -> assert (not (inType a value))
@@ -133,6 +133,10 @@ checks = Group "The lattice: empty types, branches never taken, bodies that add 
                                                               "(define/refinement late (<x ⊢ number>) (doc \"Late.\") (gt x 1600)) (document g (:ok 1))")
     , ("written infix too",                          warnsWith "<x ⊢ (∩ (gt 1600) (lt 1900))>"
                                                               "(define/refinement period (<x ⊢ number>) (doc \"A period.\") (and <x gt 1600> <x lt 1900>)) (document g (:ok 1))")
+    , ("a bound within a union of bounds",           warnsWith "an earlier branch, asking (∪ (gt 3) (leq 3)), takes every value it would"
+                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((∪ (> 3) (≤ 3)) \"a\") ((≥ 0) \"b\") (otherwise \"c\"))) (document g (:r (k 1)))")
+    , ("a type within a union of its kinds",         warnsWith "an earlier branch, asking (∪ number text), takes every value it would"
+                                                              "(define/procedure k ⊢ text (x) (case x ((∪ number text) \"a\") ((> 3) \"b\") (otherwise \"c\"))) (document g (:r (k 1)))")
     , ("a bound its domain lies within adds nothing", warnsWith "adds nothing to its signature"
                                                               "(define/refinement big (<x ⊢ (gt 10)>) (doc \"Big.\") (gt x 5)) (document g (:ok 1))")
 
@@ -167,14 +171,15 @@ genType = Gen.recursive Gen.choice
     ]
 
 
--- Numbers bounded: number, a number written, comparisons with one, and their meets
+-- Numbers bounded: number, a number written, comparisons with one, their meets and unions
 genBounds :: Gen R.Type
 genBounds = Gen.recursive Gen.choice
     [ pure (R.Named R.RNumber)
     , R.Is . R.IsNumber <$> Gen.element [0, 1, 2]
     , R.Applied <$> Gen.element ["gt", "geq", "lt", "leq"] <*> (pure . R.Is . R.IsNumber <$> Gen.element [0, 1, 2])
     ]
-    [ R.Inter <$> genBounds <*> genBounds ]
+    [ R.Inter <$> genBounds <*> genBounds
+    , R.Union <$> genBounds <*> genBounds ]
 
 
 genValue :: Gen L.Expr

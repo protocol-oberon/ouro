@@ -10,6 +10,7 @@ module Data.Ouro.Refinement.Lattice
 , simplify
 ) where
 
+import           Data.List                  (sortOn)
 import qualified Data.Map.Strict            as Map
 import           Data.Maybe                 (isNothing)
 import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinSignatures)
@@ -140,12 +141,6 @@ shapeOf known seen = \case
     joined (Values vs) (Kinds k)   = Kinds (Set.union k (Set.map singletonKind vs))
 
     -- The kinds a type holds every value of
-    wholeKindsOf = \case
-        Named refinement | wholeKind refinement -> kindsOf refinement
-        Union a b                                -> Set.union (wholeKindsOf a) (wholeKindsOf b)
-        Bind _ t                                 -> wholeKindsOf t
-        _partOfAKind                             -> Set.empty
-
 
 -- Whether a type holds no value, as far as is known: true only when it holds none
 holdsNothing :: Known -> Type -> Bool
@@ -261,9 +256,13 @@ withinOf known seen a b
         _   | Just pa <- recordPairs a, Just pb <- recordPairs b
             -> all (\(key, tb) -> any (`go` tb) [ ta | (k, ta) <- pa, k == key ]) pb
 
-        -- Numbers by their bounds: an interval within another
-        _   | Just ia <- interval a, Just ib <- interval b
-            -> intervalWithin ia ib
+        -- Within a union as a union: every kind it may hold held whole by the union
+        _   | Set.isSubsetOf (kindsHeld a) (wholeKindsOf b), not (Set.null (kindsHeld a))
+            -> True
+
+        -- Numbers by their bounds: each interval within the union's, merged
+        _   | Just ia <- intervals a, Just ib <- intervals b
+            -> intervalsWithin ia ib
 
         (ArrayOf x, ArrayOf y)                        -> go x y
         (At (PositionAt i) x, At (PositionAt j) y)    -> i == j && go x y
@@ -421,6 +420,61 @@ inInterval n (Interval (Bound lo inLo) (Bound hi inHi) nan)
         LT -> True
         EQ -> inHi
         GT -> False
+
+
+-- The kinds a type holds every value of: a whole kind's, and a union's of them
+wholeKindsOf :: Type -> Set Kind
+wholeKindsOf = \case
+    Named refinement | wholeKind refinement -> kindsOf refinement
+    Union a b                                -> Set.union (wholeKindsOf a) (wholeKindsOf b)
+    Bind _ t                                 -> wholeKindsOf t
+    _partOfAKind                             -> Set.empty
+
+
+-- The numbers a type holds as a union of intervals: a union's are both sides', a meet's each
+-- pair met; anything else bounded, its one interval. Nothing for a type that is not numbers
+-- bounded.
+intervals :: Type -> Maybe [Interval]
+intervals = \case
+    Union a b -> (<>) <$> intervals a <*> intervals b
+    Inter a b -> (\xs ys -> [ meetIntervals x y | x <- xs, y <- ys ]) <$> intervals a <*> intervals b
+    Bind _ t  -> intervals t
+    t         -> pure <$> interval t
+
+
+-- Every number of the first union in the second: NaN only if the second holds it, and each
+-- interval of the first within one of the second's, merged where they meet or touch
+intervalsWithin :: [Interval] -> [Interval] -> Bool
+intervalsWithin as bs =
+    (not (any holdsNaN as) || any holdsNaN bs)
+    && all (\a -> emptyInterval (numbersOf a) || any (intervalWithin (numbersOf a)) merged) as
+    where
+    holdsNaN (Interval _ _ nan) = nan
+    numbersOf (Interval lo hi _) = Interval lo hi False
+    merged = mergeIntervals [ numbersOf b | b <- bs, not (emptyInterval (numbersOf b)) ]
+
+
+-- Intervals that meet or touch, joined into one: sorted by their lower ends, each joined to the
+-- last when it starts within or at its end, one of the two ends in
+mergeIntervals :: [Interval] -> [Interval]
+mergeIntervals = foldr joinTo [] . reverse . sortOn start
+    where
+    start (Interval (Bound lo inLo) _ _) = (lo, not inLo)
+
+    joinTo next = \case
+        last' : done | Just joined <- joining last' next -> joined : done
+        done                                           -> next : done
+
+    joining (Interval lo hi@(Bound h inH) nan) (Interval (Bound l inL) hi' nan') =
+        case compare l h of
+            LT                     -> Just (Interval lo (upper hi hi') (nan || nan'))
+            EQ | inH || inL        -> Just (Interval lo (upper hi hi') (nan || nan'))
+            _apart                 -> Nothing
+
+    upper a@(Bound x inX) b@(Bound y inY) = case compare x y of
+        GT -> a
+        LT -> b
+        EQ -> Bound x (inX || inY)
 
 
 -- Every number of the first in the second: an empty one is within any, and NaN only within one

@@ -108,6 +108,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   parameter's, an assertion's, `(case <x ⊢ number> …)`, or a call's declared result, a function's
   or a built-in's, `(case (kind-of w) …)`, so a branch its subject never reaches is warned of
   (`WRN0014`). <!-- tlxowqnn -->
+- The lattice decides inclusion in a union as a union: a type is within one when every kind it
+  holds is held whole by it, `(> 3)` within `(∪ number text)`, and numbers' bounds are unions of
+  intervals, merged where they meet, so `(≥ 0)` lies within `(∪ (> 3) (≤ 3))`. NaN is within
+  only a union that holds it. <!-- lzpsytpy -->
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->
