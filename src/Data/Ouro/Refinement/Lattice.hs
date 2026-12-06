@@ -10,7 +10,6 @@ module Data.Ouro.Refinement.Lattice
 , simplify
 ) where
 
-import           Data.List                  (foldl')
 import qualified Data.Map.Strict            as Map
 import           Data.Maybe                 (isNothing)
 import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinSignatures)
@@ -86,8 +85,12 @@ shapeOf known seen = \case
     Union a b
         -> joined (go a) (go b)
 
-    -- A finite set met with a type keeps the values not known to be outside it
+    -- A finite set met with a type keeps the values not known to be outside it; numbers bounded
+    -- by bounds that leave none are none
     Inter a b
+        | Just bounds <- interval (Inter a b), emptyInterval bounds
+        -> nothing
+        | otherwise
         -> case (go a, go b) of
                (Values vs, _)      -> Values (Set.filter (\v -> memberOf known seen v b /= Just False) vs)
                (_, Values vs)      -> Values (Set.filter (\v -> memberOf known seen v a /= Just False) vs)
@@ -176,7 +179,7 @@ memberOf known seen value = \case
         | wholeKind refinement                                    -> Just True
         | otherwise                                               -> singletonIn known refinement value
 
-    Is written   -> Just (written == value)
+    Is other     -> Just (other == value)
     Union a b    -> anyOf (go a) (go b)
     Inter a b    -> allOf (go a) (go b)
     Minus a b    -> allOf (go a) (not <$> go b)
@@ -185,10 +188,13 @@ memberOf known seen value = \case
     At _ _       -> Just False
     Bind _ t     -> go t
 
-    -- In a relation if in its domain and the relation, given the values written, holds of it
+    -- In a relation if in its domain and the relation, given the values written, holds of it; a
+    -- number against a bound written is compared here
     Applied name args
         -> case relationDomain name of
                Just domain | go domain == Just False -> Just False
+               Just _ | IsNumber n <- value, Just bounds <- interval (Applied name args)
+                                                   -> Just (inInterval n bounds)
                Just _ | Just values <- traverse written args
                                                    -> relationHolds known name values value
                _unknown                            -> Nothing
@@ -254,6 +260,10 @@ withinOf known seen a b
         -- Records by width and depth: each key the second asks, the first asks too, narrower
         _   | Just pa <- recordPairs a, Just pb <- recordPairs b
             -> all (\(key, tb) -> any (`go` tb) [ ta | (k, ta) <- pa, k == key ]) pb
+
+        -- Numbers by their bounds: an interval within another
+        _   | Just ia <- interval a, Just ib <- interval b
+            -> intervalWithin ia ib
 
         (ArrayOf x, ArrayOf y)                        -> go x y
         (At (PositionAt i) x, At (PositionAt j) y)    -> i == j && go x y
@@ -345,6 +355,88 @@ recordPairs = \case
     Inter a b           -> (<>) <$> recordPairs a <*> recordPairs b
     Bind _ t            -> recordPairs t
     _notARecordType     -> Nothing
+
+
+-- The numbers a type holds as bounds, each an end and whether it is in: number, a number written,
+-- a comparison with a number written, and their meets. ∞ is a number, at an end; NaN, in none
+-- of them, is in number alone, so bounds decide emptiness and inclusion soundly, never coverage.
+-- Nothing for any other type.
+data Bound = Bound Double Bool
+    deriving (Show, Eq)
+
+-- Its lower end, its upper end, and whether it holds NaN, as number does and no bound does
+data Interval = Interval Bound Bound Bool
+    deriving (Show, Eq)
+
+
+interval :: Type -> Maybe Interval
+interval = \case
+    Named RNumber                   -> Just (Interval bottom top True)
+    Is (IsNumber n)                 -> Just (Interval (Bound n True) (Bound n True) False)
+    Applied "gt"  [Is (IsNumber n)] -> Just (Interval (Bound n False) top False)
+    Applied "geq" [Is (IsNumber n)] -> Just (Interval (Bound n True) top False)
+    Applied "lt"  [Is (IsNumber n)] -> Just (Interval bottom (Bound n False) False)
+    Applied "leq" [Is (IsNumber n)] -> Just (Interval bottom (Bound n True) False)
+    Inter a b                       -> meetIntervals <$> interval a <*> interval b
+    Bind _ t                        -> interval t
+    _notBounded                     -> Nothing
+    where
+    bottom = Bound (-1 / 0) True
+    top    = Bound (1 / 0) True
+
+
+-- The numbers in both: the higher lower end and the lower upper end, an end left out if either
+-- leaves it out, and NaN if both hold it
+meetIntervals :: Interval -> Interval -> Interval
+meetIntervals (Interval lo hi nan) (Interval lo' hi' nan') = Interval (higher lo lo') (lower hi hi') (nan && nan')
+    where
+    higher (Bound a inA) (Bound b inB) = case compare a b of
+        GT -> Bound a inA
+        LT -> Bound b inB
+        EQ -> Bound a (inA && inB)
+
+    lower (Bound a inA) (Bound b inB) = case compare a b of
+        LT -> Bound a inA
+        GT -> Bound b inB
+        EQ -> Bound a (inA && inB)
+
+
+emptyInterval :: Interval -> Bool
+emptyInterval (Interval (Bound lo inLo) (Bound hi inHi) nan) = not nan && case compare lo hi of
+    GT -> True
+    EQ -> not (inLo && inHi)
+    LT -> False
+
+
+inInterval :: Double -> Interval -> Bool
+inInterval n (Interval (Bound lo inLo) (Bound hi inHi) nan)
+    | isNaN n   = nan
+    | otherwise = above && below
+    where
+    above = case compare n lo of
+        GT -> True
+        EQ -> inLo
+        LT -> False
+    below = case compare n hi of
+        LT -> True
+        EQ -> inHi
+        GT -> False
+
+
+-- Every number of the first in the second: an empty one is within any, and NaN only within one
+-- holding it
+intervalWithin :: Interval -> Interval -> Bool
+intervalWithin a@(Interval (Bound lo inLo) (Bound hi inHi) nan) (Interval (Bound lo' inLo') (Bound hi' inHi') nan') =
+    emptyInterval a || (startsAfter && endsBefore && (not nan || nan'))
+    where
+    startsAfter = case compare lo lo' of
+        GT -> True
+        EQ -> inLo' || not inLo
+        LT -> False
+    endsBefore = case compare hi hi' of
+        LT -> True
+        EQ -> inHi' || not inHi
+        GT -> False
 
 
 -- A built-in relation's domain, its subject's type; Nothing for any other name

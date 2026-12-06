@@ -43,6 +43,18 @@ soundness = Group "The lattice: sound, never claiming what is not so"
               True  -> assert (inType b value)
               False -> success)
 
+    , ("bounds decide as the checker does", withTests 2000 . property $ do
+          a     <- forAll genBounds
+          b     <- forAll genBounds
+          n     <- forAll (Gen.element [-1, 0, 0.5, 1, 2, 2.5, 3, 1 / 0, -1 / 0, 0 / 0])
+          let value = L.Primitive (I.Number n)
+          cover 5 "empty" (R.holdsNothing known a)
+          cover 5 "within" (R.within known a b)
+          case (R.holdsNothing known a, R.within known a b && inType a value) of
+              (True, _) -> assert (not (inType a value))
+              (_, True) -> assert (inType b value)
+              _neither  -> success)
+
     , ("a simplified type holds the same values", withTests 2000 . property $ do
           ty    <- forAll genType
           value <- forAll genValue
@@ -96,6 +108,22 @@ checks = Group "The lattice: empty types, branches never taken, bodies that add 
     , ("a body meeting its domain in nothing",       warnsWith "The type (∩ number text) holds no value"
                                                               "(define/refinement nothing (<x ⊢ number>) (doc \"Never.\") <x ∈ text>) (document g (:ok 1))")
 
+      -- Bounds: comparisons with a number written are intervals
+    , ("bounds that leave no number",                warnsWith "The type (∩ (gt 5) (lt 3)) holds no value"
+                                                              "(define/procedure f (<x ⊢ (∩ (gt 5) (lt 3))>) x) (document g (:ok 1))")
+    , ("as does a value outside its bound",          warnsWith "holds no value"
+                                                              "(define/procedure f (<x ⊢ (∩ 2 (gt 3))>) x) (document g (:ok 1))")
+    , ("bounds that leave one are kept",             warnsWithout "holds no value"
+                                                              "(define/procedure f (<x ⊢ (∩ (geq 3) (leq 3))>) x) (document g (:ok 1))")
+    , ("a branch within an earlier bound",           warnsWith "an earlier branch, asking (gt 1), takes every value it would"
+                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((∈ (gt 1)) \"a\") ((∈ (gt 3)) \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
+    , ("a body that is a comparison is a type",      warnsWith "<x ⊢ (gt 1600)>"
+                                                              "(define/refinement late (<x ⊢ number>) (doc \"Late.\") (gt x 1600)) (document g (:ok 1))")
+    , ("written infix too",                          warnsWith "<x ⊢ (∩ (gt 1600) (lt 1900))>"
+                                                              "(define/refinement period (<x ⊢ number>) (doc \"A period.\") (and <x gt 1600> <x lt 1900>)) (document g (:ok 1))")
+    , ("a bound its domain lies within adds nothing", warnsWith "adds nothing to its signature"
+                                                              "(define/refinement big (<x ⊢ (gt 10)>) (doc \"Big.\") (gt x 5)) (document g (:ok 1))")
+
       -- Messages write types as simply as the built-ins allow
     , ("a key asked alone is written has",           warnsWith "<r ⊢ (has _label)>"
                                                               "(define/refinement labelled (<r ⊢ record>) (doc \"Labelled.\") (has r _label)) (document g (:ok 1))")
@@ -111,8 +139,13 @@ genType = Gen.recursive Gen.choice
     [ R.Named <$> Gen.element [ R.RText, R.RLine, R.RUri, R.RDate, R.RDuration, R.RNumber, R.RBoolean
                               , R.RRecord, R.RArray, R.RData, R.RValue ]
     , R.Is <$> Gen.element singletons
+    , R.Applied <$> Gen.element ["gt", "geq", "lt", "leq"] <*> (pure . R.Is . R.IsNumber <$> Gen.element [0, 1, 2.5])
+    , R.Applied <$> Gen.element ["eq", "neq"] <*> (pure . R.Is <$> Gen.element singletons)
+    , R.Applied "date/after" . pure . R.Is . R.IsText <$> Gen.element ["2019-01-01T00:00:00Z", "2021-01-01T00:00:00Z"]
+    , R.Applied "text/contains" . pure . R.Is . R.IsText <$> Gen.element ["a", ""]
     ]
     [ R.Union <$> genType <*> genType
+    , R.Applied "size" . pure <$> genType
     , R.Inter <$> genType <*> genType
     , R.Minus <$> genType <*> genType
     , R.ArrayOf <$> genType
@@ -120,6 +153,16 @@ genType = Gen.recursive Gen.choice
     , R.At . R.KeyAt <$> Gen.element keys <*> genType
     , R.At . R.PositionAt <$> Gen.int (Range.linear 0 2) <*> genType
     ]
+
+
+-- Numbers bounded: number, a number written, comparisons with one, and their meets
+genBounds :: Gen R.Type
+genBounds = Gen.recursive Gen.choice
+    [ pure (R.Named R.RNumber)
+    , R.Is . R.IsNumber <$> Gen.element [0, 1, 2]
+    , R.Applied <$> Gen.element ["gt", "geq", "lt", "leq"] <*> (pure . R.Is . R.IsNumber <$> Gen.element [0, 1, 2])
+    ]
+    [ R.Inter <$> genBounds <*> genBounds ]
 
 
 genValue :: Gen L.Expr

@@ -25,6 +25,7 @@ import qualified Data.Ouro.Lisp.Tokens       as Tkn
 import           Control.Monad.Reader        (runReader)
 import qualified Data.Ouro.Internal.Expr     as I
 import           Data.Ouro.Lisp.Eval.Builtins (primitiveRegistry)
+import           Data.Ouro.Lisp.Eval.Signatures (relationRule)
 import           Data.Ouro.Refinement.Check  (singletonInBuiltIn, singletonValue)
 import qualified Data.Ouro.Refinement.Lattice as Lat
 import qualified Data.Ouro.Refinement.Type   as R
@@ -333,10 +334,10 @@ isRecordPattern = \case
 
 
 -- A refinement's body that adds nothing to its signature: true, which leaves it out, or a type
--- asked of its subject, and, or and not over <x ∈ T>, (has x k) and (eq x "a"), which its binder
--- says, the domain met with it. Read off the body as written, before Canon, never off what it
--- computes: whether any other body adds anything is undecidable, and nothing is said of it.
--- Comparisons wait until a relation given its argument is a type. A type the domain lies within
+-- asked of its subject, and, or and not over <x ∈ T>, (has x k), (eq x "a") and a relation of
+-- the subject and values written, (gt x 1600), which its binder says, the domain met with it.
+-- Read off the body as written, before Canon, never off what it computes: whether any other
+-- body adds anything is undecidable, and nothing is said of it. A type the domain lies within
 -- is a body always true, which adds nothing; one meeting the domain in nothing, a refinement no
 -- value is in.
 lintBody :: Lat.Known -> Text -> Text -> R.Type -> S.Expr -> [OuroWarning]
@@ -372,6 +373,12 @@ lintBody known name subject domain body = case (body, bodyType body) of
             | x == subject -> Just (R.At (R.KeyAt key) (R.Named R.RValue))
         S.Form _ [S.Symbol _ "eq", S.Symbol _ x, value@(S.Literal _ _)]
             | x == subject -> singleton value
+
+        -- A relation of the subject and values written, prefix or infix: (gt x 1600)
+        S.Form _ (S.Symbol _ op : S.Symbol _ x : args@(_ : _))
+            | x == subject, isJust (relationRule op) -> R.Applied op <$> traverse singleton args
+        S.Form _ [S.Symbol _ "%infix", S.Symbol _ x, S.Symbol _ op, arg]
+            | x == subject, isJust (relationRule op) -> R.Applied op . pure <$> singleton arg
 
         _notAType -> Nothing
 
