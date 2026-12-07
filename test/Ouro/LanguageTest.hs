@@ -1892,6 +1892,10 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "(document g (:r (case 20 (number \"a number\") (otherwise \"other\"))))")
     , ("gap 67 (fixed): a refinement recursive through its subject's type is refused", fixedGap $ failsWith "'name-tree' calls itself"
                                                                    "(define/refinement name-tree (<n ⊢ (∪ (record <type ↦ \"Name\"> <content ↦ text>) (record <type ↦ \"Name\"> <part ↦ (array name-tree)>))>) (doc \"A Name, whose parts are Names.\") true) (document g (:r <(:type \"Name\" :part (array (:type \"Name\" :content \"Manet\"))) ⊢ name-tree>))")
+    , ("gap 70: a malformed type's hint writes record types and text by their old names", failsWith "(record :label string)"
+                                                                   "(define/refinement p <m ⊢ (∪ 1 2 3)> (doc \"d\")) (document g (:r 1))")
+    , ("gap 70: and so does an assertion's",                       failsWith "x string), or"
+                                                                   "(document g (:r <1 ⊢ (∪ 1 2 3)>))")
     , ("gap 69: a body asking its subject of itself is offered as a type naming the subject", warnsBesideErrors "<r ⊢ (∖ refinement r)>"
                                                                    "(define/refinement russell <r ⊢ refinement> (doc \"The refinements not in themselves.\") (not <r ∈ r>)) (document g (:r 1))")
     ]
