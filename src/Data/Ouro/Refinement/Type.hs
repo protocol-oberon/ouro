@@ -79,12 +79,13 @@ refinementNamed = \case
     name         -> RDefined name
 
 
--- A type as a message writes it, as it is written in Ouro
+-- A type as a message writes it, as it is written in Ouro: a chain of ∪, or of ∩, as one, as it
+-- is one set however it is grouped
 renderType :: Type -> Text
 renderType = \case
     Named refinement -> renderRefinement refinement
-    Union    a b     -> "(∪ " <> renderType a <> " " <> renderType b <> ")"
-    Inter    a b     -> "(∩ " <> renderType a <> " " <> renderType b <> ")"
+    Union    a b     -> "(∪ " <> T.unwords (map renderType (unions a <> unions b)) <> ")"
+    Inter    a b     -> "(∩ " <> T.unwords (map renderType (inters a <> inters b)) <> ")"
     Minus    a b     -> "(∖ " <> renderType a <> " " <> renderType b <> ")"
     ArrayOf  element -> "(array " <> renderType element <> ")"
     RecordOf pairs   -> case pairs of
@@ -107,6 +108,14 @@ renderType = \case
     Applied  name args -> "(" <> T.unwords (name : map renderType args) <> ")"
     where
     maplet (key, t) = " <" <> key <> " ↦ " <> renderType t <> ">"
+
+    unions = \case
+        Union a b -> unions a <> unions b
+        other     -> [other]
+
+    inters = \case
+        Inter a b -> inters a <> inters b
+        other     -> [other]
 
 
 -- The names a type's binders give, where each names one value: under a maplet or a record

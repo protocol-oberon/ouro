@@ -32,7 +32,7 @@ data LiteralValue
     deriving (Show, Eq)
 
 
--- A type as it is written: a refinement's name, ∪ ∩ ∖ of two types, prefix or infix,
+-- A type as it is written: a refinement's name, ∪ ∩ of two types or more, ∖ of two, prefix or infix,
 -- (array p), or (record :k p …). Infix is still (%infix a op b ...) where the parser reads a
 -- binder, before Canon runs; its shape is the parser's to check, so a chain is folded left as
 -- the infix pass folds one. (array p) and (record :k p …) are read only here, in a type
@@ -81,10 +81,13 @@ readType = \case
         | otherwise
         -> Left (Hole pos hole)
 
-    -- ∪ ∩ ∖ of two types, by their names as the infix pass writes them
-    Form _ [Symbol _ op, a, b]
+    -- ∪ and ∩ of two types or more, associative, so one set however many are written, folded
+    -- right so the first is asked first; ∖ of two, which no chain of means without a convention.
+    -- By their names as the infix pass writes them.
+    Form _ (Symbol _ op : a : b : more)
         | Just combine <- setOperation op
-        -> combine <$> readType a <*> readType b
+        , null more || op /= "setminus"
+        -> foldr1 combine <$> traverse readType (a : b : more)
 
     -- An infix chain the parser has not yet handed to Canon, folded left
     Form pos (Symbol _ "%infix" : first : rest)

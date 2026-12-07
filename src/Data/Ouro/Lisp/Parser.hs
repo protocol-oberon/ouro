@@ -317,7 +317,9 @@ requirementOf written = case S.readType written of
     Right ty
         -> Right (S.exprPos written, ty)
     Left other
-        -> lexicalError "A type is a refinement's name, ∪ ∩ ∖ of two types, (array p) or (record :k p …): <x ⊢ string>, <x ⊢ (∪ string number)>, <xs ⊢ (array titled)>, <r ⊢ (record :label string)>."
+        -> lexicalError ( "A type is a refinement's name, ∪ ∩ of two types or more, ∖ of two, (array p) or "
+                       <> "(record :k p …): <x ⊢ string>, <x ⊢ (∪ string number)>, <xs ⊢ (array titled)>, "
+                       <> "<r ⊢ (record :label string)>." )
            F.& withBlurb "A refinement of the module is named the same way: <r ⊢ titled>."
            F.& OuroError (S.exprPos other)
            F.& Left
@@ -717,8 +719,9 @@ infixForm startPos terms =
         S.Symbol _ name -> Just name
         _notAName       -> Nothing
 
-    -- The operators a chain folds through: each gives back the kind of its first operand
-    chaining  = ["+", "-", "*", "/", "and", "or", "union", "intersect", "setminus", "assert"]
+    -- The operators a chain folds through: each gives back the kind of its first operand. ∖ is
+    -- not one: (a ∖ b) ∖ c is not a ∖ (b ∖ c), so a chain of it would need a convention.
+    chaining  = ["+", "-", "*", "/", "and", "or", "union", "intersect", "assert"]
     relations = ["lt", "leq", "gt", "geq", "eq", "neq", "in"]
 
     -- An error at the first operator that meets the condition, or at the '<'

@@ -128,8 +128,15 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
   and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->
+- In a type, `∪` and `∩` take two operands or more, `(∪ "EUR" "GBP" "FRF")`,
+  `(∩ number (gt 1) (lt 5))`, as `<a ∪ b ∪ c>` already did: each is associative, so one set however
+  many are written. A message writes a chain as one, `required: (∪ "EUR" "GBP" "FRF")`. Fewer than
+  two is refused, and `∖` takes two. On arrays, in an expression, nothing changes. <!-- svqslzqr -->
 
 ### Changed
+- **Breaking**: `∖` no longer chains in infix, `<a ∖ b ∖ c>`: `(a ∖ b) ∖ c` is not `a ∖ (b ∖ c)`,
+  so it is written as one of them, nested, or as `(∖ a (∪ b c))`. It was folded left.
+  <!-- svqslzqr -->
 - **Breaking**: a comparison with values written heading a `case` branch, `((gt 3) …)`, asks it,
   as `((∈ (gt 3)) …)` does: a subject outside its domain, a text where a number is compared,
   takes the next branch where it was an error, and a branch within an earlier one is warned of,

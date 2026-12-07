@@ -582,8 +582,20 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": 1}")
     , ("as a case head",                            compilesToJSON "(document g (:r (case 1 ((∈ (∪ uri date)) \"when\") (otherwise \"other\"))))"
                                                                    "{\"r\": \"other\"}")
-    , ("a union takes two types",                   failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<x ⊢ (∪ text number boolean)>) x) (document g (:r 1))")
+    , ("a union takes two types or more",           compilesToJSON "(define/procedure f (<x ⊢ (∪ text number boolean)>) x) (document g (:a (f true) :b <\"x\" ∈ (∪ \"EUR\" \"GBP\" \"FRF\")>))"
+                                                                   "{\"a\": true, \"b\": false}")
+    , ("and so does an intersection",               compilesToJSON "(document g (:a <3 ∈ (∩ number (gt 1) (lt 5))> :b <7 ∈ (∩ number (gt 1) (lt 5))>))"
+                                                                   "{\"a\": true, \"b\": false}")
+    , ("infix alike, one operator repeated",        compilesToJSON "(document g (:a <\"GBP\" ∈ <\"EUR\" ∪ \"GBP\" ∪ \"FRF\">>))"
+                                                                   "{\"a\": true}")
+    , ("a chain is written as one set",             failsWith "expectedRefinement = \"(\\8746 \\\"EUR\\\" \\\"GBP\\\" \\\"FRF\\\")\""
+                                                              "(define/procedure f (<c ⊢ (∪ \"EUR\" \"GBP\" \"FRF\")>) c) (document g (:a (f \"USD\")))")
+    , ("a union of one is refused",                 failsWith "A type is a refinement's name"
+                                                              "(define/procedure f (<x ⊢ (∪ text)>) x) (document g (:r 1))")
+    , ("a difference takes two",                    failsWith "A type is a refinement's name"
+                                                              "(define/procedure f (<x ⊢ (∖ value text number)>) x) (document g (:r 1))")
+    , ("and does not chain",                        failsWith "'setminus' does not chain."
+                                                              "(document g (:a <1 ∈ <value ∖ text ∖ number>>))")
     , ("each of them a type",                       failsWith "A type is a refinement's name"
                                                               "(define/procedure f (<x ⊢ (∪ text (make array))>) x) (document g (:r 1))")
     , ("an unknown refinement inside is reported",  failsWith "Unknown refinement: titeld"
@@ -1893,9 +1905,9 @@ knownGaps = Group "Known gaps: current and fixed"
     , ("gap 67 (fixed): a refinement recursive through its subject's type is refused", fixedGap $ failsWith "'name-tree' calls itself"
                                                                    "(define/refinement name-tree (<n ⊢ (∪ (record <type ↦ \"Name\"> <content ↦ text>) (record <type ↦ \"Name\"> <part ↦ (array name-tree)>))>) (doc \"A Name, whose parts are Names.\") true) (document g (:r <(:type \"Name\" :part (array (:type \"Name\" :content \"Manet\"))) ⊢ name-tree>))")
     , ("gap 70: a malformed type's hint writes record types and text by their old names", failsWith "(record :label string)"
-                                                                   "(define/refinement p <m ⊢ (∪ 1 2 3)> (doc \"d\")) (document g (:r 1))")
+                                                                   "(define/refinement p <m ⊢ (∪ 1)> (doc \"d\")) (document g (:r 1))")
     , ("gap 70: and so does an assertion's",                       failsWith "x string), or"
-                                                                   "(document g (:r <1 ⊢ (∪ 1 2 3)>))")
+                                                                   "(document g (:r <1 ⊢ (∪ 1)>))")
     , ("gap 69: a body asking its subject of itself is offered as a type naming the subject", warnsBesideErrors "<r ⊢ (∖ refinement r)>"
                                                                    "(define/refinement russell <r ⊢ refinement> (doc \"The refinements not in themselves.\") (not <r ∈ r>)) (document g (:r 1))")
     ]
