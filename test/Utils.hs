@@ -245,6 +245,23 @@ warnsWith message src = withTests 1 . property $
                annotate (describe failed)
                failure
 
+-- The program fails, and one of the warnings reported beside its errors mentions the given text
+warnsBesideErrors :: Text -> Text -> Property
+warnsBesideErrors message src = withTests 1 . property $
+    case compileG src of
+        CompilationFailure warnings _
+            | any (T.isInfixOf message . warningText) warnings
+                -> success
+            | otherwise
+                -> do
+                   annotate ("no warning mentions: " <> T.unpack message)
+                   annotate (show warnings)
+                   failure
+        compiled
+            -> do
+               annotate (describe compiled)
+               failure
+
 -- The program compiles, and none of its warnings mentions the given text
 warnsWithout :: Text -> Text -> Property
 warnsWithout message src = withTests 1 . property $

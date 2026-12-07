@@ -3556,6 +3556,14 @@ A branch headed by a bare name, a built-in type, a refinement or a value bound b
 
 /Fixed/ (2026-12-06): a branch's head is a type written raw, a name among them, and asks itself of the subject, as =(∈ T)= did (=Canon.Guards=).
 
+** OPEN A body asking its subject of itself is offered as a type naming the subject
+:PROPERTIES:
+:ID:       69
+:FOUND:    2026-12-07
+:PINNED:   =gap 69= in =knownGaps=
+:END:
+Russell's refinement, ~(define/refinement russell <r ⊢ refinement> (doc "…") (not <r ∈ r>))~, is warned of as a body that is a type (=WRN0012=), and offered ~<r ⊢ (∖ refinement r)>~ in its place: a subject whose type names the subject, which says nothing a type can. The lint reads the type the body asks without asking whether it names the subject (=Linter.lintBody=). The refinement itself is refused beside the warning, "Unknown refinement: r", as a subject is not yet a type in its own body; the warning stands either way. Found while outlining the Russell test (2026-12-07).
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE
