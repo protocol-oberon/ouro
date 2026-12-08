@@ -836,13 +836,13 @@ properties = Group "Properties: define/refinement"
       -- none of them: each is checked where the call is written, its type where it is declared
     , ("an argument's type sees the one before it", compilesToJSON (later <> "(document g (:a (later 1 5)))")
                                                                    "{\"a\": 5}")
-    , ("and is refused by it",                    failsWith "expectedRefinement = \"(gt n)\""
+    , ("and is refused by it, its value shown",   failsWith "expectedRefinement = \"(gt 9)\""
                                                             (later <> "(document g (:a (later 9 5)))"))
     , ("never by a caller's name for it",         compilesToJSON (later <> "(document g (let ($n 100) (:a (later 1 5))))")
                                                                  "{\"a\": 5}")
-    , ("nor taken by one",                        failsWith "expectedRefinement = \"(gt n)\""
+    , ("nor taken by one",                        failsWith "expectedRefinement = \"(gt 9)\""
                                                             (later <> "(document g (let ($n 0) (:a (later 9 5))))"))
-    , ("a caller's own assertion reads its own names", failsWith "expectedRefinement = \"(gt n)\""
+    , ("a caller's own assertion reads its own names", failsWith "expectedRefinement = \"(gt 10)\""
                                                             (later <> "(document g (let ($n 10) (:a (later 1 <5 ⊢ (gt n)>))))"))
     , ("a refinement given as an argument types the next", compilesToJSON (small <> each <> "(document g (:a (each small (make array 1 2))))")
                                                                           "{\"a\": [1, 2]}")
@@ -867,7 +867,7 @@ properties = Group "Properties: define/refinement"
                                                             "(define/procedure f ⊢ number (<r ⊢ record> <m ⊢ r>) (doc \"d\") 1) (document g (:a (f (make record :a 1) 1)))")
     , ("a later type sees an earlier one's binder", compilesToJSON (labelled <> "(document g (:a (f (make record :_label 2) (make array 1 2))))")
                                                                    "{\"a\": 1}")
-    , ("and is refused by it",                    failsWith "expectedRefinement = \"(size l)\""
+    , ("and is refused by it",                    failsWith "expectedRefinement = \"(size 3)\""
                                                             (labelled <> "(document g (:a (f (make record :_label 3) (make array 1 2))))"))
     , ("an earlier argument refused is refused",  failsWith "actualRefinement = \"a record without _label\""
                                                             (labelled <> "(document g (:a (f (make record :x 2) (make array 1 2))))"))
@@ -875,6 +875,18 @@ properties = Group "Properties: define/refinement"
                                                                          (labelled <> "(document g (:a (f (make record :x 2) (make array 1 2))))"))
     , ("never a binder after it",                 failsWith "names 'l', which a parameter after it binds."
                                                             "(define/procedure f ⊢ number (<s ⊢ (size l)> <r ⊢ (record <_label ↦ ?l>)>) (doc \"d\") 1) (document g (:a 1))")
+    , ("an earlier argument named as a value, refused, is the one error", failsWithout "is a value written"
+                                                                          (later <> "(document g (:a (later \"x\" 5)))"))
+
+      -- A failure shows the type as it was checked, its values put in place, and the value given
+    , ("a result's type with its values",         failsWith "expectedRefinement = \"(gt 3)\""
+                                                            "(define/procedure above ⊢ (gt n) (<n ⊢ number>) (doc \"d\") (- n 1)) (document g (:a (above 3)))")
+    , ("the value given, as itself",              failsWith "givenValue = Just \"5\""
+                                                            (later <> "(document g (:a (later 9 5)))"))
+    , ("and beside what more is known of it",     failsWith "givenValue = Just \"\\\"Spring\\\", a text without a URI scheme\""
+                                                            "(document g (:a <\"Spring\" ⊢ uri>))")
+    , ("a record by its sketch alone",            failsWith "givenValue = Nothing"
+                                                            "(document g (:a <(make record :a 1) ⊢ number>))")
     ]
     where
     later   = "(define/procedure later ⊢ number (<n ⊢ number> <m ⊢ (gt n)>) (doc \"d\") m) "

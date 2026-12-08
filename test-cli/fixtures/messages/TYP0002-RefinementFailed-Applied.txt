@@ -19,7 +19,7 @@ Error [TYP0002]: Refinement Failed
 10 │    :wrong <(make array 1 2) ∈ (vector number two)>))
    │                               ^
    │                               required: number
-   │                               given:    text
+   │                               given:    "two"
    │                               in:       the 3rd argument of vector
    │                               blaming:  the caller (assuming the requirement is correct)
    │                               └─ vector's argument 3: (vector number "two")

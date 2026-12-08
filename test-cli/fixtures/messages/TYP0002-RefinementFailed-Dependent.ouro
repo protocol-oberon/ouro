@@ -1,0 +1,11 @@
+(define/procedure later ⊢ number (<n ⊢ number> <m ⊢ (gt n)>)
+  (doc "The second of two numbers, which must be greater than the first.")
+  m)
+
+(define/procedure above ⊢ (gt n) (<n ⊢ number>)
+  (doc "A number above n, wrongly.")
+  (- n 1))
+
+(document g
+  (:later (later 9 5)
+   :above (above 3)))

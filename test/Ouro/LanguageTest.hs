@@ -1924,9 +1924,9 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    (later <> "(document g (let ($n 100) (:a (later 1 5))))"))
     , ("gap 73 (fixed): and taking what does not",                  fixedGap $ compilesToJSON
                                                                    (later <> "(document g (let ($n 0) (:a (later 9 5))))") "{\"a\": 5}")
-    , ("gap 74: an earlier argument refused is refused",            failsWith "expectedRefinement = \"number\""
+    , ("gap 74 (fixed): an earlier argument refused is refused",    failsWith "expectedRefinement = \"number\""
                                                                    (later <> "(document g (:a (later \"x\" 5)))"))
-    , ("gap 74: and again, as no value, in the type that names it", failsWith "is a value written"
+    , ("gap 74 (fixed): and again, as no value, in the type that names it", fixedGap $ failsWith "is a value written"
                                                                    (later <> "(document g (:a (later \"x\" 5)))"))
     ]
     where

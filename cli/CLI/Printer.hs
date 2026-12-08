@@ -231,7 +231,7 @@ splitErrorContext = \case
     Typing (RefinementFailed _ _ outside)
         -> ( "Refinement Failed"
            , [ labeled "required: " (highlightDiagnostic (simplified (Ref.required outside)))
-             , labeled "given:    " (highlightDiagnostic (Ref.given outside))
+             , labeled "given:    " (highlightDiagnostic (fromMaybe (Ref.given outside) (Ref.givenValue outside)))
              , labeled "in:       " (pretty (roleText (Ref.role outside)))
              , labeled "blaming:  " (pretty (blameText (Ref.role outside)))
              ]

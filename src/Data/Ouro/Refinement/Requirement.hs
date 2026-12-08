@@ -65,6 +65,7 @@ data Failure = Failure
     , trail      :: [Step]            -- From the requirement down to the part that failed, outermost first
     , found      :: Maybe Text        -- A sketch of the part that failed, where the trail ends; none without one
     , rule       :: Maybe Text        -- The failing refinement's doc, the rule it states
+    , givenValue :: Maybe Text        -- The value as a reader is shown it, 5, when it is a singleton
     }
     deriving (Show, Eq, Ord, Generic)
 

@@ -308,20 +308,24 @@ checkDefined ev role typePos pos name arguments v = outsideSlot ev typePos name 
 -- writes is what it is bound to where the type is written: a refinement's own argument, or a
 -- constant, (size n), (gt cutoff), so a value a refinement is given is passed on as its singleton.
 checkApplied :: Evaluator -> Q.Role -> R.Type -> SourcePos -> SourcePos -> Text -> [R.Type] -> L.Expr -> EvalM L.Expr
-checkApplied ev role ty typePos pos name written v = do
-    args    <- traverse (boundHere ev typePos) written
+checkApplied ev role _ typePos pos name written v = do
+    bound   <- traverse (boundHere ev typePos) written
     defined <- definedAt ev name
-    case (defined, Map.lookup name builtinSignatures) of
-        (True, _)
+    case (sequence bound, defined, Map.lookup name builtinSignatures) of
+        -- A name bound to an error, an earlier argument refused: that refusal, the one error
+        (Left err, _, _)
+            -> pure err
+
+        (Right args, True, _)
             -> checkDefined ev role typePos pos name args v
 
-        (False, Just (Signature ((_, domain) : _) _ _ _ (Just rule)))
+        (Right args, False, Just (Signature ((_, domain) : _) _ _ _ (Just rule)))
             -> checkRefinement ev role domain typePos pos v <&> answerOf >>= \case
                    In         -> related args rule
-                   Out _ _    -> pure (outside rule)
+                   Out _ _    -> pure (outside args rule)
                    Broken err -> pure err
 
-        (False, _notARelation)
+        (Right _, False, _notARelation)
             -> pure (EvalError (OuroError typePos (unknownRefinement name [])))
 
     where
@@ -330,9 +334,9 @@ checkApplied ev role ty typePos pos name written v = do
             -> case L.asArray v of
                    Just items -> lengthOf items <&> answerOf <&> \case
                                      In         -> v
-                                     Out _ _    -> outside rule
+                                     Out _ _    -> outside args rule
                                      Broken err -> err
-                   Nothing    -> pure (outside rule)
+                   Nothing    -> pure (outside args rule)
             where
             lengthOf items = checkRefinement ev role lengths typePos pos (Primitive (I.Number (fromIntegral (length items))))
 
@@ -340,9 +344,9 @@ checkApplied ev role ty typePos pos name written v = do
             -> case traverse valueWritten args of
                    Just values -> runRelation ev typePos name (v : values) <&> \case
                                       Primitive (I.Boolean True)  -> v
-                                      Primitive (I.Boolean False) -> outside rule
+                                      Primitive (I.Boolean False) -> outside args rule
                                       err@(EvalError _)           -> err
-                                      _notAnAnswer                -> outside rule
+                                      _notAnAnswer                -> outside args rule
                    Nothing     -> pure (EvalError (OuroError typePos (lexicalError
                                       ("A relation's argument in a type is a value written: (" <> name <> " 1600)."))))
 
@@ -351,22 +355,28 @@ checkApplied ev role ty typePos pos name written v = do
         R.Is value -> Just (singletonValue value)
         _notAValue -> Nothing
 
-    outside rule =
-        refinementFailure pos (failureOf role ty typePos v (aValue v) (Just rule)) (name <> ": " <> rule)
+    -- Outside, the relation as it was given its values, (gt 9) for (gt n): the type checked
+    outside args rule =
+        refinementFailure pos (failureOf role (R.Applied name args) typePos v (aValue v) (Just rule))
+                          (name <> ": " <> rule)
 
 
 -- A type given as an argument with each name it writes put in place by what the name is bound to
 -- where the type is written: a type a refinement was given, the refinement a closure is, or a
--- value, as its singleton. A name nothing binds is a refinement's, kept.
-boundHere :: Evaluator -> SourcePos -> R.Type -> EvalM R.Type
+-- value, as its singleton. A name nothing binds is a refinement's, kept; a name bound to an
+-- error, an argument before it refused, is that error.
+boundHere :: Evaluator -> SourcePos -> R.Type -> EvalM (Either L.Expr R.Type)
 boundHere ev typePos ty = do
     bound <- traverse (\name -> fmap ((,) name) <$> boundTo name) (R.definedNames ty)
-    pure (R.substitute (Map.fromList [ found | Just found <- bound ]) ty)
+    pure $ case [ err | Just (_, Left err) <- bound ] of
+        err : _ -> Left err
+        []      -> Right (R.substitute (Map.fromList [ (name, found) | Just (name, Right found) <- bound ]) ty)
     where
     boundTo name = boundValue ev typePos name <&> \case
-        Just (TypeValue given)                                 -> Just given
-        Just (FunctionClosure _ M.Refinement (given, _) _ _ _) -> Just (R.Named (R.RDefined given))
-        Just value                                             -> R.Is <$> singletonOf value
+        Just err@(EvalError _)                                 -> Just (Left err)
+        Just (TypeValue given)                                 -> Just (Right given)
+        Just (FunctionClosure _ M.Refinement (given, _) _ _ _) -> Just (Right (R.Named (R.RDefined given)))
+        Just value                                             -> Right . R.Is <$> singletonOf value
         Nothing                                                -> Nothing
 
 
@@ -407,8 +417,10 @@ refinementFailure pos failure blurb =
 
 
 -- The failure of a requirement where it is checked: the role it was required in, the type,
--- where it is written, the value, its sketch and the refinement's doc. The trail is filled in as
--- the failure comes back out of the checks around it.
+-- where it is written, the value, its sketch and the refinement's doc. A value with a singleton,
+-- a text, a number or a boolean, is shown as itself, 5, with the sketch beside it when it says
+-- more than the value's kind, "1503", a text that is not a date; any other by its sketch alone.
+-- The trail is filled in as the failure comes back out of the checks around it.
 failureOf :: Q.Role -> R.Type -> SourcePos -> L.Expr -> Text -> Maybe Text -> Q.Failure
 failureOf role required at value given doc = Q.Failure
     { Q.required   = required
@@ -419,7 +431,12 @@ failureOf role required at value given doc = Q.Failure
     , Q.trail      = []
     , Q.found      = Nothing
     , Q.rule       = doc
+    , Q.givenValue = shown <$> singletonOf value
     }
+    where
+    shown written = case given `elem` [aValue value, refinementOf value] of
+        True  -> R.renderType (R.Is written)
+        False -> R.renderType (R.Is written) <> ", " <> given
 
 
 -- What the check of one part of a type answered: in it; outside it, with the trail below the

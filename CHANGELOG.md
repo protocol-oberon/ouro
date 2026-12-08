@@ -137,6 +137,19 @@ version is 0.x, a new minor version may break programs, and each change that doe
   holds `small`, and asked of itself, `<russell ∈ russell>`, is refused as "a refinement asked of
   itself", whose answer depends on itself, called as `(russell russell)` too. No type of a refinement's signature names its subject, `<r ⊢ (∖ refinement r)>`, and a
   body asking its subject of itself is no longer offered as one (`WRN0012`). <!-- tlqnoltw -->
+- Dependent signatures: a parameter's type names the parameters before it, as values,
+  `(define/procedure later ⊢ number (<n ⊢ number> <m ⊢ (gt n)>) …)`, or as types where they are
+  declared `⊢ refinement`, `(<p ⊢ refinement> <xs ⊢ (array p)>)`. A result's type names any of
+  them, `⊢ (gt n)`, and a refinement's arguments see one another the same way. Each argument's
+  type is checked with the arguments before it, never the caller's names for them, so `(later 9
+  5)` is refused wherever it is called. A type naming its own parameter, or one after it, is an
+  error where it is written. <!-- lpuktunq uztqutqq -->
+- A value named in a type is its singleton, `<m ⊢ n>` asking that `m` is `n`: a parameter given
+  data, a binding holding no `fn` or a constant, in a signature, an assertion, a refinement's
+  argument, `(vector m 3)`, or heading a `case` branch. A record or an array named so is refused,
+  being no singleton. A later parameter's type also names the parts an earlier one's type binds,
+  `(<r ⊢ (record <_label ↦ ?l>)> <s ⊢ (size l)>)`, and the earlier argument refused is the one
+  error. <!-- qpnuynkk -->
 
 ### Changed
 - **Breaking**: `∖` no longer chains in infix, `<a ∖ b ∖ c>`: `(a ∖ b) ∖ c` is not `a ∖ (b ∖ c)`,
@@ -148,6 +161,14 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `(5 …)` after `((gt 3) …)`. A comparison of a value computed, `((gt limit) …)`, is still a call
   on the subject. A module's procedure named as a comparison, `eq`, is refused heading a branch,
   being no relation, where it was called. <!-- vskpkrvp -->
+- **Breaking**: a binding named as a refinement shadows it in a type, as a binding shadows any
+  name: inside `(let ($small 5) …)`, `<x ⊢ small>` asks that `x` is 5, where it asked the
+  refinement `small`. <!-- qpnuynkk -->
+- A refinement failure shows the type as it was checked, its values put in place, `required: (gt
+  9)` for `(gt n)` given 9, as a refinement's arguments already were; and the value given as
+  itself where it is a text, a number or a boolean, `given: 5`, beside what more is known of it,
+  `given: "Spring", a text without a URI scheme`. Any other value is sketched as before.
+  <!-- xyzpskpv -->
 - The built-ins that answer yes or no about their subject are relations, refinements of it given
   the rest: `lt`, `leq`, `gt`, `geq`, `eq`, `neq`, `date/before`, `date/after`, `text/contains`,
   `array/contains` and `size`. Each is called as before, and its value is of the refinement kind,
