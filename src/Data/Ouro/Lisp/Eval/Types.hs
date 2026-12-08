@@ -39,6 +39,7 @@ data Env = Env
     , _modulePrelude    :: Maybe Imported   -- The module whose names are in scope unimported, if any
     , _callStack        :: Set FunctionId   -- The functions currently being called
     , _acceptedCalls    :: Set SourcePos    -- The module's calls that may call a function being called
+    , _signatureScope   :: Map.Map Text Binding   -- The parameters before an argument, as its type sees them
     }
 
 
@@ -76,6 +77,7 @@ defaultEnv prelude imported moduleEnv = Env
     , _modulePrelude    = prelude
     , _callStack        = Set.empty
     , _acceptedCalls    = moduleEnv ^. M.acceptedCalls
+    , _signatureScope   = Map.empty
     }
 
 
@@ -89,6 +91,7 @@ emptyEnv = Env
     , _modulePrelude    = Nothing
     , _callStack        = Set.empty
     , _acceptedCalls    = Set.empty
+    , _signatureScope   = Map.empty
     }
 
 

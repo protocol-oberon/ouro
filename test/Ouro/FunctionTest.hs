@@ -829,9 +829,33 @@ properties = Group "Properties: define/refinement"
                                                                  "{\"a\": 5}")
     , ("but a fn bound so is no value",           failsWith "A relation's argument in a type is a value written"
                                                             "(define/procedure f ⊢ number (<n ⊢ number>) (doc \"d\") (let ($limit (fn (x) x)) <n ⊢ (gt limit)>)) (document g (:a (f 5)))")
+
+      -- Called, an argument's type sees the arguments before it, and the caller's value sees
+      -- none of them: each is checked where the call is written, its type where it is declared
+    , ("an argument's type sees the one before it", compilesToJSON (later <> "(document g (:a (later 1 5)))")
+                                                                   "{\"a\": 5}")
+    , ("and is refused by it",                    failsWith "expectedRefinement = \"(gt n)\""
+                                                            (later <> "(document g (:a (later 9 5)))"))
+    , ("never by a caller's name for it",         compilesToJSON (later <> "(document g (let ($n 100) (:a (later 1 5))))")
+                                                                 "{\"a\": 5}")
+    , ("nor taken by one",                        failsWith "expectedRefinement = \"(gt n)\""
+                                                            (later <> "(document g (let ($n 0) (:a (later 9 5))))"))
+    , ("a caller's own assertion reads its own names", failsWith "expectedRefinement = \"(gt n)\""
+                                                            (later <> "(document g (let ($n 10) (:a (later 1 <5 ⊢ (gt n)>))))"))
+    , ("a refinement given as an argument types the next", compilesToJSON (small <> each <> "(document g (:a (each small (make array 1 2))))")
+                                                                          "{\"a\": [1, 2]}")
+    , ("and refuses what is not in it",           failsWith "expectedRefinement = \"(array p)\""
+                                                            (small <> each <> "(document g (:a (each small (make array 1 7))))"))
+    , ("a refinement's arguments in order, called", compilesToJSON (ordered <> "(document g (let ($k 5) (:a <1 ∈ (r 1 k)>)))")
+                                                                   "{\"a\": true}")
+    , ("and refused in order",                    failsWith "expectedRefinement = \"(gt 9)\""
+                                                            (ordered <> "(document g (let ($k 5) (:a <1 ∈ (r 9 k)>)))"))
     ]
     where
-    vector = "(define/refinement vector <xs ⊢ (∩ (array p) (size n))> (<p ⊢ refinement> <n ⊢ number>) (doc \"A sequence of n elements, each in p.\")) "
+    later   = "(define/procedure later ⊢ number (<n ⊢ number> <m ⊢ (gt n)>) (doc \"d\") m) "
+    each    = "(define/procedure each ⊢ (array p) (<p ⊢ refinement> <xs ⊢ (array p)>) (doc \"d\") xs) "
+    ordered = "(define/refinement r <x ⊢ data> (<n ⊢ number> <m ⊢ (gt n)>) (doc \"d\")) "
+    vector ="(define/refinement vector <xs ⊢ (∩ (array p) (size n))> (<p ⊢ refinement> <n ⊢ number>) (doc \"A sequence of n elements, each in p.\")) "
     inIt   = "(define/refinement in-it <x ⊢ data> (<p ⊢ refinement>) (doc \"d\") <x ∈ p>) "
     small  = "(define/refinement small <n ⊢ (lt 3)> (doc \"Below 3.\")) "
     russell = "(define/refinement russell <r ⊢ refinement> (doc \"The refinements not in themselves.\") (not <r ∈ r>)) "

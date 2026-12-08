@@ -4,6 +4,7 @@
 
 module Data.Ouro.Lisp.Eval.Engine where
 
+import           Control.Applicative            ((<|>))
 import           Control.Monad                  (foldM, unless)
 import           Data.List                      (zip4)
 import           Control.Monad.Reader           (MonadReader (..), runReader)
@@ -685,7 +686,8 @@ evalExpr expr = do
 -- an assertion. The value passes on as itself, never converted.
 assertType :: Role -> SourcePos -> R.Type -> S.Expr -> EvalM L.Expr
 assertType role typePos ty payload = do
-    evaluatedVal <- evalExpr payload
+    -- The value is the caller's, so it sees none of the parameters its type may name
+    evaluatedVal <- local (L.signatureScope .~ Map.empty) (evalExpr payload)
     case evaluatedVal of
         err@(EvalError _) -> pure err
         _notError         -> checkRefinement evaluator role ty typePos (S.exprPos payload) evaluatedVal
@@ -775,13 +777,14 @@ refinementDefined name = do
         _notARefinement                                                   -> False
 
 
--- What a name is bound to where a type is checked: a frame's binding, outward, forced, or a
+-- What a name is bound to where a type is checked: in an argument's type, a parameter before
+-- it, and never a name of the caller's; otherwise a frame's binding, outward, forced, or a
 -- constant of the module, its value, as (size n) and (gt cutoff) read it. A refinement's name,
 -- or any function's but a constant's, is bound to nothing here: a type names it.
 nameBound :: SourcePos -> Text -> EvalM (Maybe L.Expr)
 nameBound pos name = do
     env <- ask
-    case inFrames env of
+    case inSignature env <|> inFrames env of
         Just addr
             -> Just <$> force evalExpr pos addr
 
@@ -792,6 +795,10 @@ nameBound pos name = do
                    _notAConstant
                        -> pure Nothing
     where
+    inSignature env = case Map.lookup name (env ^. L.signatureScope) of
+        Just (L.Promised addr) -> Just addr
+        Nothing                -> Nothing
+
     inFrames env = case Map.lookup name (env ^. L.localScope) of
         Just (L.Promised addr) -> Just addr
         Nothing                -> env ^. L.parentEnv >>= inFrames

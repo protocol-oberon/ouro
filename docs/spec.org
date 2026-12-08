@@ -3597,13 +3597,16 @@ Every compile costs about 0.5 ms more than 0.8.0.1's, whatever it compiles, so s
 :END:
 A record built with a function at a key, ~(make record :inc (fn (x) (+ x n)))~, is answered =true= asked whether it is a record or data, ~<r ∈ record>~ and ~<r ∈ data>~, but refused where it is asserted one, a parameter's ~<r ⊢ record>~ or =get='s argument: "Expected: data, Got: a procedure", at the function inside it. Asking and asserting a type should agree, =∈= answering =false= wherever =⊢= fails. A record is data, which a function is not, so the record is neither; the question looks at the record's kind and not at its values. Nor is it refused where it is made: =make= takes the function, and only a later use finds it. Found while musing on a procedure returning a record of functions, an object of closures (2026-12-08).
 
-** OPEN A parameter's type reads the caller's names, not the parameters before it
+** FIXED A parameter's type reads the caller's names, not the parameters before it
 :PROPERTIES:
 :ID:       73
 :FOUND:    2026-12-08
-:PINNED:   =gap 73= in =knownGaps=
+:FIXED_IN: 0.9.0.0
+:PINNED:   =gap 73 (fixed)= in =knownGaps=
 :END:
 A parameter's type may name a parameter before it, ~(define/procedure later ⊢ number (<n ⊢ number> <m ⊢ (gt n)>) …)~, and the analysis reads it so, but a call checks each argument's type where the call is written, so =n= is the caller's. Called where nothing is named =n=, ~(later 1 5)~ is refused, "A relation's argument in a type is a value written"; inside ~(let ($n 100) …)~ it is refused, 5 not above 100, though it is above 1; inside ~(let ($n 0) …)~, ~(later 9 5)~ is taken, though 5 is not above 9. An argument's type should see the arguments before it, and nothing of the caller's. Unreleased: no signature could name a parameter before the analysis allowed it, in the change below the pin. Found while writing the test that dependent signatures' run time was to begin with (2026-12-08).
+
+/Fixed/ (2026-12-08): each argument's promise carries a signature scope, the promises of the arguments before it, which a name in its type finds first (=Engine.nameBound=), so the caller's names are never read there; the argument itself is evaluated without it, so an assertion the caller writes in it reads the caller's names. A refinement's arguments are checked the same way.
 
 * Appendix C: Benchmarks
 :PROPERTIES:

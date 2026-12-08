@@ -1918,12 +1918,12 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "{\"a\": true, \"b\": true}")
     , ("gap 72: though asserted a record, it is refused",           failsWith "a procedure"
                                                                    "(define/procedure ops (<n ⊢ number>) (make record :inc (fn (x) (+ x n)))) (define/procedure f (<r ⊢ record>) 1) (document g (:a (f (ops 2))))")
-    , ("gap 73: a parameter's type, named nothing by its caller, finds no parameter before it", failsWith "is a value written"
+    , ("gap 73 (fixed): a parameter's type, named nothing by its caller, finds no parameter before it", fixedGap $ failsWith "is a value written"
                                                                    (later <> "(document g (:a (later 1 5)))"))
-    , ("gap 73: it reads the caller's name in its place, refusing what holds", failsWith "expectedRefinement = \"(gt n)\""
+    , ("gap 73 (fixed): it reads the caller's name in its place, refusing what holds", fixedGap $ failsWith "expectedRefinement = \"(gt n)\""
                                                                    (later <> "(document g (let ($n 100) (:a (later 1 5))))"))
-    , ("gap 73: and taking what does not",                          compilesToJSON (later <> "(document g (let ($n 0) (:a (later 9 5))))")
-                                                                   "{\"a\": 5}")
+    , ("gap 73 (fixed): and taking what does not",                  fixedGap $ compilesToJSON
+                                                                   (later <> "(document g (let ($n 0) (:a (later 9 5))))") "{\"a\": 5}")
     ]
     where
     later = "(define/procedure later ⊢ number (<n ⊢ number> <m ⊢ (gt n)>) (doc \"d\") m) "

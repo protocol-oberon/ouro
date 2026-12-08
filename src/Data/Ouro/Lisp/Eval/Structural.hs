@@ -3,6 +3,7 @@
 
 module Data.Ouro.Lisp.Eval.Structural where
 
+import           Control.Monad               (foldM)
 import           Control.Monad.Reader        (ask, local)
 import           Data.Functor                ((<&>))
 import           Data.Function               ((&))
@@ -426,10 +427,10 @@ evalFunction evaluator closureEnv pos site fnId@(name, _) params resultType body
         (True, _, _)
             -> do
                -- The arguments' promises close over the caller's environment. A typed
-               -- parameter's argument is checked under its requirement, where the call is written.
-               (_, argAddrs) <- allocFrame (const callerEnv)
-                                    [ FrameEntry (S.paramName param) (S.exprPos arg) (requiredArgument (callee name) index param arg) False
-                                    | (index, param, arg) <- zip3 [1 ..] params actualArgs ]
+               -- parameter's argument is checked under its requirement, where the call is written,
+               -- its type seeing the arguments before it and none of the caller's names for them
+               argAddrs <- reverse . snd <$> foldM argument (Map.empty, [])
+                                                   (zip3 [1 ..] params actualArgs)
 
                -- A call of a function already being called evaluates its arguments first: an
                -- error in one ends the recursion, as its value
@@ -442,6 +443,13 @@ evalFunction evaluator closureEnv pos site fnId@(name, _) params resultType body
                    Nothing  -> enter argAddrs
 
     where
+    -- One argument's promise, its type's scope the parameters before it
+    argument (earlier, addrs) (index, param, arg) = do
+        callerEnv <- ask
+        (_, given) <- allocFrame (const (callerEnv & L.signatureScope .~ earlier))
+                                 [ FrameEntry (S.paramName param) (S.exprPos arg) (requiredArgument (callee name) index param arg) False ]
+        pure (Map.fromList [ (S.paramName param, Promised addr) | addr <- given ] <> earlier, reverse given <> addrs)
+
     -- The body, in the closure with a frame of the parameters, this call on the stack
     enter argAddrs = do
                callerEnv <- ask
