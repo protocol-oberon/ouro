@@ -223,6 +223,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   yet: `size` and slices give the first their refinement in 0.8.2.0. <!-- qsvnwoqz -->
 
 ### Fixed
+- Hints wrote types by their old names, `string`, `(record :label string)` and `(⊢ x string)`, and
+  a case branch's head as `((∈ string) …)`, all warned of; they write `text`,
+  `(record <label ↦ text>)`, `<x ⊢ text>` and the type alone, `(text "a text")` (gap 70).
+  <!-- yptrttwo -->
 - A name heading a `case` branch, `(number …)`, failed as an inexhaustive case with an internal
   message; it is a type, asked of the subject (gap 68). <!-- onwupxup -->
 - A refinement naming itself in its subject's type, at a key or an element, `<part ↦ (array

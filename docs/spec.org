@@ -3567,13 +3567,16 @@ Russell's refinement, ~(define/refinement russell <r ⊢ refinement> (doc "…")
 
 /Fixed/ (2026-12-08): a type naming the subject is the refinement's own question, read as no type, and nothing is warned of (=Linter.lintBody=, its =asType=); no type of a refinement's signature names its subject (=Function.refinementParams=), and a subject typed =refinement= is a type in its body, so Russell's refinement compiles, and asked of itself is refused as a recursive call.
 
-** OPEN Hints write record types and text by their old names
+** FIXED Hints write record types and text by their old names
 :PROPERTIES:
 :ID:       70
 :FOUND:    2026-12-07
-:PINNED:   =gap 70= in =knownGaps=
+:FIXED_IN: 0.8.1.0
+:PINNED:   =gap 70 (fixed)= in =knownGaps=
 :END:
 A malformed type, ~(∪ 1 2 3)~, is reported with hints that teach spellings the compiler warns of: in a signature, "(array p) or (record :k p …): <x ⊢ string>, … <r ⊢ (record :label string)>" (=Parser=, the type reader's error), and in an assertion, "Perhaps write (⊢ x string)" (=Engine=). A refinement asserted on its own says "<x ⊢ string>, or asked, <x ∈ string>" (=Engine=). Each should write =text= and =(record <k ↦ p>)=, as the warnings that replace them do. Found while writing an example whose =∪= had three operands (2026-12-07).
+
+/Fixed/ (2026-12-08): the hints write =text=, =(record <k ↦ p>)= and =<x ⊢ text>= (=Parser.requirementOf=, =Engine.evalExpr=), and a case branch's head as the type alone, =(text "a text")=, where they wrote =((∈ string) …)=, itself warned of (=WRN0001=): the hints of a refinement on its own, a malformed =∈= and the old =satisfies=.
 
 * Appendix C: Benchmarks
 :PROPERTIES:

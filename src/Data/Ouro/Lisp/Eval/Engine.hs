@@ -137,10 +137,10 @@ evalExpr expr = do
         S.Literal _ S.EmptyRec  -> pure $ Primitive I.EmptyRec
 
         -- A refinement on its own, with nothing to check, is the subject-less form of
-        -- (∈ string), which only a case branch head fills in
+        -- (∈ text), which only a case branch head fills in
         S.Asserted pos _ (S.Hole _ "%subject")
-            -> lexicalError "A refinement on its own has nothing to check: it is asserted of a value, <x ⊢ string>, or asked, <x ∈ string>."
-               & withBlurb "In a case branch head, (∈ string) asks it of the case's target: (case x ((∈ string) \"text\") (otherwise \"other\"))."
+            -> lexicalError "A refinement on its own has nothing to check: it is asserted of a value, <x ⊢ text>, or asked, <x ∈ text>."
+               & withBlurb "Heading a case branch, the type alone asks it of the case's target: (case x (text \"a text\") (otherwise \"other\"))."
                & OuroError pos
                & EvalError
                & pure
@@ -513,21 +513,21 @@ evalExpr expr = do
         -- has the wrong number of operands
         S.Form pos (S.Symbol _ "assert" : _)
             -> lexicalError "⊢ is written (⊢ value refinement), or <value ⊢ refinement>, the refinement by its name."
-               & withBlurb "Perhaps write (⊢ x string), or <r ⊢ titled> for a refinement of the module."
+               & withBlurb "Perhaps write <x ⊢ text>, or <r ⊢ titled> for a refinement of the module."
                & OuroError pos
                & EvalError
                & pure
 
         S.Form pos (S.Symbol _ "in" : _)
             -> lexicalError "∈ is written (∈ value refinement), or <value ∈ refinement>, the refinement by its name."
-               & withBlurb "Perhaps write (∈ x string), or ((∈ titled) result) as the head of a case branch."
+               & withBlurb "Perhaps write <x ∈ text>, or titled alone heading a case branch: (titled result)."
                & OuroError pos
                & EvalError
                & pure
 
         S.Form pos (S.Symbol _ (S.formName -> "satisfies") : _)
-            -> lexicalError "satisfies is now ∈: (∈ value refinement), <x ∈ string>, or a case head, ((∈ refinement) result)."
-               & withBlurb "Perhaps write <x ∈ string>, or (case x ((∈ string) \"text\") (otherwise \"other\"))."
+            -> lexicalError "satisfies is now ∈: (∈ value refinement), <x ∈ text>, or, heading a case branch, the type alone."
+               & withBlurb "Perhaps write <x ∈ text>, or (case x (text \"a text\") (otherwise \"other\"))."
                & OuroError pos
                & EvalError
                & pure
@@ -680,7 +680,7 @@ evalExpr expr = do
 
 -- assertType.
 --
--- Checks a value against a type, as a signature or an assertion such as (⊢ x string) names
+-- Checks a value against a type, as a signature or an assertion such as <x ⊢ text> names
 -- it, written at the position given, in the role it is required in: an argument, a result or
 -- an assertion. The value passes on as itself, never converted.
 assertType :: Role -> SourcePos -> R.Type -> S.Expr -> EvalM L.Expr

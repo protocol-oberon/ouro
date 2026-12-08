@@ -291,7 +291,7 @@ pDefn kind params pos = do
 
 
 -- A function's return type, between its name and its parameters: ⊢ and its refinement,
--- (define/procedure f ⊢ string (x) ...), or a refinement in its old hash spelling
+-- (define/procedure f ⊢ text (x) ...), or a refinement in its old hash spelling
 pReturnType :: Parser (Maybe (SourcePos, R.Type))
 pReturnType = do
     stream <- remainingTokens
@@ -307,9 +307,9 @@ pReturnType = do
             -> pure Nothing
 
 
--- A requirement as a signature writes it, after ⊢: a refinement's name, (⊢ string) or
--- <r ⊢ titled>, ∪ ∩ ∖ of types, <r ⊢ (∪ painting print)>, (array p) or (record :k p …),
--- <r ⊢ (record :label string)>. Every signature's requirement
+-- A requirement as a signature writes it, after ⊢: a refinement's name, <x ⊢ text> or
+-- <r ⊢ titled>, ∪ ∩ ∖ of types, <r ⊢ (∪ painting print)>, (array p) or (record <k ↦ p> …),
+-- <r ⊢ (record <label ↦ text>)>. Every signature's requirement
 -- is read here, so that a requirement written as more, such as one applied to an earlier
 -- parameter, (has-part-of-type kind), is read in this one place when there are such.
 requirementOf :: S.Expr -> Either OuroError (SourcePos, R.Type)
@@ -318,8 +318,8 @@ requirementOf written = case S.readType written of
         -> Right (S.exprPos written, ty)
     Left other
         -> lexicalError ( "A type is a refinement's name, ∪ ∩ of two types or more, ∖ of two, (array p) or "
-                       <> "(record :k p …): <x ⊢ string>, <x ⊢ (∪ string number)>, <xs ⊢ (array titled)>, "
-                       <> "<r ⊢ (record :label string)>." )
+                       <> "(record <k ↦ p> …): <x ⊢ text>, <x ⊢ (∪ text number)>, <xs ⊢ (array titled)>, "
+                       <> "<r ⊢ (record <label ↦ text>)>." )
            F.& withBlurb "A refinement of the module is named the same way: <r ⊢ titled>."
            F.& OuroError (S.exprPos other)
            F.& Left
