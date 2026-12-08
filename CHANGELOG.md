@@ -70,7 +70,7 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - Types are read as a lattice, decided from what is written, soundly: what is not known is not
   claimed. A type that holds no value, `(∩ number text)`, two different values met, or a key no
   record can have, is warned of where it is written (`WRN0013`), and will be an error from
-  0.9.0.0. A `case` branch never taken is warned of (`WRN0014`): one whose type shares no value
+  0.10.0.0. A `case` branch never taken is warned of (`WRN0014`): one whose type shares no value
   with the subject's, a parameter of a declared type, and one within an earlier branch's, a value
   written twice, `(∈ person)` after `(∈ record)`. A refinement's body that its domain already
   lies within adds nothing (`WRN0011`), and one that meets it in nothing holds of no value
@@ -120,7 +120,7 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - A `case` states what it gives, `(case ⊢ text subject …)`, as `fn` does: each branch's result
   is checked against it as it returns, the case blamed. A branch whose result is known and
   shares nothing with the stated type, or with the function's result when the case is its body,
-  is warned of where written (`WRN0017`), an error from 0.9.0.0; and a case whose branches give
+  is warned of where written (`WRN0017`), an error from 0.10.0.0; and a case whose branches give
   more than one kind, with nothing stating what it gives, is warned of (`WRN0018`). <!-- qoolxkws -->
 - As a `case` runs, a head the earlier heads already decide is not asked: one within a type the
   subject was found not to be in, or sharing nothing with one it was found in. The branch taken
@@ -166,11 +166,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   takes another name. <!-- ruzpyvlo -->
 - What is in scope without an import is `ouro/prelude`, a bundled module written in Ouro that a
   reader can open: it re-exports the operators, the comparisons, `eq`, `neq`, `not`, `++`,
-  `to-string`, `min` and `max`, and, until 0.9.0.0, the names that have moved to `std`. Dates,
+  `to-string`, `min` and `max`, and, until 0.10.0.0, the names that have moved to `std`. Dates,
   durations and their shifts are in scope beside it. Nothing in scope changes. It is imported as
   any module too, `prelude/eq`. `eq` and `neq` are `ouro/prim/value`'s, `not` is
   `ouro/prim/boolean`'s and `to-string` is `ouro/prim/text`'s; `+`, `len`, `contains` and `join`,
-  which take more than one kind, are `ouro/prim/legacy`'s, which goes at 0.9.0.0. <!-- pnvzqort -->
+  which take more than one kind, are `ouro/prim/legacy`'s, which goes at 0.10.0.0. <!-- pnvzqort -->
 - The kind of text is `text`, `<label ⊢ text>`, and messages name it so: `required: text`, `a
   text that is not a date`. <!-- wtktmonv -->
 - Every built-in has a signature, and its arguments are checked against it as an Ouro function's
@@ -192,7 +192,7 @@ version is 0.x, a new minor version may break programs, and each change that doe
 
 ### Deprecated
 - `(∈ T)` heading a `case` branch, now `T` alone, and a branch of alternatives, `(("a" "b") e)`,
-  now a union, `((∪ "a" "b") e)`: each warned of (`WRN0001`) until it is an error at 0.9.0.0.
+  now a union, `((∪ "a" "b") e)`: each warned of (`WRN0001`) until it is an error at 0.10.0.0.
   <!-- onwupxup -->
 - Importing Linked Art's modules by their old paths, `(import std/base)`: each still imports the
   same module, warned of with the path to write, `linked-art/base` (`WRN0001`), until it is an
@@ -206,18 +206,18 @@ version is 0.x, a new minor version may break programs, and each change that doe
   <!-- nxkxutws -->
 - `string`, text's old name: it still means `text`, warned of where it is written (`WRN0001`).
   `linked-art`'s and `std`'s modules write `text`. <!-- wtktmonv -->
-- `get`, warned of (`WRN0001`) until it is an error at 0.9.0.0: a record's part is named by a
+- `get`, warned of (`WRN0001`) until it is an error at 0.10.0.0: a record's part is named by a
   binder where the record is asked, in a parameter's type, `<r ⊢ <_label ↦ ?l>>`, or a `case`
   branch, `((∈ <_label ↦ ?l>) l)`. `linked-art/time`'s `between` reads its spans so.
   <!-- vmpkrwok -->
 - `get-or`, and a path or an index in `get` or `has`, each warned of (`WRN0001`) until it is an
-  error at 0.9.0.0. `has` asks of one key, a path being a nested type, `<produced_by ↦ (has
+  error at 0.10.0.0. `has` asks of one key, a path being a nested type, `<produced_by ↦ (has
   carried_out_by)>`. A key a type guarantees needs no default; `image` reads a key as a set of
   values, a missing one the empty set. <!-- wyvkyuns -->
 - `(record :k p)`, a record type's old spelling, warned of (`WRN0001`) until it is an error at
-  0.9.0.0: a record type is built from maplet types, `(record <k ↦ p>)`. <!-- qsvnwoqz -->
+  0.10.0.0: a record type is built from maplet types, `(record <k ↦ p>)`. <!-- qsvnwoqz -->
 - Record patterns, in a `case` branch, `((:_label ?l) …)`, or a parameter, warned of (`WRN0001`)
-  until they are errors at 0.9.0.0: a record pattern is open, so the refinement it writes in a
+  until they are errors at 0.10.0.0: a record pattern is open, so the refinement it writes in a
   value's shape means the same, asked, `((∈ (record <_label ↦ ?l>)) …)`, or a binder in the
   parameter's type. Array patterns, and a record pattern with a `?..rest` hole, are not warned of
   yet: `size` and slices give the first their refinement in 0.8.2.0. <!-- qsvnwoqz -->

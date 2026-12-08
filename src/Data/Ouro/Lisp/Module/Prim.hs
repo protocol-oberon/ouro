@@ -14,7 +14,7 @@ import           Data.Text       (Text)
 -- Each primitive module by its path, with its names, each the built-in implementing it. A
 -- built-in that takes more than one kind is in no kind's module: each kind's has its own, len
 -- being text/length and array/length. Those are legacy's, which ouro/prelude re-exports until
--- they are errors, at 0.9.0.0, when it goes; + joins number's once it adds numbers only.
+-- they are errors, at 0.10.0.0, when it goes; + joins number's once it adds numbers only.
 primModules :: Map.Map Text (Map.Map Text Text)
 primModules = Map.fromList
     [ ("ouro/prim/number",  same ["-", "*", "/", "gt", "geq", "lt", "leq", "min", "max"])

@@ -589,7 +589,7 @@ data LinterWarning
     -- Occurs when a type written holds no value, as far as the lattice knows: kinds that share
     -- no value met, (∩ number text), two different values met, or a key no record can have. A
     -- value asserted to be in it always fails, and one asked always answers false. An error at
-    -- 0.9.0.0, since making it one changes what compiles.
+    -- 0.10.0.0, since making it one changes what compiles.
     --
     -- * Remediation: Issue warning. Name the type.
     | EmptyType
@@ -631,7 +631,7 @@ data LinterWarning
     -- LINT WARNING: A RESULT OUTSIDE THE STATED TYPE
     -- Occurs when a case's branch gives a value of a type that shares nothing with the type the
     -- model states the case gives, (case ⊢ text …) or the function's result: certain to fail if
-    -- the branch is taken. An error at 0.9.0.0, as an empty type is.
+    -- the branch is taken. An error at 0.10.0.0, as an empty type is.
     --
     -- * Remediation: Issue warning, at the branch. Name what it gives and what is stated.
     | ResultOutside

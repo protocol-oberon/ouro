@@ -813,7 +813,7 @@ warningBlurb = \case
     Lint (EmptyType written)
         -> "No value is in " <> written <> ": kinds that share no value, such as number and text, two different "
         <> "values, or a key whose type holds nothing, are met in it. A value asserted to be in it always fails, "
-        <> "and one asked always answers false. It will be an error from 0.9.0.0.\n\n"
+        <> "and one asked always answers false. It will be an error from 0.10.0.0.\n\n"
         <> "Perhaps ∪ was meant, a value in either of them, where ∩ asks for a value in both."
 
     Lint (UnreachableBranch because)
@@ -835,7 +835,7 @@ warningBlurb = \case
 
     Lint (ResultOutside given stated)
         -> "This branch gives " <> given <> ", which shares no value with " <> stated <> ", the type the case is "
-        <> "stated to give: it fails whenever the branch is taken. It will be an error from 0.9.0.0.\n\n"
+        <> "stated to give: it fails whenever the branch is taken. It will be an error from 0.10.0.0.\n\n"
         <> "Perhaps the branch is wrong, or the stated type is too narrow."
 
     Lint (UnstatedResult kinds)

@@ -64,7 +64,7 @@ data Refusal
 -- write, as %adjoin, is made only by Canon and has none.
 --
 -- legacy's built-ins and the old spellings of a shift, (+ d (days 1)), (- d (days 1)) and
--- (shift d (days -1)), take more than one kind, so their types are unions until 0.9.0.0.
+-- (shift d (days -1)), take more than one kind, so their types are unions until 0.10.0.0.
 builtinSignatures :: Map.Map Text Signature
 builtinSignatures = Map.fromList $
        [ ("+", sig [("a", legacySum), ("b", legacySum)] legacySum (operandHint "+")

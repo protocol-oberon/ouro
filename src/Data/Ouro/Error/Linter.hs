@@ -266,7 +266,7 @@ lintKinds = \case
         <> [ (name, "array/" <> name) | name <- ["zip", "distinct", "union", "intersect", "setminus", "subset", "unions", "intersections"] ]
 
 
--- The reads retired until 0.9.0.0: get, whose part a binder names where the record is asked,
+-- The reads retired until 0.10.0.0: get, whose part a binder names where the record is asked,
 -- in a parameter's type or a case branch's refinement; get-or, whose default image or case
 -- states; and a path or an index in has, which asks of one key, a path being a nested type.
 -- Read by name, before Canon, so a get inside -> is read too.
@@ -297,7 +297,7 @@ lintPaths = \case
         _other                -> False
 
 
--- Record patterns, retired until 0.9.0.0: a case branch's, which a refinement with binders
+-- Record patterns, retired until 0.10.0.0: a case branch's, which a refinement with binders
 -- asks, ((∈ (record <k ↦ ?v>)) …), and a parameter's, a binder in its type. A record pattern
 -- is open, so the refinement means the same. Array patterns wait for size and slices, which
 -- give them their refinement, and a record pattern with a ?..rest hole has none yet. Read
@@ -428,7 +428,7 @@ caseOf = \case
     []                                                -> Nothing
 
 
--- A case's heads written another way, retired until 0.9.0.0: (∈ T), a head being a type written
+-- A case's heads written another way, retired until 0.10.0.0: (∈ T), a head being a type written
 -- raw, (T …); and a branch of alternatives, (("a" "b") e), whose meaning is a union,
 -- ((∪ "a" "b") e). Read before Canon, which expands alternatives.
 lintHeads :: S.Expr -> [OuroWarning]

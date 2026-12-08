@@ -7,6 +7,6 @@ Warning [WRN0017]: This branch gives 0, outside text
   │ 
 
 This branch gives 0, which shares no value with text, the type the case is stated to give: it fails whenever the
-branch is taken. It will be an error from 0.9.0.0.
+branch is taken. It will be an error from 0.10.0.0.
 
 Perhaps the branch is wrong, or the stated type is too narrow.

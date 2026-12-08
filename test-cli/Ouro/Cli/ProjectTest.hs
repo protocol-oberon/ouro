@@ -335,26 +335,26 @@ projectPreludes = Group "Builds: a project's prelude"
 -- and fails from it on until the thing is gone, so that a promise in the changelog is kept
 releaseRemovals :: Group
 releaseRemovals = Group "Releases: what a version removes"
-    [ ("0.9.0.0: ouro/prim/legacy is gone",         removedBy [0, 9] $
+    [ ("0.10.0.0: ouro/prim/legacy is gone",         removedBy [0, 10] $
                                                       Map.member "ouro/prim/legacy" primModules === False)
-    , ("0.9.0.0: and the prelude's moved names",    removedBy [0, 9] $
+    , ("0.10.0.0: and the prelude's moved names",    removedBy [0, 10] $
                                                       [ name | name <- movedToStd, Map.member name defaultPrelude ] === [])
     , ("which the prelude holds until then",        withTests 1 . property $
                                                       [ name | name <- movedToStd, not (Map.member name defaultPrelude) ] === [])
       -- Gap 64: a unit of a negative amount is outside duration, kept for (shift d (days -1)); when
       -- it is refused, the signature property's exemption for it (SignatureTest.negativeUnit) goes
-    , ("0.9.0.0: a unit of a negative amount is refused", removedBy [0, 9] $ refused "(document g (:r (days -2)))")
+    , ("0.10.0.0: a unit of a negative amount is refused", removedBy [0, 10] $ refused "(document g (:r (days -2)))")
       -- The reads retired with get-or: get and has read one key, a step at a time
-    , ("0.9.0.0: get is gone, binders in its place", removedBy [0, 9] $ refused "(document g (:r (get (make record :x 1) x)))")
-    , ("0.9.0.0: get-or is gone",                   removedBy [0, 9] $ refused "(document g (:r (get-or (make record :x 1) 0 x)))")
-    , ("0.9.0.0: and a path in get or has",         removedBy [0, 9] $ refused "(document g (:a (get (make record :x (make record :y 1)) x y) :b (has (make record :x 1) x y)))")
-    , ("0.9.0.0: and an index in get or has",       removedBy [0, 9] $ refused "(document g (:a (get (make array 1) 0) :b (has (make array 1) 0)))")
+    , ("0.10.0.0: get is gone, binders in its place", removedBy [0, 10] $ refused "(document g (:r (get (make record :x 1) x)))")
+    , ("0.10.0.0: get-or is gone",                   removedBy [0, 10] $ refused "(document g (:r (get-or (make record :x 1) 0 x)))")
+    , ("0.10.0.0: and a path in get or has",         removedBy [0, 10] $ refused "(document g (:a (get (make record :x (make record :y 1)) x y) :b (has (make record :x 1) x y)))")
+    , ("0.10.0.0: and an index in get or has",       removedBy [0, 10] $ refused "(document g (:a (get (make array 1) 0) :b (has (make array 1) 0)))")
       -- Asking is matching: a record type is built from maplet types, and a record is asked
-    , ("0.9.0.0: (record :k p) is gone",            removedBy [0, 9] $ refused "(define/procedure f ⊢ number (<r ⊢ (record :x number)>) 1) (document g (:r (f (make record :x 1))))")
-    , ("0.9.0.0: and record patterns",              removedBy [0, 9] $ refused "(document g (:r (case (make record :x 1) ((:x ?v) v) (otherwise 0))))")
+    , ("0.10.0.0: (record :k p) is gone",            removedBy [0, 10] $ refused "(define/procedure f ⊢ number (<r ⊢ (record :x number)>) 1) (document g (:r (f (make record :x 1))))")
+    , ("0.10.0.0: and record patterns",              removedBy [0, 10] $ refused "(document g (:r (case (make record :x 1) ((:x ?v) v) (otherwise 0))))")
       -- The lattice: a type that holds no value is an error where it is written, never reached
-    , ("0.9.0.0: an empty type is an error",        removedBy [0, 9] $ refused "(define/procedure f (<x ⊢ (∩ number text)>) x) (document g (:ok 1))")
-    , ("0.9.0.0: and a branch outside its stated type", removedBy [0, 9] $ refused "(define/procedure k (x) (case ⊢ text x (number 5) (otherwise \"o\"))) (document g (:r (k \"a\")))")
+    , ("0.10.0.0: an empty type is an error",        removedBy [0, 10] $ refused "(define/procedure f (<x ⊢ (∩ number text)>) x) (document g (:ok 1))")
+    , ("0.10.0.0: and a branch outside its stated type", removedBy [0, 10] $ refused "(define/procedure k (x) (case ⊢ text x (number 5) (otherwise \"o\"))) (document g (:r (k \"a\")))")
     ]
     where
     removedBy release removal = withTests 1 . property $
@@ -368,7 +368,7 @@ releaseRemovals = Group "Releases: what a version removes"
                           CompilationSuccess {} -> failure
                           _refused              -> success
 
-    -- The names ouro/prelude re-exports until 0.9.0.0: legacy's, and std/text's and std/array's.
+    -- The names ouro/prelude re-exports until 0.10.0.0: legacy's, and std/text's and std/array's.
     -- legacy's + is not among them: the prelude keeps +, number's, adding numbers only.
     movedToStd =
         [ "len", "contains", "join"

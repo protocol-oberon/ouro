@@ -1410,7 +1410,7 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
     , ("has under and tells them apart",         compilesToJSON "(define/procedure found-nothing #boolean (#record s) (and (has s found) (eq (get s found) ()))) (document g (:a (found-nothing (:x 1)) :b (found-nothing (:found ())) :c (found-nothing (:found (\"A. Reid\")))))"
                                                                 "{\"a\": false, \"b\": true, \"c\": false}")
 
-      -- Retired until 0.9.0.0: get-or, and a path or an index in get or has, each read one key;
+      -- Retired until 0.10.0.0: get-or, and a path or an index in get or has, each read one key;
       -- get of one key, has of one key and image's paths are not warned of
     , ("get-or is warned of",                    warnsWith "'get-or' is now written 'image, or case with otherwise'"
                                                            "(document g (:r (get-or (make record :x 1) 0 x)))")
@@ -1425,7 +1425,7 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
     , ("has of one key is not",                  compilesWithoutWarnings "(document g (:b (has (make record :x 1) x)))")
     , ("nor is image's path",                    compilesWithoutWarnings "(document g (:r (image (make record :x (make record :y 1)) x y)))")
 
-      -- Retired until 0.9.0.0: (record :k p), and record patterns, which a refinement with
+      -- Retired until 0.10.0.0: (record :k p), and record patterns, which a refinement with
       -- binders asks; array patterns wait for size and slices, a record's rest for anything
     , ("(record :k p) is warned of",             warnsWith "'(record :k p)' is now written '(record <k \8614 p>)'"
                                                            "(define/procedure f ⊢ number (<r ⊢ (record :x number)>) 1) (document g (:r (f (make record :x 1))))")

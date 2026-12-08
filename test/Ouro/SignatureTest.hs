@@ -61,9 +61,9 @@ resultProperty name signature = withTests 300 . property $ do
         (value, [])            -> assert (inType (signatureResult signature) value)
 
 
--- Gap 64, open until 0.9.0.0: a unit of a negative amount is "-P2D", outside duration, kept for
+-- Gap 64, open until 0.10.0.0: a unit of a negative amount is "-P2D", outside duration, kept for
 -- the old spelling of a shift back, (shift d (days -1)). Releases' "what a version removes"
--- fails from 0.9.0.0 until the units refuse it, and this goes with it.
+-- fails from 0.10.0.0 until the units refuse it, and this goes with it.
 negativeUnit :: Text -> [L.Expr] -> Bool
 negativeUnit name args = case (name `elem` ["years", "months", "days", "hours", "minutes", "seconds"], args) of
     (True, [Number n]) -> n < 0

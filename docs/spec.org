@@ -3500,7 +3500,7 @@ A function written as an attribute's value of a document, ~(document g (:f +))~,
 :PROPERTIES:
 :ID:       63
 :FOUND:    2026-12-03
-:FIXED_IN: 0.8.1.0
+:FIXED_IN: 0.9.0.0
 :PINNED:   =gap 63 (fixed)= in =knownGaps=
 :END:
 A number can be infinite, ~(* 1e308 10)~, and a unit given one writes a duration of the largest finite Double instead: ~(days (* 1e308 10))~ is ="P17976931348623160…0D"=, 309 digits. The amount is converted with =fromFloatDigits= (=Builtins.mkDurationHandler=), which reads infinity as that number. An amount that is not finite, NaN among them, should be refused, as =to-string= refuses one; the units' signatures state the refusal (=NotFinite=). Found by the property that every built-in's result is of its result type (2026-12-03).
@@ -3527,7 +3527,7 @@ A number can be infinite, ~(* 1e308 10)~, and a unit given one writes a duration
 :PROPERTIES:
 :ID:       66
 :FOUND:    2026-12-03
-:FIXED_IN: 0.8.1.0
+:FIXED_IN: 0.9.0.0
 :PINNED:   =gap 66 (fixed)= in =knownGaps=
 :END:
 ~(shift/backward "0001-01-01T00:00:00Z" (years 2))~ is ="-0001-01-01T00:00:00Z"=, which is outside =date=, the shifts' result type: a date is read with four digits of year before its first =-= (=Internal.Expr.parseDate=), and a year before 0 is written with a sign. A shift forward past 9999 is a date, its year written in five digits. Either a date reads a signed year, as ISO 8601's expanded years do, or a shift refuses to leave the years a date can write. Found by the property that every built-in's result is of its result type (2026-12-03).
@@ -3538,7 +3538,7 @@ A number can be infinite, ~(* 1e308 10)~, and a unit given one writes a duration
 :PROPERTIES:
 :ID:       67
 :FOUND:    2026-12-05
-:FIXED_IN: 0.8.1.0
+:FIXED_IN: 0.9.0.0
 :PINNED:   =gap 67 (fixed)= in =knownGaps=
 :END:
 A refinement that names itself in its subject's type, at a key or in an array's elements, ~<n ⊢ (∪ (record <type ↦ "Name"> <content ↦ text>) (record <type ↦ "Name"> <part ↦ (array name-tree)>))>~, is refused as a recursive call that might never finish, though checking the type applies it to parts of the subject only, which descends. The analysis names the refinements in a parameter's type with the argument's size unknown (=Analysis.parameters=, its =contracts=), rather than as the parameter itself, so the parts =typeNames= takes of it are unknown too. A recursive refinement must recurse in its body instead. Found while outlining body-less refinements, where a recursive refinement's domain is all it has (2026-12-05).
@@ -3549,7 +3549,7 @@ A refinement that names itself in its subject's type, at a key or in an array's 
 :PROPERTIES:
 :ID:       68
 :FOUND:    2026-12-06
-:FIXED_IN: 0.8.1.0
+:FIXED_IN: 0.9.0.0
 :PINNED:   =gap 68 (fixed)= in =knownGaps=
 :END:
 A branch headed by a bare name, a built-in type, a refinement or a value bound by =let=, ~(case 20 (number "a number") (otherwise "other"))~, fails as an inexhaustive case, "Guard condition operator missing from internal builtin registry", with no branch checked, though =otherwise= follows. No branch reading takes a lone name: it is neither a value written, a pattern, nor a guard's call, and falls through to the evaluator's last case. Found while asking whether =∈= could be implicit in a branch's head (2026-12-06).
@@ -3560,7 +3560,7 @@ A branch headed by a bare name, a built-in type, a refinement or a value bound b
 :PROPERTIES:
 :ID:       69
 :FOUND:    2026-12-07
-:FIXED_IN: 0.8.1.0
+:FIXED_IN: 0.9.0.0
 :PINNED:   =gap 69 (fixed)= in =knownGaps=
 :END:
 Russell's refinement, ~(define/refinement russell <r ⊢ refinement> (doc "…") (not <r ∈ r>))~, is warned of as a body that is a type (=WRN0012=), and offered ~<r ⊢ (∖ refinement r)>~ in its place: a subject whose type names the subject, which says nothing a type can. The lint reads the type the body asks without asking whether it names the subject (=Linter.lintBody=). The refinement itself is refused beside the warning, "Unknown refinement: r", as a subject is not yet a type in its own body; the warning stands either way. Found while outlining the Russell test (2026-12-07).
@@ -3571,7 +3571,7 @@ Russell's refinement, ~(define/refinement russell <r ⊢ refinement> (doc "…")
 :PROPERTIES:
 :ID:       70
 :FOUND:    2026-12-07
-:FIXED_IN: 0.8.1.0
+:FIXED_IN: 0.9.0.0
 :PINNED:   =gap 70 (fixed)= in =knownGaps=
 :END:
 A malformed type, ~(∪ 1 2 3)~, is reported with hints that teach spellings the compiler warns of: in a signature, "(array p) or (record :k p …): <x ⊢ string>, … <r ⊢ (record :label string)>" (=Parser=, the type reader's error), and in an assertion, "Perhaps write (⊢ x string)" (=Engine=). A refinement asserted on its own says "<x ⊢ string>, or asked, <x ∈ string>" (=Engine=). Each should write =text= and =(record <k ↦ p>)=, as the warnings that replace them do. Found while writing an example whose =∪= had three operands (2026-12-07).
@@ -3582,7 +3582,7 @@ A malformed type, ~(∪ 1 2 3)~, is reported with hints that teach spellings the
 :PROPERTIES:
 :ID:       71
 :FOUND:    2026-12-08
-:FIXED_IN: 0.8.1.0
+:FIXED_IN: 0.9.0.0
 :PINNED:   the benchmark's =fixtures= (=cabal bench=), not a test: a timing cannot be asserted
 :END:
 Every compile costs about 0.5 ms more than 0.8.0.1's, whatever it compiles, so small programs are slowed most: =encoding=, unchanged between the two, takes 766 μs against 184 to 230 μs, three to four times, and fixtures of about a millisecond half as much again, while those of 15 ms or more and the hoard show no difference beyond the machine's own drift. Measured back to back, 0.8.0.1, the tip and 0.8.0.1 again, as the machine drifted by 30 to 40% between the two runs of 0.8.0.1. =ouro/prelude=, written in Ouro and bundled, is loaded with every compile as any module is (=Loader.loadOuroPrelude=, =loadKey=): profiled on =encoding=, its load is 75% of the time and of the allocation, lexing its 1,495 characters alone 61%, parsing 5.5% and analysing 2.5%, against 16% for lexing the 189 characters of the fixture itself. The source is fixed when the compiler is built, so all of it is the same each time. At about 35 fixtures it exceeds the 20% a breaking release's benchmark allows. Found while measuring a baseline for the analysis's =Walk= (2026-12-08).

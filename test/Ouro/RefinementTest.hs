@@ -39,7 +39,7 @@ heads = Group "Case: heads are types, asked of the subject"
     , ("a name no refinement has is unknown",        failsWith "Unknown refinement: limit"
                                                               "(document g (:r (let ($limit 3) (case 3 (limit \"same\") (otherwise \"o\")))))")
 
-      -- Written another way, retired until 0.9.0.0
+      -- Written another way, retired until 0.10.0.0
     , ("(∈ T) heading a branch is warned of",        warnsWith "'(∈ T) heading a branch' is now written 'T alone, a head being a type: (T …)'"
                                                               "(document g (:r (case 2 ((∈ number) \"n\") (otherwise \"o\"))))")
     , ("as is a branch of alternatives",             warnsWith "'a branch of alternatives, ((a b) …)' is now written 'a union, ((∪ a b) …)'"
