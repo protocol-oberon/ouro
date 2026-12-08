@@ -1,5 +1,6 @@
-{-# LANGUAGE DataKinds #-}
-{-# LANGUAGE GADTs     #-}
+{-# LANGUAGE DataKinds          #-}
+{-# LANGUAGE DerivingStrategies #-}
+{-# LANGUAGE GADTs              #-}
 
 -- The static analysis: every module checked as written, all of it, before anything is
 -- evaluated, so a mistake in a function no graph calls, or in a branch not taken, is reported
@@ -13,13 +14,18 @@ module Data.Ouro.Lisp.Analysis
 ( analyseModule
 ) where
 
+import           Control.Monad.Reader          (ReaderT, runReaderT)
+import qualified Control.Monad.Reader          as Reader
+import           Control.Monad.Trans           (lift)
+import qualified Control.Monad.Writer.CPS      as CPS
 import           Data.Containers.ListUtils     (nubOrd)
-import           Data.Foldable                 (asum)
+import           Data.Foldable                 (asum, toList)
 import           Data.Function                 ((&))
 import           Data.Graph                    (SCC (..), stronglyConnComp)
 import           Data.List                     (sortOn)
 import qualified Data.Map.Strict               as Map
 import           Data.Maybe                    (fromMaybe, isJust, mapMaybe)
+import           Data.Monoid                   (Ap (..))
 import           Data.Ouro.Error.Diagnostics   (closest, incorrectArity, lexicalError, notARefinement,
                                                 notExported, notInPrelude, recursiveCall,
                                                 unboundName, unknownRefinement,
@@ -47,6 +53,8 @@ import qualified Data.Ouro.Lisp.Surface        as S
 import           Data.Ouro.Refinement.Check    (singletonInBuiltIn)
 import qualified Data.Ouro.Refinement.Lattice  as Lat
 import qualified Data.Ouro.Refinement.Type     as R
+import           Data.Sequence                 (Seq)
+import qualified Data.Sequence                 as Seq
 import qualified Data.Set                      as Set
 import           Data.Text                     (Text)
 import qualified Data.Text                     as T
@@ -98,17 +106,14 @@ data Call = Call
     , callArgs :: Maybe [Size]
     }
 
--- What the walk finds: errors, and the calls by name between functions
-data Found = Found [OuroError] [Call]
+-- What the walk finds: errors, and the calls by name between functions, in the order found
+data Found = Found (Seq OuroError) (Seq Call)
 
 instance Semigroup Found where
-    Found errs calls <> Found errs' calls' = Found (errs <> errs') (calls <> calls')
+    Found errs found <> Found errs' found' = Found (errs <> errs') (found <> found')
 
 instance Monoid Found where
-    mempty = Found [] []
-
-problem :: OuroError -> Found
-problem err = Found [err] []
+    mempty = Found Seq.empty Seq.empty
 
 
 -- What a name can refer to where it is written: the names bound around it (attribute pairs,
@@ -158,48 +163,78 @@ named scope name =
                           False -> Nothing
 
 
+-- The analysis's steps: reading the scope a part is written in, and reporting what is found,
+-- which is never taken back. Only the definitions of 'Walk' below see inside it.
+newtype Analysis a = Analysis (ReaderT Scope (CPS.Writer Found) a)
+    deriving newtype (Functor, Applicative, Monad)
+
+-- A walk: each part read in the scope it is written in, finding errors and the calls between
+-- functions; one walk and another, each in turn, is a walk, and no walk is one too. A scope is
+-- entered only by 'entering', so a part is never read in a scope it is not written in.
+type Walk = Ap Analysis ()
+
+-- What a walk finds, begun in a scope
+runWalk :: Scope -> Walk -> Found
+runWalk here (Ap (Analysis walk)) = CPS.execWriter (runReaderT walk here)
+
+-- The scope a part is written in, read where it is
+withScope :: (Scope -> Walk) -> Walk
+withScope reading = Ap (Analysis Reader.ask >>= getAp . reading)
+
+-- A part written in a scope inside this one
+entering :: (Scope -> Scope) -> Walk -> Walk
+entering inner (Ap (Analysis walk)) = Ap (Analysis (Reader.local inner walk))
+
+report :: OuroError -> Walk
+report err = Ap (Analysis (lift (CPS.tell (Found (Seq.singleton err) Seq.empty))))
+
+recordCall :: Call -> Walk
+recordCall call = Ap (Analysis (lift (CPS.tell (Found Seq.empty (Seq.singleton call)))))
+
+
 -- Every error in a module's functions and graphs, in source order, with its prelude and the
 -- modules it imports, by qualifier; and the calls by name found to go down into a value, by
 -- where their function's name is written, which the evaluator lets call a function already
 -- being called
 analyseModule :: Maybe L.Imported -> Map.Map Text L.Imported -> Module -> ([OuroError], Set.Set SourcePos)
 analyseModule prelude imported ouroModule =
-    (sortOn errPos (nubOrd (errs <> circleErrors)), accepted)
+    (sortOn errPos (nubOrd (toList errs <> circleErrors)), accepted)
     where
-    (circleErrors, accepted) = recursion calls
+    (circleErrors, accepted) = recursion (toList found)
 
-    Found errs calls = foldMap function (Map.elems (ouroModule ^. functionRegistry))
-                    <> foldMap graph    (Map.elems (ouroModule ^. graphRegistry))
-                    <> foldMap reexport (ouroModule ^. exports)
+    Found errs found = runWalk root $
+                           foldMap function (Map.elems (ouroModule ^. functionRegistry))
+                        <> foldMap graph    (Map.elems (ouroModule ^. graphRegistry))
+                        <> foldMap reexport (ouroModule ^. exports)
 
     root = Scope Map.empty (ouroModule ^. functionRegistry) imported prelude Nothing Map.empty Map.empty
 
     -- A qualified export is an import's function, re-exported: its qualifier names an import
     -- (SCP0007) and its name one of that module's exports (SCP0008), reported at the export.
     -- An unqualified one is the module's own, which the parser checks.
-    reexport :: (Text, SourcePos) -> Found
+    reexport :: (Text, SourcePos) -> Walk
     reexport (name, pos) =
         case splitQualified name of
-            Just _  -> resolve root pos name
+            Just _  -> resolve pos name
             Nothing -> mempty
 
     -- A body the parser rejected is reported by the parser. The return type is read as an
     -- assertion on the body, which is how it is checked: a call of its refinement on the result.
     -- A refinement true by its signature has no body, so its parameters' types are all there is.
     -- A refinement's arguments are known throughout it, its subject's type included.
-    function :: SomeFunction -> Found
+    function :: SomeFunction -> Walk
     function (SomeFunction (Function kind pos name _ params resultType body)) =
         case body of
             S.Form bodyPos []
-                -> parameters scope ownParameters params (S.Literal bodyPos (S.Bool True))
+                -> entering itsOwn (parameters ownParameters params (S.Literal bodyPos (S.Bool True)))
 
             S.Form _ exprs | Right result <- functionBody name pos exprs
-                -> parameters scope ownParameters params (returned resultType result)
+                -> entering itsOwn (parameters ownParameters params (returned resultType result))
 
             _rejected
                 -> mempty
         where
-        scope = (inside (Defn name) root) { scopeArguments = argumentsOf kind params }
+        itsOwn around = (inside (Defn name) around) { scopeArguments = argumentsOf kind params }
 
     returned resultType result = maybe result (\(tPos, ty) -> S.Asserted tPos ty result) resultType
 
@@ -216,8 +251,8 @@ analyseModule prelude imported ouroModule =
             _noArguments
                 -> Map.empty
 
-    graph :: HigherExpression 'GraphExpr -> Found
-    graph (Graph _ _ body) = names root body
+    graph :: HigherExpression 'GraphExpr -> Walk
+    graph (Graph _ _ body) = names body
 
 -- Each parameter of a function, as its own body sees it: itself
 ownParameters :: [Size]
@@ -301,15 +336,18 @@ route next start goal = fromMaybe [start, goal] (search Set.empty start)
 -- scope the function is written in, which cannot see its parameters. A malformed pattern
 -- stops the call before the body, so the body is not looked into. A parameter's refinement
 -- is asserted on its argument, of the size the call gives it.
-parameters :: Scope -> [Size] -> [S.Param] -> S.Expr -> Found
-parameters closure sizes params body =
-    case mconcat <$> traverse (pattern closure) [ p | Just p <- map S.paramPattern params ] of
-        Nothing                    -> mempty
-        Just (patternFound, holes) -> contracts <> patternFound <> names (sized given (within (Set.fromList (map S.paramName params) <> holes <> binders) closure)) body
+parameters :: [Size] -> [S.Param] -> S.Expr -> Walk
+parameters sizes params body =
+    case mconcat <$> traverse pattern [ p | Just p <- map S.paramPattern params ] of
+        Nothing                   -> mempty
+        Just (patternWalk, holes) -> contracts <> patternWalk
+                                  <> entering (sized given . within (Set.fromList (map S.paramName params) <> holes
+                                                                     <> binders))
+                                              (names body)
     where
     -- A parameter's type is asserted on its argument, so a refinement it names at a key or an
     -- element is called on a part of the argument: one named in its own subject's type goes down
-    contracts = mconcat [ typeNames closure tPos ty (Just [argument])
+    contracts = mconcat [ typeNames tPos ty (Just [argument])
                         | (S.Param _ (Just (tPos, ty)) _, argument) <- zip params (sizes <> repeat Map.empty) ]
 
     -- The names a parameter's type binds, <r ⊢ (record <_label ↦ ?l>)>, each a part of the argument
@@ -320,12 +358,13 @@ parameters closure sizes params body =
                        | (p, argument) <- zip params (sizes <> repeat Map.empty) ]
 
 
--- A case or parameter pattern, as 'matchPattern' reads it: what is found in the values it
--- compares by, and the names its holes bind; or Nothing when it is malformed, which is the
--- evaluator's error: a hole inside a value, a Record pattern with anything but ':key pattern'
--- entries and one '?..rest', or a '?..rest' before the end of an Array pattern.
-pattern :: Scope -> S.Expr -> Maybe (Found, Set.Set Text)
-pattern scope = \case
+-- A case or parameter pattern, as 'matchPattern' reads it: the walk of the values it compares
+-- by, and the names its holes bind; or Nothing when it is malformed, which is the evaluator's
+-- error: a hole inside a value, a Record pattern with anything but ':key pattern' entries and
+-- one '?..rest', or a '?..rest' before the end of an Array pattern. The walk is run only when
+-- the whole pattern is well formed, so a malformed one reports nothing of its parts.
+pattern :: S.Expr -> Maybe (Walk, Set.Set Text)
+pattern = \case
     S.Hole _ hole
         -> Just (mempty, holeBinds hole)
 
@@ -335,8 +374,8 @@ pattern scope = \case
                rests  = [ hole | S.Hole _ hole <- elems, isRestHole hole ]
                strays = length elems - length keyed - length rests
            in case (strays, rests) of
-                  (0, [])     -> mconcat <$> traverse (pattern scope) keyed
-                  (0, [rest]) -> (<> (mempty, holeBinds rest)) . mconcat <$> traverse (pattern scope) keyed
+                  (0, [])     -> mconcat <$> traverse pattern keyed
+                  (0, [rest]) -> (<> (mempty, holeBinds rest)) . mconcat <$> traverse pattern keyed
                   _malformed  -> Nothing
 
     p@(S.Form _ (S.Symbol _ _ : _))
@@ -346,7 +385,7 @@ pattern scope = \case
         | any isRestHole [ hole | S.Hole _ hole <- drop 1 (reverse elems) ]
         -> Nothing
         | otherwise
-        -> mconcat <$> traverse (pattern scope) elems
+        -> mconcat <$> traverse pattern elems
 
     p   -> byValue p
 
@@ -355,7 +394,7 @@ pattern scope = \case
 
     byValue p = case S.containsHole p of
                     True  -> Nothing
-                    False -> Just (names scope p, Set.empty)
+                    False -> Just (names p, Set.empty)
 
 
 -- The sizes of the holes of a pattern matched against a value of a known size: a hole in it
@@ -411,32 +450,34 @@ elementSize scope = partOf . size scope
 
 
 -- Every name in an expression resolves where it is written
-names :: Scope -> S.Expr -> Found
-names scope = \case
-    S.Symbol pos name            -> resolve scope pos name
-    S.Asserted pos ty inner      -> typeNames scope pos ty (Just [size scope inner]) <> names scope inner
-    S.Required pos ty _ inner    -> typeNames scope pos ty (Just [size scope inner]) <> names scope inner
-    S.Form pos items             -> form scope pos items
+names :: S.Expr -> Walk
+names = \case
+    S.Symbol pos name            -> resolve pos name
+    S.Asserted pos ty inner      -> asserted pos ty inner
+    S.Required pos ty _ inner    -> asserted pos ty inner
+    S.Form pos items             -> form pos items
     _leaf                        -> mempty
+    where
+    asserted pos ty inner = withScope (\here -> typeNames pos ty (Just [size here inner])) <> names inner
 
 
 -- The refinements a type names, each resolved as 'refinementName' resolves one, however deep in
 -- ∪ ∩ ∖ it is written. An array's element type is about its elements, and a record type's key
 -- types about the values at its keys, each a part of the subject, so a refinement asserted on
 -- them goes down into the value
-typeNames :: Scope -> SourcePos -> R.Type -> Maybe [Size] -> Found
-typeNames scope pos ty args = case ty of
-    R.Named refinement -> refinementName scope pos refinement args
-    R.Union a b        -> typeNames scope pos a args <> typeNames scope pos b args
-    R.Inter a b        -> typeNames scope pos a args <> typeNames scope pos b args
-    R.Minus a b        -> typeNames scope pos a args <> typeNames scope pos b args
-    R.ArrayOf element  -> typeNames scope pos element (fmap (map partOf) args)
-    R.RecordOf pairs   -> foldMap (\(_, t) -> typeNames scope pos t (fmap (map partOf) args)) pairs
-    R.At _ t           -> typeNames scope pos t (fmap (map partOf) args)
-    R.Bind _ t         -> typeNames scope pos t args
+typeNames :: SourcePos -> R.Type -> Maybe [Size] -> Walk
+typeNames pos ty args = case ty of
+    R.Named refinement -> refinementName pos refinement args
+    R.Union a b        -> typeNames pos a args <> typeNames pos b args
+    R.Inter a b        -> typeNames pos a args <> typeNames pos b args
+    R.Minus a b        -> typeNames pos a args <> typeNames pos b args
+    R.ArrayOf element  -> typeNames pos element (fmap (map partOf) args)
+    R.RecordOf pairs   -> foldMap (\(_, t) -> typeNames pos t (fmap (map partOf) args)) pairs
+    R.At _ t           -> typeNames pos t (fmap (map partOf) args)
+    R.Bind _ t         -> typeNames pos t args
     R.Is _             -> mempty
-    R.Applied name ts  -> relationName scope pos name ts args
-                       <> foldMap (\t -> typeNames scope pos t Nothing) (typesGiven scope name ts)
+    R.Applied name ts  -> relationName pos name ts args
+                       <> withScope (\here -> foldMap (\t -> typeNames pos t Nothing) (typesGiven here name ts))
 
 
 -- What the lattice knows where a type is written: the built-ins, a value written checked as a
@@ -494,29 +535,32 @@ namedValue scope = \case
 -- (vector number 3), is given its arguments the same way, each by its slot, and is called on the
 -- subject, of the size given; a procedure is not one; any other name is unknown, with the nearest
 -- relation or refinement. A qualified name, number/gt, is not yet read.
-relationName :: Scope -> SourcePos -> Text -> [R.Type] -> Maybe [Size] -> Found
-relationName scope pos name args sizes =
+relationName :: SourcePos -> Text -> [R.Type] -> Maybe [Size] -> Walk
+relationName pos name args sizes = withScope (relationIn pos name args sizes)
+
+relationIn :: SourcePos -> Text -> [R.Type] -> Maybe [Size] -> Scope -> Walk
+relationIn pos name args sizes scope =
     case (Map.lookup name (scopeFunctions scope), Map.lookup name builtinSignatures) of
         (Just (SomeFunction (Function RefinementKind _ _ _ params _ _)), _)
             -> givenArguments (drop 1 params)
 
         (Just (SomeFunction (Function ProcedureKind _ _ _ _ _ _)), _)
-            -> problem (OuroError pos (notARefinement name))
+            -> report (OuroError pos (notARefinement name))
 
         (Nothing, Just (Signature (_ : params) _ _ _ (Just _)))
             | length params /= length args
-            -> problem (OuroError pos (incorrectArity name (1 + length params) (1 + length args)))
+            -> report (OuroError pos (incorrectArity name (1 + length params) (1 + length args)))
             | name /= "size", not (all written args)
-            -> problem (OuroError pos (lexicalError notAValue))
+            -> report (OuroError pos (lexicalError notAValue))
             | otherwise
             -> mempty
 
         (Nothing, Just _)
-            -> problem (OuroError pos (notARefinement name))
+            -> report (OuroError pos (notARefinement name))
 
         (Nothing, Nothing)
             | "/" `T.isInfixOf` name -> mempty
-            | otherwise              -> problem (OuroError pos (unknownRefinement name (relations <> refinements)))
+            | otherwise              -> report (OuroError pos (unknownRefinement name (relations <> refinements)))
     where
     notAValue = "A relation's argument in a type is a value written: (" <> name <> " 1600)." <> nearestArgument args
 
@@ -525,13 +569,13 @@ relationName scope pos name args sizes =
     -- arguments of none known
     givenArguments arguments
         | length arguments /= length args
-            = problem (OuroError pos (incorrectArity name (1 + length arguments) (1 + length args)))
+            = report (OuroError pos (incorrectArity name (1 + length arguments) (1 + length args)))
         | (argument, given) : _ <- notValues
-            = problem (OuroError pos (lexicalError (notAValueFor argument <> nearestArgument [given])))
+            = report (OuroError pos (lexicalError (notAValueFor argument <> nearestArgument [given])))
         | (argument, value, slot) : _ <- outsideSlots
-            = problem (OuroError pos (lexicalError (outsideSlotFor argument value slot)))
+            = report (OuroError pos (lexicalError (outsideSlotFor argument value slot)))
         | otherwise
-            = naming scope (Defn name) pos (fmap (\subject -> take 1 subject <> (Map.empty <$ arguments)) sizes)
+            = naming (Defn name) pos (fmap (\subject -> take 1 subject <> (Map.empty <$ arguments)) sizes)
         where
         notValues = [ (argument, given) | (argument, given) <- zip arguments args
                                         , ValueArg <- [argumentKind argument], not (written given) ]
@@ -577,24 +621,27 @@ relationName scope pos name args sizes =
 -- people/titled, is not yet read, and a built-in refinement names nothing. Inside a refinement,
 -- its own arguments come first: one given a refinement is the type it is given, naming no
 -- function of the module; one given data is a value, never a type.
-refinementName :: Scope -> SourcePos -> R.Refinement -> Maybe [Size] -> Found
-refinementName scope pos refinement args = case refinement of
+refinementName :: SourcePos -> R.Refinement -> Maybe [Size] -> Walk
+refinementName pos refinement args = case refinement of
     R.RDefined name
-        -> case (Map.lookup name (scopeArguments scope), Map.lookup name (scopeFunctions scope)) of
+        -> withScope $ \here ->
+           case (Map.lookup name (scopeArguments here), Map.lookup name (scopeFunctions here)) of
                (Just TypeArg, _)
                    -> mempty
                (Just ValueArg, _)
-                   -> problem (OuroError pos (valueAsType name))
+                   -> report (OuroError pos (valueAsType name))
                (Nothing, Just (SomeFunction (Function RefinementKind _ _ _ _ _ _)))
-                   -> naming scope (Defn name) pos args
+                   -> naming (Defn name) pos args
                (Nothing, Just (SomeFunction (Function ProcedureKind _ _ _ _ _ _)))
-                   -> problem (OuroError pos (notARefinement name))
+                   -> report (OuroError pos (notARefinement name))
                (Nothing, Nothing)
-                   -> problem (OuroError pos (unknownRefinement name refinements))
+                   -> report (OuroError pos (unknownRefinement name (refinements here)))
     _builtIn
         -> mempty
     where
-    refinements = [ name | SomeFunction (Function RefinementKind _ name _ _ _ _) <- Map.elems (scopeFunctions scope) ]
+    refinements :: Scope -> [Text]
+    refinements here = [ name | SomeFunction (Function RefinementKind _ name _ _ _ _)
+                                    <- Map.elems (scopeFunctions here) ]
 
     valueAsType name =
         lexicalError ("'" <> name <> "' is a value the refinement is given, not a type.")
@@ -606,122 +653,132 @@ refinementName scope pos refinement args = case refinement of
 -- function an import exports. Unbound, it is SCP0000, with the nearest name in scope, the
 -- names Canon gives its own bindings ('%target', '%1') aside. A function's name, written in
 -- a function but not called there, names it with arguments unknown.
-resolve :: Scope -> SourcePos -> Text -> Found
-resolve scope pos name
+resolve :: SourcePos -> Text -> Walk
+resolve pos name = withScope (resolveIn pos name)
+
+resolveIn :: SourcePos -> Text -> Scope -> Walk
+resolveIn pos name scope
     | Just (qualifier, unqualified) <- splitQualified name
         = case Map.lookup qualifier (scopeImports scope) of
               Nothing
-                  -> problem (OuroError pos (unknownQualifier qualifier (Map.keys (scopeImports scope)) bundledPaths))
+                  -> report (OuroError pos (unknownQualifier qualifier (Map.keys (scopeImports scope)) bundledPaths))
               Just imported
                   | unqualified `Set.member` exported -> mempty
-                  | otherwise                         -> problem (OuroError pos (notExported qualifier unqualified (Set.toList exported)))
+                  | otherwise                         -> report (OuroError pos (notExported qualifier unqualified
+                                                                                                 (Set.toList exported)))
                   where
                   exported = L.importedExports imported
     | bound scope name || inPrelude scope name
-        = foldMap (\node -> naming scope node pos Nothing) (named scope name)
+        = foldMap (\node -> naming node pos Nothing) (named scope name)
     | Just prelude <- L.importedPath <$> scopePrelude scope, prelude /= "ouro/prelude", Map.member name defaultPrelude
-        = problem (OuroError pos (notInPrelude name prelude))
+        = report (OuroError pos (notInPrelude name prelude))
     | otherwise
-        = problem (OuroError pos (unboundName name [ n | n <- inScope, not ("%" `T.isPrefixOf` n) ]))
+        = report (OuroError pos (unboundName name [ n | n <- inScope, not ("%" `T.isPrefixOf` n) ]))
     where
     inScope = Map.keys (scopeLocals scope) <> Map.keys (scopeFunctions scope)
 
 -- A function named where it is written, from the function being written, if any
-naming :: Scope -> Node -> SourcePos -> Maybe [Size] -> Found
-naming scope node pos args = case scopeOwner scope of
-                                Just owner -> Found [] [Call owner node pos args]
-                                Nothing    -> mempty
+naming :: Node -> SourcePos -> Maybe [Size] -> Walk
+naming node pos args = withScope $ \here ->
+    case scopeOwner here of
+        Just owner -> recordCall (Call owner node pos args)
+        Nothing    -> mempty
 
 
 -- A call: the function its head names, with the size of each argument, or its head read as
 -- any other name
-callForm :: Scope -> [S.Expr] -> Found
-callForm scope = \case
-    S.Symbol pos name : args
-        | Just node <- named scope name -> naming scope node pos (Just (map (size scope) args)) <> foldMap (names scope) args
-    items                               -> foldMap (names scope) items
+callForm :: [S.Expr] -> Walk
+callForm items = withScope $ \here ->
+    case items of
+        S.Symbol pos name : args
+            | Just node <- named here name -> naming node pos (Just (map (size here) args)) <> foldMap names args
+        _notNamed                          -> foldMap names items
 
 -- A function map, exists, forall, omits, filter or '->' calls with one argument of a known
 -- size, and fold with two: one it names, or a fn written there, whose parameters are those
 -- arguments
-applied :: Scope -> [Size] -> S.Expr -> Found
-applied scope arguments = \case
-    S.Symbol pos name
-        | Just node <- named scope name -> naming scope node pos (Just arguments)
-    S.Form _ items
-        | Just found <- lambda scope arguments items
-                                        -> found
-    f                                   -> names scope f
+applied :: [Size] -> S.Expr -> Walk
+applied arguments f = withScope $ \here ->
+    case f of
+        S.Symbol pos name
+            | Just node <- named here name -> naming node pos (Just arguments)
+        S.Form _ items
+            | Just walk <- lambda here arguments items
+                                           -> walk
+        _otherValue                        -> names f
 
--- A fn, with the sizes of its parameters as it is called; Nothing when the form is not one.
--- Its parameters are checked when it is written, and one the evaluator rejects is its error.
-lambda :: Scope -> [Size] -> [S.Expr] -> Maybe Found
-lambda scope sizes items = case items of
+-- A fn, with the sizes of its parameters as it is called, as the scope given reads the form;
+-- Nothing when the form is not one there. The walk it gives is read in that scope. Its parameters
+-- are checked when it is written, and one the evaluator rejects is its error.
+lambda :: Scope -> [Size] -> [S.Expr] -> Maybe Walk
+lambda here sizes items = case items of
     _shadowed
-        | shadowsForm (bound scope) items                         -> Nothing
+        | shadowsForm (bound here) items                          -> Nothing
     [S.Symbol fnPos (S.formName -> "fn"), S.Form _ params, body]
         | Just typed <- traverse param (zip [1 ..] params)        -> Just (checked fnPos typed body)
     [S.Symbol fnPos (S.formName -> "fn"), S.Asserted tPos ty (S.Form _ params), body]
-        | Just typed <- traverse param (zip [1 ..] params)        -> Just (typeNames scope tPos ty Nothing <> checked fnPos typed body)
+        | Just typed <- traverse param (zip [1 ..] params)
+        -> Just (typeNames tPos ty Nothing <> checked fnPos typed body)
     S.Symbol _ (S.formName -> "fn") : _                           -> Just mempty
     _notAFn                                                       -> Nothing
     where
     checked fnPos typed body = case checkParams fnPos typed of
-                                   Right () -> parameters scope sizes typed body
+                                   Right () -> parameters sizes typed body
                                    Left _   -> mempty
 
 
 -- A form, read as the evaluator reads it (see 'Engine.evalExpr'). A form the evaluator rejects
 -- whole, without evaluating what is in it, is not looked into: its own error is the
 -- evaluator's, where it is evaluated.
-form :: Scope -> SourcePos -> [S.Expr] -> Found
-form scope pos items = case items of
+form :: SourcePos -> [S.Expr] -> Walk
+form pos items = withScope $ \here -> case items of
     -- A special form's name that a binding around the form has is the binding's, as in Scheme:
     -- the form is an ordinary call of it
     _shadowed
-        | shadowsForm (bound scope) items             -> arity scope pos items <> callForm scope items
+        | shadowsForm (bound here) items              -> arity pos items <> callForm items
 
     S.Symbol _ "context" : _                         -> mempty
     S.Symbol _ "attr" : _                            -> mempty
 
     -- A path's keys are not names
-    S.Symbol _ "get" : target : _path                -> names scope target
-    S.Symbol _ "has" : target : _ : _                -> names scope target
+    S.Symbol _ "get" : target : _path                -> names target
+    S.Symbol _ "has" : target : _ : _                -> names target
     S.Symbol _ "has" : _                             -> mempty
-    S.Symbol _ "get-or" : target : fallback : _ : _  -> names scope target <> names scope fallback
+    S.Symbol _ "get-or" : target : fallback : _ : _  -> names target <> names fallback
     S.Symbol _ "get-or" : _                          -> mempty
-    S.Symbol _ "image" : target : _ : _              -> names scope target
+    S.Symbol _ "image" : target : _ : _              -> names target
     S.Symbol _ "image" : _                           -> mempty
 
-    S.Symbol _ "array" : elements                    -> foldMap (names scope) elements
-    S.Symbol _ "make" : S.Symbol _ "record" : rItems -> record scope rItems
-    S.Symbol _ "make" : S.Symbol _ "array" : aItems  -> array scope aItems
+    S.Symbol _ "array" : elements                    -> foldMap names elements
+    S.Symbol _ "make" : S.Symbol _ "record" : rItems -> record rItems
+    S.Symbol _ "make" : S.Symbol _ "array" : aItems  -> array aItems
     S.Symbol _ "make" : _                            -> mempty
-    [S.Symbol _ "map", xs, f]                        -> names scope xs <> applied scope [elementSize scope xs] f
+    [S.Symbol _ "map", xs, f]                        -> names xs <> applied [elementSize here xs] f
     S.Symbol _ "map" : _                             -> mempty
     [S.Symbol _ quantifier, xs, f]
-        | quantifier `elem` quantifiers              -> names scope xs <> applied scope [elementSize scope xs] f
+        | quantifier `elem` quantifiers              -> names xs <> applied [elementSize here xs] f
     S.Symbol _ quantifier : _
         | quantifier `elem` quantifiers              -> mempty
     -- The running value is of no size known here; each element is a part of the Array
-    [S.Symbol _ "fold", xs, start, f]                -> names scope xs <> names scope start <> applied scope [Map.empty, elementSize scope xs] f
+    [S.Symbol _ "fold", xs, start, f]                -> names xs <> names start
+                                                     <> applied [Map.empty, elementSize here xs] f
     S.Symbol _ "fold" : _                            -> mempty
     [S.Symbol _ connective, xs]
-        | connective `elem` ["all", "any"]           -> names scope xs
+        | connective `elem` ["all", "any"]           -> names xs
     S.Symbol _ connective : _
         | connective `elem` ["all", "any", "and", "or"] -> mempty
-    [S.Symbol _ "%apply", f, x]                      -> applied scope [size scope x] f <> names scope x
+    [S.Symbol _ "%apply", f, x]                      -> applied [size here x] f <> names x
     [S.Symbol _ "->"]                                -> mempty
     [S.Symbol _ "with"]                              -> mempty
     [S.Symbol _ "adjoin"]                            -> mempty
 
     S.Symbol _ (S.formName -> "let") : [S.Form _ bindings, body]
-        | Right entries <- letBindings bindings      -> frame scope entries <> names (sized (frameSizes scope entries) (withinFrame (frameNames entries) scope)) body
+        | Right entries <- letBindings bindings      -> frame entries <> entering (framing entries) (names body)
     S.Symbol _ (S.formName -> "let") : _             -> mempty
 
     S.Symbol _ "when" : _                            -> mempty
     [S.Symbol _ (S.asks -> True), subject, S.Asserted tPos ty (S.Hole _ "%subject")]
-        | not (isSubjectHole subject)                -> typeNames scope tPos ty (Just [size scope subject]) <> names scope subject
+        | not (isSubjectHole subject)                -> typeNames tPos ty (Just [size here subject]) <> names subject
     -- (∈ p) on its own asks the target of a case, so it is a case branch's head, which 'branch'
     -- reads; anywhere else there is no value for it to ask about. The old satisfies has a
     -- message of its own, naming what replaces it.
@@ -729,7 +786,7 @@ form scope pos items = case items of
         -> lexicalError "(∈ p) on its own asks the target of a case, so it is written only as the head of a case branch."
            & withBlurb "Elsewhere, ask it of a value: (∈ x p), or <x ∈ p>."
            & OuroError pos
-           & problem
+           & report
     S.Symbol _ (S.formName -> "satisfies") : _       -> mempty
     S.Symbol _ "assert" : _                          -> mempty
     S.Symbol _ "in" : _                              -> mempty
@@ -737,24 +794,24 @@ form scope pos items = case items of
         | isFunctionKeyword keyword                  -> mempty
     [S.Symbol _ "%binder", S.Literal _ (S.Str _)]    -> mempty
 
-    S.Symbol _ (S.formName -> "fn") : _              -> fromMaybe mempty (lambda scope [] items)
+    S.Symbol _ (S.formName -> "fn") : _              -> fromMaybe mempty (lambda here [] items)
 
     [S.Symbol _ "%attr", S.Literal _ (S.Str _), value]
-                                                     -> names scope value
+                                                     -> names value
 
     S.Symbol _ (S.formName -> "case") : target : branches
-        | hasValidOtherwise branches                 -> names scope target <> foldMap (branch scope (size scope target)) branches
+        | hasValidOtherwise branches                 -> names target <> foldMap (branch (size here target)) branches
         | otherwise                                  -> mempty
 
     S.Symbol _ "nth" : _                             -> mempty
     [S.Symbol _ op, coll, i, x]
-        | op `elem` ["insert", "replace-at"]         -> foldMap (names scope) [coll, i, x]
+        | op `elem` ["insert", "replace-at"]         -> foldMap names [coll, i, x]
 
     -- Anything else is what its elements make it. A call's head is a name like any other.
     _otherForm -> case determineBlockTarget items of
-                      TargetRecord      -> record scope items
-                      TargetList        -> array scope items
-                      TargetFunctionApp -> arity scope pos items <> callForm scope items
+                      TargetRecord      -> record items
+                      TargetList        -> array items
+                      TargetFunctionApp -> arity pos items <> callForm items
 
     where
     quantifiers = ["exists", "forall", "omits", "filter"]
@@ -765,27 +822,27 @@ form scope pos items = case items of
 -- call of a built-in as many as it takes (its arity in the prelude). Only a call written with the
 -- function's name is known here: a function reached through a value, a parameter, a let
 -- binding or map, is checked when it is called.
-arity :: Scope -> SourcePos -> [S.Expr] -> Found
-arity scope pos = \case
+arity :: SourcePos -> [S.Expr] -> Walk
+arity pos items = withScope $ \here -> case items of
     S.Symbol _ name : args
-        | Just (called, params) <- known scope name
+        | Just (called, params) <- known here name
         , length params /= length args
         -> incorrectArity called (length params) (length args)
            & maybe id (\template -> withBlurb ("It is called " <> template <> ".")) (L.callTemplate called params)
            & OuroError pos
-           & problem
+           & report
     -- A built-in, unless a binding around the call or a function of the module has its name,
     -- takes the number of arguments it is listed with, as the evaluator would report; so does
     -- a primitive, an import's name for a built-in
     S.Symbol _ name : args
-        | Nothing <- known scope name
-        , not (bound scope name)
-        , Just (expected, hint) <- builtinNamed scope name >>= (`Map.lookup` builtinArity)
+        | Nothing <- known here name
+        , not (bound here name)
+        , Just (expected, hint) <- builtinNamed here name >>= (`Map.lookup` builtinArity)
         , expected /= length args
         -> incorrectArity name expected (length args)
            & withBlurb hint
            & OuroError pos
-           & problem
+           & report
     _otherCall
         -> mempty
 
@@ -839,15 +896,18 @@ parametersOf registry called = Map.lookup called registry >>= \case
 
 -- A case branch: its condition, or its pattern's values, and its result, around which the
 -- pattern's holes are bound, each a part of the target, of the size given
-branch :: Scope -> Size -> S.Expr -> Found
-branch scope target = \case
-    S.Form _ [S.Symbol _ "otherwise", body]                   -> names scope body
-    S.Form _ [S.Form _ [S.Symbol _ "%when", condition], body] -> names scope condition <> names (asked condition) body
+branch :: Size -> S.Expr -> Walk
+branch target = \case
+    S.Form _ [S.Symbol _ "otherwise", body]                   -> names body
+    S.Form _ [S.Form _ [S.Symbol _ "%when", condition], body] -> names condition
+                                                              <> entering (asked condition) (names body)
     S.Form _ [p, body]
-        | S.isPatternForm p                                   -> case pattern scope p of
-                                                                     Just (found, holes) -> found <> names (sized (holeSizes p target) (within holes scope)) body
-                                                                     Nothing             -> mempty
-    S.Form _ [S.Literal _ _, body]                            -> names scope body
+        | S.isPatternForm p
+        -> case pattern p of
+               Just (patternWalk, holes) -> patternWalk
+                                         <> entering (sized (holeSizes p target) . within holes) (names body)
+               Nothing                   -> mempty
+    S.Form _ [S.Literal _ _, body]                            -> names body
     _rejected                                                 -> mempty
 
     where
@@ -856,27 +916,27 @@ branch scope target = \case
     asked = \case
         S.Form _ [S.Symbol _ (S.asks -> True), _subject, S.Asserted _ ty _]
             -> let binders = R.binderNames ty
-               in sized (Map.fromList [ (name, partOf target) | name <- binders ]) (within (Set.fromList binders) scope)
+               in sized (Map.fromList [ (name, partOf target) | name <- binders ]) . within (Set.fromList binders)
         _condition
-            -> scope
+            -> id
 
 
 -- A record's attribute pairs see each other, but never themselves (see 'frame'). Its context
 -- and its inlays are read inside it; an inlay of an array literal is the evaluator's error.
-record :: Scope -> [S.Expr] -> Found
-record scope items = case collectBindings items of
+record :: [S.Expr] -> Walk
+record items = case collectBindings items of
     Left _rejected -> mempty
-    Right entries  -> let inner = sized (frameSizes scope entries) (withinFrame (frameNames entries) scope)
-                      in frame scope entries
-                         <> mconcat (take 1 [ names inner e | S.Form _ [S.Symbol _ "%context", e] <- items ])
-                         <> mconcat [ names inner e | S.Form _ inlay@[S.Symbol _ (S.formName -> "inlay"), e] <- items
-                                                    , not (shadowsForm (bound inner) inlay), not (literal TargetList e) ]
+    Right entries  -> frame entries
+                   <> entering (framing entries) (withScope $ \inner ->
+                          mconcat (take 1 [ names e | S.Form _ [S.Symbol _ "%context", e] <- items ])
+                       <> mconcat [ names e | S.Form _ inlay@[S.Symbol _ (S.formName -> "inlay"), e] <- items
+                                            , not (shadowsForm (bound inner) inlay), not (literal TargetList e) ])
 
 
 -- An array's elements; an attribute pair in it is erased, and an inlay of a record literal
 -- is the evaluator's error
-array :: Scope -> [S.Expr] -> Found
-array scope = foldMap $ \case
+array :: [S.Expr] -> Walk
+array items = withScope $ \here -> flip foldMap items $ \case
     S.Form _ (S.Symbol _ keyword : _)
         | isFunctionKeyword keyword                          -> mempty
     S.Form _ [S.Symbol _ "%binder", S.Literal _ (S.Str _)]   -> mempty
@@ -884,19 +944,19 @@ array scope = foldMap $ \case
     S.Form _ (S.Symbol _ "attr" : _)                         -> mempty
     S.Form _ [S.Symbol _ "%attr", _, _]                      -> mempty
     S.Form _ inlay@[S.Symbol _ (S.formName -> "inlay"), e]
-        | not (shadowsForm (bound scope) inlay), literal TargetRecord e
+        | not (shadowsForm (bound here) inlay), literal TargetRecord e
                                                              -> mempty
-        | not (shadowsForm (bound scope) inlay)              -> names scope e
-    element                                                  -> names scope element
+        | not (shadowsForm (bound here) inlay)               -> names e
+    element                                                  -> names element
 
 
 -- The values of a frame's bindings, a record's attribute pairs or a let's bindings, each read
 -- with the frame's names but its own, which names what it names around the frame. A name
 -- bound twice is bound to its first binding, so only the first is hidden from itself. A
 -- binding of a fn is a function of its own, whose parameters are its own.
-frame :: Scope -> [FrameEntry] -> Found
-frame scope entries =
-    mconcat [ value (withinFrame (visible i entry) scope) entry | (i, entry) <- zip [0 :: Int ..] entries ]
+frame :: [FrameEntry] -> Walk
+frame entries = withScope $ \here ->
+    mconcat [ value here (withinFrame (visible i entry)) entry | (i, entry) <- zip [0 :: Int ..] entries ]
     where
     bindings = frameNames entries
 
@@ -904,10 +964,18 @@ frame scope entries =
                           True  -> bindings
                           False -> Map.delete (entryKey entry) bindings
 
-    value scope' entry = case (Map.findWithDefault Nothing (entryKey entry) bindings, entryExpr entry) of
-                             (Just node, S.Form _ items)
-                                 | Just found <- lambda (inside node scope') ownParameters items -> found
-                             _otherValue                                                         -> names scope' (entryExpr entry)
+    -- A fn is told from any other value in the scope it is read in, then read there
+    value here seen entry =
+        case (Map.findWithDefault Nothing (entryKey entry) bindings, entryExpr entry) of
+            (Just node, S.Form _ items)
+                | Just walk <- lambda (inside node (seen here)) ownParameters items
+                -> entering (inside node . seen) walk
+            _otherValue
+                -> entering seen (names (entryExpr entry))
+
+-- The scope inside a frame: its names bound, each of the size its binding gives it
+framing :: [FrameEntry] -> Scope -> Scope
+framing entries around = sized (frameSizes around entries) (withinFrame (frameNames entries) around)
 
 -- A frame's names, each bound to its first binding, with the function it names if that
 -- binding is a fn
