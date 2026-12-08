@@ -9,6 +9,7 @@ module Data.Ouro.Lisp.Module.Loader
 , ModuleKey (..)
 , Resolved (..)
 , bundledOnly
+, bundledRead
 , bundledRoots
 , fromSources
 , hostLoader
@@ -27,6 +28,7 @@ import           Control.Monad.Writer         (runWriterT, tell)
 import           Data.Foldable                (traverse_)
 import           Data.List.NonEmpty           (NonEmpty)
 import qualified Data.List.NonEmpty           as NE
+import qualified Data.Map.Lazy                as Lazy
 import qualified Data.Map.Strict              as Map
 import           Data.Ouro.Error.Diagnostics  (ambiguousModule, deprecatedSyntax,
                                                importCycle, moduleNotFound,
@@ -323,10 +325,13 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
 
             Found file source
                 -> do
-                   tokens <- either (refute . pure) pure (LX.tokenize file source)
-                   tell (LN.lintTokens tokens)
-                   parsed <- either (refute . pure) pure (LP.parseModule tokens)
-                   tell (LN.lintModule parsed)
+                   -- A bundled module's source is the compiler's, so it is read once a run
+                   let (warnings, outcome) = case key of
+                                                 BundledModule name
+                                                     | Just once <- Map.lookup name bundledRead -> once
+                                                 _readNow                                       -> readSource file source
+                   tell warnings
+                   parsed <- either (refute . pure) pure outcome
                    let canonical = Canon.canonicalModule parsed
                    tell (LN.lintTypes canonical)
                    (prelude, dependencies) <- (,) <$> preludeOf key
@@ -349,6 +354,27 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
                                                           }
                                     }
                    pure linked
+
+
+-- A module's source, lexed and parsed: the warnings its tokens and its parse give, as they are
+-- found, and the module, or the error that stopped it. A source that does not lex has no
+-- warnings; one that does not parse, its tokens'.
+readSource :: FilePath -> Text -> ([OuroWarning], Either OuroError Module)
+readSource file source =
+    case LX.tokenize file source of
+        Left err
+            -> ([], Left err)
+
+        Right tokens
+            -> case LP.parseModule tokens of
+                   Left err     -> (LN.lintTokens tokens, Left err)
+                   Right parsed -> (LN.lintTokens tokens <> LN.lintModule parsed, Right parsed)
+
+-- Each bundled module read, once a run: its source is the compiler's own, so it reads the same
+-- for every compile. Lazy in its values, so a module is read when first loaded, never one that is
+-- not imported.
+bundledRead :: Map.Map Text ([OuroWarning], Either OuroError Module)
+bundledRead = Lazy.map (uncurry readSource) bundled
 
 
 -- The names a module re-exports, each with the import it comes from and its name there:

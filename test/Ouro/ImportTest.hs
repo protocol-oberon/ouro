@@ -26,7 +26,7 @@ import           Data.Ouro.Lisp.Eval.Builtins  (primitiveRegistry)
 import           Data.Ouro.Lisp.Lexer          (tokenize)
 import           Data.Ouro.Lisp.Module.Bundled (bundled)
 import           Data.Ouro.Lisp.Module.Loader  (LoadEnv (..), Lookup (..),
-                                                Resolved (..), bundledRoots,
+                                                Resolved (..), bundledRead, bundledRoots,
                                                 fromSources, hostLoader,
                                                 movedModules)
 import           Data.Ouro.Lisp.Module.Prim    (primModules)
@@ -100,6 +100,9 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                    [ path | path <- Map.keys primModules, not ("ouro/prim/" `T.isPrefixOf` path) ] === [])
     , ("and none is also a file",                  withTests 1 . property $
                                                    [ path | path <- Map.keys primModules, Map.member path bundled ] === [])
+    , ("every bundled module reads, once a run",   withTests 1 . property $
+                                                   [ path | (path, (warnings, outcome)) <- Map.toList bundledRead
+                                                          , not (null warnings) || either (const True) (const False) outcome ] === [])
     , ("eq, neq, not and to-string have theirs",   compilesToJSON "(import ouro/prim/value) (import ouro/prim/boolean) (import ouro/prim/text) (document g (:a (value/eq 1 1) :b (value/neq 1 1) :c (boolean/not true) :d (text/to-string 2)))"
                                                                   "{\"a\": true, \"b\": false, \"c\": false, \"d\": \"2\"}")
     , ("legacy holds what takes more than one kind", compilesToJSON "(import ouro/prim/legacy) (document g (:a (legacy/+ 1 2) :b (legacy/len \"ab\")))"

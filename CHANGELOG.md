@@ -223,6 +223,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   yet: `size` and slices give the first their refinement in 0.8.2.0. <!-- qsvnwoqz -->
 
 ### Fixed
+- Every compile read the bundled modules it used afresh, `ouro/prelude` among them, lexing,
+  parsing and linting the compiler's own source: about half a millisecond for any program, three
+  times the whole compile of one of five lines, and more for each `std`, `linked-art` or `aat`
+  module imported. A bundled module is read once a run, when first loaded; a small program
+  compiles in a third of the time, and one importing Linked Art's modules in a fifth (gap 71).
+  <!-- vrmptrqn -->
 - Hints wrote types by their old names, `string`, `(record :label string)` and `(⊢ x string)`, and
   a case branch's head as `((∈ string) …)`, all warned of; they write `text`,
   `(record <label ↦ text>)`, `<x ⊢ text>` and the type alone, `(text "a text")` (gap 70).

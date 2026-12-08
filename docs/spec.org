@@ -3578,13 +3578,16 @@ A malformed type, ~(∪ 1 2 3)~, is reported with hints that teach spellings the
 
 /Fixed/ (2026-12-08): the hints write =text=, =(record <k ↦ p>)= and =<x ⊢ text>= (=Parser.requirementOf=, =Engine.evalExpr=), and a case branch's head as the type alone, =(text "a text")=, where they wrote =((∈ string) …)=, itself warned of (=WRN0001=): the hints of a refinement on its own, a malformed =∈= and the old =satisfies=.
 
-** OPEN A compile costs about half a millisecond more than 0.8.0.1's
+** FIXED A compile costs about half a millisecond more than 0.8.0.1's
 :PROPERTIES:
 :ID:       71
 :FOUND:    2026-12-08
+:FIXED_IN: 0.8.1.0
 :PINNED:   the benchmark's =fixtures= (=cabal bench=), not a test: a timing cannot be asserted
 :END:
 Every compile costs about 0.5 ms more than 0.8.0.1's, whatever it compiles, so small programs are slowed most: =encoding=, unchanged between the two, takes 766 μs against 184 to 230 μs, three to four times, and fixtures of about a millisecond half as much again, while those of 15 ms or more and the hoard show no difference beyond the machine's own drift. Measured back to back, 0.8.0.1, the tip and 0.8.0.1 again, as the machine drifted by 30 to 40% between the two runs of 0.8.0.1. =ouro/prelude=, written in Ouro and bundled, is loaded with every compile as any module is (=Loader.loadOuroPrelude=, =loadKey=): profiled on =encoding=, its load is 75% of the time and of the allocation, lexing its 1,495 characters alone 61%, parsing 5.5% and analysing 2.5%, against 16% for lexing the 189 characters of the fixture itself. The source is fixed when the compiler is built, so all of it is the same each time. At about 35 fixtures it exceeds the 20% a breaking release's benchmark allows. Found while measuring a baseline for the analysis's =Walk= (2026-12-08).
+
+/Fixed/ (2026-12-08): a bundled module is lexed, parsed and linted once a run, when first loaded, its source being the compiler's (=Loader.bundledRead=); it is still analysed and linked with each compile. Measured back to back against the change before: =encoding= takes 213 μs against 610 and 636, back to 0.8.0.1's, and the fixtures importing =linked-art= and =aat=, which were read afresh too, a fifth to a sixth of their time, =activity-exha-1= 3.1 ms against 16.1; the hoard of 100 coins a third less, of 2000 the same. The lexer remains slow in itself: 305 μs for the prelude's 1,495 characters, timed in optimised code.
 
 * Appendix C: Benchmarks
 :PROPERTIES:
