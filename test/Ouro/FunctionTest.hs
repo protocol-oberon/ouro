@@ -719,14 +719,16 @@ properties = Group "Properties: define/refinement"
                                                                     "{\"r\": 1}")
     , ("a value argument is a relation's",        compilesToJSON "(define/refinement after <x ⊢ (gt n)> (<n ⊢ number>) (doc \"d\")) (document g (:r 1))"
                                                                  "{\"r\": 1}")
-    , ("but never a type",                        failsWith "'n' is a value the refinement is given, not a type."
+    , ("but never a type",                        failsWith "'n' is a value the function is given, not a type."
                                                             "(define/refinement p <xs ⊢ (array n)> (<n ⊢ number>) (doc \"d\")) (document g (:r 1))")
     , ("and a refinement argument never a value", failsWith "A relation's argument in a type is a value written: (gt 1600)."
                                                             "(define/refinement p <x ⊢ (gt q)> (<q ⊢ refinement>) (doc \"d\")) (document g (:r 1))")
     , ("a misspelt argument has the nearest",     failsWith "Perhaps you meant 'year'."
                                                             "(define/refinement p <x ⊢ (gt yeer)> (<year ⊢ number>) (doc \"d\")) (document g (:r 1))")
-    , ("a procedure's parameters are no types",   failsWith "Unknown refinement: p"
-                                                            "(define/procedure f (<p ⊢ refinement>) <1 ⊢ p>) (document g (:r 1))")
+    , ("a procedure's refinement parameter is a type", compilesToJSON "(define/procedure f (<p ⊢ refinement>) <1 ⊢ p>) (document g (:r 1))"
+                                                                      "{\"r\": 1}")
+    , ("and any other of its parameters a value", failsWith "'n' is a value the function is given, not a type."
+                                                            "(define/procedure f (<n ⊢ number>) <1 ⊢ n>) (document g (:r 1))")
 
       -- Applied in a type, a refinement is given as many arguments as it takes, each by its slot:
       -- a refinement slot any type, a literal its singleton; a data slot a value
@@ -742,7 +744,7 @@ properties = Group "Properties: define/refinement"
                                                             (vector <> "(define/procedure f (<rgb ⊢ (vector colour 3)>) rgb) (document g (:r 1))"))
     , ("arguments are passed through",            compilesToJSON (vector <> "(define/refinement same <xs ⊢ (vector q m)> (<q ⊢ refinement> <m ⊢ number>) (doc \"d\")) (document g (:r 1))")
                                                                  "{\"r\": 1}")
-    , ("a data argument never to a refinement slot", failsWith "'m' is a value the refinement is given, not a type."
+    , ("a data argument never to a refinement slot", failsWith "'m' is a value the function is given, not a type."
                                                                (vector <> "(define/refinement same <xs ⊢ (vector m 3)> (<m ⊢ number>) (doc \"d\")) (document g (:r 1))"))
     , ("applied to itself, it must go down",      failsWith "a terminating function call"
                                                             "(define/refinement loops <x ⊢ (loops p)> (<p ⊢ refinement>) (doc \"d\")) (document g (:r 1))")
@@ -808,6 +810,25 @@ properties = Group "Properties: define/refinement"
                                                             "(define/refinement r <r ⊢ refinement> (<x ⊢ r>) (doc \"d\")) (document g (:r 1))")
     , ("a body still a type still warns",         warnsWith "The body of the refinement 'r' is a type"
                                                             (small <> "(define/refinement r <x ⊢ number> (doc \"d\") <x ∈ small>) (document g (:r 1))"))
+
+      -- Dependent signatures: a parameter's type names the parameters before it, as values, or as
+      -- types those declared refinements; the result's type names any; nothing names one after it
+    , ("a type names a parameter before it",      compilesToJSON "(define/procedure later ⊢ number (<n ⊢ number> <m ⊢ (gt n)>) (doc \"d\") m) (document g (:r 1))"
+                                                                 "{\"r\": 1}")
+    , ("the result's type any parameter",         compilesToJSON "(define/procedure above ⊢ (gt n) (<n ⊢ number>) (doc \"d\") (+ n 1)) (document g (:a (above 3)))"
+                                                                 "{\"a\": 4}")
+    , ("never one after it",                      failsWith "The type of the parameter 'm' names 'n', a parameter after it."
+                                                            "(define/procedure early (<m ⊢ (gt n)> <n ⊢ number>) (doc \"d\") m) (document g (:r 1))")
+    , ("nor its own",                             failsWith "The type of the parameter 'n' names it."
+                                                            "(define/procedure own (<n ⊢ (gt n)>) (doc \"d\") n) (document g (:r 1))")
+    , ("a refinement's arguments in order too",   compilesToJSON "(define/refinement r <x ⊢ data> (<n ⊢ number> <m ⊢ (gt n)>) (doc \"d\")) (document g (:r 1))"
+                                                                 "{\"r\": 1}")
+    , ("and never one after it",                  failsWith "The type of the parameter 'm' names 'n', a parameter after it."
+                                                            "(define/refinement r <x ⊢ data> (<m ⊢ (gt n)> <n ⊢ number>) (doc \"d\")) (document g (:r 1))")
+    , ("a value bound where a type is written",   compilesToJSON "(define/procedure f ⊢ number (<n ⊢ number>) (doc \"d\") (let ($limit 3) <n ⊢ (gt limit)>)) (document g (:a (f 5)))"
+                                                                 "{\"a\": 5}")
+    , ("but a fn bound so is no value",           failsWith "A relation's argument in a type is a value written"
+                                                            "(define/procedure f ⊢ number (<n ⊢ number>) (doc \"d\") (let ($limit (fn (x) x)) <n ⊢ (gt limit)>)) (document g (:a (f 5)))")
     ]
     where
     vector = "(define/refinement vector <xs ⊢ (∩ (array p) (size n))> (<p ⊢ refinement> <n ⊢ number>) (doc \"A sequence of n elements, each in p.\")) "

@@ -30,7 +30,7 @@ import           Data.Ouro.Error.Diagnostics   (closest, incorrectArity, lexical
                                                 notExported, notInPrelude, recursiveCall,
                                                 unboundName, unknownRefinement,
                                                 unknownQualifier, withBlurb)
-import           Data.Ouro.Error.Types         (OuroError (..))
+import           Data.Ouro.Error.Types         (ErrorContext, OuroError (..))
 import           Data.Ouro.Lisp.Analysis.Forms (BlockTarget (..), FrameEntry (..),
                                                 collectBindings,
                                                 determineBlockTarget,
@@ -88,6 +88,13 @@ type Size = Map.Map Int Rel
 data Argument
     = TypeArg
     | ValueArg
+
+-- The order in which a signature's types see its parameters: each the parameters before it, a
+-- procedure's or a fn's; or a refinement's, its subject every argument, the type it is given
+-- with them, and each argument the arguments before it
+data Order
+    = InOrder
+    | SubjectFirst
 
 -- A part of a value: smaller than whatever the value is no larger than
 partOf :: Map.Map k Rel -> Map.Map k Rel
@@ -221,15 +228,15 @@ analyseModule prelude imported ouroModule =
     -- A body the parser rejected is reported by the parser. The return type is read as an
     -- assertion on the body, which is how it is checked: a call of its refinement on the result.
     -- A refinement true by its signature has no body, so its parameters' types are all there is.
-    -- A refinement's arguments are known throughout it, its subject's type included.
+    -- Its parameters are arguments throughout its body, its result's type included.
     function :: SomeFunction -> Walk
     function (SomeFunction (Function kind pos name _ params resultType body)) =
         case body of
             S.Form bodyPos []
-                -> entering itsOwn (parameters ownParameters params (S.Literal bodyPos (S.Bool True)))
+                -> entering itsOwn (parameters (orderOf kind) ownParameters params (S.Literal bodyPos (S.Bool True)))
 
             S.Form _ exprs | Right result <- functionBody name pos exprs
-                -> entering itsOwn (parameters ownParameters params (returned resultType result))
+                -> entering itsOwn (parameters (orderOf kind) ownParameters params (returned resultType result))
 
             _rejected
                 -> mempty
@@ -238,15 +245,24 @@ analyseModule prelude imported ouroModule =
 
     returned resultType result = maybe result (\(tPos, ty) -> S.Asserted tPos ty result) resultType
 
-    -- A refinement's arguments, every parameter after its subject: one typed refinement names a type,
-    -- any other a value. A procedure's parameters are not arguments, and nor is a subject, unless it
-    -- is a refinement, which its body may ask as a type, <r ∈ r>; its signature never names it.
+    orderOf :: FunctionKind declared -> Order
+    orderOf = \case
+        RefinementKind -> SubjectFirst
+        ProcedureKind  -> InOrder
+
+    -- A function's arguments, as its body and its result's type see them: one typed refinement
+    -- names a type, any other a value. A refinement's are every parameter after its subject, and
+    -- its subject too when it is a refinement, which its body may ask as a type, <r ∈ r>, its
+    -- signature never naming it; a procedure's are its parameters.
     argumentsOf :: FunctionKind declared -> [S.Param] -> Map.Map Text Argument
     argumentsOf kind params =
         case (kind, params) of
             (RefinementKind, subject : arguments)
                 -> Map.fromList (  [ (S.paramName subject, TypeArg) | TypeArg <- [argumentKind subject] ]
                                 <> [ (S.paramName argument, argumentKind argument) | argument <- arguments ] )
+
+            (ProcedureKind, _)
+                -> Map.fromList [ (S.paramName parameter, argumentKind parameter) | parameter <- params ]
 
             _noArguments
                 -> Map.empty
@@ -335,9 +351,10 @@ route next start goal = fromMaybe [start, goal] (search Set.empty start)
 -- each parameter's size, as the function is called. The values in a pattern are read in the
 -- scope the function is written in, which cannot see its parameters. A malformed pattern
 -- stops the call before the body, so the body is not looked into. A parameter's refinement
--- is asserted on its argument, of the size the call gives it.
-parameters :: [Size] -> [S.Param] -> S.Expr -> Walk
-parameters sizes params body =
+-- is asserted on its argument, of the size the call gives it. Its type sees the parameters the
+-- order gives it as arguments, and names no parameter it cannot see: itself, or one after it.
+parameters :: Order -> [Size] -> [S.Param] -> S.Expr -> Walk
+parameters order sizes params body =
     case mconcat <$> traverse pattern [ p | Just p <- map S.paramPattern params ] of
         Nothing                   -> mempty
         Just (patternWalk, holes) -> contracts <> patternWalk
@@ -346,9 +363,33 @@ parameters sizes params body =
                                               (names body)
     where
     -- A parameter's type is asserted on its argument, so a refinement it names at a key or an
-    -- element is called on a part of the argument: one named in its own subject's type goes down
-    contracts = mconcat [ typeNames tPos ty (Just [argument])
-                        | (S.Param _ (Just (tPos, ty)) _, argument) <- zip params (sizes <> repeat Map.empty) ]
+    -- element is called on a part of the argument: one named in its own subject's type goes down.
+    -- A type naming a parameter it cannot see is that error alone, its names not looked into.
+    contracts = mconcat
+        [ case [ other | other <- nubOrd (R.definedNames ty), other `elem` unseen i ] of
+              []      -> entering (seeing i) (typeNames tPos ty (Just [argument]))
+              refused -> foldMap (report . OuroError tPos . unseenParameter (S.paramName parameter)) refused
+        | (i, parameter@(S.Param _ (Just (tPos, ty)) _), argument)
+              <- zip3 [0 :: Int ..] params (sizes <> repeat Map.empty) ]
+
+    -- The scope a parameter's type is read in: the parameters it sees, as arguments, in place of
+    -- this signature's own, and any argument a function around it is given
+    seeing i around =
+        around { scopeArguments = Map.fromList (visible i)
+                               <> Map.withoutKeys (scopeArguments around) (Set.fromList (map S.paramName params)) }
+
+    visible i = case (order, i) of
+        (SubjectFirst, 0) -> asArguments (drop 1 params)
+        (SubjectFirst, _) -> asArguments (take (i - 1) (drop 1 params))
+        (InOrder, _)      -> asArguments (take i params)
+
+    -- The parameters a type may not name: itself and those after it. A refinement's subject sees
+    -- every argument, and its own name in its type is refused where the refinement is parsed.
+    unseen i = case (order, i) of
+        (SubjectFirst, 0) -> []
+        _inOrder          -> map S.paramName (drop i params)
+
+    asArguments = map (\parameter -> (S.paramName parameter, argumentKind parameter))
 
     -- The names a parameter's type binds, <r ⊢ (record <_label ↦ ?l>)>, each a part of the argument
     binders = Set.fromList [ name | S.Param _ (Just (_, ty)) _ <- params, name <- R.binderNames ty ]
@@ -493,6 +534,20 @@ latticeOf scope = Lat.builtInsOnly
     }
 
 
+-- A parameter's type naming the parameter, or one after it, which it cannot see: the arguments
+-- are checked in order, each type knowing only the arguments before it
+unseenParameter :: Text -> Text -> ErrorContext
+unseenParameter parameter other =
+    case parameter == other of
+        True  -> lexicalError ("The type of the parameter '" <> parameter <> "' names it.")
+                 & withBlurb ( "A parameter's type says what its argument must be before the argument is known, "
+                            <> "so it never names its own parameter." )
+        False -> lexicalError ( "The type of the parameter '" <> parameter <> "' names '" <> other
+                             <> "', a parameter after it." )
+                 & withBlurb ( "A type names only the parameters before it, as the arguments are checked in order: "
+                            <> "write '" <> other <> "' before '" <> parameter <> "'." )
+
+
 -- What a refinement's argument is, by its declared type: a refinement slot, <p ⊢ refinement>, or a
 -- data slot, any other
 argumentKind :: S.Param -> Argument
@@ -516,16 +571,21 @@ typesGiven scope name ts =
             -> filter (not . namedValue scope) ts
 
 
--- A value written by its name where a relation takes a value: one a refinement is given,
--- <n ⊢ number>, (size n), or a constant of the module, (gt cutoff). An argument comes first, so
--- one given a refinement is never a constant of its name.
+-- A value written by its name where a relation takes a value: a name bound where the type is
+-- written, an argument the function is given, <n ⊢ number>, (size n), a binding around it that
+-- holds no fn, or a constant of the module, (gt cutoff). An argument comes first, so one given a
+-- refinement is never a constant of its name; never an expression, which a let names.
 namedValue :: Scope -> R.Type -> Bool
 namedValue scope = \case
     R.Named (R.RDefined name)
-        -> case (Map.lookup name (scopeArguments scope), Map.lookup name (scopeFunctions scope)) of
-               (Just ValueArg, _)                                                     -> True
-               (Nothing, Just (SomeFunction (Function ProcedureKind _ _ _ [] _ _)))   -> True
-               _notAValue                                                             -> False
+        -> case (Map.lookup name (scopeArguments scope), Map.lookup name (scopeLocals scope)) of
+               (Just ValueArg, _) -> True
+               (Just TypeArg, _)  -> False
+               (_, Just Nothing)  -> True
+               (_, Just (Just _)) -> False
+               (Nothing, Nothing) -> case Map.lookup name (scopeFunctions scope) of
+                                         Just (SomeFunction (Function ProcedureKind _ _ _ [] _ _)) -> True
+                                         _notAConstant                                            -> False
     _notAName
         -> False
 
@@ -644,7 +704,7 @@ refinementName pos refinement args = case refinement of
                                     <- Map.elems (scopeFunctions here) ]
 
     valueAsType name =
-        lexicalError ("'" <> name <> "' is a value the refinement is given, not a type.")
+        lexicalError ("'" <> name <> "' is a value the function is given, not a type.")
         & withBlurb ( "Give it to a relation in the type, (size " <> name <> "), or declare it a refinement: <"
                    <> name <> " ⊢ refinement>." )
 
@@ -723,7 +783,7 @@ lambda here sizes items = case items of
     _notAFn                                                       -> Nothing
     where
     checked fnPos typed body = case checkParams fnPos typed of
-                                   Right () -> parameters sizes typed body
+                                   Right () -> parameters InOrder sizes typed body
                                    Left _   -> mempty
 
 
