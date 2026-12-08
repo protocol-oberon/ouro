@@ -24,7 +24,7 @@ import           Hedgehog
 import           Utils                       (compilesLike, compilesToJSON,
                                               compilesWithoutWarnings,
                                               failsToCompile, failsWith,
-                                              importsFailAt,
+                                              failsWithout, importsFailAt,
                                               warnsWith)
 
 
@@ -719,16 +719,18 @@ properties = Group "Properties: define/refinement"
                                                                     "{\"r\": 1}")
     , ("a value argument is a relation's",        compilesToJSON "(define/refinement after <x ⊢ (gt n)> (<n ⊢ number>) (doc \"d\")) (document g (:r 1))"
                                                                  "{\"r\": 1}")
-    , ("but never a type",                        failsWith "'n' is a value the function is given, not a type."
-                                                            "(define/refinement p <xs ⊢ (array n)> (<n ⊢ number>) (doc \"d\")) (document g (:r 1))")
+    , ("and a type as its singleton",             compilesToJSON "(define/refinement p <xs ⊢ (array n)> (<n ⊢ number>) (doc \"d\")) (document g (:a <(make array 3 3) ∈ (p 3)> :b <(make array 3 4) ∈ (p 3)>))"
+                                                                 "{\"a\": true, \"b\": false}")
     , ("and a refinement argument never a value", failsWith "A relation's argument in a type is a value written: (gt 1600)."
                                                             "(define/refinement p <x ⊢ (gt q)> (<q ⊢ refinement>) (doc \"d\")) (document g (:r 1))")
     , ("a misspelt argument has the nearest",     failsWith "Perhaps you meant 'year'."
                                                             "(define/refinement p <x ⊢ (gt yeer)> (<year ⊢ number>) (doc \"d\")) (document g (:r 1))")
     , ("a procedure's refinement parameter is a type", compilesToJSON "(define/procedure f (<p ⊢ refinement>) <1 ⊢ p>) (document g (:r 1))"
                                                                       "{\"r\": 1}")
-    , ("and any other of its parameters a value", failsWith "'n' is a value the function is given, not a type."
-                                                            "(define/procedure f (<n ⊢ number>) <1 ⊢ n>) (document g (:r 1))")
+    , ("and any other of its parameters a singleton", compilesToJSON "(define/procedure f (<n ⊢ number>) <1 ⊢ n>) (document g (:r (f 1)))"
+                                                                     "{\"r\": 1}")
+    , ("which another value is not in",           failsWith "RefinementFailed"
+                                                            "(define/procedure f (<n ⊢ number>) <1 ⊢ n>) (document g (:r (f 2)))")
 
       -- Applied in a type, a refinement is given as many arguments as it takes, each by its slot:
       -- a refinement slot any type, a literal its singleton; a data slot a value
@@ -744,8 +746,8 @@ properties = Group "Properties: define/refinement"
                                                             (vector <> "(define/procedure f (<rgb ⊢ (vector colour 3)>) rgb) (document g (:r 1))"))
     , ("arguments are passed through",            compilesToJSON (vector <> "(define/refinement same <xs ⊢ (vector q m)> (<q ⊢ refinement> <m ⊢ number>) (doc \"d\")) (document g (:r 1))")
                                                                  "{\"r\": 1}")
-    , ("a data argument never to a refinement slot", failsWith "'m' is a value the function is given, not a type."
-                                                               (vector <> "(define/refinement same <xs ⊢ (vector m 3)> (<m ⊢ number>) (doc \"d\")) (document g (:r 1))"))
+    , ("a data argument to a refinement slot is its singleton", compilesToJSON (vector <> "(define/refinement same <xs ⊢ (vector m 3)> (<m ⊢ number>) (doc \"d\")) (document g (:a <(make array 2 2 2) ∈ (same 2)> :b <(make array 2 2 3) ∈ (same 2)>))")
+                                                                              "{\"a\": true, \"b\": false}")
     , ("applied to itself, it must go down",      failsWith "a terminating function call"
                                                             "(define/refinement loops <x ⊢ (loops p)> (<p ⊢ refinement>) (doc \"d\")) (document g (:r 1))")
     , ("as into its elements",                    compilesToJSON "(define/refinement nested <xs ⊢ (array (nested p))> (<p ⊢ refinement>) (doc \"d\")) (document g (:r 1))"
@@ -786,8 +788,8 @@ properties = Group "Properties: define/refinement"
       -- never in its signature; a refinement asked of itself goes down into nothing, and is refused
     , ("a refinement subject is asked of itself", compilesWithoutWarnings (russell <> "(document g (:r 1))"))
     , ("so is half a body, the other half a type", compilesWithoutWarnings (small <> "(define/refinement r <r ⊢ refinement> (doc \"d\") (and <r ∈ small> (not <r ∈ r>))) (document g (:r 1))"))
-    , ("a data subject is no type",               failsWith "Unknown refinement: x"
-                                                            "(define/refinement r <x ⊢ number> (doc \"d\") <x ∈ x>) (document g (:r 1))")
+    , ("a data subject is its singleton, so in itself", compilesToJSON "(define/refinement r <x ⊢ number> (doc \"d\") <x ∈ x>) (document g (:r <5 ∈ r>))"
+                                                                       "{\"r\": true}")
     , ("a refinement given another asks it",      compilesToJSON (small <> "(define/refinement asks <r ⊢ refinement> (<p ⊢ refinement>) (doc \"d\") <r ∈ p>) (document g (:a <small ∈ (asks refinement)> :b <small ∈ (asks small)>))")
                                                                  "{\"a\": true, \"b\": false}")
     , ("Russell's refinement holds another",      compilesToJSON (small <> russell <> "(document g (:a <small ∈ russell>))")
@@ -850,11 +852,36 @@ properties = Group "Properties: define/refinement"
                                                                    "{\"a\": true}")
     , ("and refused in order",                    failsWith "expectedRefinement = \"(gt 9)\""
                                                             (ordered <> "(document g (let ($k 5) (:a <1 ∈ (r 9 k)>)))"))
+
+      -- A value named in a type is its singleton, a parameter's, a binding's or a constant's; and
+      -- a later parameter's type sees the parts an earlier one's type binds
+    , ("a parameter named as a type is its singleton", compilesToJSON (same <> "(document g (:a (same 3 3)))")
+                                                                      "{\"a\": 3}")
+    , ("refusing any other value",                failsWith "RefinementFailed"
+                                                            (same <> "(document g (:a (same 3 4)))"))
+    , ("a constant's too",                        compilesToJSON "(define/procedure three () (doc \"d\") 3) (define/procedure f ⊢ number (<n ⊢ three>) (doc \"d\") n) (document g (:a (f 3)))"
+                                                                 "{\"a\": 3}")
+    , ("a binding shadows a refinement, as its singleton", compilesToJSON (small <> "(document g (:r (let ($small 5) <5 ⊢ small>)))")
+                                                                          "{\"r\": 5}")
+    , ("but a record is no singleton",            failsWith "is a record, which is no singleton type"
+                                                            "(define/procedure f ⊢ number (<r ⊢ record> <m ⊢ r>) (doc \"d\") 1) (document g (:a (f (make record :a 1) 1)))")
+    , ("a later type sees an earlier one's binder", compilesToJSON (labelled <> "(document g (:a (f (make record :_label 2) (make array 1 2))))")
+                                                                   "{\"a\": 1}")
+    , ("and is refused by it",                    failsWith "expectedRefinement = \"(size l)\""
+                                                            (labelled <> "(document g (:a (f (make record :_label 3) (make array 1 2))))"))
+    , ("an earlier argument refused is refused",  failsWith "actualRefinement = \"a record without _label\""
+                                                            (labelled <> "(document g (:a (f (make record :x 2) (make array 1 2))))"))
+    , ("as the one error, never one in the type after it", failsWithout "size l"
+                                                                         (labelled <> "(document g (:a (f (make record :x 2) (make array 1 2))))"))
+    , ("never a binder after it",                 failsWith "names 'l', which a parameter after it binds."
+                                                            "(define/procedure f ⊢ number (<s ⊢ (size l)> <r ⊢ (record <_label ↦ ?l>)>) (doc \"d\") 1) (document g (:a 1))")
     ]
     where
     later   = "(define/procedure later ⊢ number (<n ⊢ number> <m ⊢ (gt n)>) (doc \"d\") m) "
     each    = "(define/procedure each ⊢ (array p) (<p ⊢ refinement> <xs ⊢ (array p)>) (doc \"d\") xs) "
     ordered = "(define/refinement r <x ⊢ data> (<n ⊢ number> <m ⊢ (gt n)>) (doc \"d\")) "
+    same    = "(define/procedure same ⊢ number (<n ⊢ number> <m ⊢ n>) (doc \"d\") m) "
+    labelled = "(define/procedure f ⊢ number (<r ⊢ (record <_label ↦ ?l>)> <s ⊢ (size l)>) (doc \"d\") 1) "
     vector ="(define/refinement vector <xs ⊢ (∩ (array p) (size n))> (<p ⊢ refinement> <n ⊢ number>) (doc \"A sequence of n elements, each in p.\")) "
     inIt   = "(define/refinement in-it <x ⊢ data> (<p ⊢ refinement>) (doc \"d\") <x ∈ p>) "
     small  = "(define/refinement small <n ⊢ (lt 3)> (doc \"Below 3.\")) "
@@ -906,8 +933,6 @@ assertions = Group "Properties: assertions, #titled x"
                                                             (titled <> "(define/procedure name-of (#titled r) (get r _label)) (document g (:r (name-of (:x 1))))"))
     , ("a return type",                           failsWith "line 1, col 89"
                                                             (titled <> "(define/procedure mint #titled () (:x 1)) (document g (:r mint))"))
-    , ("a binding is never a property",           compilesToJSON (titled <> "(document g (:r (let ($titled 1) #titled (:_label \"A\"))))")
-                                                                 "{\"r\": {\"_label\": \"A\"}}")
 
       -- Every tag is resolved as written, before anything is evaluated
     , ("an unknown one is reported at the tag",   failsWith "line 1, col 71"

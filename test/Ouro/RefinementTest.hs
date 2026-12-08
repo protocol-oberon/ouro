@@ -36,8 +36,10 @@ heads = Group "Case: heads are types, asked of the subject"
                                                                     "{\"a\": \"yes\", \"b\": \"no\"}")
     , ("a value written is matched as before",       compilesToJSON "(document g (:r (case 3 (3 \"three\") (otherwise \"o\"))))"
                                                                     "{\"r\": \"three\"}")
-    , ("a name no refinement has is unknown",        failsWith "Unknown refinement: limit"
-                                                              "(document g (:r (let ($limit 3) (case 3 (limit \"same\") (otherwise \"o\")))))")
+    , ("a value named as a head is its singleton",   compilesToJSON "(document g (:r (let ($limit 3) (case 3 (limit \"same\") (otherwise \"o\")))))"
+                                                                    "{\"r\": \"same\"}")
+    , ("a name nothing binds is an unknown refinement", failsWith "Unknown refinement: limit"
+                                                                 "(document g (:r (case 3 (limit \"same\") (otherwise \"o\"))))")
 
       -- Written another way, retired until 0.10.0.0
     , ("(∈ T) heading a branch is warned of",        warnsWith "'(∈ T) heading a branch' is now written 'T alone, a head being a type: (T …)'"

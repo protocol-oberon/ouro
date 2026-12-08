@@ -76,6 +76,20 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
                        -> checkValue ev { boundValue = \_ _ -> pure Nothing } role given typePos pos evaluatedVal
                    Just (FunctionClosure _ M.Refinement (given, _) _ _ _)
                        -> checkDefined ev role typePos pos given [] evaluatedVal
+
+                   -- A value, <m ⊢ n>: its singleton, if it has one; refused, the value is the error
+                   Just err@(EvalError _)
+                       -> pure err
+                   Just value
+                       | Just written <- singletonOf value
+                       -> checkValue ev role (R.Is written) typePos pos evaluatedVal
+                   Just value@(Primitive _)
+                       -> pure (noSingleton name value)
+                   Just value@(Array _)
+                       -> pure (noSingleton name value)
+                   Just value@(Record _ _)
+                       -> pure (noSingleton name value)
+
                    _aRefinementsName
                        -> checkDefined ev role typePos pos name [] evaluatedVal
                builtIn         -> case builtInProblem builtIn evaluatedVal of
@@ -157,6 +171,13 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
         -> checkApplied ev role ty typePos pos name args evaluatedVal
 
     where
+    -- A value named as a type that is no singleton: only a text, a number or a boolean is one
+    noSingleton name value =
+        lexicalError ("'" <> name <> "' is " <> aValue value <> ", which is no singleton type.")
+        & withBlurb "A value is a type of one value only when it is a text, a number or a boolean."
+        & OuroError typePos
+        & EvalError
+
     -- What the value's check against a part of the type answered
     inType :: R.Type -> EvalM Answer
     inType part = inTypeOf part evaluatedVal

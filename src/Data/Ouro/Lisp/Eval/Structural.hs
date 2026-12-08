@@ -429,26 +429,53 @@ evalFunction evaluator closureEnv pos site fnId@(name, _) params resultType body
                -- The arguments' promises close over the caller's environment. A typed
                -- parameter's argument is checked under its requirement, where the call is written,
                -- its type seeing the arguments before it and none of the caller's names for them
-               argAddrs <- reverse . snd <$> foldM argument (Map.empty, [])
-                                                   (zip3 [1 ..] params actualArgs)
+               allocated <- foldM argument (Right (Map.empty, [])) (zip3 [1 ..] params actualArgs)
 
-               -- A call of a function already being called evaluates its arguments first: an
-               -- error in one ends the recursion, as its value
-               stopped <- case again of
-                              True  -> (\values -> listToMaybe [ err | err@(EvalError _) <- values ]) <$> traverse (force evaluator pos) argAddrs
-                              False -> pure Nothing
+               case allocated of
+                   Left err
+                       -> pure err
 
-               case stopped of
-                   Just err -> pure err
-                   Nothing  -> enter argAddrs
+                   Right (_, reversed)
+                       -> do
+                          let argAddrs = reverse reversed
+
+                          -- A call of a function already being called evaluates its arguments first:
+                          -- an error in one ends the recursion, as its value
+                          stopped <- case again of
+                                         True  -> (\values -> listToMaybe [ err | err@(EvalError _) <- values ])
+                                                  <$> traverse (force evaluator pos) argAddrs
+                                         False -> pure Nothing
+
+                          case stopped of
+                              Just err -> pure err
+                              Nothing  -> enter argAddrs
 
     where
-    -- One argument's promise, its type's scope the parameters before it
-    argument (earlier, addrs) (index, param, arg) = do
+    -- One argument's promise, its type's scope the parameters before it. Where a type after it
+    -- names a part its type binds, <r ⊢ (record <_label ↦ ?l>)> before <s ⊢ (size l)>, the
+    -- argument is checked now and the parts bound for them; refused, it is the call's one error
+    argument (Left err) _ = pure (Left err)
+    argument (Right (earlier, addrs)) (index, param, arg) = do
         callerEnv <- ask
         (_, given) <- allocFrame (const (callerEnv & L.signatureScope .~ earlier))
                                  [ FrameEntry (S.paramName param) (S.exprPos arg) (requiredArgument (callee name) index param arg) False ]
-        pure (Map.fromList [ (S.paramName param, Promised addr) | addr <- given ] <> earlier, reverse given <> addrs)
+        let scope = Map.fromList [ (S.paramName param, Promised addr) | addr <- given ] <> earlier
+        case (given, any (`Set.member` namedInTypes) (bindersIn param)) of
+            ([addr], True)
+                -> force evaluator (S.exprPos arg) addr >>= \case
+                       err@(EvalError _) -> pure (Left err)
+                       value             -> do
+                           parts <- allocValues (\bound -> callerEnv & L.localScope .~ bound) (S.exprPos arg)
+                                                (foldMap (\(_, ty) -> bindersOf ty value) (S.paramType param))
+                           pure (Right (parts ^. L.localScope <> scope, given <> addrs))
+
+            _unnamed
+                -> pure (Right (scope, given <> addrs))
+
+    -- The names the signature's types write, and the names a parameter's type binds
+    namedInTypes = Set.fromList [ named | Just (_, ty) <- map S.paramType params, named <- R.definedNames ty ]
+
+    bindersIn param = [ bound | Just (_, ty) <- [S.paramType param], bound <- R.binderNames ty ]
 
     -- The body, in the closure with a frame of the parameters, this call on the stack
     enter argAddrs = do

@@ -368,7 +368,9 @@ parameters order sizes params body =
     contracts = mconcat
         [ case [ other | other <- nubOrd (R.definedNames ty), other `elem` unseen i ] of
               []      -> entering (seeing i) (typeNames tPos ty (Just [argument]))
-              refused -> foldMap (report . OuroError tPos . unseenParameter (S.paramName parameter)) refused
+              refused -> foldMap (\other -> report (OuroError tPos (unseenParameter (S.paramName parameter) other
+                                                                       (other `elem` map S.paramName params))))
+                                 refused
         | (i, parameter@(S.Param _ (Just (tPos, ty)) _), argument)
               <- zip3 [0 :: Int ..] params (sizes <> repeat Map.empty) ]
 
@@ -376,23 +378,31 @@ parameters order sizes params body =
     -- this signature's own, and any argument a function around it is given
     seeing i around =
         around { scopeArguments = Map.fromList (visible i)
-                               <> Map.withoutKeys (scopeArguments around) (Set.fromList (map S.paramName params)) }
+                               <> Map.withoutKeys (scopeArguments around) (Set.fromList (concatMap namesOf params)) }
 
     visible i = case (order, i) of
         (SubjectFirst, 0) -> asArguments (drop 1 params)
         (SubjectFirst, _) -> asArguments (take (i - 1) (drop 1 params))
         (InOrder, _)      -> asArguments (take i params)
 
-    -- The parameters a type may not name: itself and those after it. A refinement's subject sees
-    -- every argument, and its own name in its type is refused where the refinement is parsed.
-    unseen i = case (order, i) of
-        (SubjectFirst, 0) -> []
-        _inOrder          -> map S.paramName (drop i params)
+    -- The parameters a type may not name: itself, and those after it with their binders. A
+    -- refinement's subject sees every argument, and its own name in its type is refused where
+    -- the refinement is parsed.
+    unseen i = case (order, drop i params) of
+        (SubjectFirst, _) | i == 0 -> []
+        (_, itself : after)        -> S.paramName itself : concatMap namesOf after
+        (_, [])                    -> []
 
-    asArguments = map (\parameter -> (S.paramName parameter, argumentKind parameter))
+    -- Each parameter, as the types after it see it, and the parts of it its type binds, values
+    asArguments = concatMap (\parameter -> (S.paramName parameter, argumentKind parameter)
+                                           : [ (name, ValueArg) | name <- bindersOf parameter ])
+
+    namesOf parameter = S.paramName parameter : bindersOf parameter
+
+    bindersOf parameter = [ name | Just (_, ty) <- [S.paramType parameter], name <- R.binderNames ty ]
 
     -- The names a parameter's type binds, <r ⊢ (record <_label ↦ ?l>)>, each a part of the argument
-    binders = Set.fromList [ name | S.Param _ (Just (_, ty)) _ <- params, name <- R.binderNames ty ]
+    binders = Set.fromList (concatMap bindersOf params)
 
     given = Map.unions [ Map.insert (S.paramName p) argument (foldMap (`holeSizes` argument) (S.paramPattern p))
                          <> Map.fromList [ (name, partOf argument) | Just (_, ty) <- [S.paramType p], name <- R.binderNames ty ]
@@ -534,18 +544,28 @@ latticeOf scope = Lat.builtInsOnly
     }
 
 
--- A parameter's type naming the parameter, or one after it, which it cannot see: the arguments
--- are checked in order, each type knowing only the arguments before it
-unseenParameter :: Text -> Text -> ErrorContext
-unseenParameter parameter other =
-    case parameter == other of
-        True  -> lexicalError ("The type of the parameter '" <> parameter <> "' names it.")
-                 & withBlurb ( "A parameter's type says what its argument must be before the argument is known, "
-                            <> "so it never names its own parameter." )
-        False -> lexicalError ( "The type of the parameter '" <> parameter <> "' names '" <> other
-                             <> "', a parameter after it." )
-                 & withBlurb ( "A type names only the parameters before it, as the arguments are checked in order: "
-                            <> "write '" <> other <> "' before '" <> parameter <> "'." )
+-- A parameter's type naming the parameter, or one after it or a part one binds, which it cannot
+-- see: the arguments are checked in order, each type knowing only the arguments before it
+unseenParameter :: Text -> Text -> Bool -> ErrorContext
+unseenParameter parameter other isParameter =
+    case (parameter == other, isParameter) of
+        (True, _)
+            -> lexicalError ("The type of the parameter '" <> parameter <> "' names it.")
+               & withBlurb ( "A parameter's type says what its argument must be before the argument is known, "
+                          <> "so it never names its own parameter." )
+
+        (False, True)
+            -> lexicalError ( "The type of the parameter '" <> parameter <> "' names '" <> other
+                           <> "', a parameter after it." )
+               & withBlurb ( "A type names only the parameters before it, as the arguments are checked in order: "
+                          <> "write '" <> other <> "' before '" <> parameter <> "'." )
+
+        (False, False)
+            -> lexicalError ( "The type of the parameter '" <> parameter <> "' names '" <> other
+                           <> "', which a parameter after it binds." )
+               & withBlurb ( "A type names only the parameters before it, and the parts their types bind, as the "
+                          <> "arguments are checked in order: write the parameter binding '" <> other <> "' before '"
+                          <> parameter <> "'." )
 
 
 -- What a refinement's argument is, by its declared type: a refinement slot, <p ⊢ refinement>, or a
@@ -673,40 +693,37 @@ relationIn pos name args sizes scope =
     refinements = [ n | SomeFunction (Function RefinementKind _ n _ _ _ _) <- Map.elems (scopeFunctions scope) ]
 
 
--- A refinement's name names a refinement of the module, titled: never a binding around it,
--- since nothing bound is a refinement. Unknown, it is SYN0000, with the nearest refinement or
--- built-in name; a function of the procedure kind is not one. An assertion is a call of its
--- refinement on the value it asserts, of the size given (unknown for a signature's), so a
--- refinement asserting itself must go down into a value too. An imported refinement,
--- people/titled, is not yet read, and a built-in refinement names nothing. Inside a refinement,
--- its own arguments come first: one given a refinement is the type it is given, naming no
--- function of the module; one given data is a value, never a type.
+-- A refinement's name names a refinement of the module, titled. Unknown, it is SYN0000, with
+-- the nearest refinement or built-in name; a function of the procedure kind is not one. An
+-- assertion is a call of its refinement on the value it asserts, of the size given (unknown for
+-- a signature's), so a refinement asserting itself must go down into a value too. An imported
+-- refinement, people/titled, is not yet read, and a built-in refinement names nothing. A name
+-- bound where the type is written comes first: an argument given a refinement is the type it is
+-- given, naming no function of the module; a value, an argument given data, a binding holding
+-- no fn or a constant, is its singleton, <m ⊢ n> asking that m is n.
 refinementName :: SourcePos -> R.Refinement -> Maybe [Size] -> Walk
 refinementName pos refinement args = case refinement of
     R.RDefined name
         -> withScope $ \here ->
-           case (Map.lookup name (scopeArguments here), Map.lookup name (scopeFunctions here)) of
+           case (Map.lookup name (scopeArguments here), namedValue here (R.Named refinement)) of
                (Just TypeArg, _)
                    -> mempty
-               (Just ValueArg, _)
-                   -> report (OuroError pos (valueAsType name))
-               (Nothing, Just (SomeFunction (Function RefinementKind _ _ _ _ _ _)))
-                   -> naming (Defn name) pos args
-               (Nothing, Just (SomeFunction (Function ProcedureKind _ _ _ _ _ _)))
-                   -> report (OuroError pos (notARefinement name))
-               (Nothing, Nothing)
-                   -> report (OuroError pos (unknownRefinement name (refinements here)))
+               (_, True)
+                   -> mempty
+               _notBound
+                   -> case Map.lookup name (scopeFunctions here) of
+                          Just (SomeFunction (Function RefinementKind _ _ _ _ _ _))
+                              -> naming (Defn name) pos args
+                          Just (SomeFunction (Function ProcedureKind _ _ _ _ _ _))
+                              -> report (OuroError pos (notARefinement name))
+                          Nothing
+                              -> report (OuroError pos (unknownRefinement name (refinements here)))
     _builtIn
         -> mempty
     where
     refinements :: Scope -> [Text]
     refinements here = [ name | SomeFunction (Function RefinementKind _ name _ _ _ _)
                                     <- Map.elems (scopeFunctions here) ]
-
-    valueAsType name =
-        lexicalError ("'" <> name <> "' is a value the function is given, not a type.")
-        & withBlurb ( "Give it to a relation in the type, (size " <> name <> "), or declare it a refinement: <"
-                   <> name <> " ⊢ refinement>." )
 
 
 -- A name: one bound around it, a function of the module, or a built-in; or, qualified, a
