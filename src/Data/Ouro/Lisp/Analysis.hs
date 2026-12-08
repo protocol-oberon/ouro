@@ -578,14 +578,20 @@ argumentKind argument =
 
 
 -- The arguments of a relation or a refinement applied in a type that are types, whose names are
--- resolved: a refinement's in its refinement slots, when it is given as many as it takes; any
--- other's, every argument but a value a refinement around it is given
+-- resolved: a refinement's in its refinement slots, when it is given as many as it takes; a
+-- built-in relation's none, but size's, as it takes values, one that is not refused as no value
+-- written ('relationIn'), and never read as a type too; any other's, every argument but a value
+-- a refinement around it is given
 typesGiven :: Scope -> Text -> [R.Type] -> [R.Type]
 typesGiven scope name ts =
-    case Map.lookup name (scopeFunctions scope) of
-        Just (SomeFunction (Function RefinementKind _ _ _ (_subject : arguments) _ _))
+    case (Map.lookup name (scopeFunctions scope), Map.lookup name builtinSignatures) of
+        (Just (SomeFunction (Function RefinementKind _ _ _ (_subject : arguments) _ _)), _)
             | length arguments == length ts
             -> [ t | (argument, t) <- zip arguments ts, TypeArg <- [argumentKind argument] ]
+
+        (Nothing, Just (Signature _ _ _ _ (Just _)))
+            | name /= "size"
+            -> []
 
         _otherwise
             -> filter (not . namedValue scope) ts

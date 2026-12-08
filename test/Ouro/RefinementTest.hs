@@ -13,7 +13,7 @@ import           Data.Text                 (Text)
 import qualified Data.Text                 as T
 import           Hedgehog
 import           Utils                     (compilesToJSON, compilesWithoutWarnings, failsWith,
-                                            importsFailTimes, warnsWith, warnsWithout)
+                                            failsWithout, importsFailTimes, warnsWith, warnsWithout)
 
 
 -- A case takes its subject's type apart: each head a type written raw, asked of the subject,
@@ -132,6 +132,10 @@ relations = Group "Refinements: the built-in relations"
                                                                "(document g (:r (let ($limit 3) (case \"x\" ((gt (+ limit 1)) \"big\") (otherwise \"small\")))))")
     , ("a fn named is no value",                     failsWith "is a value written"
                                                                "(document g (let ($f (fn (x) x)) (:a (case 5 ((gt f) \"big\") (otherwise \"small\")))))")
+    , ("and only that, never a refinement too",      failsWithout "Unknown refinement"
+                                                               "(document g (let ($f (fn (x) x)) (:a (case 5 ((gt f) \"big\") (otherwise \"small\")))))")
+    , ("nor a procedure",                            failsWithout "not a refinement"
+                                                               "(define/procedure half (<x ⊢ number>) (doc \"d\") x) (define/procedure f (<n ⊢ (gt half)>) (doc \"d\") n) (document g (:a 1))")
 
       -- What is written, checked where it is
     , ("an unknown relation, with the nearest",      failsWith "Unknown refinement: gtt"

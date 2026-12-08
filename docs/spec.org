@@ -3619,13 +3619,16 @@ A parameter's type may name a parameter before it, ~(define/procedure later ⊢ 
 
 /Fixed/ (2026-12-08): a name in a type bound to an error, an argument before it refused, is that error (=Check.boundHere=), so the earlier argument's refusal is the one error, as Racket's dependent contracts check an argument against its own contract before another's names it. An earlier argument forced for the parts its type binds is refused the same way, ending the call.
 
-** OPEN A function named where a relation takes a value is refused twice
+** FIXED A function named where a relation takes a value is refused twice
 :PROPERTIES:
 :ID:       75
 :FOUND:    2026-12-08
-:PINNED:   =gap 75= in =knownGaps=
+:FIXED_IN: 0.9.0.0
+:PINNED:   =gap 75 (fixed)= in =knownGaps=
 :END:
 ~<n ⊢ (gt half)>~, =half= a procedure of the module, is refused twice where the type is written: as no value written, "A relation's argument in a type is a value written: (gt 1600).", which is the error; and as no refinement, "'half' is a function, not a refinement, so it cannot be asserted.", the argument that is no value then read as a type (=Analysis.typesGiven=). So is a =case= head naming a binding that holds a =fn=, ~((gt f) …)~, with "Unknown refinement: f". A relation's argument should be one or the other, and refused once. Found while making a =case= head that names a value ask it (2026-12-08).
+
+/Fixed/ (2026-12-08): a built-in relation's arguments are values, =size='s aside, which takes a type, so none is read as a type (=Analysis.typesGiven=), and an argument that is no value is refused once, as no value written.
 
 * Appendix C: Benchmarks
 :PROPERTIES:
