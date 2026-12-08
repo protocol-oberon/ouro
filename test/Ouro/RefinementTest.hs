@@ -46,6 +46,12 @@ heads = Group "Case: heads are types, asked of the subject"
                                                               "(document g (:r (case 2 ((∈ number) \"n\") (otherwise \"o\"))))")
     , ("as is a branch of alternatives",             warnsWith "'a branch of alternatives, ((a b) …)' is now written 'a union, ((∪ a b) …)'"
                                                               "(document g (:r (case \"a\" ((\"a\" \"b\") \"ab\") (otherwise \"o\"))))")
+    , ("as is when, a relation of the subject its section", warnsWith "'(when c) heading a branch' is now written '((gt 3) …)'"
+                                                                     "(document g (let ($x 5) (:r (case x ((when (gt x 3)) \"big\") (otherwise \"small\")))))")
+    , ("with a value named in it",                   warnsWith "'(when c) heading a branch' is now written '((gt limit) …)'"
+                                                              "(document g (let ($x 5 $limit 3) (:r (case x ((when (gt x limit)) \"big\") (otherwise \"small\")))))")
+    , ("any other condition a case on it",           warnsWith "'(when c) heading a branch' is now written '(case c (true …) (otherwise …))'"
+                                                              "(document g (let ($x 5 $flag true) (:r (case x ((when flag) \"yes\") (otherwise \"no\")))))")
     , ("a raw head is not",                          compilesWithoutWarnings "(document g (:r (case 2 (number \"n\") (otherwise \"o\"))))")
 
       -- As it runs, what the earlier heads answered decides later ones, the branch taken the same

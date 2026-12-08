@@ -216,6 +216,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - `(∈ T)` heading a `case` branch, now `T` alone, and a branch of alternatives, `(("a" "b") e)`,
   now a union, `((∪ "a" "b") e)`: each warned of (`WRN0001`) until it is an error at 0.10.0.0.
   <!-- onwupxup -->
+- `(when c)` heading a `case` branch, being no refinement, warned of (`WRN0001`) until it is an
+  error at 0.10.0.0, with what replaces it: a relation of the subject with values written or
+  named is that relation given all but the subject, `((gt limit) …)` for `(when (gt x limit))`,
+  and any other condition a `case` on it, `(case c (true …) (otherwise …))`. <!-- xypvvkqq -->
 - Importing Linked Art's modules by their old paths, `(import std/base)`: each still imports the
   same module, warned of with the path to write, `linked-art/base` (`WRN0001`), until it is an
   error. <!-- slsmuykw -->

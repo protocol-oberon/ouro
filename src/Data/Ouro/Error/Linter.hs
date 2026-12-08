@@ -429,12 +429,14 @@ caseOf = \case
 
 
 -- A case's heads written another way, retired until 0.10.0.0: (∈ T), a head being a type written
--- raw, (T …); and a branch of alternatives, (("a" "b") e), whose meaning is a union,
--- ((∪ "a" "b") e). Read before Canon, which expands alternatives.
+-- raw, (T …); a branch of alternatives, (("a" "b") e), whose meaning is a union,
+-- ((∪ "a" "b") e); and (when c), no refinement, replaced by a section where c is a built-in
+-- relation of the subject with values written or named, ((gt limit) …), and otherwise by a case
+-- on c. Read before Canon, which expands alternatives and conditions.
 lintHeads :: S.Expr -> [OuroWarning]
 lintHeads = \case
     S.Form _ (S.Symbol _ "case" : (caseOf -> Just (_, subject, branches)))
-        -> concatMap head' branches <> concatMap lintHeads (subject : branches)
+        -> concatMap (head' subject) branches <> concatMap lintHeads (subject : branches)
     S.Form _ items
         -> concatMap lintHeads items
     S.Asserted _ _ inner
@@ -443,14 +445,31 @@ lintHeads = \case
         -> []
 
     where
-    head' = \case
+    head' subject = \case
         S.Form _ [S.Form hPos [S.Symbol _ "in", _], _]
             -> [OuroWarning hPos (deprecatedSyntax "(∈ T) heading a branch" "T alone, a head being a type: (T …)")]
+        S.Form _ [S.Form hPos (S.Symbol _ "when" : condition), _]
+            -> [OuroWarning hPos (deprecatedSyntax "(when c) heading a branch" (replacing subject condition))]
         S.Form _ [S.Form hPos alternatives@(_ : _ : _), _]
             | all isValue alternatives
             -> [OuroWarning hPos (deprecatedSyntax "a branch of alternatives, ((a b) …)" "a union, ((∪ a b) …)")]
         _otherHead
             -> []
+
+    -- A relation of the subject, its other arguments written or named, is the relation given all
+    -- but the subject; any other condition, about something else, is a case on it
+    replacing subject condition = case (subject, condition) of
+        (S.Symbol _ name, [S.Form _ (S.Symbol _ op : S.Symbol _ first : given)])
+            | first == name, isJust (relationRule op), Just written <- traverse atom given
+            -> "((" <> T.unwords (op : written) <> ") …)"
+        _otherCondition
+            -> "(case c (true …) (otherwise …))"
+
+    atom = \case
+        S.Literal _ (S.Str s)                             -> Just (R.renderType (R.Is (R.IsText s)))
+        S.Literal _ (S.Num n)                             -> Just (R.renderType (R.Is (R.IsNumber n)))
+        S.Symbol _ name | not ("/" `T.isInfixOf` name)    -> Just name
+        _computed                                         -> Nothing
 
     isValue = \case
         S.Literal _ (S.Str _)  -> True
