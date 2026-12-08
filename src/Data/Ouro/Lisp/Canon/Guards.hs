@@ -21,11 +21,14 @@ import qualified Data.Text                         as T
 --   ((when (has book ntp46)) e)   ((%when (has book ntp46)) e)
 --   ((∈ uri) e)                   ((%when (%in %target uri)) e)
 --   ((gt 3) e)                    ((%when (%in %target (gt 3))) e)
---   ((lt limit) e)                ((%when (lt %target limit)) e)
+--   ((lt limit) e)                ((%when (%in %target (lt limit))) e)
+--   ((lt (+ limit 1)) e)          ((%when (lt %target (+ limit 1))) e)
 --
--- A comparison with values written is a relation given all but its subject, so it asks, as
--- (∈ (gt 3)) does: a target outside its domain takes the next branch. One with a value computed,
--- a name, is a call on the target until a type can take a value computed.
+-- A comparison with values written, or named, is a relation given all but its subject, so it
+-- asks, as (∈ (gt 3)) does: a target outside its domain takes the next branch. A name is read
+-- where the type is, a value bound there, as any name in a type is. One with a value computed is
+-- a call on the target, as a type never takes an expression; so is one naming a qualified name,
+-- which a type does not yet read.
 --
 -- A guard is about the case's target, which it takes first, as a '->' step takes the value
 -- threaded into it: a comparison, or ∈, whose subject comes first. The case binds
@@ -108,10 +111,11 @@ guards = topDown $ \case
     -- The passes a condition would have had, had it not been in a branch head
     evaluated = connectives . placeholders
 
-    -- A value written, a text or a number, which a type can take
+    -- A value written, a text or a number, or named, which a type can take
     written = \case
         S.Literal _ (S.Str _) -> True
         S.Literal _ (S.Num _) -> True
+        S.Symbol _ name       -> not ("/" `T.isInfixOf` name)
         _computed             -> False
 
 

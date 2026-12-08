@@ -116,8 +116,16 @@ relations = Group "Refinements: the built-in relations"
                                                                     "{\"a\": \"big\", \"b\": \"small\"}")
     , ("a subject outside its domain takes the next", compilesToJSON "(document g (:r (case \"x\" ((gt 3) \"big\") (otherwise \"not a number\"))))"
                                                                     "{\"r\": \"not a number\"}")
-    , ("a value computed is still a call",           compilesToJSON "(document g (:r (let ($limit 3) (case 5 ((gt limit) \"big\") (otherwise \"small\")))))"
+    , ("and with a value named",                     compilesToJSON "(document g (let ($limit 3) (:a (case 5 ((gt limit) \"big\") (otherwise \"small\")) :b (case \"x\" ((gt limit) \"big\") (otherwise \"not a number\")))))"
+                                                                    "{\"a\": \"big\", \"b\": \"not a number\"}")
+    , ("a parameter's too",                          compilesToJSON "(define/procedure f (<n ⊢ number> <x ⊢ data>) (case x ((gt n) \"big\") (otherwise \"other\"))) (document g (:a (f 3 5) :b (f 3 \"x\")))"
+                                                                    "{\"a\": \"big\", \"b\": \"other\"}")
+    , ("a value computed is still a call",           compilesToJSON "(document g (:r (let ($limit 3) (case 5 ((gt (+ limit 1)) \"big\") (otherwise \"small\")))))"
                                                                     "{\"r\": \"big\"}")
+    , ("which a text subject is refused by",         failsWith "actualRefinement = \"text\""
+                                                               "(document g (:r (let ($limit 3) (case \"x\" ((gt (+ limit 1)) \"big\") (otherwise \"small\")))))")
+    , ("a fn named is no value",                     failsWith "is a value written"
+                                                               "(document g (let ($f (fn (x) x)) (:a (case 5 ((gt f) \"big\") (otherwise \"small\")))))")
 
       -- What is written, checked where it is
     , ("an unknown relation, with the nearest",      failsWith "Unknown refinement: gtt"

@@ -158,9 +158,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - **Breaking**: a comparison with values written heading a `case` branch, `((gt 3) …)`, asks it,
   as `((∈ (gt 3)) …)` does: a subject outside its domain, a text where a number is compared,
   takes the next branch where it was an error, and a branch within an earlier one is warned of,
-  `(5 …)` after `((gt 3) …)`. A comparison of a value computed, `((gt limit) …)`, is still a call
-  on the subject. A module's procedure named as a comparison, `eq`, is refused heading a branch,
-  being no relation, where it was called. <!-- vskpkrvp -->
+  `(5 …)` after `((gt 3) …)`, and so does one naming a value, `((gt limit) …)`, read as any name
+  in a type is. A comparison of a value computed, `((gt (+ limit 1)) …)`, is still a call on the
+  subject. A module's procedure named as a comparison, `eq`, is refused heading a branch,
+  being no relation, where it was called. <!-- vskpkrvp oqkkwkqv -->
 - **Breaking**: a binding named as a refinement shadows it in a type, as a binding shadows any
   name: inside `(let ($small 5) …)`, `<x ⊢ small>` asks that `x` is 5, where it asked the
   refinement `small`. <!-- qpnuynkk -->
