@@ -1914,4 +1914,8 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "(document g (:r <1 ⊢ (∪ 1)>))")
     , ("gap 69 (fixed): a body asking its subject of itself is offered as a type naming the subject", fixedGap $ warnsWith "<r ⊢ (∖ refinement r)>"
                                                                    "(define/refinement russell <r ⊢ refinement> (doc \"The refinements not in themselves.\") (not <r ∈ r>)) (document g (:r 1))")
+    , ("gap 72: a record holding a function is asked as a record and as data", compilesToJSON "(define/procedure ops (<n ⊢ number>) (make record :inc (fn (x) (+ x n)))) (document g (:a <(ops 2) ∈ record> :b <(ops 2) ∈ data>))"
+                                                                   "{\"a\": true, \"b\": true}")
+    , ("gap 72: though asserted a record, it is refused",           failsWith "a procedure"
+                                                                   "(define/procedure ops (<n ⊢ number>) (make record :inc (fn (x) (+ x n)))) (define/procedure f (<r ⊢ record>) 1) (document g (:a (f (ops 2))))")
     ]

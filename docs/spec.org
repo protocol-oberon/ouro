@@ -3589,6 +3589,14 @@ Every compile costs about 0.5 ms more than 0.8.0.1's, whatever it compiles, so s
 
 /Fixed/ (2026-12-08): a bundled module is lexed, parsed and linted once a run, when first loaded, its source being the compiler's (=Loader.bundledRead=); it is still analysed and linked with each compile. Measured back to back against the change before: =encoding= takes 213 μs against 610 and 636, back to 0.8.0.1's, and the fixtures importing =linked-art= and =aat=, which were read afresh too, a fifth to a sixth of their time, =activity-exha-1= 3.1 ms against 16.1; the hoard of 100 coins a third less, of 2000 the same. The lexer remains slow in itself: 305 μs for the prelude's 1,495 characters, timed in optimised code.
 
+** OPEN A record holding a function is asked as data, and refused as it
+:PROPERTIES:
+:ID:       72
+:FOUND:    2026-12-08
+:PINNED:   =gap 72= in =knownGaps=
+:END:
+A record built with a function at a key, ~(make record :inc (fn (x) (+ x n)))~, is answered =true= asked whether it is a record or data, ~<r ∈ record>~ and ~<r ∈ data>~, but refused where it is asserted one, a parameter's ~<r ⊢ record>~ or =get='s argument: "Expected: data, Got: a procedure", at the function inside it. Asking and asserting a type should agree, =∈= answering =false= wherever =⊢= fails. A record is data, which a function is not, so the record is neither; the question looks at the record's kind and not at its values. Nor is it refused where it is made: =make= takes the function, and only a later use finds it. Found while musing on a procedure returning a record of functions, an object of closures (2026-12-08).
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE
