@@ -464,13 +464,30 @@ untypedArguments name pos written =
 -- (define/refinement titled <r ⊢ record> ...). Its arguments, written after it, are each typed,
 -- data or a refinement, never a procedure, so the refinement stays first-order; and named, a
 -- pattern's parts being read in the body. A parameter has no position of its own, so one without
--- a type is reported at the refinement. The parser has refused a refinement with no subject.
+-- a type is reported at the refinement. The parser has refused a refinement with no subject. No
+-- type of its signature names its subject, which it says before the subject is given.
 refinementParams :: Text -> SourcePos -> [S.Param] -> Either OuroError ()
 refinementParams name pos = \case
-    subject : arguments -> subjectOf subject >> traverse_ argumentOf arguments
+    subject : arguments -> traverse_ (namesNoSubject (S.paramName subject)) (subject : arguments)
+                           >> subjectOf subject
+                           >> traverse_ argumentOf arguments
     []                  -> Right ()
 
     where
+    -- A pattern subject's name cannot be written in Ouro, so no type names it
+    namesNoSubject subject = \case
+        S.Param _ (Just (typePos, ty)) _
+            | subject `elem` R.definedNames ty
+            -> lexicalError ( "The subject '" <> subject <> "' of the refinement '" <> name
+                           <> "' is named in its own signature." )
+               & withBlurb ( "A signature says what the subject is before it is given, so its types never name it. "
+                          <> "A refinement given a refinement may ask it of itself in its body: <"
+                          <> subject <> " ∈ " <> subject <> ">." )
+               & OuroError typePos
+               & Left
+        _namesItNot
+            -> Right ()
+
     subjectOf = \case
         S.Param _ (Just (typePos, R.Named R.RFunction)) _
             -> lexicalError "A refinement is about data, so its parameter cannot be function."

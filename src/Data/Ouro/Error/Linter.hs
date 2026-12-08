@@ -400,7 +400,11 @@ lintBody known name subject domain body = case (body, bodyType body) of
 
         _notAType -> Nothing
 
-    asType written = either (const Nothing) Just (S.readType written)
+    -- A type naming the subject is the refinement's own question, <r ∈ r>, which no signature
+    -- can ask, its types being read before the subject is given
+    asType written = case S.readType written of
+        Right ty | subject `notElem` R.definedNames ty -> Just ty
+        _unreadOrSelfNamed                             -> Nothing
 
     -- A text or a number; a boolean in a type is refused
     singleton value = case S.readType value of

@@ -45,7 +45,7 @@ import           Utils                     (compilesToJSON,
                                             failsWith, failsWithout, fixedGap,
                                             fixture, importsFailAt,
                                             readSourceFile, shouldCompileTo,
-                                            warnsBesideErrors, warnsWith, warnsWithout)
+                                            warnsWith, warnsWithout)
 
 
 -- Only attribute pairs and elements reach the output. Functions, built-ins and other
@@ -1908,6 +1908,6 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "(define/refinement p <m ⊢ (∪ 1)> (doc \"d\")) (document g (:r 1))")
     , ("gap 70: and so does an assertion's",                       failsWith "x string), or"
                                                                    "(document g (:r <1 ⊢ (∪ 1)>))")
-    , ("gap 69: a body asking its subject of itself is offered as a type naming the subject", warnsBesideErrors "<r ⊢ (∖ refinement r)>"
+    , ("gap 69 (fixed): a body asking its subject of itself is offered as a type naming the subject", fixedGap $ warnsWith "<r ⊢ (∖ refinement r)>"
                                                                    "(define/refinement russell <r ⊢ refinement> (doc \"The refinements not in themselves.\") (not <r ∈ r>)) (document g (:r 1))")
     ]

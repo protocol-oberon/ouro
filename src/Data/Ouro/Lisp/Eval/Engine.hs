@@ -12,6 +12,7 @@ import qualified Data.IntMap.Strict             as IntMap
 import           Data.Function                  ((&))
 import qualified Data.Map                       as Map
 import           Data.Maybe                     (fromMaybe, listToMaybe, mapMaybe)
+import qualified Data.Set                       as Set
 import           Data.Ouro.Error.Diagnostics    (astCorruption, incorrectArity,
                                                  indexOutOfBounds,
                                                  inexhaustiveCase,
@@ -25,7 +26,7 @@ import           Data.Ouro.Error.Diagnostics    (astCorruption, incorrectArity,
                                                  typeMismatch,
                                                  unbalancedDelimiter,
                                                  unknownRefinement, withBlurb)
-import           Data.Ouro.Error.Types          (OuroError (..))
+import           Data.Ouro.Error.Types          (ErrorContext, OuroError (..))
 import qualified Data.Ouro.Internal.Expr        as I
 import           Data.Ouro.Lisp.Analysis.Forms  (BlockTarget (..),
                                                  determineBlockTarget,
@@ -716,7 +717,9 @@ relationCalled pos name args = case Map.lookup name primitiveRegistry of
 -- The type a refinement defined in Ouro asks of its subject, when its body is that question and
 -- nothing else, <x ∈ T> of its first parameter, as Canon leaves it, where T is written, and the
 -- refinement's doc; Nothing for any other body, or a name that names no refinement. A refinement
--- with no body is its domain, so it asks its subject's type: it unfolds to its signature.
+-- with no body is its domain, so it asks its subject's type: it unfolds to its signature. A type
+-- naming the subject, <r ∈ r>, is no type outside the body, where nothing binds the subject: the
+-- refinement is run instead.
 refinementAskedType :: Text -> [R.Type] -> EvalM (Maybe (SourcePos, R.Type, Maybe Text))
 refinementAskedType name given = do
     env <- ask
@@ -729,6 +732,7 @@ refinementAskedType name given = do
         Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ doc params@(subject : _) _
                     (S.Form _ [S.Form _ [S.Symbol _ (S.asks -> True), S.Symbol _ asked, S.Asserted typePos ty (S.Hole _ "%subject")]])))
             | asked == S.paramName subject
+            , asked `notElem` R.definedNames ty
             , Just askedGiven <- appliedTo params given ty
             -> pure (Just (typePos, askedGiven, doc))
 
@@ -817,6 +821,17 @@ runRefinement typePos name given v = do
                & Left
                & pure
 
+        -- Given itself while it is being asked, it is asked of itself again: its answer depends
+        -- on itself, and the question never goes down into a value
+        Just (_, M.SomeFunction (M.Function M.RefinementKind fnPos _ _ _ _ _))
+            | Set.member (name, fnPos) (env ^. L.callStack)
+            , givenItself (name, fnPos) v
+            -> askedOfItself name
+               & OuroError typePos
+               & EvalError
+               & Left
+               & pure
+
         Just (fnEnv, M.SomeFunction (M.Function M.RefinementKind fnPos _ doc params result (S.Form _ bodyExprs)))
             -> do
                -- The refinement, the value and its arguments are bound under names that cannot
@@ -876,6 +891,23 @@ argumentValue parameter ty = case (S.paramType parameter, ty) of
     (Just (_, R.Named R.RRefinement), _) -> TypeValue ty
     (_, R.Is written)                    -> R.singletonValue written
     _notAValue                           -> TypeValue ty
+
+
+-- Whether a refinement is given itself: a closure of the same name and definition
+givenItself :: L.FunctionId -> L.Expr -> Bool
+givenItself fnId = \case
+    FunctionClosure _ _ given _ _ _ -> given == fnId
+    _notAFunction                   -> False
+
+-- A refinement asked of itself by its own body: whether it holds depends on whether it holds.
+-- Its body may deny it, Russell's refinement, which no answer satisfies, or affirm it, which
+-- either would; neither is decided, so it is refused as a call that never goes down.
+askedOfItself :: Text -> ErrorContext
+askedOfItself name =
+    typeMismatch "a terminating function call" "a refinement asked of itself"
+    & withBlurb ( "Whether '" <> name <> "' holds of '" <> name <> "' is asked again by its own body, so the answer "
+               <> "depends on itself. Where the body denies it, as Russell's refinement does, neither answer is "
+               <> "consistent. A refinement asking its subject of itself answers for every refinement but itself." )
 
 
 -- The first argument a type gives a refinement defined in Ouro outside its parameter's type, the

@@ -132,6 +132,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `(∩ number (gt 1) (lt 5))`, as `<a ∪ b ∪ c>` already did: each is associative, so one set however
   many are written. A message writes a chain as one, `required: (∪ "EUR" "GBP" "FRF")`. Fewer than
   two is refused, and `∖` takes two. On arrays, in an expression, nothing changes. <!-- svqslzqr -->
+- A refinement's subject typed `refinement` is a type in its body, asked of itself as of any
+  value: Russell's refinement, `(define/refinement russell <r ⊢ refinement> (doc "…") (not <r ∈ r>))`,
+  holds `small`, and asked of itself, `<russell ∈ russell>`, is refused as "a refinement asked of
+  itself", whose answer depends on itself, called as `(russell russell)` too. No type of a refinement's signature names its subject, `<r ⊢ (∖ refinement r)>`, and a
+  body asking its subject of itself is no longer offered as one (`WRN0012`). <!-- tlqnoltw -->
 
 ### Changed
 - **Breaking**: `∖` no longer chains in infix, `<a ∖ b ∖ c>`: `(a ∖ b) ∖ c` is not `a ∖ (b ∖ c)`,

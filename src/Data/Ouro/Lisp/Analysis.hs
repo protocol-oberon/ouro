@@ -204,12 +204,14 @@ analyseModule prelude imported ouroModule =
     returned resultType result = maybe result (\(tPos, ty) -> S.Asserted tPos ty result) resultType
 
     -- A refinement's arguments, every parameter after its subject: one typed refinement names a type,
-    -- any other a value. A procedure's parameters are not arguments, and nor is a subject.
+    -- any other a value. A procedure's parameters are not arguments, and nor is a subject, unless it
+    -- is a refinement, which its body may ask as a type, <r ∈ r>; its signature never names it.
     argumentsOf :: FunctionKind declared -> [S.Param] -> Map.Map Text Argument
     argumentsOf kind params =
         case (kind, params) of
-            (RefinementKind, _subject : arguments)
-                -> Map.fromList [ (S.paramName argument, argumentKind argument) | argument <- arguments ]
+            (RefinementKind, subject : arguments)
+                -> Map.fromList (  [ (S.paramName subject, TypeArg) | TypeArg <- [argumentKind subject] ]
+                                <> [ (S.paramName argument, argumentKind argument) | argument <- arguments ] )
 
             _noArguments
                 -> Map.empty

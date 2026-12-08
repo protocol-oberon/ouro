@@ -1,0 +1,12 @@
+Error [TYP0000]: Type Mismatch
+  ┌── │TYP0000-RefinementAskedOfItself.ouro:3:13│
+  │
+3 │   (not <r ∈ r>))
+  │             ^
+  │             Expected: a terminating function call
+  │             Got:      a refinement asked of itself
+  │ 
+
+Whether 'russell' holds of 'russell' is asked again by its own body, so the answer depends on itself. Where the
+body denies it, as Russell's refinement does, neither answer is consistent. A refinement asking its subject of
+itself answers for every refinement but itself.

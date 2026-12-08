@@ -779,11 +779,41 @@ properties = Group "Properties: define/refinement"
                                                                  "{\"a\": true, \"b\": false}")
     , ("and called with it as a value",           compilesToJSON (small <> inIt <> "(document g (:a (in-it 2 small) :b (in-it 5 small)))")
                                                                  "{\"a\": true, \"b\": false}")
+
+      -- Russell's refinement: a subject typed refinement is a type in its body, asked of itself,
+      -- never in its signature; a refinement asked of itself goes down into nothing, and is refused
+    , ("a refinement subject is asked of itself", compilesWithoutWarnings (russell <> "(document g (:r 1))"))
+    , ("so is half a body, the other half a type", compilesWithoutWarnings (small <> "(define/refinement r <r ⊢ refinement> (doc \"d\") (and <r ∈ small> (not <r ∈ r>))) (document g (:r 1))"))
+    , ("a data subject is no type",               failsWith "Unknown refinement: x"
+                                                            "(define/refinement r <x ⊢ number> (doc \"d\") <x ∈ x>) (document g (:r 1))")
+    , ("a refinement given another asks it",      compilesToJSON (small <> "(define/refinement asks <r ⊢ refinement> (<p ⊢ refinement>) (doc \"d\") <r ∈ p>) (document g (:a <small ∈ (asks refinement)> :b <small ∈ (asks small)>))")
+                                                                 "{\"a\": true, \"b\": false}")
+    , ("Russell's refinement holds another",      compilesToJSON (small <> russell <> "(document g (:a <small ∈ russell>))")
+                                                                 "{\"a\": true}")
+    , ("and is refused asked of itself",          failsWith "a refinement asked of itself"
+                                                            (russell <> "(document g (:a <russell ∈ russell>))"))
+    , ("called on itself too",                    failsWith "a refinement asked of itself"
+                                                            (russell <> "(document g (:a (russell russell)))"))
+    , ("as is one affirming it, though no paradox", failsWith "a refinement asked of itself"
+                                                              "(define/refinement self <r ⊢ refinement> (doc \"d\") <r ∈ r>) (document g (:a <self ∈ self>))")
+    , ("which, asked of another, is run",         compilesToJSON (small <> "(define/refinement self <r ⊢ refinement> (doc \"d\") <r ∈ r>) (document g (:a <small ∈ self>))")
+                                                                 "{\"a\": false}")
+    , ("a subject's type never names it",         failsWith "The subject 'r' of the refinement 'r' is named in its own signature."
+                                                            "(define/refinement r <r ⊢ (∖ refinement r)> (doc \"d\")) (document g (:r 1))")
+    , ("nor a data subject's",                    failsWith "The subject 'x' of the refinement 'r' is named in its own signature."
+                                                            "(define/refinement r <x ⊢ (∩ number x)> (doc \"d\")) (document g (:r 1))")
+    , ("however deep",                            failsWith "is named in its own signature."
+                                                            "(define/refinement r <r ⊢ (record <k ↦ (array r)>)> (doc \"d\")) (document g (:r 1))")
+    , ("nor an argument's type",                  failsWith "is named in its own signature."
+                                                            "(define/refinement r <r ⊢ refinement> (<x ⊢ r>) (doc \"d\")) (document g (:r 1))")
+    , ("a body still a type still warns",         warnsWith "The body of the refinement 'r' is a type"
+                                                            (small <> "(define/refinement r <x ⊢ number> (doc \"d\") <x ∈ small>) (document g (:r 1))"))
     ]
     where
     vector = "(define/refinement vector <xs ⊢ (∩ (array p) (size n))> (<p ⊢ refinement> <n ⊢ number>) (doc \"A sequence of n elements, each in p.\")) "
     inIt   = "(define/refinement in-it <x ⊢ data> (<p ⊢ refinement>) (doc \"d\") <x ∈ p>) "
     small  = "(define/refinement small <n ⊢ (lt 3)> (doc \"Below 3.\")) "
+    russell = "(define/refinement russell <r ⊢ refinement> (doc \"The refinements not in themselves.\") (not <r ∈ r>)) "
 
     kindOf m = ( kind <$> Map.lookup "titled" (M._functionRegistry m)
                , kind <$> Map.lookup "f" (M._functionRegistry m) )
