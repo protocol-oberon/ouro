@@ -3608,6 +3608,14 @@ A parameter's type may name a parameter before it, ~(define/procedure later ⊢ 
 
 /Fixed/ (2026-12-08): each argument's promise carries a signature scope, the promises of the arguments before it, which a name in its type finds first (=Engine.nameBound=), so the caller's names are never read there; the argument itself is evaluated without it, so an assertion the caller writes in it reads the caller's names. A refinement's arguments are checked the same way.
 
+** OPEN An earlier argument refused is a second error in the type that names it
+:PROPERTIES:
+:ID:       74
+:FOUND:    2026-12-08
+:PINNED:   =gap 74= in =knownGaps=
+:END:
+~(later "x" 5)~, its second parameter's type ~(gt n)~ naming the first, ~<n ⊢ number>~, is refused twice: once for ="x"=, not a number, in the first argument, as it should be; and again in the second argument's type, "A relation's argument in a type is a value written: (gt 1600).", as the checker reads =n='s error as no value written (=Check.related=). The second is a consequence of the first, which should end the check, its error the only one. Unreleased: dependent signatures' run time is new in the change below the pin. Found while outlining their messages (2026-12-08).
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE
