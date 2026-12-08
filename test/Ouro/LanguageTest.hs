@@ -1926,8 +1926,13 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    (later <> "(document g (let ($n 0) (:a (later 9 5))))") "{\"a\": 5}")
     , ("gap 74 (fixed): an earlier argument refused is refused",    failsWith "expectedRefinement = \"number\""
                                                                    (later <> "(document g (:a (later \"x\" 5)))"))
+    , ("gap 75: a function named where a relation takes a value is no value written", failsWith "is a value written"
+                                                                   (half <> "(define/procedure f (<n ⊢ (gt half)>) (doc \"d\") n) (document g (:a 1))"))
+    , ("gap 75: and again, as no refinement",                       failsWith "'half' is a function, not a refinement"
+                                                                   (half <> "(define/procedure f (<n ⊢ (gt half)>) (doc \"d\") n) (document g (:a 1))"))
     , ("gap 74 (fixed): and again, as no value, in the type that names it", fixedGap $ failsWith "is a value written"
                                                                    (later <> "(document g (:a (later \"x\" 5)))"))
     ]
     where
     later = "(define/procedure later ⊢ number (<n ⊢ number> <m ⊢ (gt n)>) (doc \"d\") m) "
+    half  = "(define/procedure half (<x ⊢ number>) (doc \"d\") x) "
