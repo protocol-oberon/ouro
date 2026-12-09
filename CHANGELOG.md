@@ -9,56 +9,58 @@ version is 0.x, a new minor version may break programs, and each change that doe
 
 ## [Unreleased]
 
+## [0.9.0.0] - 2026-12-09
+
 ### Added
 - The primitive modules, `ouro/prim`'s, whose functions are built-ins: `(import ouro/prim/number)`
   gives `number/-`, `number/*`, `number//`, `number/gt`, `number/geq`, `number/lt`, `number/leq`,
   `number/min` and `number/max`. Each takes the arguments its built-in does. `+` joins them once
-  texts have an operator of their own. <!-- ooxkynxw -->
+  texts have an operator of their own. ([9e311b4])
 - Re-exports: a module exports an import's function by naming it as it calls it,
   `(export number/- text/length)`, and offers it by the part after the qualifier, `-` and
   `length`. It is the same function, with its own arguments, and closes over its own module; a
   re-export can be re-exported. Two exports offering one name are an error, and a qualifier or
-  name the imports do not have is `SCP0007` or `SCP0008`, at the export. <!-- znlukrrk -->
+  name the imports do not have is `SCP0007` or `SCP0008`, at the export. ([a983fe8])
 - `++` joins two texts, `(++ "Ma" "net")`, and texts only: a number is written with `to-string`
-  first. It is in scope without an import. <!-- vvymmnpm -->
+  first. It is in scope without an import. ([a494160])
 - `ouro/prim/text` and `ouro/prim/array`, each kind's operations. `text/length` counts a text's
   code points and `text/contains` looks for a part of a text; `array/length`, `array/contains`
   and `array/join`, two arrays' elements in turn, take arrays. Each takes its own kind only.
   `ouro/prim/text` also has `++`, `split`, `upper-case`, `lower-case`, `trim`, `starts-with`,
   `ends-with`, `slice`, `pad-start` and `replace-all`, and `ouro/prim/array` has `zip`,
-  `distinct` and the set operations. <!-- vvymmnpm -->
+  `distinct` and the set operations. ([a494160])
 - `std/text` and `std/array`, written in Ouro: each re-exports its kind's operations from
   `ouro/prim`, all but `++`. `std/text` adds `join-with`, texts joined with a separator between
   each, `(text/join-with (make array "a" "b") ", ")` being `"a, b"`. A qualifier naming a kind,
-  `text/length` without its import, suggests `(import std/text)`. <!-- vkurlsvn -->
+  `text/length` without its import, suggests `(import std/text)`. ([e5a45c4])
 - A project's own prelude, `:prelude "rijks/prelude"` in `package.ouro`: its names are in scope
   unqualified in the project's modules in `ouro/prelude`'s place, its own functions written in
   Ouro and the names it passes on listed, `(export prelude/- prelude/eq accession)`. A name it
   does not list is not in scope; dates, durations and their shifts are in scope beside any
   prelude. The prelude and the modules it imports see `ouro/prelude`, as do the bundled modules,
   a vendored library's and `package.ouro`. One that does not exist is `SCP0006`, at the package.
-  <!-- tsrssrll -->
+  ([9601a58])
 - A function named after a name its module's prelude puts in scope is warned of with the prelude
   named, "The procedure 'greet' replaces house's 'greet'" (`WRN0003`), and a name of
   `ouro/prelude` that a project's prelude does not pass on is unbound with a message saying so,
   and how to pass it on. A name the prelude leaves out is not warned of when defined.
-  <!-- mxpwkzry -->
+  ([377caed])
 - Maplet types, `<label ↦ line>`, written `|->` in ASCII and read as `at`: a record type is
   built from them, `(record <label ↦ line> <id ↦ uri>)`, and messages write record types so.
   Alone, `<x ↦ number>` is the records whose value at `x` is a number, and with a position,
   `<1 ↦ text>`, the arrays whose element at 1, counted from 0, is a text. `(has x)` is the
   records with the key `x`, whatever its value. `(record :label line)` is still read.
-  <!-- rzqtzoqk -->
+  ([ed8c1ea])
 - Singletons: a text, a number or a boolean written in a type is that one value, so a maplet type
   can fix a key's value, `(record <type ↦ "Person">)`, and a union of such types is told apart
-  by the data, `(∪ (record <type ↦ "Person">) (record <type ↦ "Group">))`. <!-- vmwyrrtv -->
+  by the data, `(∪ (record <type ↦ "Person">) (record <type ↦ "Group">))`. ([60e8ea6])
 - Binders, `?l`: a part named where a refinement holds. In a parameter's type,
   `<r ⊢ <_label ↦ ?l>>`, the value at `_label` is `l` in the body, and an argument without it
   is the caller's error; in a `case` branch, `((∈ (record <type ↦ "Person"> <_label ↦ ?l>))
   l)`, the branch is taken when the subject is in the refinement, its binders bound around the
   body. Binders nest, `<0 ↦ <name ↦ ?n>>`, and hold types, `<_label ↦ <?l ⊢ line>>`. A binder
   under `∪` or `(array p)` names no one value and is an error, and recursion through one
-  descends, as through a pattern's hole. <!-- yvnvzlwr -->
+  descends, as through a pattern's hole. ([b422428])
 - Body-less refinements: a refinement whose signature says everything leaves its body out, and is
   its domain, `(define/refinement person <p ⊢ (record <type ↦ "Person">)> (doc "A person."))`,
   its subject written bare or in parentheses. Where a type names it, its domain is checked in
@@ -66,7 +68,7 @@ version is 0.x, a new minor version may break programs, and each change that doe
   trail through the domain and the doc as the rule; `∈` answers by the domain. A body of `true`
   is warned of (`WRN0011`), and a body that only asks types of its subject, `and`, `or` and `not`
   over `∈`, `has` and `eq` of a text or a number, is warned of with the binder that says it
-  (`WRN0012`). <!-- ztkvvzyw -->
+  (`WRN0012`). ([d67f0d2])
 - Types are read as a lattice, decided from what is written, soundly: what is not known is not
   claimed. A type that holds no value, `(∩ number text)`, two different values met, or a key no
   record can have, is warned of where it is written (`WRN0013`), and will be an error from
@@ -74,93 +76,93 @@ version is 0.x, a new minor version may break programs, and each change that doe
   with the subject's, a parameter of a declared type, and one within an earlier branch's, a value
   written twice, `(∈ person)` after `(∈ record)`. A refinement's body that its domain already
   lies within adds nothing (`WRN0011`), and one that meets it in nothing holds of no value
-  (`WRN0013`). <!-- yzlmwxvz -->
+  (`WRN0013`). ([b2662d9])
 - `size`, an array's length as a relation: `(size xs 3)` is `true` when `xs` has three elements.
   In scope without an import, as the comparisons are, and `std/array`'s `array/size`.
-  <!-- tqwtoynm -->
+  ([96f5e1f])
 - Relations in types: a relation given all but its subject is a set, `<year ⊢ (∩ number (gt
   1600))>`, asked, `<x ∈ (date/after "2020-01-01T00:00:00Z")>`, or in a record type, `(record
   <begin_of_the_begin ↦ (date/after …)>)`. Its arguments are values written; `size`'s is a type
   of lengths, `(size 3)`, `(size (gt 0))`. A value outside the relation's domain is outside it,
   so `∈` answers `false`, and a failure reports the relation's rule. An unknown relation, a
   module's refinement given arguments, an argument that is no value, and a boolean are each an
-  error where written. <!-- wonxlvlu -->
+  error where written. ([23f1f39])
 - Bounds in the lattice: a comparison with a number written is an interval, so `(∩ (gt 5) (lt 3))`
   holds no value (`WRN0013`), a branch asking `(gt 3)` after one asking `(gt 1)` is never taken
   (`WRN0014`), and `(∩ (gt 1) (gt 3))` is written `(gt 3)`. A refinement's body that compares
   its subject with a value written is a type, `(gt x 1600)` suggested as `<x ⊢ (gt 1600)>`
-  (`WRN0012`). <!-- zykoulql -->
+  (`WRN0012`). ([84b9d71])
 - `<` and `>` are `lt` and `gt` when written apart: `<` with a space or a `)` after it, `>` with
   a space or a `(` before it and a space or a `)` after. So `(< 1 2)`, `<year > 1600>` and
   `<x ⊢ (> 1600)>`, while `<x ⊢ p>` still delimits infix, its brackets written against their
   operands. `≤`, `≥` and `≠` are `leq`, `geq` and `neq`; `<=`, `>=` and `/=` are errors that
-  name them. <!-- ruupllly -->
+  name them. ([36d5983])
 - A `case` branch's head is a type, written raw, asked of the subject, the first that holds
   taken: a refinement's name, `(person …)`, a built-in, `(number …)`, a set expression, `((∪
   "painting" "print") …)`, a record or maplet type, `(<_label ↦ ?l> l)`, its binders bound, and
   a binder naming the subject, `(<?n ⊢ number> (* n 2))`. A value written is matched as before,
-  `true` and `false` among them. <!-- onwupxup -->
+  `true` and `false` among them. ([fc19839])
 - A boolean is a value like any other in a type, its singleton a set like any other's:
   `(eq true)`, `(record <done ↦ true>)`. As the whole of a parameter's, a result's or an
   assertion's type, `<flag ⊢ true>`, it is warned of (`WRN0015`): a parameter fixed so is a
-  constant in disguise, and the flag hides what it stands for. <!-- xozqmtqz -->
+  constant in disguise, and the flag hides what it stands for. ([57d9dad])
 - A `case`'s branches are judged against its subject's declared type wherever it is known: a
   parameter's, an assertion's, `(case <x ⊢ number> …)`, or a call's declared result, a function's
   or a built-in's, `(case (kind-of w) …)`, so a branch its subject never reaches is warned of
-  (`WRN0014`). <!-- tlxowqnn -->
+  (`WRN0014`). ([cd81fb9])
 - The lattice decides inclusion in a union as a union: a type is within one when every kind it
   holds is held whole by it, `(> 3)` within `(∪ number text)`, and numbers' bounds are unions of
   intervals, merged where they meet, so `(≥ 0)` lies within `(∪ (> 3) (≤ 3))`. NaN is within
-  only a union that holds it. <!-- lzpsytpy -->
+  only a union that holds it. ([af735aa])
 - What reaches a `case` branch is its subject's type met with its head, less the earlier heads:
   a branch the earlier ones cover between them is never taken (`WRN0014`), `(("painting" …)
   ("print" …) ((∪ "painting" "print") …))`. Two heads that certainly share values, neither
   within the other, `((> 1850) …)` then `((< 1900) …)`, are warned of with what they share
-  (`WRN0016`): heads are disjoint, or nested, the narrower first. <!-- qyuzpzqn -->
+  (`WRN0016`): heads are disjoint, or nested, the narrower first. ([af26b86])
 - A `case` states what it gives, `(case ⊢ text subject …)`, as `fn` does: each branch's result
   is checked against it as it returns, the case blamed. A branch whose result is known and
   shares nothing with the stated type, or with the function's result when the case is its body,
   is warned of where written (`WRN0017`), an error from 0.10.0.0; and a case whose branches give
-  more than one kind, with nothing stating what it gives, is warned of (`WRN0018`). <!-- qoolxkws -->
+  more than one kind, with nothing stating what it gives, is warned of (`WRN0018`). ([deb2143])
 - As a `case` runs, a head the earlier heads already decide is not asked: one within a type the
   subject was found not to be in, or sharing nothing with one it was found in. The branch taken
-  is the same; a refinement written in Ouro is run less often. <!-- xurumott -->
+  is the same; a refinement written in Ouro is run less often. ([dc76772])
 - `line`, the texts with no line break anywhere: no line feed or carriage return, and none of
   Unicode's other mandatory breaks, the line and paragraph separators among them. `""` is a line,
-  and so is every `uri`, `date` and `duration`, which lie within it. <!-- wtktmonv -->
+  and so is every `uri`, `date` and `duration`, which lie within it. ([14532bd])
 - In a type, `∪` and `∩` take two operands or more, `(∪ "EUR" "GBP" "FRF")`,
   `(∩ number (gt 1) (lt 5))`, as `<a ∪ b ∪ c>` already did: each is associative, so one set however
   many are written. A message writes a chain as one, `required: (∪ "EUR" "GBP" "FRF")`. Fewer than
-  two is refused, and `∖` takes two. On arrays, in an expression, nothing changes. <!-- svqslzqr -->
+  two is refused, and `∖` takes two. On arrays, in an expression, nothing changes. ([bf2219f])
 - A refinement's subject typed `refinement` is a type in its body, asked of itself as of any
   value: Russell's refinement, `(define/refinement russell <r ⊢ refinement> (doc "…") (not <r ∈ r>))`,
   holds `small`, and asked of itself, `<russell ∈ russell>`, is refused as "a refinement asked of
   itself", whose answer depends on itself, called as `(russell russell)` too. No type of a refinement's signature names its subject, `<r ⊢ (∖ refinement r)>`, and a
-  body asking its subject of itself is no longer offered as one (`WRN0012`). <!-- tlqnoltw -->
+  body asking its subject of itself is no longer offered as one (`WRN0012`). ([66e222a])
 - Dependent signatures: a parameter's type names the parameters before it, as values,
   `(define/procedure later ⊢ number (<n ⊢ number> <m ⊢ (gt n)>) …)`, or as types where they are
   declared `⊢ refinement`, `(<p ⊢ refinement> <xs ⊢ (array p)>)`. A result's type names any of
   them, `⊢ (gt n)`, and a refinement's arguments see one another the same way. Each argument's
   type is checked with the arguments before it, never the caller's names for them, so `(later 9
   5)` is refused wherever it is called. A type naming its own parameter, or one after it, is an
-  error where it is written. <!-- lpuktunq uztqutqq -->
+  error where it is written. ([b068ebd], [38f16b8])
 - A value named in a type is its singleton, `<m ⊢ n>` asking that `m` is `n`: a parameter given
   data, a binding holding no `fn` or a constant, in a signature, an assertion, a refinement's
   argument, `(vector m 3)`, or heading a `case` branch. A record or an array named so is refused,
   being no singleton. A later parameter's type also names the parts an earlier one's type binds,
   `(<r ⊢ (record <_label ↦ ?l>)> <s ⊢ (size l)>)`, and the earlier argument refused is the one
-  error. <!-- qpnuynkk -->
+  error. ([2512884])
 - `sequence`, the containers, a record or an array, holding any value: `<(make array 1) ∈
   sequence>` is `true`. The kinds are shapes, each under `value`: `text`, `number`, `boolean`,
   `sequence`, `procedure` and `refinement`, a refinement a set of values, asked and asserted.
-  Messages draw the tree so, with `data` below it, a region across the kinds. <!-- rwpwsvls -->
+  Messages draw the tree so, with `data` below it, a region across the kinds. ([d1e21e3])
 - `asks`, in the prelude: a refinement's question as a procedure, true of a value in it, where a
   procedure is called, `(forall xs (asks titled))`. A refinement is asked, never called; a
-  refinement given to a procedure of another module is asked where it is defined. <!-- kqzxvxzn -->
+  refinement given to a procedure of another module is asked where it is defined. ([eb1d121])
 - The number tower, `natural ⊂ integer ⊂ number`: `integer` the whole numbers, finite, and
   `natural` those from 0, each a refinement of the next, no new kind of value and no change to
   arithmetic. A value outside says why, `given: 2.5, a number with a fraction` or `-1, a negative
-  integer`. <!-- mzswmppz -->
+  integer`. ([0ac60ac])
 - Type variables, as Lean names them: a single letter, `a` or `α`, or a word between tildes,
   `~element~`, where nothing of its name is bound, `(define/procedure first ⊢ a (<xs ⊢ (array a)>)
   …)`. A variable is read as `value` where it is checked. A single-letter value bound where the
@@ -175,7 +177,7 @@ version is 0.x, a new minor version may break programs, and each change that doe
   broke the conservation, the variable read off the type asserted: an argument, `conserves: min
   keeps what its arguments share, and an element of years is not year`, or the body, `…; they
   are year, so its result should be too`, through a `let`'s binding too. A failure's lines align
-  one column wider for it. <!-- uzmlylrz qvrxprkn yukrsmxu vrksqpmm -->
+  one column wider for it. ([1b0e653], [8c4c908], [320c68b], [6d50a66])
 
 ### Changed
 - **Breaking**: a record and an array hold any value, a procedure or a refinement among them, as a
@@ -184,60 +186,60 @@ version is 0.x, a new minor version may break programs, and each change that doe
   sequence being data only when every value it holds is, so such a record is no data, and a
   document refuses it where it writes it, at the value or at the nearest key above it written as
   a literal. A value holding an error is that error where a type is asked or asserted of it.
-  <!-- rwpwsvls uorvsnql -->
+  ([d1e21e3], [62b8c59])
 - **Breaking**: `eq`, `neq`, `array/contains` and the set operations, `union`, `intersect`,
   `setminus`, `subset`, `distinct`, `unions` and `intersections`, take data, comparing as `eq`
   does, so an array holding a function, wherever it lies, is outside their domain, where it was
-  compared as never equal. <!-- rwpwsvls mkoupsuq -->
+  compared as never equal. ([d1e21e3], [ae4b7e3])
 - A length is a `natural`, `text/length`, `array/length` and `len` giving one and `size` taking
   one, and an index or a unit's amount an `integer`: `slice`'s bounds, `pad-start`'s width, a
   natural, `insert`'s and `replace-at`'s positions, and the units but `seconds`. A fraction there
   is a requirement failing, `required: integer`, `given: 1.5, a number with a fraction`, where
   each built-in refused it in its own words; a range keeps its own, having no one signature.
-  <!-- mvvnnvpo -->
+  ([aa3754a])
 - **Breaking**: `∖` no longer chains in infix, `<a ∖ b ∖ c>`: `(a ∖ b) ∖ c` is not `a ∖ (b ∖ c)`,
   so it is written as one of them, nested, or as `(∖ a (∪ b c))`. It was folded left.
-  <!-- svqslzqr -->
+  ([bf2219f])
 - **Breaking**: a comparison with values written heading a `case` branch, `((gt 3) …)`, asks it,
   as `((∈ (gt 3)) …)` does: a subject outside its domain, a text where a number is compared,
   takes the next branch where it was an error, and a branch within an earlier one is warned of,
   `(5 …)` after `((gt 3) …)`, and so does one naming a value, `((gt limit) …)`, read as any name
   in a type is. A comparison of a value computed, `((gt (+ limit 1)) …)`, is still a call on the
   subject. A module's procedure named as a comparison, `eq`, is refused heading a branch,
-  being no relation, where it was called. <!-- vskpkrvp oqkkwkqv -->
+  being no relation, where it was called. ([486a432], [eb6bf96])
 - **Breaking**: a binding named as a refinement shadows it in a type, as a binding shadows any
   name: inside `(let ($small 5) …)`, `<x ⊢ small>` asks that `x` is 5, where it asked the
-  refinement `small`. <!-- qpnuynkk -->
+  refinement `small`. ([2512884])
 - A refinement failure shows the type as it was checked, its values put in place, `required: (gt
   9)` for `(gt n)` given 9, as a refinement's arguments already were; and the value given as
   itself where it is a text, a number or a boolean, `given: 5`, beside what more is known of it,
   `given: "Spring", a text without a URI scheme`. Any other value is sketched as before.
-  <!-- xyzpskpv -->
+  ([1cd7e40])
 - The built-ins that answer yes or no about their subject are relations, refinements of it given
   the rest: `lt`, `leq`, `gt`, `geq`, `eq`, `neq`, `date/before`, `date/after`, `text/contains`,
   `array/contains` and `size`. Each is called as before, and its value is of the refinement kind,
-  `<gt ∈ refinement>`. <!-- tqwtoynm -->
+  `<gt ∈ refinement>`. ([96f5e1f])
 - Messages write a type as simply as the built-ins allow, the same set of values: an operand of
   `∩` that another lies within is left out, one of `∪` within another too, record types side by
   side are one, and a record type of one key of any value is `(has k)`. A failure's "required"
   and a body's suggested binder read so: `<w ⊢ (record <classified_as ↦ value> <type ↦
-  "HumanMadeObject">)>`, not `(∩ record (∩ …))`. <!-- yzlmwxvz -->
+  "HumanMadeObject">)>`, not `(∩ record (∩ …))`. ([b2662d9])
 - Linked Art's patterns are in `linked-art/`, beside `aat/`: `linked-art/base`, `vocab`, `time`,
   `object`, `actor`, `provenance`, `exhibition` and `digital`, which were `std/`'s. A module's
   qualifier is its path's last part, so calls read as before, `base/name`; only the imports
-  change. `std` is left for the language's own library. <!-- vtqvsmnm -->
+  change. `std` is left for the language's own library. ([902052b])
 - The roots `ouro`, `std`, `linked-art` and `aat` are reserved for the modules bundled with the
   compiler, so a project's own folder under one of them, `linked-art/people`, is not found; it
-  takes another name. <!-- ruzpyvlo -->
+  takes another name. ([e81f41b])
 - What is in scope without an import is `ouro/prelude`, a bundled module written in Ouro that a
   reader can open: it re-exports the operators, the comparisons, `eq`, `neq`, `not`, `++`,
   `to-string`, `min` and `max`, and, until 0.10.0.0, the names that have moved to `std`. Dates,
   durations and their shifts are in scope beside it. Nothing in scope changes. It is imported as
   any module too, `prelude/eq`. `eq` and `neq` are `ouro/prim/value`'s, `not` is
   `ouro/prim/boolean`'s and `to-string` is `ouro/prim/text`'s; `+`, `len`, `contains` and `join`,
-  which take more than one kind, are `ouro/prim/legacy`'s, which goes at 0.10.0.0. <!-- pnvzqort -->
+  which take more than one kind, are `ouro/prim/legacy`'s, which goes at 0.10.0.0. ([1c6d54c])
 - The kind of text is `text`, `<label ⊢ text>`, and messages name it so: `required: text`, `a
-  text that is not a date`. <!-- wtktmonv -->
+  text that is not a date`. ([14532bd])
 - Every built-in has a signature, and its arguments are checked against it as an Ouro function's
   typed arguments are, wherever it is called, through `map` and `fold` too. An argument of the
   wrong kind is `TYP0002`, at the argument, naming the built-in and which argument it is, `in:
@@ -245,93 +247,93 @@ version is 0.x, a new minor version may break programs, and each change that doe
   Each was the built-in's own message before, `TYP0000` or `TYP0001`. `eq`, `neq` and the
   element `contains` looks for take data, so a function given to one is outside it. What no
   signature states is still the built-in's to report: a fraction of days, a division by zero,
-  arrays of different lengths for `zip`, an index outside a text. <!-- kusntpmx -->
+  arrays of different lengths for `zip`, an index outside a text. ([6a2d1f3])
 - An argument that does not match its parameter's pattern says what the pattern needs and where,
   in place of "an argument with the shape of the parameter's pattern": a missing key is `PTH0000`,
   as a path's is, naming the key and the keys the record has, `Missing: _label`, `Available:
   ["name"]`; a nested one says where, "which needs 'carried_out_by' at produced_by". An array of
   another length names both lengths, and a value written in the pattern names both values.
-  <!-- xxkyzqmr -->
+  ([ab826db])
 - `linked-art/time`'s `between` requires each span to have its bounds, `(record
-  :begin_of_the_begin date :end_of_the_end date)`, where it required a record. <!-- wyvkyuns -->
+  :begin_of_the_begin date :end_of_the_end date)`, where it required a record. ([3e2a314])
 
 ### Deprecated
 - `function` as a type, naming procedures and refinements together, which nothing does alike:
   warned of (`WRN0001`) until it is an error at 0.10.0.0, `procedure` or `refinement` in its
-  place. <!-- rwpwsvls -->
+  place. ([d1e21e3])
 - Calling a refinement, `(titled x)`, warned of (`WRN0001`) until it is an error at 0.10.0.0: a
   refinement is asked, `<x ∈ titled>`, and one given where a procedure is called, `(forall xs
-  titled)`, is its question as one, `(forall xs (asks titled))`. <!-- kqzxvxzn -->
+  titled)`, is its question as one, `(forall xs (asks titled))`. ([eb1d121])
 - `(∈ T)` heading a `case` branch, now `T` alone, and a branch of alternatives, `(("a" "b") e)`,
   now a union, `((∪ "a" "b") e)`: each warned of (`WRN0001`) until it is an error at 0.10.0.0.
-  <!-- onwupxup -->
+  ([fc19839])
 - `(when c)` heading a `case` branch, being no refinement, warned of (`WRN0001`) until it is an
   error at 0.10.0.0, with what replaces it: a relation of the subject with values written or
   named is that relation given all but the subject, `((gt limit) …)` for `(when (gt x limit))`,
-  and any other condition a `case` on it, `(case c (true …) (otherwise …))`. <!-- xypvvkqq -->
+  and any other condition a `case` on it, `(case c (true …) (otherwise …))`. ([aaa5af3])
 - Importing Linked Art's modules by their old paths, `(import std/base)`: each still imports the
   same module, warned of with the path to write, `linked-art/base` (`WRN0001`), until it is an
-  error. <!-- slsmuykw -->
+  error. ([8291eb5])
 - The text and array built-ins in scope everywhere, `upper-case`, `split`, `distinct`, `zip` and
   the rest: each is warned of with its `std` module's name, `text/upper-case` (`WRN0001`). `len`
   and `contains`, which took either kind, name both, `text/length` or `array/length`, and `join`
-  is `text/join-with`. <!-- nxkxutws -->
+  is `text/join-with`. ([757eb7e])
 - `+` of a text, `(+ "https://linked.art/example/" path)`: it is now written `++`, and warned of
   when an operand is a text written out. `linked-art`'s modules join texts with `++`.
-  <!-- nxkxutws -->
+  ([757eb7e])
 - `string`, text's old name: it still means `text`, warned of where it is written (`WRN0001`).
-  `linked-art`'s and `std`'s modules write `text`. <!-- wtktmonv -->
+  `linked-art`'s and `std`'s modules write `text`. ([14532bd])
 - `get`, warned of (`WRN0001`) until it is an error at 0.10.0.0: a record's part is named by a
   binder where the record is asked, in a parameter's type, `<r ⊢ <_label ↦ ?l>>`, or a `case`
   branch, `((∈ <_label ↦ ?l>) l)`. `linked-art/time`'s `between` reads its spans so.
-  <!-- vmpkrwok -->
+  ([69cbf0d])
 - `get-or`, and a path or an index in `get` or `has`, each warned of (`WRN0001`) until it is an
   error at 0.10.0.0. `has` asks of one key, a path being a nested type, `<produced_by ↦ (has
   carried_out_by)>`. A key a type guarantees needs no default; `image` reads a key as a set of
-  values, a missing one the empty set. <!-- wyvkyuns -->
+  values, a missing one the empty set. ([3e2a314])
 - `(record :k p)`, a record type's old spelling, warned of (`WRN0001`) until it is an error at
-  0.10.0.0: a record type is built from maplet types, `(record <k ↦ p>)`. <!-- qsvnwoqz -->
+  0.10.0.0: a record type is built from maplet types, `(record <k ↦ p>)`. ([7566b71])
 - Record patterns, in a `case` branch, `((:_label ?l) …)`, or a parameter, warned of (`WRN0001`)
   until they are errors at 0.10.0.0: a record pattern is open, so the refinement it writes in a
   value's shape means the same, asked, `((∈ (record <_label ↦ ?l>)) …)`, or a binder in the
   parameter's type. Array patterns, and a record pattern with a `?..rest` hole, are not warned of
-  yet: `size` and slices give the first their refinement in 0.8.2.0. <!-- qsvnwoqz -->
+  yet: `size` and slices give the first their refinement in 0.8.2.0. ([7566b71])
 
 ### Fixed
 - A name in a signature's type was read where the call was written, so a caller's binding of it
   took its place: inside `(let ($cutoff 100) …)`, `<x ⊢ (gt cutoff)>` read `(gt 100)`. A
-  signature's names are read where it is written; the argument, where the call is. <!-- ktytlkko -->
+  signature's names are read where it is written; the argument, where the call is. ([636422c])
 - A record built with a function as a value was asked a record and data, `<r ∈ data>` true,
-  though asserting either refused it; it is a record now, and no data. <!-- rwpwsvls uorvsnql -->
+  though asserting either refused it; it is a record now, and no data. ([d1e21e3], [62b8c59])
 - Arrays holding a function were never equal, `(eq xs xs)` `false`: `eq` takes data, and such an
-  array is outside it. <!-- rwpwsvls -->
+  array is outside it. ([d1e21e3])
 - Every compile read the bundled modules it used afresh, `ouro/prelude` among them, lexing,
   parsing and linting the compiler's own source: about half a millisecond for any program, three
   times the whole compile of one of five lines, and more for each `std`, `linked-art` or `aat`
   module imported. A bundled module is read once a run, when first loaded; a small program
   compiles in a third of the time, and one importing Linked Art's modules in a fifth (gap 71).
-  <!-- vrmptrqn -->
+  ([1502ba2])
 - A bundled module was still analysed and linked again in every compile, once read: with this
   release's static checks, a few tenths of a millisecond for any program, `ouro/prelude` being
   imported by all. A bundled module is loaded once a run, analysed and linked as it is read, its
   imports and its prelude being bundled too, so a build of many files, or a run of many compiles,
-  pays for each once. <!-- ssxruvqq -->
+  pays for each once. ([3d090ba])
 - Hints wrote types by their old names, `string`, `(record :label string)` and `(⊢ x string)`, and
   a case branch's head as `((∈ string) …)`, all warned of; they write `text`,
   `(record <label ↦ text>)`, `<x ⊢ text>` and the type alone, `(text "a text")` (gap 70).
-  <!-- yptrttwo -->
+  ([4dbb490])
 - A name heading a `case` branch, `(number …)`, failed as an inexhaustive case with an internal
-  message; it is a type, asked of the subject (gap 68). <!-- onwupxup -->
+  message; it is a type, asked of the subject (gap 68). ([fc19839])
 - A refinement naming itself in its subject's type, at a key or an element, `<part ↦ (array
   name-tree)>`, was refused as a recursion that might never finish, though it checks only parts
-  of its subject; it goes down, and is accepted (gap 67). <!-- ztkvvzyw -->
+  of its subject; it goes down, and is accepted (gap 67). ([d67f0d2])
 - A hole took a following `>` into its name, so `<k ↦ ?v>` did not close; a hole's name holds
-  no `<` or `>`. <!-- yvnvzlwr -->
+  no `<` or `>`. ([b422428])
 - A unit given an amount that is not finite, `(days (* 1e308 10))`, wrote a duration of 309
-  digits; it is refused, a finite number of days required (gap 63). <!-- xtrtllmq -->
+  digits; it is refused, a finite number of days required (gap 63). ([2447b1a])
 - A shift that moved a date before the year 0, `(shift/backward "0001-01-01T00:00:00Z" (years
   2))`, gave `"-0001-01-01T00:00:00Z"`, which is no date; it is refused, by the shifts and by
-  the old spellings with `+`, `-` and `shift` alike (gap 66). <!-- xtrtllmq -->
+  the old spellings with `+`, `-` and `shift` alike (gap 66). ([2447b1a])
 
 ## [0.8.0.1] - 2026-11-26
 
@@ -706,7 +708,8 @@ work, each with a warning that names what replaces it, until 0.8.0.0.
   records and arrays, serialisation to JSON, and a command line. ([45edabc], [9e10f0e],
   [0fabbf6], [4ef6457], [4db16ac])
 
-[Unreleased]: https://github.com/protocol-oberon/ouro/compare/v0.8.0.1...HEAD
+[Unreleased]: https://github.com/protocol-oberon/ouro/compare/v0.9.0.0...HEAD
+[0.9.0.0]: https://github.com/protocol-oberon/ouro/compare/v0.8.0.1...v0.9.0.0
 [0.8.0.1]: https://github.com/protocol-oberon/ouro/compare/v0.8.0.0...v0.8.0.1
 [0.8.0.0]: https://github.com/protocol-oberon/ouro/compare/v0.7.0.1...v0.8.0.0
 [0.7.0.1]: https://github.com/protocol-oberon/ouro/compare/v0.7.0.0...v0.7.0.1
@@ -716,6 +719,63 @@ work, each with a warning that names what replaces it, until 0.8.0.0.
 [0.6.0.0]: https://github.com/protocol-oberon/ouro/compare/v0.5.0.0...v0.6.0.0
 [0.5.0.0]: https://github.com/protocol-oberon/ouro/compare/v0.0.0.1...v0.5.0.0
 [0.0.0.1]: https://github.com/protocol-oberon/ouro/releases/tag/v0.0.0.1
+[9e311b4]: https://github.com/protocol-oberon/ouro/commit/9e311b4
+[a983fe8]: https://github.com/protocol-oberon/ouro/commit/a983fe8
+[a494160]: https://github.com/protocol-oberon/ouro/commit/a494160
+[e5a45c4]: https://github.com/protocol-oberon/ouro/commit/e5a45c4
+[9601a58]: https://github.com/protocol-oberon/ouro/commit/9601a58
+[377caed]: https://github.com/protocol-oberon/ouro/commit/377caed
+[ed8c1ea]: https://github.com/protocol-oberon/ouro/commit/ed8c1ea
+[60e8ea6]: https://github.com/protocol-oberon/ouro/commit/60e8ea6
+[b422428]: https://github.com/protocol-oberon/ouro/commit/b422428
+[d67f0d2]: https://github.com/protocol-oberon/ouro/commit/d67f0d2
+[b2662d9]: https://github.com/protocol-oberon/ouro/commit/b2662d9
+[96f5e1f]: https://github.com/protocol-oberon/ouro/commit/96f5e1f
+[23f1f39]: https://github.com/protocol-oberon/ouro/commit/23f1f39
+[84b9d71]: https://github.com/protocol-oberon/ouro/commit/84b9d71
+[36d5983]: https://github.com/protocol-oberon/ouro/commit/36d5983
+[fc19839]: https://github.com/protocol-oberon/ouro/commit/fc19839
+[57d9dad]: https://github.com/protocol-oberon/ouro/commit/57d9dad
+[cd81fb9]: https://github.com/protocol-oberon/ouro/commit/cd81fb9
+[af735aa]: https://github.com/protocol-oberon/ouro/commit/af735aa
+[af26b86]: https://github.com/protocol-oberon/ouro/commit/af26b86
+[deb2143]: https://github.com/protocol-oberon/ouro/commit/deb2143
+[dc76772]: https://github.com/protocol-oberon/ouro/commit/dc76772
+[14532bd]: https://github.com/protocol-oberon/ouro/commit/14532bd
+[bf2219f]: https://github.com/protocol-oberon/ouro/commit/bf2219f
+[66e222a]: https://github.com/protocol-oberon/ouro/commit/66e222a
+[b068ebd]: https://github.com/protocol-oberon/ouro/commit/b068ebd
+[38f16b8]: https://github.com/protocol-oberon/ouro/commit/38f16b8
+[2512884]: https://github.com/protocol-oberon/ouro/commit/2512884
+[d1e21e3]: https://github.com/protocol-oberon/ouro/commit/d1e21e3
+[eb1d121]: https://github.com/protocol-oberon/ouro/commit/eb1d121
+[0ac60ac]: https://github.com/protocol-oberon/ouro/commit/0ac60ac
+[1b0e653]: https://github.com/protocol-oberon/ouro/commit/1b0e653
+[8c4c908]: https://github.com/protocol-oberon/ouro/commit/8c4c908
+[320c68b]: https://github.com/protocol-oberon/ouro/commit/320c68b
+[6d50a66]: https://github.com/protocol-oberon/ouro/commit/6d50a66
+[62b8c59]: https://github.com/protocol-oberon/ouro/commit/62b8c59
+[ae4b7e3]: https://github.com/protocol-oberon/ouro/commit/ae4b7e3
+[aa3754a]: https://github.com/protocol-oberon/ouro/commit/aa3754a
+[486a432]: https://github.com/protocol-oberon/ouro/commit/486a432
+[eb6bf96]: https://github.com/protocol-oberon/ouro/commit/eb6bf96
+[1cd7e40]: https://github.com/protocol-oberon/ouro/commit/1cd7e40
+[902052b]: https://github.com/protocol-oberon/ouro/commit/902052b
+[e81f41b]: https://github.com/protocol-oberon/ouro/commit/e81f41b
+[1c6d54c]: https://github.com/protocol-oberon/ouro/commit/1c6d54c
+[6a2d1f3]: https://github.com/protocol-oberon/ouro/commit/6a2d1f3
+[ab826db]: https://github.com/protocol-oberon/ouro/commit/ab826db
+[3e2a314]: https://github.com/protocol-oberon/ouro/commit/3e2a314
+[aaa5af3]: https://github.com/protocol-oberon/ouro/commit/aaa5af3
+[8291eb5]: https://github.com/protocol-oberon/ouro/commit/8291eb5
+[757eb7e]: https://github.com/protocol-oberon/ouro/commit/757eb7e
+[69cbf0d]: https://github.com/protocol-oberon/ouro/commit/69cbf0d
+[7566b71]: https://github.com/protocol-oberon/ouro/commit/7566b71
+[636422c]: https://github.com/protocol-oberon/ouro/commit/636422c
+[1502ba2]: https://github.com/protocol-oberon/ouro/commit/1502ba2
+[3d090ba]: https://github.com/protocol-oberon/ouro/commit/3d090ba
+[4dbb490]: https://github.com/protocol-oberon/ouro/commit/4dbb490
+[2447b1a]: https://github.com/protocol-oberon/ouro/commit/2447b1a
 [3d462cd]: https://github.com/protocol-oberon/ouro/commit/3d462cd
 [c5c4fcd]: https://github.com/protocol-oberon/ouro/commit/c5c4fcd
 [f5af7b2]: https://github.com/protocol-oberon/ouro/commit/f5af7b2
