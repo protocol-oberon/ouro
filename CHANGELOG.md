@@ -14,6 +14,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `record/eq-unordered`: two records holding the same attribute pairs in any order, as `eq`
   compared them before, the records inside them compared the same way and an array's values in
   order. It takes records only. <!-- orvlnqpz -->
+- `record/empty` and `array/empty`, in `std/record` and `std/array`: the empty record and the
+  empty array by name, `{}` and `[]` in JSON. They are two values, each of its own kind, never
+  equal. <!-- lmzptuly -->
 
 ### Changed
 - **Breaking**: two records are `eq` only when they hold the same attribute pairs in the same

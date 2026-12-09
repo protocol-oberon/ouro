@@ -103,6 +103,10 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                                   "{\"a\": true, \"b\": true, \"c\": []}")
     , ("an empty record as a context is an empty context", compilesToJSON "(document g (:context (make record) :a 1))"
                                                                   "{\"@context\": {}, \"a\": 1}")
+    , ("record/empty and array/empty name the two empties", compilesToJSON "(import std/record) (import std/array) (document g (:a record/empty :b array/empty :c (eq record/empty (make record)) :d (eq array/empty (make array)) :e (eq record/empty array/empty)))"
+                                                                  "{\"a\": {}, \"b\": [], \"c\": true, \"d\": true, \"e\": false}")
+    , ("each in its own kind, never the other's",  compilesToJSON "(import std/record) (import std/array) (document g (:a <record/empty ∈ record> :b <record/empty ∈ array> :c <array/empty ∈ array> :d <array/empty ∈ record>))"
+                                                                  "{\"a\": true, \"b\": false, \"c\": true, \"d\": false}")
     , ("std/record offers it",                     compilesToJSON "(import std/record) (document g (:a (record/eq-unordered (:a 1 :b 2) (:b 2 :a 1))))"
                                                                   "{\"a\": true}")
     , ("a kind's own built-in is never in scope",  failsWith "UnknownQualifier" "(document g (:a (text/length \"a\")))")
@@ -178,7 +182,7 @@ stdModules = Group "Modules: std, each kind's operations"
     , ("std/text exports these",                   failsWith "exports: contains, ends-with, join-with, length, lower-case, pad-start, replace-all, slice, split, starts-with, trim, upper-case."
                                                              "(import std/text) (document g (:a (text/nope \"a\")))")
     , ("but not ++, always in scope",              failsWith "unexportedName = \"++\"" "(import std/text) (document g (:a (text/++ \"a\" \"b\")))")
-    , ("std/array exports these",                  failsWith "exports: contains, distinct, intersect, intersections, join, length, setminus, size, subset, union, unions, zip."
+    , ("std/array exports these",                  failsWith "exports: contains, distinct, empty, intersect, intersections, join, length, setminus, size, subset, union, unions, zip."
                                                              "(import std/array) (document g (:a (array/nope 1)))")
     , ("a re-export takes its primitive's arguments", failsWith "expectNoArgs = 1" "(import std/text) (document g (:a (text/length \"a\" \"b\")))")
     , ("join-with joins texts with a separator",   compilesToJSON "(import std/text) (document g (:a (text/join-with (make array \"a\" \"b\" \"c\") \", \")))"

@@ -1,4 +1,4 @@
-;; std/array: the operations on arrays, ouro/prim/array's. None is written in Ouro yet.
+;; std/array: the operations on arrays, ouro/prim/array's, and the empty array.
 (import ouro/prim/array)
 
 (export array/length
@@ -12,4 +12,9 @@
         array/setminus
         array/subset
         array/unions
-        array/intersections)
+        array/intersections
+        empty)
+
+(define/constant empty ⊢ array
+  (doc "The empty array, with no elements: [] in JSON.")
+  (make array))
