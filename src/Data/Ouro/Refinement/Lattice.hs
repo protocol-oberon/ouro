@@ -558,6 +558,8 @@ kindsOf = \case
     RDate       -> Set.singleton KText
     RDuration   -> Set.singleton KText
     RNumber     -> Set.singleton KNumber
+    RInteger    -> Set.singleton KNumber
+    RNatural    -> Set.singleton KNumber
     RBoolean    -> Set.singleton KBoolean
     RRecord     -> Set.singleton KRecord
     RArray      -> Set.singleton KArray
@@ -582,6 +584,8 @@ wholeKind = \case
     RUri       -> False
     RDate      -> False
     RDuration  -> False
+    RInteger   -> False
+    RNatural   -> False
     RData      -> False
     RDefined _ -> False
     _whole     -> True

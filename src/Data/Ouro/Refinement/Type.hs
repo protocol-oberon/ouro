@@ -45,6 +45,8 @@ data Refinement
     | RText             -- the texts
     | RLine             -- the texts with no line break
     | RNumber           -- the numbers
+    | RInteger          -- the whole numbers, finite: ℤ
+    | RNatural          -- the whole numbers from 0: ℕ
     | RBoolean          -- true and false
     | RRecord           -- the records, the empty one included
     | RArray            -- the arrays, the empty one included
@@ -137,6 +139,8 @@ refinementNamed = \case
     "string"     -> RText
     "line"       -> RLine
     "number"     -> RNumber
+    "integer"    -> RInteger
+    "natural"    -> RNatural
     "boolean"    -> RBoolean
     "record"     -> RRecord
     "array"      -> RArray
@@ -277,6 +281,8 @@ renderRefinement = \case
     RText         -> "text"
     RLine         -> "line"
     RNumber       -> "number"
+    RInteger      -> "integer"
+    RNatural      -> "natural"
     RBoolean      -> "boolean"
     RRecord       -> "record"
     RArray        -> "array"

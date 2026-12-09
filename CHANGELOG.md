@@ -157,6 +157,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - `asks`, in the prelude: a refinement's question as a procedure, true of a value in it, where a
   procedure is called, `(forall xs (asks titled))`. A refinement is asked, never called; a
   refinement given to a procedure of another module is asked where it is defined. <!-- kqzxvxzn -->
+- The number tower, `natural ⊂ integer ⊂ number`: `integer` the whole numbers, finite, and
+  `natural` those from 0, each a refinement of the next, no new kind of value and no change to
+  arithmetic. A value outside says why, `given: 2.5, a number with a fraction` or `-1, a negative
+  integer`. <!-- mzswmppz -->
 - Type variables, as Lean names them: a single letter, `a` or `α`, or a word between tildes,
   `~element~`, where nothing of its name is bound, `(define/procedure first ⊢ a (<xs ⊢ (array a)>)
   …)`. A variable is read as `value` where it is checked. A single-letter value bound where the

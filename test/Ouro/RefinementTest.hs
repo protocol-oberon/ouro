@@ -338,6 +338,16 @@ kinds = Group "Refinements: every level of the tree is written"
                                                                 (small <> "(document g (:a (forall (make array 1 2) small)))"))
     , ("a refinement parameter called too",           warnsWith "'a refinement called' is now written '<x ∈ p>'"
                                                                 "(define/procedure f (<p ⊢ refinement> <x ⊢ number>) (doc \"d\") (p x)) (document g (:a 1))")
+      -- The number tower: natural ⊂ integer ⊂ number, the whole numbers, finite, and those from 0
+    , ("integer and natural, the whole numbers",      compilesToJSON "(document g (:a <3 ∈ integer> :b <2.5 ∈ integer> :c <-1 ∈ natural> :d <0 ∈ natural> :e <\"3\" ∈ integer>))"
+                                                                     "{\"a\": true, \"b\": false, \"c\": false, \"d\": true, \"e\": false}")
+    , ("a fraction is no integer",                    failsWith "actualRefinement = \"a number with a fraction\""
+                                                                "(document g (:a <2.5 ⊢ integer>))")
+    , ("a negative no natural",                       failsWith "actualRefinement = \"a negative integer\""
+                                                                "(document g (:a <-1 ⊢ natural>))")
+    , ("each within the one above",                   compilesToJSON "(define/procedure f ⊢ number (<n ⊢ integer>) (doc \"d\") n) (document g (:a (f <4 ⊢ natural>)))"
+                                                                     "{\"a\": 4}")
+
       -- A type variable, a, α or ~element~, where nothing of its name is bound: value, as checked
     , ("a single letter is a type variable",          compilesToJSON "(define/procedure f ⊢ a (<x ⊢ a>) (doc \"d\") x) (document g (:one (f 1) :two (f \"s\")))"
                                                                      "{\"one\": 1, \"two\": \"s\"}")
@@ -397,7 +407,7 @@ kinds = Group "Refinements: every level of the tree is written"
     , ("data drawn below the tree, a region",         withTests 1 . property $
                                                       fmap (any (\l -> T.isInfixOf "data" l && T.isInfixOf "◀ required" l) . T.lines) (tree R.RData number) === Just True)
     , ("every built-in refinement is in the tree",    withTests 1 . property $
-                                                      length R.builtInRefinements === 14)
+                                                      length R.builtInRefinements === 16)
     , ("marking the refinement required",             withTests 1 . property $
                                                       markedRow "◀ required" R.RProcedure number === Just "procedure")
     , ("and the kind given",                          withTests 1 . property $

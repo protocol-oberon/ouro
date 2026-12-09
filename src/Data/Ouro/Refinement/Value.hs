@@ -100,7 +100,10 @@ builtIns =
                     , Node R.RDuration "\"P19D\", \"PT3H\""           []
                     ]
               ]
-        , Node R.RNumber  "1, 2.5"      []
+        , Node R.RNumber  "1, 2.5"
+              [ Node R.RInteger "-1, 0, 42: whole, finite"
+                    [ Node R.RNatural "0, 1, 2: whole, from 0" [] ]
+              ]
         , Node R.RBoolean "true, false" []
         , Node R.RSequence "the containers, holding any value"
               [ Node R.RRecord "(:k v), (make record)" []

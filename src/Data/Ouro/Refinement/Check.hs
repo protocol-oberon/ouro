@@ -587,6 +587,22 @@ builtInProblem refinement value = case (refinement, value) of
     (R.RDuration, _)
         -> Just (refinementOf value, durationBlurb)
 
+    -- The whole numbers, finite, and those from 0: a fraction, ∞ or NaN is in no integer
+    (R.RInteger, Primitive (I.Number n))
+        -> wholeProblem n
+
+    (R.RNatural, Primitive (I.Number n))
+        -> case (wholeProblem n, n < 0) of
+               (Just problem, _) -> Just problem
+               (Nothing, True)   -> Just ("a negative integer", naturalBlurb)
+               (Nothing, False)  -> Nothing
+
+    (R.RInteger, _)
+        -> Just (refinementOf value, integerBlurb)
+
+    (R.RNatural, _)
+        -> Just (refinementOf value, naturalBlurb)
+
     (kind, _)
         | hasKind kind value -> Nothing
         | otherwise          -> Just (refinementOf value, T.intercalate "\n\n" (filter (not . T.null) [fromMaybe "" (refinementTree kind value), T.strip (typeMismatchHint value)]))
@@ -596,6 +612,19 @@ builtInProblem refinement value = case (refinement, value) of
 -- line, line separator and paragraph separator
 lineBreak :: Char -> Bool
 lineBreak c = c `elem` ['\n', '\v', '\f', '\r', '\x0085', '\x2028', '\x2029']
+
+
+-- A number that is no integer: a fraction, or no finite number at all
+wholeProblem :: Double -> Maybe (Text, Text)
+wholeProblem n
+    | isNaN n || isInfinite n                   = Just ("a number that is not finite", integerBlurb)
+    | fromIntegral (truncate n :: Integer) /= n = Just ("a number with a fraction", integerBlurb)
+    | otherwise                                 = Nothing
+
+
+integerBlurb, naturalBlurb :: Text
+integerBlurb = "An integer is a whole number, finite: -1, 0, 42, never 2.5. A count, an index or a width is one."
+naturalBlurb = "A natural is a whole number from 0: 0, 1, 2, never -1. A length or a width is one."
 
 
 lineBlurb, uriBlurb, dateBlurb, durationBlurb :: Text
