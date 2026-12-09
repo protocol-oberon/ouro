@@ -328,6 +328,18 @@ kinds = Group "Refinements: every level of the tree is written"
     , ("function, both kinds named as one, is warned of", warnsWith "'function' is now written 'procedure, or refinement'"
                                                                     "(define/procedure f (<p ⊢ function>) (doc \"d\") 1) (document g (:a 1))")
 
+      -- A refinement is a set, asked and never called; asks gives its question as a procedure
+    , ("asks gives a refinement's question",          compilesToJSON (small <> "(document g (:a (forall (make array 1 2) (asks small)) :b (filter (make array 1 5 2) (asks small))))")
+                                                                     "{\"a\": true, \"b\": [1, 2]}")
+    , ("a refinement called is warned of",            warnsWith "'a refinement called' is now written '<1 ∈ small>'"
+                                                                (small <> "(document g (:a (small 1)))"))
+    , ("and one given to be called",                  warnsWith "'a refinement given to be called' is now written '(asks small)'"
+                                                                (small <> "(document g (:a (forall (make array 1 2) small)))"))
+    , ("a refinement parameter called too",           warnsWith "'a refinement called' is now written '<x ∈ p>'"
+                                                                "(define/procedure f (<p ⊢ refinement> <x ⊢ number>) (doc \"d\") (p x)) (document g (:a 1))")
+    , ("never a branch's head, nor a type",           warnsWithout "a refinement called"
+                                                                   (small <> "(document g (:a (case 1 (small \"s\") (otherwise \"o\")) :b <1 ∈ small>))"))
+
       -- The tree in a message
     , ("the tree opens only the branches to a mark",  withTests 1 . property $
                                                       fmap (length . filter (not . T.null) . drop 1 . T.lines) (tree R.RProcedure number) === Just 8)
@@ -357,6 +369,7 @@ kinds = Group "Refinements: every level of the tree is written"
 
     where
     functions = "(define/procedure double (x) x) (define/refinement short (<x ⊢ text>) (doc \"r\") true) "
+    small     = "(define/refinement small <n ⊢ number> (doc \"Below 3.\") <n ∈ (lt 3)>) "
 
     number = Primitive (I.Number 1)
 

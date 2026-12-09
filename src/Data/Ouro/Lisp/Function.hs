@@ -490,8 +490,9 @@ refinementParams name pos = \case
 
     subjectOf = \case
         S.Param _ (Just (typePos, R.Named R.RFunction)) _
-            -> lexicalError "A refinement is about data, so its parameter cannot be function."
-               & withBlurb "Give it the value it is about, with a type: (define/refinement titled (<r ⊢ record>) ...)."
+            -> lexicalError "A refinement's subject cannot be function, which names procedures and refinements together."
+               & withBlurb ( "Give it the kind of value it is about: (define/refinement titled (<r ⊢ record>) ...), "
+                          <> "or procedure or refinement." )
                & OuroError typePos
                & Left
         S.Param _ (Just _) _

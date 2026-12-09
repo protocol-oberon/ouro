@@ -662,7 +662,7 @@ properties = Group "Properties: define/refinement"
                                                             "(define/refinement p ((?a ?b)) true) (document g (:r 1))")
     , ("which can be written before it",          compilesToJSON "(define/refinement same (#array (?a ?b)) (eq a b)) (document g (:a (same (1 1)) :b (same (1 2))))"
                                                                  "{\"a\": true, \"b\": false}")
-    , ("the contract is never #function",         failsWith "A refinement is about data, so its parameter cannot be function."
+    , ("the contract is never #function",         failsWith "A refinement's subject cannot be function, which names procedures and refinements together."
                                                             "(define/refinement p (#function f) true) (document g (:r 1))")
     , ("which is reported at the contract",       failsWith "line 1, col 23"
                                                             "(define/refinement p (#function f) true) (document g (:r 1))")
@@ -692,7 +692,7 @@ properties = Group "Properties: define/refinement"
                                                                  "{\"a\": true, \"b\": false}")
     , ("⊢ gives it no return type",               failsWith "A refinement always answers true or false, so it has no return type."
                                                             "(define/refinement p ⊢ boolean (<n ⊢ number>) true) (document g (:r 1))")
-    , ("and a binder of function is refused",     failsWith "A refinement is about data, so its parameter cannot be function."
+    , ("and a binder of function is refused",     failsWith "A refinement's subject cannot be function, which names procedures and refinements together."
                                                             "(define/refinement p (<f ⊢ function>) true) (document g (:r 1))")
 
       -- Its arguments, written in a list after its subject, are given where it is called

@@ -84,20 +84,23 @@ kernelNames =
 
 -- ouro/prelude's exports, each followed through its import to the primitive it names, offered
 -- by the part after the qualifier: number/- as -, the built-in -. Read without the loader, so
--- it reads primitives only; the loader links ouro/prelude as any module.
+-- it reads primitives only, and passes over a name the prelude defines itself, asks, written
+-- in Ouro; the loader links ouro/prelude as any module, its own functions among its names.
 readPrelude :: Either String (Map.Map Text Text)
 readPrelude = do
     (file, source) <- maybe (Left "it is not bundled") Right (Map.lookup "ouro/prelude" bundled)
     m              <- first show (tokenize file source >>= parseModule)
     let paths = Map.fromList [ (qualifierOf i, importPath i) | i <- m ^. imports ]
-    Map.fromList <$> traverse (primitive paths . fst) (m ^. exports)
+    Map.fromList . concat <$> traverse (primitive paths . fst) (m ^. exports)
 
     where
     primitive paths name = case splitQualified name of
         Just (qualifier, offered)
             | Just path    <- Map.lookup qualifier paths
             , Just builtin <- Map.lookup path primModules >>= Map.lookup offered
-            -> Right (offered, builtin)
+            -> Right [(offered, builtin)]
+        Nothing
+            -> Right []
         _notAPrimitive
             -> Left ("'" <> T.unpack name <> "' is no primitive")
 

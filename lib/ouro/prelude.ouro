@@ -1,6 +1,7 @@
 ;; ouro/prelude: the names in scope without an import, unqualified, as every module of a project
 ;; sees them. What nearly every module uses and no more: the operators, the comparisons, eq,
-;; neq, not, ++ and to-string, and size, the relation a type bounds a length with, (size 3). min
+;; neq, not, ++ and to-string, and size, the relation a type bounds a length with, (size 3); and
+;; asks, a refinement's question as a procedure, where a procedure is called. min
 ;; and max stay until std/number holds them. Those after them go
 ;; at 0.10.0.0: legacy's, which take more than one kind, and the text and array operations, which
 ;; are std/text's and std/array's. Dates, durations and their shifts are the compiler's, in scope
@@ -12,7 +13,8 @@
 (import ouro/prim/array)
 (import ouro/prim/legacy)
 
-(export number/-
+(export asks
+        number/-
         number/*
         number//
         number/gt
@@ -48,3 +50,7 @@
         array/subset
         array/unions
         array/intersections)
+
+(define/procedure asks (<p ⊢ refinement>)
+  (doc "The question of p as a procedure, true of a value in p: (forall xs (asks titled)).")
+  (fn (x) <x ∈ p>))

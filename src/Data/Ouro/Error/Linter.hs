@@ -122,10 +122,14 @@ lintTokens =
 -- before Canon, as written.
 lintModule :: M.Module -> [OuroWarning]
 lintModule ouroModule =
-       concatMap (lintFunction known results) (Map.elems (ouroModule ^. M.functionRegistry))
-    <> concatMap (lintGraph known results)    (Map.elems (ouroModule ^. M.graphRegistry))
+       concatMap (lintFunction known refinements results) (Map.elems (ouroModule ^. M.functionRegistry))
+    <> concatMap (lintGraph known refinements results)    (Map.elems (ouroModule ^. M.graphRegistry))
     where
     known = knownOf ouroModule
+
+    -- The module's refinements, which are asked and never called
+    refinements = Set.fromList [ name | M.SomeFunction (M.Function M.RefinementKind _ name _ _ _ _)
+                                            <- Map.elems (ouroModule ^. M.functionRegistry) ]
 
     -- The results the module's functions declare, a refinement's boolean among them
     results = Map.fromList [ (name, ty)
@@ -139,6 +143,7 @@ data Declared = Declared
     { declaredParams  :: Map.Map Text R.Type
     , declaredResults :: Map.Map Text R.Type
     , declaredContext :: Maybe R.Type   -- the type the expression's value goes into, a function's result
+    , declaredRefinements :: Set.Set Text   -- the refinements in scope, asked and never called
     }
 
 
@@ -148,12 +153,12 @@ data Declared = Declared
 -- value make it an array, (fn () ("hello")) returning ["hello"], which is rarely what was
 -- meant, unless a return type says what is meant. A refinement has a doc, the rule a value that
 -- fails it is reported with, and a body that adds to its signature.
-lintFunction :: Lat.Known -> Map.Map Text R.Type -> M.SomeFunction -> [OuroWarning]
-lintFunction known results f@(M.SomeFunction (M.Function kind pos name doc params resultType written)) =
+lintFunction :: Lat.Known -> Set.Set Text -> Map.Map Text R.Type -> M.SomeFunction -> [OuroWarning]
+lintFunction known refinements results f@(M.SomeFunction (M.Function kind pos name doc params resultType written)) =
        shadowing
     <> named (kindName f) pos name
     <> concatMap recordParameter [ p | S.Param _ _ (Just p) <- params ]
-    <> concatMap (lintExpression known (Declared (typedParameters params body) results (snd <$> resultType))) body
+    <> concatMap (lintExpression known declared) body
     <> result
     <> refinement
     where
@@ -161,6 +166,11 @@ lintFunction known results f@(M.SomeFunction (M.Function kind pos name doc param
     body = case written of
         S.Form _ exprs -> exprs
         _notAForm      -> []
+
+    -- What the body is read against: its parameters' types, the module's results, its own result's
+    -- type, and the refinements it may not call, a parameter declared one among them
+    declared = Declared (typedParameters params body) results (snd <$> resultType)
+                        (refinements <> Set.fromList [ p | S.Param p (Just (_, R.Named R.RRefinement)) _ <- params ])
 
     shadowing = case name `elem` specialForms || name `elem` kernelNames of
         True  -> [OuroWarning pos (shadowedBuiltin (kindName f) name Nothing)]
@@ -184,16 +194,71 @@ lintFunction known results f@(M.SomeFunction (M.Function kind pos name doc param
 
 
 -- A document: named in kebab-case, and its expression
-lintGraph :: Lat.Known -> Map.Map Text R.Type -> M.HigherExpression 'M.GraphExpr -> [OuroWarning]
-lintGraph known results (M.Graph pos name expr) =
-    named "document" pos name <> lintExpression known (Declared Map.empty results Nothing) expr
+lintGraph :: Lat.Known -> Set.Set Text -> Map.Map Text R.Type -> M.HigherExpression 'M.GraphExpr -> [OuroWarning]
+lintGraph known refinements results (M.Graph pos name expr) =
+    named "document" pos name <> lintExpression known (Declared Map.empty results Nothing refinements) expr
 
 
 -- An expression's lints, wherever it is written, read before Canon. A case is read against the
 -- types of the parameters around it, if there are any.
 lintExpression :: Lat.Known -> Declared -> S.Expr -> [OuroWarning]
 lintExpression known declared expr =
-    concatMap ($ expr) [lintFns, lintShifts, lintKinds, lintPaths, lintPatterns, lintHeads, lintCases known declared]
+    concatMap ($ expr) [ lintFns, lintShifts, lintKinds, lintPaths, lintPatterns, lintHeads, lintCases known declared
+                       , lintCalls (declaredRefinements declared) ]
+
+
+-- A refinement called, retired until 0.10.0.0: a refinement is a set, asked and asserted,
+-- never called, so (titled x) is <x ∈ titled>; and one given where a procedure is called, the
+-- function forall, exists, filter and map take second and fold third, is its question as a
+-- procedure, (asks titled). Read before Canon.
+lintCalls :: Set.Set Text -> S.Expr -> [OuroWarning]
+lintCalls refinements = \case
+    -- A case's branch heads are types, a refinement's name among them, so only its subject and
+    -- each branch's result are looked into
+    S.Form _ (S.Symbol _ "case" : (caseOf -> Just (_, subject, branches)))
+        -> lintCalls refinements subject
+           <> concat [ lintCalls refinements result | S.Form _ [_head, result] <- branches ]
+
+    -- An assertion or a question, <x ⊢ T> or <x ∈ T>: its type is no call, only its value is looked into
+    S.Form _ [S.Symbol _ op, value, _type]
+        | op `elem` typeSigns
+        -> lintCalls refinements value
+    S.Form _ [S.Symbol _ "%infix", value, S.Symbol _ op, _type]
+        | op `elem` typeSigns
+        -> lintCalls refinements value
+
+    S.Form pos items@(S.Symbol _ name : subject : given)
+        | name `Set.member` refinements
+        -> OuroWarning pos (deprecatedSyntax "a refinement called" (asked subject name given))
+           : concatMap (lintCalls refinements) items
+    S.Form _ items@(S.Symbol _ op : arguments)
+        | Just (S.Symbol fPos f) <- calledArgument op arguments, f `Set.member` refinements
+        -> OuroWarning fPos (deprecatedSyntax "a refinement given to be called" ("(asks " <> f <> ")"))
+           : concatMap (lintCalls refinements) items
+    S.Form _ items
+        -> concatMap (lintCalls refinements) items
+    S.Asserted _ _ inner
+        -> lintCalls refinements inner
+    _leaf
+        -> []
+    where
+    typeSigns = ["in", "assert", "∈", "⊢", "satisfies"]
+
+    -- <x ∈ titled>, or <x ∈ (vector number 3)> for one given arguments
+    asked subject name given = case given of
+        [] -> "<" <> writtenOf subject <> " ∈ " <> name <> ">"
+        _  -> "<" <> writtenOf subject <> " ∈ (" <> T.unwords (name : map writtenOf given) <> ")>"
+
+    writtenOf = \case
+        S.Symbol _ n          -> n
+        S.Literal _ (S.Str s) -> R.renderType (R.Is (R.IsText s))
+        S.Literal _ (S.Num n) -> R.renderType (R.Is (R.IsNumber n))
+        _computed             -> "x"
+
+    calledArgument op arguments = case (op, arguments) of
+        (_, _ : f : _) | op `elem` ["forall", "exists", "filter", "map"] -> Just f
+        ("fold", _ : _ : f : _)                                           -> Just f
+        _noFunction                                                       -> Nothing
 
 
 -- A function's or a document's name, not in kebab-case

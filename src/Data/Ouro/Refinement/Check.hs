@@ -2,6 +2,7 @@
 
 module Data.Ouro.Refinement.Check where
 
+import           Control.Monad.Reader             (local)
 import           Data.Function                    ((&))
 import           Data.Functor                     ((<&>))
 import           Data.Maybe                       (fromMaybe, isNothing)
@@ -23,6 +24,7 @@ import           Data.Text                        (Text)
 import qualified Data.Text                        as T
 import           Text.Megaparsec                  (SourcePos)
 import qualified Text.URI                         as URI
+import           Lens.Micro.Platform              ((.~), (^.))
 
 
 -- What only the evaluator can do with a refinement defined in Ouro: name its domain, the type
@@ -74,8 +76,11 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
                    -- those of where it was given, so none is looked for again here
                    Just (TypeValue given)
                        -> checkValue ev { boundValue = \_ _ -> pure Nothing } role given typePos pos evaluatedVal
-                   Just (FunctionClosure _ M.Refinement (given, _) _ _ _)
-                       -> checkDefined ev role typePos pos given [] evaluatedVal
+                   -- A refinement given as a value, perhaps by another module: asked where it is
+                   -- defined, its name that module's, with the calls being made kept
+                   Just (FunctionClosure definedIn M.Refinement (given, _) _ _ _)
+                       -> local (\here -> definedIn & L.callStack .~ (here ^. L.callStack))
+                                (checkDefined ev role typePos pos given [] evaluatedVal)
 
                    -- A value, <m ⊢ n>: its singleton, if it has one; refused, the value is the error
                    Just err@(EvalError _)

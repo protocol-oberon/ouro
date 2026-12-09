@@ -150,8 +150,26 @@ version is 0.x, a new minor version may break programs, and each change that doe
   being no singleton. A later parameter's type also names the parts an earlier one's type binds,
   `(<r ⊢ (record <_label ↦ ?l>)> <s ⊢ (size l)>)`, and the earlier argument refused is the one
   error. <!-- qpnuynkk -->
+- `sequence`, the containers, a record or an array, holding any value: `<(make array 1) ∈
+  sequence>` is `true`. The kinds are shapes, each under `value`: `text`, `number`, `boolean`,
+  `sequence`, `procedure` and `refinement`, a refinement a set of values, asked and asserted.
+  Messages draw the tree so, with `data` below it, a region across the kinds. <!-- rwpwsvls -->
+- `asks`, in the prelude: a refinement's question as a procedure, true of a value in it, where a
+  procedure is called, `(forall xs (asks titled))`. A refinement is asked, never called; a
+  refinement given to a procedure of another module is asked where it is defined. <!-- kqzxvxzn -->
 
 ### Changed
+- **Breaking**: a record and an array hold any value, a procedure or a refinement among them, as a
+  handle: `(make record :inc (fn (x) (+ x n)))` is a record, asserted or asked, and a binder reads
+  its function, `<r ⊢ (record <inc ↦ ?f>)>`. `data`, what can be written, is checked through, a
+  sequence being data only when every value it holds is, so such a record is no data, and a
+  document refuses it where it writes it, at the value or at the nearest key above it written as
+  a literal. A value holding an error is that error where a type is asked or asserted of it.
+  <!-- rwpwsvls uorvsnql -->
+- **Breaking**: `eq`, `neq`, `array/contains` and the set operations, `union`, `intersect`,
+  `setminus`, `subset`, `distinct`, `unions` and `intersections`, take data, comparing as `eq`
+  does, so an array holding a function, wherever it lies, is outside their domain, where it was
+  compared as never equal. <!-- rwpwsvls mkoupsuq -->
 - **Breaking**: `∖` no longer chains in infix, `<a ∖ b ∖ c>`: `(a ∖ b) ∖ c` is not `a ∖ (b ∖ c)`,
   so it is written as one of them, nested, or as `(∖ a (∪ b c))`. It was folded left.
   <!-- svqslzqr -->
@@ -213,6 +231,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   :begin_of_the_begin date :end_of_the_end date)`, where it required a record. <!-- wyvkyuns -->
 
 ### Deprecated
+- `function` as a type, naming procedures and refinements together, which nothing does alike:
+  warned of (`WRN0001`) until it is an error at 0.10.0.0, `procedure` or `refinement` in its
+  place. <!-- rwpwsvls -->
+- Calling a refinement, `(titled x)`, warned of (`WRN0001`) until it is an error at 0.10.0.0: a
+  refinement is asked, `<x ∈ titled>`, and one given where a procedure is called, `(forall xs
+  titled)`, is its question as one, `(forall xs (asks titled))`. <!-- kqzxvxzn -->
 - `(∈ T)` heading a `case` branch, now `T` alone, and a branch of alternatives, `(("a" "b") e)`,
   now a union, `((∪ "a" "b") e)`: each warned of (`WRN0001`) until it is an error at 0.10.0.0.
   <!-- onwupxup -->
@@ -249,6 +273,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   yet: `size` and slices give the first their refinement in 0.8.2.0. <!-- qsvnwoqz -->
 
 ### Fixed
+- A record built with a function as a value was asked a record and data, `<r ∈ data>` true,
+  though asserting either refused it; it is a record now, and no data. <!-- rwpwsvls uorvsnql -->
+- Arrays holding a function were never equal, `(eq xs xs)` `false`: `eq` takes data, and such an
+  array is outside it. <!-- rwpwsvls -->
 - Every compile read the bundled modules it used afresh, `ouro/prelude` among them, lexing,
   parsing and linting the compiler's own source: about half a millisecond for any program, three
   times the whole compile of one of five lines, and more for each `std`, `linked-art` or `aat`
