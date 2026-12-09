@@ -39,7 +39,6 @@ refinementOf =
          | isJust (relationRule name) -> "refinement"
          | otherwise                  -> "procedure"
      TypeValue   _          -> "refinement"
-     Attr        _ _        -> "an attribute pair"
      EvalError   _          -> "an error"
 
 
@@ -78,7 +77,6 @@ kindOf =
          | isJust (relationRule name) -> Just R.RRefinement
          | otherwise                  -> Just R.RProcedure
      TypeValue   _          -> Just R.RRefinement
-     Attr        _ _        -> Nothing
      EvalError   _          -> Nothing
 
 

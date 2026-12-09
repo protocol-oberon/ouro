@@ -190,33 +190,10 @@ emitProps evaluator env attrAddrs expressions = go I.EmptyMeta expressions
                   attrExpr : rest
                       | Just (key, attrPos, valExpr) <- bindableAttr attrExpr
                       -> go metaAcc rest >>= \case
+                             -- A record holds any value, an error kept where it is, as an array
+                             -- does; only what a document writes must be data
                              Record finalMeta nextPairs
-                                 -> attrValue attrPos valExpr <&> \case
-                                        -- 1. Catch error leaves completely independently
-                                        EvalError err -> Record finalMeta ((key, EvalError err) : nextPairs)
-
-                                        -- 2. Clean primitive values (frozen GADTs)
-                                        Primitive prim -> Record finalMeta ((key, Primitive prim) : nextPairs)
-
-                                        -- 3. Accept nested record configurations
-                                        Record m p -> Record finalMeta ((key, Record m p) : nextPairs)
-
-                                        -- 4. Accept array configurations
-                                        Array elements -> Record finalMeta ((key, Array elements) : nextPairs)
-
-                                        -- 5. A procedure or a refinement: a record holds any value, as an
-                                        -- array does; only what a document writes must be data
-                                        fn@FunctionClosure {} -> Record finalMeta ((key, fn) : nextPairs)
-                                        fn@PrimitiveOp {}     -> Record finalMeta ((key, fn) : nextPairs)
-                                        ty@TypeValue {}       -> Record finalMeta ((key, ty) : nextPairs)
-
-                                        -- Anything else is no value at all
-                                        otherVal -> let err = typeMismatch
-                                                                  "data"
-                                                                  (humanReadableType otherVal)
-                                                              & withBlurb (typeMismatchBlurb otherVal)
-                                                              & OuroError (S.exprPos valExpr)
-                                                    in Record finalMeta ((key, EvalError err) : nextPairs)
+                                 -> attrValue attrPos valExpr <&> \value -> Record finalMeta ((key, value) : nextPairs)
 
                              otherVal -> pure otherVal
 
@@ -359,29 +336,9 @@ compileArray evaluator env pos elements = Array <$> compileElements env elements
             -- Case D: Process flat scalar values or variables evaluated within the element stream
             (otherExpr : xs)
                 -> do
-                   evaledVal <- evaluator env' otherExpr
-                   restL     <- compileElements env' xs
-                   pure $ case evaledVal of
-                        EvalError err  -> EvalError err  : restL
-                        Primitive prim -> Primitive prim : restL
-
-                        -- Accept nested layouts or expressions inside the stream
-                        Record      m  p   -> Record      m  p   : restL
-                        Array       ls     -> Array       ls     : restL
-
-                        -- A procedure or a refinement: an array holds any value, as a record
-                        -- does; only what a document writes must be data
-                        fn@FunctionClosure {} -> fn : restL
-                        fn@PrimitiveOp {}     -> fn : restL
-                        ty@TypeValue {}       -> ty : restL
-
-                        -- Anything else is no value at all
-                        otherVal -> let err = typeMismatch
-                                                    "data"
-                                                    (humanReadableType otherVal)
-                                                & withBlurb (typeMismatchBlurb otherVal)
-                                                & OuroError (S.exprPos otherExpr)
-                                    in EvalError err : restL
+                   -- An array holds any value, an error kept where it is, as a record does;
+                   -- only what a document writes must be data
+                   (:) <$> evaluator env' otherExpr <*> compileElements env' xs
 
 
 -- evalFunction

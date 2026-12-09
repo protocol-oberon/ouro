@@ -559,10 +559,15 @@ evalExpr expr = do
                & EvalError
                & pure
 
-        -- An attribute pair, ':key value', read by the parser as (%attr "key" value): its key
-        -- is always written, never computed
-        S.Form _ [S.Symbol _ "%attr", S.Literal _ (S.Str name), aExpr]
-            -> Attr name <$> evalExpr aExpr
+        -- An attribute pair, ':key value', read by the parser as (%attr "key" value), is part of
+        -- a record and no value of its own: a record is built from its written pairs, and insert
+        -- and replace-at read the pair they place as written. One anywhere else is refused.
+        S.Form pos [S.Symbol _ "%attr", S.Literal _ (S.Str name), _]
+            -> lexicalError ("The attribute pair ':" <> name <> "' stands outside a record.")
+               & withBlurb "An attribute pair is part of a record, never a value of its own: write it inside one, (:key value)."
+               & OuroError pos
+               & EvalError
+               & pure
 
 
 
@@ -588,7 +593,15 @@ evalExpr expr = do
             -> do
                structVal  <- evalExpr structExpr
                posVal     <- evalExpr posExpr
-               payloadVal <- evalExpr payloadExpr
+               -- A record's new attribute pair is read as written, its value evaluated: a pair is
+               -- no value of its own. Anything else is the value placed.
+               payload    <- case payloadExpr of
+                                 S.Form _ [S.Symbol _ "%attr", S.Literal _ (S.Str key), valueExpr]
+                                     -> Left . (key,) <$> evalExpr valueExpr
+                                 _value
+                                     -> Right <$> evalExpr payloadExpr
+               let payloadVal  = either snd id payload
+                   payloadKind = either (const "an attribute pair") humanReadableType payload
 
                case (posVal, payloadVal, structVal) of
                    -- Error Propagation, in the order the arguments are written
@@ -605,9 +618,9 @@ evalExpr expr = do
 
                    -- Array manipulation: any value can be an element, but a ':key value'
                    -- attribute pair belongs in a record
-                   (Primitive (I.Number i), pVal, target)
+                   (Primitive (I.Number i), _, target)
                         | Just elems <- L.asArray target
-                        , notAField pVal
+                        , Right element <- payload
                        -> let len     = length elems
                               idx     = case i < 0 of
                                             True  -> len + (floor i)
@@ -625,10 +638,11 @@ evalExpr expr = do
                                               actualAfter = case opName == "replace-at" of
                                                                 True  -> drop 1 after
                                                                 False -> after
-                                          in pure $ Array (before <> [payloadVal] <> actualAfter)
+                                          in pure $ Array (before <> [element] <> actualAfter)
 
                    -- Record manipulation
-                   (Primitive (I.Number i), Attr key value, Record meta kvs)
+                   (Primitive (I.Number i), _, Record meta kvs)
+                        | Left (key, value) <- payload
                        -> let len = length kvs
                               idx = case i < 0 of
                                         True  -> len + (floor i :: Int)
@@ -657,7 +671,7 @@ evalExpr expr = do
                    (Primitive (I.Number _), _, _)
                        -> typeMismatch
                               "a datatype for insertion matching the target data structure"
-                              (humanReadableType payloadVal <> " and " <> humanReadableType structVal)
+                              (payloadKind <> " and " <> humanReadableType structVal)
                           & OuroError (S.exprPos payloadExpr)
                           & EvalError
                           & pure
@@ -1552,10 +1566,3 @@ callOnPair pos fnExpr initExpr arrExpr f running element = do
         applyFunction pos [ S.Symbol (S.exprPos fnExpr) "%fold-fn"
                           , S.Symbol (S.exprPos initExpr) "%fold-running"
                           , S.Symbol (S.exprPos arrExpr) "%fold-element" ]
-
-
--- A ':key value' attribute pair, as a value, belongs in a record, not an array
-notAField :: L.Expr -> Bool
-notAField = \case
-    Attr _ _     -> False
-    _notAField   -> True

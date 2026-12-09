@@ -110,9 +110,9 @@ data Expr where
     -- A leaf of the document
     Primitive   :: I.Expr 'JLD.Primitive -> Expr
 
-    -- A record or an array, whose values may still hold errors or program-only values
+    -- A record or an array, whose values may still hold errors or program-only values. An
+    -- attribute pair is part of a record, never a value of its own.
     Record      :: I.Expr 'JLD.Meta -> [(Text, Expr)] -> Expr
-    Attr        :: Text             -> Expr           -> Expr
     Array       :: [Expr]                             -> Expr
 
     -- A built-in, by its name in the primitive registry, so its signature can be found and a
@@ -191,7 +191,6 @@ errorsIn = \case
     EvalError err -> [err]
     Record _ kvs  -> concatMap (errorsIn . snd) kvs
     Array  elems  -> concatMap errorsIn elems
-    Attr   _ v    -> errorsIn v
     _noErrors     -> []
 
 
@@ -200,7 +199,6 @@ instance Eq Expr where
 
     -- A record's maplets in order, as an array's values: the same maplets in any order is record/eq-unordered
     Record a1 b1 == Record a2 b2 = a1 == a2 && b1 == b2
-    Attr   k1 v1 == Attr   k2 v2 = k1 == k2 && v1 == v2
     Array  a     == Array  b     = a == b
 
     -- Eval only leaves
@@ -220,7 +218,6 @@ instance Show Expr where
   showsPrec d expr = showParen (d > 10) $ case expr of
     Primitive   p          -> showString "Primitive " . showsPrec 11 p
     Record      meta kvs   -> showString "Record "    . showsPrec 11 meta . showChar ' ' . showsPrec 11 kvs
-    Attr        k    v     -> showString "Attr "      . showsPrec 11 k    . showChar ' ' . showsPrec 11 v
     Array       arr        -> showString "Array "     . showsPrec 11 arr
     PrimitiveOp name _     -> showString "PrimitiveOp " . showsPrec 11 name . showString " <native_function>"
 
@@ -285,7 +282,6 @@ humanReadableType =
      PrimitiveOp {}     -> "a built-in procedure"
      EvalError   _      -> "an Error"
      Record      _ _    -> "a Record"
-     Attr        _ _    -> "an unbound Attribute pair"
      FunctionClosure _ kind _ _ _ _
          -> case kind of
                 M.Procedure  -> "a procedure"

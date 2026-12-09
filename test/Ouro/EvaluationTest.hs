@@ -99,7 +99,10 @@ prop_attr_form = withTests 1 . property $ do
     let nameExpr = S.Literal dummyPos (S.Str "host")
     let valExpr  = S.Literal dummyPos (S.Str "localhost")
     let expr = S.Form dummyPos [S.Symbol dummyPos "%attr", nameExpr, valExpr]
-    runEval expr === L.Attr "host" (L.Primitive (I.String "localhost"))
+    -- An attribute pair is part of a record, never a value of its own
+    case runEval expr of
+        L.EvalError _ -> success
+        other         -> annotateShow other >> failure
 
 
 -- Native Primitive Dispatch (Arithmetic & Comparison)
