@@ -12,6 +12,7 @@ import qualified Ouro.ImportTest     as Import
 import qualified Ouro.LanguageTest   as Language
 import qualified Ouro.LetTest        as Let
 import qualified Ouro.LatticeTest    as Lattice
+import qualified Ouro.MLTest         as ML
 import qualified Ouro.RefinementTest as Refinement
 import qualified Ouro.ScopingTest    as Scoping
 import qualified Ouro.SignatureTest  as Signature
@@ -24,7 +25,8 @@ import           Utils               (withUtf8Console)
 main :: IO ()
 main = withUtf8Console $ do
     -- The fixtures are found by listing their folder
-    fixtures <- Fixture.tests
+    fixtures   <- Fixture.tests
+    mlFixtures <- Fixture.mlTests
 
     -- mapM runs checkParallel on each Group, in parts, and returns a list of Bools [True, True, True]
     results <- mapM checkParallel . concatMap inParts $ fixtures <>
@@ -113,6 +115,10 @@ main = withUtf8Console $ do
         -- Built-ins: their signatures' generators, and each result of its result type
         , Signature.generators
         , Signature.results
+        -- ML Ouro: each program the tree of its Lisp twin, and fixtures compiled through it
+        , ML.twins
+        , ML.layout
+        , mlFixtures
         -- Known gaps: pinned as they are today; a fixed gap keeps its pin, run negated
         , Language.knownGaps
         ]

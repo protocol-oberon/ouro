@@ -22,6 +22,14 @@ version is 0.x, a new minor version may break programs, and each change that doe
   differ only in order count once. The first of each is kept, in order, and `record/union` puts
   its first array's first. `array/distinct` and `array/union` compare as `eq` does, keeping
   both. <!-- oqumzoux -->
+- The parser of ML Ouro, the syntax 0.10.0.0 moves to, reading it into the same tree as the
+  Lisp, names into the compiler's spelling (`to_string` as `to-string`). It is not yet reachable
+  from `ouro`: the library's `compileML` compiles a file written in it, importing the bundled
+  modules by their ML names, and linked.art's object/0 and provenance/1, written in it, compile
+  to the JSON-LD linked.art publishes. It reads definitions, documents (a constant of type
+  `Document`), refinements as a set-builder or a type alone, record types by their maplets, and
+  binders in types; a line that lines up with no block is an error naming both columns.
+  <!-- uwxzrmvt -->
 
 ### Changed
 - **Breaking**: two records are `eq` only when they hold the same attribute pairs in the same

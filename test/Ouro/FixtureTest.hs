@@ -1,9 +1,9 @@
-module Ouro.FixtureTest (tests) where
+module Ouro.FixtureTest (tests, mlTests) where
 
 import qualified Data.ByteString            as BS
 import           Data.Char                  (chr, digitToInt)
 import           Data.List                  (groupBy, sort, sortOn)
-import           Data.Ouro                  (CompilationResult (..), compile,
+import           Data.Ouro                  (CompilationResult (..), compile, compileML,
                                              decodeSource, defaultOptions, toJSON)
 import           Data.String                (fromString)
 import           Data.Text                  (Text)
@@ -43,6 +43,29 @@ tests = do
          : [ Group (fromString ("Fixtures: " <> kind first <> ", each compiles to its JSON"))
                    [ (fromString name, compilesToItsJson name) | name <- ofKind ]
            | ofKind@(first : _) <- groupBy (\a b -> kind a == kind b) names ]
+
+-- The fixtures written in ML Ouro: each =test/fixtures/ml/name.ouro= compiles, through the ML
+-- parser, to the JSON its Lisp twin does, =test/fixtures/json/name.json=, importing the bundled
+-- modules by their ML names
+mlTests :: IO Group
+mlTests = do
+    files <- sort . filter ((== ".ouro") . takeExtension) <$> listDirectory mlFolder
+    pure $ Group "Fixtures in ML Ouro: each compiles to its JSON"
+               [ (fromString name, mlCompilesToItsJson name) | name <- takeBaseName <$> files ]
+
+mlFolder :: FilePath
+mlFolder = "test/fixtures/ml"
+
+mlCompilesToItsJson :: String -> Property
+mlCompilesToItsJson name = withTests 1 . property $ do
+    source   <- evalIO (readText (mlFolder </> name <> ".ouro"))
+    expected <- evalIO (readText (jsonFolder </> name <> ".json"))
+    case compileML (name <> ".ouro") name source of
+        CompilationSuccess _ ast -> json (TL.toStrict (toJSON defaultOptions ast)) === json expected
+        CompilationFailure _ err -> do
+                                    annotate (show err)
+                                    failure
+
 
 -- A fixture's kind: the word its name begins with, object of object-spring-1
 kind :: String -> String
