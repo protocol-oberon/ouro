@@ -1,0 +1,4 @@
+;; std/record: the operations on records, ouro/prim/record's. None is written in Ouro yet.
+(import ouro/prim/record)
+
+(export record/eq-unordered)

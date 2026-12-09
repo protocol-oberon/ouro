@@ -72,7 +72,7 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                    [ path | (path, names) <- Map.toList primModules, any (`elem` ["+", "len", "contains"]) (Map.elems names) ] === ["ouro/prim/legacy"])
     , ("a primitive module that does not exist",   importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"ouro/prim/nope\""] []
                                                                   "(import ouro/prim/nope) (document g (:r 1))")
-    , ("ouro/prim is a folder of modules",         importsFailAt "SCP0006" ("inline-test", 1, 1) ["'ouro/prim' is a folder of modules, not a module", "Its modules are: ouro/prim/array, ouro/prim/boolean, ouro/prim/legacy, ouro/prim/number, ouro/prim/text, ouro/prim/value."] []
+    , ("ouro/prim is a folder of modules",         importsFailAt "SCP0006" ("inline-test", 1, 1) ["'ouro/prim' is a folder of modules, not a module", "Its modules are: ouro/prim/array, ouro/prim/boolean, ouro/prim/legacy, ouro/prim/number, ouro/prim/record, ouro/prim/text, ouro/prim/value."] []
                                                                   "(import ouro/prim) (document g (:r 1))")
     , ("a project's module never stands in for one", importsToJSON [("ouro/prim/number", "(export gt)\n(define/procedure gt (a b) \"mine\")")]
                                                                   "(import ouro/prim/number) (document g (:a (number/gt 2 1)))"
@@ -92,6 +92,13 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
     , ("array's join, of two arrays",              compilesToJSON "(import ouro/prim/array) (document g (:a (array/join (make array 1) (make array \"a\"))))"
                                                                   "{\"a\": [1, \"a\"]}")
     , ("and arrays only",                          failsWith "role = ArgumentOf (Primitive \"array/join\") 2" "(import ouro/prim/array) (document g (:a (array/join (make array 1) \"b\")))")
+    , ("record's eq-unordered, pairs in any order", compilesToJSON "(import ouro/prim/record) (document g (:a (record/eq-unordered (:a 1 :b 2) (:b 2 :a 1)) :b (record/eq-unordered (:a 1) (:a 2))))"
+                                                                  "{\"a\": true, \"b\": false}")
+    , ("the records inside too, an array's in order", compilesToJSON "(import ouro/prim/record) (document g (:a (record/eq-unordered (:r (:c 1 :d 2)) (:r (:d 2 :c 1))) :b (record/eq-unordered (:r (make array 1 2)) (:r (make array 2 1)))))"
+                                                                  "{\"a\": true, \"b\": false}")
+    , ("and records only",                         failsWith "role = ArgumentOf (Primitive \"record/eq-unordered\") 1" "(import ouro/prim/record) (document g (:a (record/eq-unordered (make array 1) (:a 1))))")
+    , ("std/record offers it",                     compilesToJSON "(import std/record) (document g (:a (record/eq-unordered (:a 1 :b 2) (:b 2 :a 1))))"
+                                                                  "{\"a\": true}")
     , ("a kind's own built-in is never in scope",  failsWith "UnknownQualifier" "(document g (:a (text/length \"a\")))")
     , ("the rest of text's are its built-ins",     compilesToJSON "(import ouro/prim/text) (document g (:a (text/upper-case \"a\") :b (text/split \"a, b\" \", \")))"
                                                                   "{\"a\": \"A\", \"b\": [\"a\", \"b\"]}")

@@ -13,7 +13,7 @@ module Data.Ouro.Lisp.Eval.Builtins
 
 import           Control.Monad.Reader        (Reader)
 import           Data.Function               ((&))
-import           Data.List                   (find)
+import           Data.List                   (find, sortOn)
 import qualified Data.Map                    as Map
 import           Data.Maybe                  (isNothing)
 import           Data.Ouro.Error.Diagnostics (binaryOpMismatchBlurb,
@@ -111,6 +111,7 @@ primitiveRegistry = builtinRegistry <> Map.fromList
                         , ("array/length",   handleArrayLength)
                         , ("array/contains", handleArrayContains)
                         , ("array/join",     handleJoinArrays)
+                        , ("record/eq-unordered", handleEqUnordered)
                         ]
 
 
@@ -415,6 +416,26 @@ handleNeq pos =
              & OuroError pos
              & L.EvalError
              & pure
+
+
+-- handleEqUnordered.
+--
+-- (record/eq-unordered r s): two records holding the same attribute pairs in any order, as eq
+-- compared them before a record was an ordered sequence of its pairs. The records inside are
+-- compared the same way; an array's values, in order.
+handleEqUnordered :: SourcePos -> [L.Expr] -> Reader Env L.Expr
+handleEqUnordered pos = withArity "record/eq-unordered" 2 compared pos
+    where
+    compared = \case
+        [r, s] -> boolean (unordered r s)
+        other  -> wrongOperandCount "record/eq-unordered" other & OuroError pos & L.EvalError & pure
+
+    unordered (L.Record m kvs) (L.Record m' kvs') = m == m' && pairsOf kvs == pairsOf kvs'
+                                                     && and (zipWith unordered (map snd (sortOn fst kvs)) (map snd (sortOn fst kvs')))
+    unordered (L.Array xs) (L.Array ys)           = length xs == length ys && and (zipWith unordered xs ys)
+    unordered x y                                 = x == y
+
+    pairsOf = map fst . sortOn fst
 
 
 -- handleNot.

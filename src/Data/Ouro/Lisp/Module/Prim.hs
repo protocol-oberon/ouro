@@ -22,6 +22,7 @@ primModules = Map.fromList
                             <> own "text" ["length", "contains"])
     , ("ouro/prim/array",   same ["size", "zip", "distinct", "union", "intersect", "setminus", "subset", "unions", "intersections"]
                             <> own "array" ["length", "contains", "join"])
+    , ("ouro/prim/record",  own "record" ["eq-unordered"])
     , ("ouro/prim/value",   same ["eq", "neq"])
     , ("ouro/prim/boolean", same ["not"])
     , ("ouro/prim/legacy",  same ["+", "len", "contains", "join"])

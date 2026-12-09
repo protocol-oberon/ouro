@@ -46,6 +46,8 @@ genOf = \case
         R.RData     -> genData 2
         R.RDefined v | R.isTypeVariable v -> genData 2
         other       -> error ("Ouro.Generators: no generator for " <> show other)
+    -- The records that are data, which every generated record is
+    R.Inter (R.Named R.RData) (R.Named R.RRecord) -> genRecord 2
     -- A type and a variable meet in the type, as the variable is value at the boundary
     R.Inter t (R.Named (R.RDefined v)) | R.isTypeVariable v -> genOf t
     R.Union a b        -> Gen.choice [genOf a, genOf b]

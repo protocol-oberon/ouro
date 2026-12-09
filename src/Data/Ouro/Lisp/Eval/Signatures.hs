@@ -96,6 +96,8 @@ builtinSignatures = Map.fromList $
        , ("array/contains", sig [("xs", ArrayOf data'), ("x", data')] boolean
              "array/contains takes an array, then the element to look for: (array/contains xs 2)."
              `relating` "An array holding the value given.")
+       , ("record/eq-unordered", sig [("r", data' ∩ record), ("s", data' ∩ record)] boolean
+             "record/eq-unordered takes two records: (record/eq-unordered r s).")
        , ("size", sig [("xs", array), ("n", natural)] boolean
              "size takes an array, then a length: (size xs 3), or in a type (size 3)."
              `relating` "An array of the length given.")
@@ -258,13 +260,14 @@ infixr 6 ∩
 
 
 -- The built-in refinements a signature names, and ∪ as a signature writes it
-number, integer, natural, text, boolean, array, date, duration, data' :: Type
+number, integer, natural, text, boolean, array, record, date, duration, data' :: Type
 number   = Named RNumber
 integer  = Named RInteger
 natural  = Named RNatural
 text     = Named RText
 boolean  = Named RBoolean
 array    = Named RArray
+record   = Named RRecord
 date     = Named RDate
 duration = Named RDuration
 data'    = Named RData

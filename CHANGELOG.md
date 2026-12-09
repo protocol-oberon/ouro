@@ -9,6 +9,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
 
 ## [Unreleased]
 
+### Added
+- `std/record`, the operations on records, and `ouro/prim/record` beneath it. Its first is
+  `record/eq-unordered`: two records holding the same attribute pairs in any order, as `eq`
+  compared them before, the records inside them compared the same way and an array's values in
+  order. It takes records only. <!-- orvlnqpz -->
+
 ### Changed
 - **Breaking**: two records are `eq` only when they hold the same attribute pairs in the same
   order, as two arrays are: `(eq (:a 1 :b 2) (:b 2 :a 1))` is `false`. A record is an ordered
