@@ -99,6 +99,8 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
     , ("and records only",                         failsWith "role = ArgumentOf (Primitive \"record/eq-unordered\") 1" "(import ouro/prim/record) (document g (:a (record/eq-unordered (make array 1) (:a 1))))")
     , ("the empty record is one value, eq and eq-unordered to itself", compilesToJSON "(import ouro/prim/record) (document g (:a (eq (make record) (make record)) :b (record/eq-unordered (make record) (make record)) :c (record/eq-unordered (make record) (:a 1)) :d (make record)))"
                                                                   "{\"a\": true, \"b\": true, \"c\": false, \"d\": {}}")
+    , ("the empty array is one value, whether written or left by an operation", compilesToJSON "(import ouro/prim/array) (document g (:a (eq (make array) (filter (make array 1) (fn (x) false))) :b (eq (make array) (array/setminus (make array 1) (make array 1))) :c (make array)))"
+                                                                  "{\"a\": true, \"b\": true, \"c\": []}")
     , ("an empty record as a context is an empty context", compilesToJSON "(document g (:context (make record) :a 1))"
                                                                   "{\"@context\": {}, \"a\": 1}")
     , ("std/record offers it",                     compilesToJSON "(import std/record) (document g (:a (record/eq-unordered (:a 1 :b 2) (:b 2 :a 1))))"

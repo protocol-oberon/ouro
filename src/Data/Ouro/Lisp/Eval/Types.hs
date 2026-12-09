@@ -231,13 +231,12 @@ instance Show Expr where
     EvalError err -> showString "EvalError " . showsPrec 11 err
 
 
--- The elements of an array value. An array literal and the empty array, (make array), are
--- both arrays; like JSON arrays, their elements can be of any type.
+-- The elements of an array value. The empty array, (make array), is an array with no elements,
+-- its one form; like JSON arrays, their elements can be of any type.
 asArray :: Expr -> Maybe [Expr]
 asArray = \case
-    Array elements       -> Just elements
-    Primitive I.EmptyArr -> Just []
-    _notAnArray          -> Nothing
+    Array elements -> Just elements
+    _notAnArray    -> Nothing
 
 
 -- The attribute pairs of a record value. The empty record, (make record), is a record with no
@@ -326,7 +325,6 @@ describePrimitive =
      I.Date      _    -> "Date"
      I.Null           -> "Null value"
      I.BlankNode _    -> "BlankNode"
-     I.EmptyArr       -> "Empty Array"
      I.Record    _ _  -> "Record"
      I.Array     _    -> "Array"
 

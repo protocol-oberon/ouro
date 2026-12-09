@@ -125,7 +125,6 @@ buildJSON = \case
               Expr.Date      date  -> tell $ escapeString $ Expr.renderDate date
               Expr.Null            -> tell "null"
               Expr.BlankNode blank -> tell $ escapeString $ "_:" <> blank
-              Expr.EmptyArr        -> tell $ "[]"
               Expr.EmptyMeta       -> tell "null"
 
               -- Structural Closures

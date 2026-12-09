@@ -219,7 +219,6 @@ settings pos = \case
 
     -- :documents is an Array of documents, each written module/document, even when it names one
     graphNames = \case
-        L.Primitive I.EmptyArr -> Right []
         L.Array elements
             -> let checked = [ text ("documents[" <> T.pack (show i) <> "]") element | (i, element) <- zip [0 :: Int ..] elements ]
                in case NE.nonEmpty (concatMap problems checked) of

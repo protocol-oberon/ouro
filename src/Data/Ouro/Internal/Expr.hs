@@ -33,7 +33,6 @@ data Expr (t :: JLD.Type) where
     Date      :: UTCTime -> Expr 'JLD.Primitive
     Null      ::            Expr 'JLD.Primitive
     BlankNode :: Text    -> Expr 'JLD.Primitive
-    EmptyArr  ::            Expr 'JLD.Primitive
 
     -- A record's context, or its absence
     Context   :: Schema -> Expr 'JLD.Meta
@@ -55,7 +54,6 @@ instance Eq (Expr (t :: JLD.Type)) where
     Date      a == Date      b = a == b
     Null        == Null        = True
     BlankNode a == BlankNode b = a == b
-    EmptyArr    == EmptyArr    = True
 
     -- Structural Metadata Trees
     Context   a == Context   b = a == b
@@ -104,7 +102,6 @@ instance Show (Expr t) where
                              Date    d    -> "Date "    ++ show d
                              Null         -> "Null"
                              BlankNode n  -> "BLANK "   ++ (unpack n)
-                             EmptyArr     -> "[]"
 
                              -- Closures
                              Context schema -> let schemaStr      = show schema

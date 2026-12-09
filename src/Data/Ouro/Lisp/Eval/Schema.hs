@@ -39,7 +39,6 @@ import           Text.Megaparsec             (SourcePos)
 contextFromValue :: SourcePos -> Expr -> Either OuroError Schema
 contextFromValue pos = \case
     Array values         -> mconcat <$> traverse entry values
-    Primitive I.EmptyArr -> Right mempty
     value                -> entry value
     where
     -- One entry of the context, on its own or in its array
@@ -51,8 +50,6 @@ contextFromValue pos = \case
         Record _ pairs         -> Schema . pure . LocalContext <$> localContext pairs
         Array _                -> problem "A context array cannot hold another array."
                                           "Write the contexts in one array, in the order they apply: (\"https://...\" (:term \"https://...\"))."
-        Primitive I.EmptyArr   -> problem "A context array cannot hold another array."
-                                          "Write the contexts in one array, in the order they apply."
         other                  -> problem ("A context cannot be " <> humanReadableType other <> ".")
                                           contextShapes
 
@@ -168,7 +165,6 @@ jsonValue = \case
     Primitive (I.URI uri)   -> Right (CString (uriText uri))
     Primitive (I.Number n)  -> Right (CNumber n)
     Primitive (I.Boolean b) -> Right (CBool b)
-    Primitive I.EmptyArr    -> Right (CArray [])
     Array values            -> CArray  <$> traverse jsonValue values
     Record _ pairs          -> CObject <$> traverse (traverse jsonValue) pairs
     other                   -> Left other

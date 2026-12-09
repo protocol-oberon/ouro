@@ -52,7 +52,7 @@ genOf = \case
     R.Inter t (R.Named (R.RDefined v)) | R.isTypeVariable v -> genOf t
     R.Union a b        -> Gen.choice [genOf a, genOf b]
     R.ArrayOf element  -> Gen.frequency [ (8, L.Array <$> Gen.list (Range.linear 0 5) (genOf element))
-                                        , (1, pure (L.Primitive I.EmptyArr)) ]
+                                        , (1, pure (L.Array [])) ]
     other              -> error ("Ouro.Generators: no generator for " <> show other)
 
 
@@ -145,7 +145,7 @@ genData depth = Gen.frequency $
 genDataArray :: Int -> Gen L.Expr
 genDataArray depth = Gen.frequency
     [ (8, L.Array <$> Gen.list (Range.linear 0 5) (genData depth))
-    , (1, pure (L.Primitive I.EmptyArr))
+    , (1, pure (L.Array []))
     ]
 
 -- Records, with a few keys
@@ -160,7 +160,7 @@ genRecord depth = Gen.frequency
 genArray :: Int -> Gen L.Expr
 genArray depth = Gen.frequency
     [ (8, L.Array <$> Gen.list (Range.linear 0 5) element)
-    , (1, pure (L.Primitive I.EmptyArr))
+    , (1, pure (L.Array []))
     ]
     where
     element  = Gen.frequency [(12, genData depth), (1, pure function)]

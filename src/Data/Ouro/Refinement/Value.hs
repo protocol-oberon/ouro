@@ -26,7 +26,6 @@ refinementOf =
                 I.URI       _    -> "uri"
                 I.Date      _    -> "date"
                 I.Record    _ _  -> "record"
-                I.EmptyArr       -> "array"
                 I.Array     _    -> "array"
                 I.Null           -> "null"
                 I.BlankNode _    -> "a blank node"
@@ -66,7 +65,6 @@ kindOf =
                 I.URI       _    -> Just R.RUri
                 I.Date      _    -> Just R.RDate
                 I.Record    _ _  -> Just R.RRecord
-                I.EmptyArr       -> Just R.RArray
                 I.Array     _    -> Just R.RArray
                 I.Null           -> Nothing
                 I.BlankNode _    -> Nothing

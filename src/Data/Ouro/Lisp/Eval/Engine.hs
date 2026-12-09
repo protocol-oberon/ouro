@@ -135,7 +135,7 @@ evalExpr expr = do
         S.Literal _ (S.Str txt) -> pure $ Primitive (I.String txt)
         S.Literal _ (S.Num val) -> pure $ Primitive (I.Number val)
         S.Literal _ (S.Bool b)  -> pure $ Primitive (I.Boolean b)
-        S.Literal _ S.EmptyArr  -> pure $ Primitive I.EmptyArr
+        S.Literal _ S.EmptyArr  -> pure $ Array []
         S.Literal _ S.EmptyRec  -> pure $ Record I.EmptyMeta []
 
         -- A refinement on its own, with nothing to check, is the subject-less form of
@@ -1365,8 +1365,7 @@ getPath value = \case
     where
     keyBlurb key = \case
         Array _              -> arrayBlurb key
-        Primitive I.EmptyArr -> arrayBlurb key
-        _notAnArray          -> "Only the attribute pairs of a Record can be reached by key, and the elements of an Array by index."
+        _notAnArray         -> "Only the attribute pairs of a Record can be reached by key, and the elements of an Array by index."
 
     arrayBlurb key = "An Array's elements are reached by index: write one before '" <> key <> "', as in (get r part 0 " <> key <> "), "
                   <> "or read '" <> key <> "' from every element with image."
