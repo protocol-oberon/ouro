@@ -1,5 +1,7 @@
 # Ouro
 
+> **This README describes Ouro 0.8.** Ouro 0.9 changed the type system, and the docs will be rewritten with the move to Ouro's new syntax; until then, see the [changelog](CHANGELOG.md) for what 0.9 changed.
+
 Ouro is a language for building models of things, such as artworks, people, provenance and exhibitions, and rendering them as JSON-LD, so that anything that reads linked data can use them. It began as a way to write Linked Art's JSON-LD, and its source still has the shape of the JSON it produces: a record reads like the record it compiles to.
 
 A model in Ouro has three layers. Its *types* say what a valid thing is: each type is a set of values, a refinement, such as `titled`, the records that have a label. Types combine as sets do, `(∪ painting print)`; a value is asserted to be in one with `⊢`, or asked with `∈`. Its *patterns* say how things are built: procedures, with `std` holding Linked Art's own, the required terms, time spans, provenance and more. Its *documents* are the things themselves.

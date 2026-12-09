@@ -1,6 +1,8 @@
 #+title: Ouro Language Specification
 #+TODO: OPEN PENDING | FIXED WONTFIX
 
+*This specification describes Ouro 0.8.* Ouro 0.9 changed the type system, and the specification will be rewritten with the move to Ouro's new syntax; until then, see the [[file:../CHANGELOG.md][changelog]] for what 0.9 changed.
+
 * Outline
 
 0. Design Goals and Philosophy
