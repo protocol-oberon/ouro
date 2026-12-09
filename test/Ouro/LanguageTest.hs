@@ -458,8 +458,12 @@ types = Group "Types: the rules as they are"
                                                                    "{\"r\": true}")
     , ("a case literal of another type never matches", compilesToJSON "(document g (:r (case 5 (\"5\" \"string\") (otherwise \"number\"))))"
                                                                    "{\"r\": \"number\"}")
-    , ("records are equal whatever the order of their attribute pairs", compilesToJSON "(document g (:r (eq (:a 1 :b 2) (:b 2 :a 1))))"
+    , ("records are eq only with their maplets in order", compilesToJSON "(document g (:r (eq (:a 1 :b 2) (:b 2 :a 1))))"
+                                                                   "{\"r\": false}")
+    , ("and with them in order, they are",              compilesToJSON "(document g (:r (eq (:a 1 :b 2) (:a 1 :b 2))))"
                                                                    "{\"r\": true}")
+    , ("distinct keeps records whose maplets differ only in order", compilesToJSON "(document g (:r (len (distinct (make array (:a 1 :b 2) (:b 2 :a 1))))))"
+                                                                   "{\"r\": 2}")
 
       -- Ordering and arithmetic
     , ("dates cannot be ordered: they are strings", failsWith "role = ArgumentOf (Primitive \"gt\") 1"

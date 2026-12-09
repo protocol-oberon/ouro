@@ -13,7 +13,7 @@ module Data.Ouro.Lisp.Eval.Builtins
 
 import           Control.Monad.Reader        (Reader)
 import           Data.Function               ((&))
-import           Data.List                   (find, sortOn)
+import           Data.List                   (find)
 import qualified Data.Map                    as Map
 import           Data.Maybe                  (isNothing)
 import           Data.Ouro.Error.Diagnostics (binaryOpMismatchBlurb,
@@ -960,11 +960,11 @@ data SetKey
     | KOther
     deriving (Eq, Ord)
 
--- A value's key: a record's attribute pairs in key order, as eq compares them
+-- A value's key: a record's maplets in order, as eq compares them
 setKey :: L.Expr -> SetKey
 setKey = \case
     L.Primitive p -> primitiveKey p
-    L.Record _ kvs -> KRecord [ (k, setKey v) | (k, v) <- sortOn fst kvs ]
+    L.Record _ kvs -> KRecord [ (k, setKey v) | (k, v) <- kvs ]
     L.Array xs    -> KArray (map setKey xs)
     _other        -> KOther
     where
@@ -978,7 +978,7 @@ setKey = \case
         I.URI u        -> KUri (uriText u)
         I.Date d       -> KDate d
         I.BlankNode b  -> KBlank b
-        I.Record _ kvs -> KRecord [ (k, primitiveKey v) | (k, v) <- sortOn fst kvs ]
+        I.Record _ kvs -> KRecord [ (k, primitiveKey v) | (k, v) <- kvs ]
         I.Array xs     -> KArray (map primitiveKey xs)
         _other         -> KOther
 

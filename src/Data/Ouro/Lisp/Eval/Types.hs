@@ -8,7 +8,6 @@ import           Control.Monad.Reader        (Reader, ReaderT, runReaderT)
 import           Control.Monad.State.Strict  (State, evalState)
 import           Data.IntMap.Strict          (IntMap)
 import qualified Data.IntMap.Strict          as IntMap
-import           Data.List                   (sortOn)
 import qualified Data.Map.Strict             as Map
 import           Data.Ouro.Error.Types       (OuroError)
 import qualified Data.Ouro.Internal.Expr     as I
@@ -199,8 +198,8 @@ errorsIn = \case
 instance Eq Expr where
     Primitive a == Primitive b = a == b
 
-    -- A record's attribute pairs in any order, as JSON-LD reads them
-    Record a1 b1 == Record a2 b2 = a1 == a2 && sortOn fst b1 == sortOn fst b2
+    -- A record's maplets in order, as an array's values: the same maplets in any order is record/eq-unordered
+    Record a1 b1 == Record a2 b2 = a1 == a2 && b1 == b2
     Attr   k1 v1 == Attr   k2 v2 = k1 == k2 && v1 == v2
     Array  a     == Array  b     = a == b
 

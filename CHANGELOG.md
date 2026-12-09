@@ -9,6 +9,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
 
 ## [Unreleased]
 
+### Changed
+- **Breaking**: two records are `eq` only when they hold the same attribute pairs in the same
+  order, as two arrays are: `(eq (:a 1 :b 2) (:b 2 :a 1))` is `false`. A record is an ordered
+  sequence of its pairs. `distinct` and the set operations over arrays compare as `eq` does, so
+  they keep records whose pairs differ only in order. <!-- ynuvmvnv -->
+
 ## [0.9.0.0] - 2026-12-09
 
 ### Added
