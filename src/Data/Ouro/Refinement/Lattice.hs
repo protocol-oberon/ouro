@@ -288,6 +288,9 @@ withinOf known seen a b
             -> intervalsWithin ia ib
 
         (ArrayOf x, ArrayOf y)                        -> go x y
+
+        -- data through an array: one whose every element is data is
+        (ArrayOf x, Named RData)                      -> go x b
         (At (PositionAt i) x, At (PositionAt j) y)    -> i == j && go x y
         _otherwise                                    -> False
 
@@ -558,6 +561,7 @@ kindsOf = \case
     RBoolean    -> Set.singleton KBoolean
     RRecord     -> Set.singleton KRecord
     RArray      -> Set.singleton KArray
+    RSequence   -> Set.fromList [KRecord, KArray]
     RProcedure  -> Set.singleton KProcedure
     RRefinement -> Set.singleton KRefinement
     RFunction   -> Set.fromList [KProcedure, KRefinement]
@@ -570,13 +574,15 @@ everyKind :: Set Kind
 everyKind = Set.fromList [minBound .. maxBound]
 
 
--- A refinement that holds every value of its kinds, decided by a value's kind alone
+-- A refinement that holds every value of its kinds, decided by a value's kind alone. data is
+-- not: a record or an array is data only when what it holds is
 wholeKind :: Refinement -> Bool
 wholeKind = \case
     RLine      -> False
     RUri       -> False
     RDate      -> False
     RDuration  -> False
+    RData      -> False
     RDefined _ -> False
     _whole     -> True
 
@@ -595,9 +601,17 @@ singletonKind = \case
 
 
 -- Whether a built-in lies within another, by the order they are drawn in: the second is the
--- first or above it
+-- first or above it. The regions are no nodes: everything lies within value; a text, a number
+-- or a boolean within data, and data within nothing but itself and value; procedure and
+-- refinement within function, the name for both.
 builtInWithin :: Refinement -> Refinement -> Bool
-builtInWithin r r' = maybe False (elem r') (pathTo builtIns)
+builtInWithin r r' = case (r, r') of
+    (_, RValue)               -> True
+    (RData, _)                -> r' == RData
+    (_, RData)                -> any (\scalar -> builtInWithin r scalar) [RText, RNumber, RBoolean]
+    (RFunction, _)            -> r' == RFunction
+    (_, RFunction)            -> r `elem` [RProcedure, RRefinement, RFunction]
+    _inTheTree                -> maybe False (elem r') (pathTo builtIns)
     where
     pathTo (Node here _ children)
         | here == r = Just [here]

@@ -104,28 +104,23 @@ builtinSignatures = Map.fromList $
              "array/join takes two arrays: (array/join xs ys).")
        ]
 
-    -- Arrays as sets, whose values are compared, so a set operation's result holds no function
-    <> [ ("union", sig [("xs", array), ("ys", array)] (ArrayOf data')
-             (setHint "union" "is every value of either" "unions")
-             `refusing` [Uncomparable])
-       , ("intersect", sig [("xs", array), ("ys", array)] (ArrayOf data')
-             (setHint "intersect" "is every value of both" "intersections")
-             `refusing` [Uncomparable])
-       , ("setminus", sig [("xs", array), ("ys", array)] (ArrayOf data')
-             (setHint "setminus" "is every value of the first that is not in the second" "setminus")
-             `refusing` [Uncomparable])
-       , ("subset", sig [("xs", array), ("ys", array)] boolean
-             (setHint "subset" "is true when every value of the first is in the second" "subset")
-             `refusing` [Uncomparable])
-       , ("distinct", sig [("xs", array)] (ArrayOf data')
-             "distinct takes one Array: (distinct (1 2 1))."
-             `refusing` [Uncomparable])
-       , ("unions", sig [("sets", ArrayOf array)] (ArrayOf data')
-             "unions takes one Array of Arrays: (unions ((1) (2 3)))."
-             `refusing` [Uncomparable])
-       , ("intersections", sig [("sets", ArrayOf array)] (ArrayOf data')
+    -- Arrays as sets, whose values are compared as eq compares, so each takes arrays of data, a
+    -- function anywhere in them outside its domain
+    <> [ ("union", sig [("xs", ArrayOf data'), ("ys", ArrayOf data')] (ArrayOf data')
+             (setHint "union" "is every value of either" "unions"))
+       , ("intersect", sig [("xs", ArrayOf data'), ("ys", ArrayOf data')] (ArrayOf data')
+             (setHint "intersect" "is every value of both" "intersections"))
+       , ("setminus", sig [("xs", ArrayOf data'), ("ys", ArrayOf data')] (ArrayOf data')
+             (setHint "setminus" "is every value of the first that is not in the second" "setminus"))
+       , ("subset", sig [("xs", ArrayOf data'), ("ys", ArrayOf data')] boolean
+             (setHint "subset" "is true when every value of the first is in the second" "subset"))
+       , ("distinct", sig [("xs", ArrayOf data')] (ArrayOf data')
+             "distinct takes one Array: (distinct (1 2 1)).")
+       , ("unions", sig [("sets", ArrayOf (ArrayOf data'))] (ArrayOf data')
+             "unions takes one Array of Arrays: (unions ((1) (2 3))).")
+       , ("intersections", sig [("sets", ArrayOf (ArrayOf data'))] (ArrayOf data')
              "intersections takes one Array of Arrays: (intersections ((1 2) (2 3)))."
-             `refusing` [Uncomparable, NoElements])
+             `refusing` [NoElements])
        , ("zip", sig [("xs", array), ("ys", array)] (ArrayOf array)
              "zip takes two Arrays of one length: (zip (1 2) (\"a\" \"b\"))."
              `refusing` [UnequalLengths])

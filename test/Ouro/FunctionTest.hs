@@ -951,7 +951,7 @@ assertions = Group "Properties: assertions, #titled x"
                                                             (titled <> "(document g (:r #titeld (:_label \"A\")))"))
     , ("with the nearest property",               failsWith "Perhaps you meant: 'titled'?"
                                                             (titled <> "(document g (:r #titeld (:_label \"A\")))"))
-    , ("or built-in name",                        failsWith "Perhaps you meant: 'data'?"
+    , ("or built-in name",                        failsWith "Perhaps you meant: 'date'?"
                                                             "(document g (:r #str \"a\"))")
     , ("every built-in name in the tree",         failsWith "Perhaps you meant: 'duration'?"
                                                             "(document g (:r <\"P1D\" ⊢ duraton>))")

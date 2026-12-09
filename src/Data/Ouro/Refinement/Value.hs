@@ -93,29 +93,33 @@ data Node = Node R.Refinement Text [Node]
 builtIns :: Node
 builtIns =
     Node R.RValue "every value Ouro has"
-        [ Node R.RData "what can be written to JSON-LD"
-              [ Node R.RText "\"Spring\", \"\""
-                    [ Node R.RLine "no line break anywhere"
-                          [ Node R.RUri  "\"https://linked.art/example/1\"" []
-                          , Node R.RDate "\"1642-01-01T00:00:00Z\""         []
-                          , Node R.RDuration "\"P19D\", \"PT3H\""           []
-                          ]
+        [ Node R.RText "\"Spring\", \"\""
+              [ Node R.RLine "no line break anywhere"
+                    [ Node R.RUri  "\"https://linked.art/example/1\"" []
+                    , Node R.RDate "\"1642-01-01T00:00:00Z\""         []
+                    , Node R.RDuration "\"P19D\", \"PT3H\""           []
                     ]
-              , Node R.RNumber  "1, 2.5"                []
-              , Node R.RBoolean "true, false"           []
-              , Node R.RRecord  "(:k v), (make record)" []
-              , Node R.RArray   "(1 2 3), (make array)" []
               ]
-        , Node R.RFunction "what can be called"
-              [ Node R.RProcedure  "builds data: define/procedure, fn, the built-ins" []
-              , Node R.RRefinement "judges data: define/refinement"                   []
+        , Node R.RNumber  "1, 2.5"      []
+        , Node R.RBoolean "true, false" []
+        , Node R.RSequence "the containers, holding any value"
+              [ Node R.RRecord "(:k v), (make record)" []
+              , Node R.RArray  "(1 2 3), (make array)" []
               ]
+        , Node R.RProcedure  "what is called: define/procedure, fn, the built-ins" []
+        , Node R.RRefinement "named regions of values: define/refinement"         []
         ]
 
 
--- Every built-in refinement, the tree read top to bottom
+-- The regions that cross the kinds, each with what it holds, drawn below the tree: data, what
+-- can be written, the one a document asks of its values
+regions :: [(R.Refinement, Text)]
+regions = [ (R.RData, "text ∪ number ∪ boolean ∪ sequences of data") ]
+
+
+-- Every built-in refinement, the tree read top to bottom, then the regions
 builtInRefinements :: [R.Refinement]
-builtInRefinements = go builtIns
+builtInRefinements = go builtIns <> map fst regions
     where
     go (Node refinement _ children) = refinement : concatMap go children
 
@@ -127,12 +131,19 @@ builtInRefinements = go builtIns
 -- and a number given, where the lines saying what was required and given already say all the
 -- tree would.
 refinementTree :: R.Refinement -> Expr -> Maybe Text
-refinementTree required value = case (parentOf required, given >>= parentOf) of
-    (Just R.RData, Just R.RData) -> Nothing
-    _otherwise                   -> Just ("Ouro's built-in refinements, each within the one above it:\n\n" <> T.intercalate "\n" (draw "" "" builtIns))
+refinementTree required value = case (required `elem` sideBySide, (`elem` sideBySide) <$> given) of
+    (True, Just True) -> Nothing
+    _otherwise        -> Just ( "Ouro's built-in refinements, each within the one above it:\n\n"
+                             <> T.intercalate "\n" (draw "" "" builtIns <> ("" : map region regions)) )
 
     where
     given = kindOf value
+
+    -- The kinds a value can be of that a reader tells apart from the lines alone
+    sideBySide = [R.RText, R.RNumber, R.RBoolean, R.RRecord, R.RArray]
+
+    -- A region's row, below the tree
+    region (refinement, what) = row (R.renderRefinement refinement) what refinement
 
     -- A node's row, then, if a mark lies below it, its children's, each under the branch that
     -- leads to it; otherwise the node alone, … saying it holds more
@@ -161,22 +172,18 @@ refinementTree required value = case (parentOf required, given >>= parentOf) of
         (False, True)  -> "◀ given"
         (False, False) -> ""
 
-    -- The refinement a built-in lies directly within
-    parentOf refinement = go builtIns
-        where
-        go (Node above _ children) = case [ above | Node r _ _ <- children, r == refinement ] of
-            parent : _ -> Just parent
-            []         -> foldr (\c found -> maybe (go c) Just found) Nothing children
-
 
 -- Whether a value is of a built-in kind, a refinement checked by the value's shape alone:
--- value, everything; data, what can be written, text, number, boolean, record or array; and
--- function, a procedure or a refinement, a closure by the kind it keeps and a built-in a
--- procedure. Any other refinement is no kind.
+-- value, everything; sequence, a record or an array, whatever it holds; and function, a
+-- procedure or a refinement, a closure by the kind it keeps and a built-in a procedure. data,
+-- a region and no kind, is checked through: a text, a number or a boolean, or a sequence whose
+-- every value is data. Any other refinement is no kind.
 hasKind :: R.Refinement -> Expr -> Bool
 hasKind refinement value = case (refinement, value) of
     (R.RValue,      _)                                       -> True
-    (R.RData,       _) | isData                              -> True
+    (R.RData,       _) | isData value                        -> True
+    (R.RSequence,   _) | isJust (L.asRecord value)           -> True
+    (R.RSequence,   _) | isJust (L.asArray value)            -> True
     (R.RText,       Primitive (I.String _))                  -> True
     (R.RNumber,     Primitive (I.Number _))                  -> True
     (R.RBoolean,    Primitive (I.Boolean _))                 -> True
@@ -193,5 +200,13 @@ hasKind refinement value = case (refinement, value) of
     _notOfTheKind                                           -> False
 
     where
-    -- A text (a uri and a date among them), a number, a boolean, a record or an array
-    isData = kindOf value `elem` map Just [R.RText, R.RUri, R.RDate, R.RNumber, R.RBoolean, R.RRecord, R.RArray]
+    -- A record or an array whose every value is data, however deep; or a primitive, which is
+    -- written already, a text, a number or a boolean, a frozen record or array, but no null and
+    -- no blank node
+    isData = \case
+        Record _ pairs          -> all (isData . snd) pairs
+        Array items             -> all isData items
+        Primitive I.Null        -> False
+        Primitive (I.BlankNode _) -> False
+        Primitive _             -> True
+        _notData                -> False

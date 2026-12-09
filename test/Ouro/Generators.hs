@@ -132,7 +132,14 @@ genData depth = Gen.frequency $
     ]
     <> case depth of
            0 -> []
-           _ -> [(1, genRecord (depth - 1)), (1, genArray (depth - 1))]
+           _ -> [(1, genRecord (depth - 1)), (1, genDataArray (depth - 1))]
+
+-- Arrays of data alone, as data holds them: never a function
+genDataArray :: Int -> Gen L.Expr
+genDataArray depth = Gen.frequency
+    [ (8, L.Array <$> Gen.list (Range.linear 0 5) (genData depth))
+    , (1, pure (L.Primitive I.EmptyArr))
+    ]
 
 -- Records, with a few keys
 genRecord :: Int -> Gen L.Expr

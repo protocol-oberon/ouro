@@ -318,13 +318,25 @@ kinds = Group "Refinements: every level of the tree is written"
     , ("a function outside data fails",               failsWith "expectedRefinement = \"data\""
                                                               (functions <> "(document g (:a <double ⊢ data>))"))
 
+      -- The kinds are shapes; data is a region, checked through what a sequence holds
+    , ("sequence holds the containers",               compilesToJSON "(document g (:a <(make array 1) ∈ sequence> :b <(make record :k 1) ∈ sequence> :c <1 ∈ sequence>))"
+                                                                     "{\"a\": true, \"b\": true, \"c\": false}")
+    , ("data is checked through a sequence",          compilesToJSON "(document g (:a <(make array 1 (make record :k \"v\")) ∈ data> :b <(make array 1 (make array not)) ∈ data>))"
+                                                                     "{\"a\": true, \"b\": false}")
+    , ("an array holding a function is an array",     compilesToJSON "(document g (:a <(make array not) ∈ array> :b <(make array not) ∈ sequence>))"
+                                                                     "{\"a\": true, \"b\": true}")
+    , ("function, both kinds named as one, is warned of", warnsWith "'function' is now written 'procedure, or refinement'"
+                                                                    "(define/procedure f (<p ⊢ function>) (doc \"d\") 1) (document g (:a 1))")
+
       -- The tree in a message
     , ("the tree opens only the branches to a mark",  withTests 1 . property $
-                                                      fmap (length . filter (not . T.null) . drop 1 . T.lines) (tree R.RProcedure number) === Just 10)
+                                                      fmap (length . filter (not . T.null) . drop 1 . T.lines) (tree R.RProcedure number) === Just 8)
     , ("folding a branch with no mark below it",      withTests 1 . property $
                                                       fmap (any (T.isInfixOf "text …") . T.lines) (tree R.RProcedure number) === Just True)
     , ("a marked one too, when nothing below is",     withTests 1 . property $
-                                                      fmap (any (T.isInfixOf "function …") . T.lines) (tree R.RFunction number) === Just True)
+                                                      fmap (any (T.isInfixOf "sequence …") . T.lines) (tree R.RSequence number) === Just True)
+    , ("data drawn below the tree, a region",         withTests 1 . property $
+                                                      fmap (any (\l -> T.isInfixOf "data" l && T.isInfixOf "◀ required" l) . T.lines) (tree R.RData number) === Just True)
     , ("every built-in refinement is in the tree",    withTests 1 . property $
                                                       length R.builtInRefinements === 14)
     , ("marking the refinement required",             withTests 1 . property $

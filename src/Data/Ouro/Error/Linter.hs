@@ -58,6 +58,11 @@ lintTokens =
      (Tkn.Token pos (Tkn.Symbol "string") : rest)
          -> OuroWarning pos (deprecatedSyntax "string" "text") : lintTokens rest
 
+     -- function, procedure and refinement together, which nothing does alike: a refinement is
+     -- a set, asked and asserted, and a procedure is called
+     (Tkn.Token pos (Tkn.Symbol "function") : rest)
+         -> OuroWarning pos (deprecatedSyntax "function" "procedure, or refinement") : lintTokens rest
+
      -- (record :k p), the old record type, now built from maplet types, (record <k ↦ p>). A
      -- record form is only ever a type, values being made, so it cannot be read for one.
      (Tkn.Token pos Tkn.OpenParen : Tkn.Token _ (Tkn.Symbol "record") : rest@(Tkn.Token _ (Tkn.Attr _) : _))

@@ -47,18 +47,21 @@ data Refinement
     | RBoolean          -- true and false
     | RRecord           -- the records, the empty one included
     | RArray            -- the arrays, the empty one included
-    | RFunction         -- procedures and refinements
-    | RValue            -- every value: the root of the tree
-    | RData             -- what can be written to JSON-LD: texts, numbers, booleans, records, arrays
-    | RProcedure        -- the functions that build data: define/procedure, fn, the built-ins
-    | RRefinement       -- the functions that judge data: define/refinement
+    | RSequence         -- the containers, a record or an array, holding any value
+    | RFunction         -- procedures and refinements, a name warned of until 0.10.0.0
+    | RValue            -- every value: the top of the lattice
+    | RData             -- a region, what can be written to JSON-LD: texts, numbers, booleans, and
+                        -- the sequences whose every value is data
+    | RProcedure        -- what is called: define/procedure, fn, the built-ins
+    | RRefinement       -- named regions of values, asked and asserted: define/refinement
     | RDuration         -- the texts that parse as an xsd:duration magnitude: "P19D"
     | RDefined Text     -- a refinement defined in Ouro, by its name as written: titled, people/titled
     deriving (Show, Eq, Ord, Generic)
 
 
 -- The refinement a name names, as ⊢ and ∈ and a binder write it: a built-in by its word, any
--- other name one defined in Ouro. string is text's old name, warned of where it is written.
+-- other name one defined in Ouro. string is text's old name, and function names procedure and
+-- refinement together, each warned of where it is written.
 refinementNamed :: Text -> Refinement
 refinementNamed = \case
     "text"       -> RText
@@ -68,6 +71,7 @@ refinementNamed = \case
     "boolean"    -> RBoolean
     "record"     -> RRecord
     "array"      -> RArray
+    "sequence"   -> RSequence
     "function"   -> RFunction
     "value"      -> RValue
     "data"       -> RData
@@ -207,6 +211,7 @@ renderRefinement = \case
     RBoolean      -> "boolean"
     RRecord       -> "record"
     RArray        -> "array"
+    RSequence     -> "sequence"
     RFunction     -> "function"
     RValue        -> "value"
     RData         -> "data"

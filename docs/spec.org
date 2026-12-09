@@ -3515,13 +3515,16 @@ A number can be infinite, ~(* 1e308 10)~, and a unit given one writes a duration
 :END:
 ~(days -2)~ is ="-P2D"=, which is outside =duration=, the units' result type: a duration is a magnitude, the direction being the operation's. The negative amount is kept for the old spelling of a shift back, ~(shift d (days -1))~, which goes at 0.9.0.0, when a negative amount is refused: the ouro-cli-test suite's "Releases: what a version removes" fails from 0.9.0.0 until it is. Until then the property exempts it (=SignatureTest.negativeUnit=). Found by the property that every built-in's result is of its result type (2026-12-03).
 
-** OPEN Arrays holding a function are never equal
+** FIXED Arrays holding a function are never equal
 :PROPERTIES:
 :ID:       65
 :FOUND:    2026-12-03
-:PINNED:   =gap 65= in =knownGaps=
+:FIXED_IN: 0.9.0.0
+:PINNED:   =gap 65 (fixed)= in =knownGaps=
 :END:
 =eq= refuses a function, ~(eq not not)~, which has no meaningful equality, but compares a value holding one: an array or a record with a function inside is equal to nothing, itself included, so ~(eq xs xs)~ is =false= where =xs= is ~(map (make array 1) (fn (x) not))~. A function written as an element is refused where it is written, but one a function returns is not. Two built-ins are never equal (=Eval.Types=' =Eq=), and only the operands themselves are looked at (=Builtins.isFunction=). =data= is checked at the top only, so =eq='s signature lets such a value through. The set operations and =contains= look one level down, at the elements, and no further. Found while writing the property that every built-in's result is of its result type (2026-12-03).
+
+/Fixed/ (2026-12-09): =data= is a region checked through, a sequence being data only when every value it holds is, so =eq=, which takes =data=, refuses an array or a record holding a function wherever it lies, as outside its domain, and so do the set operations, which take arrays of data. An array holding a function is an array, and a sequence; it is only no data.
 
 ** FIXED A date shifted before the year 0 is no date
 :PROPERTIES:

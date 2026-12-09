@@ -1505,7 +1505,7 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                 "{\"r\": [[1], [3]]}")
     , ("a set must be an Array",                 failsWith "role = ArgumentOf (Primitive \"union\") 2"
                                                            "(document g (:r (union (1) 2)))")
-    , ("a set cannot hold a function",           failsWith "functions cannot be compared"
+    , ("a set cannot hold a function",           failsWith "expectedRefinement = \"(array data)\""
                                                            "(document g (:r (union (array (fn (x) x)) ())))")
     , ("a set operation needs an Array",         failsWith "nameOfFunc = \"intersect\""
                                                            "(document g (:r (intersect)))")
@@ -1900,8 +1900,10 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    ("{\"r\": \"P17976931348623160" <> T.replicate 292 "0" <> "D\"}"))
     , ("gap 64: a unit of a negative amount is no duration",  compilesToJSON "(document g (:r (days -2)))"
                                                                    "{\"r\": \"-P2D\"}")
-    , ("gap 65: arrays holding a function are never equal", compilesToJSON "(document g (let ($xs (map (make array 1) (fn (x) not))) (:r (eq xs xs))))"
+    , ("gap 65 (fixed): arrays holding a function are never equal", fixedGap $ compilesToJSON "(document g (let ($xs (map (make array 1) (fn (x) not))) (:r (eq xs xs))))"
                                                                    "{\"r\": false}")
+    , ("gap 65 (fixed): eq takes data, so an array holding a function is outside its domain", failsWith "expectedRefinement = \"data\""
+                                                                   "(document g (let ($xs (map (make array 1) (fn (x) not))) (:r (eq xs xs))))")
     , ("gap 66 (fixed): a date shifted before the year 0 is no date", fixedGap $ compilesToJSON "(document g (:r (shift/backward \"0001-01-01T00:00:00Z\" (years 2))))"
                                                                    "{\"r\": \"-0001-01-01T00:00:00Z\"}")
     , ("gap 68 (fixed): a name heading a case branch is an inexhaustive case", fixedGap $ failsWith "Guard condition operator missing from internal builtin registry"
@@ -1914,8 +1916,10 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "(document g (:r <1 ⊢ (∪ 1)>))")
     , ("gap 69 (fixed): a body asking its subject of itself is offered as a type naming the subject", fixedGap $ warnsWith "<r ⊢ (∖ refinement r)>"
                                                                    "(define/refinement russell <r ⊢ refinement> (doc \"The refinements not in themselves.\") (not <r ∈ r>)) (document g (:r 1))")
-    , ("gap 72: a record holding a function is asked as a record and as data", compilesToJSON "(define/procedure ops (<n ⊢ number>) (make record :inc (fn (x) (+ x n)))) (document g (:a <(ops 2) ∈ record> :b <(ops 2) ∈ data>))"
+    , ("gap 72: a record holding a function is asked as a record and as data", fixedGap $ compilesToJSON "(define/procedure ops (<n ⊢ number>) (make record :inc (fn (x) (+ x n)))) (document g (:a <(ops 2) ∈ record> :b <(ops 2) ∈ data>))"
                                                                    "{\"a\": true, \"b\": true}")
+    , ("gap 72: asked as data, it is not, data being checked through", compilesToJSON "(define/procedure ops (<n ⊢ number>) (make record :inc (fn (x) (+ x n)))) (document g (:a <(ops 2) ∈ record> :b <(ops 2) ∈ data>))"
+                                                                   "{\"a\": true, \"b\": false}")
     , ("gap 72: though asserted a record, it is refused",           failsWith "a procedure"
                                                                    "(define/procedure ops (<n ⊢ number>) (make record :inc (fn (x) (+ x n)))) (define/procedure f (<r ⊢ record>) 1) (document g (:a (f (ops 2))))")
     , ("gap 73 (fixed): a parameter's type, named nothing by its caller, finds no parameter before it", fixedGap $ failsWith "is a value written"
