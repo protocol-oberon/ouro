@@ -25,7 +25,6 @@ refinementOf =
                 I.Boolean   _    -> "boolean"
                 I.URI       _    -> "uri"
                 I.Date      _    -> "date"
-                I.EmptyRec       -> "record"
                 I.Record    _ _  -> "record"
                 I.EmptyArr       -> "array"
                 I.Array     _    -> "array"
@@ -66,7 +65,6 @@ kindOf =
                 I.Boolean   _    -> Just R.RBoolean
                 I.URI       _    -> Just R.RUri
                 I.Date      _    -> Just R.RDate
-                I.EmptyRec       -> Just R.RRecord
                 I.Record    _ _  -> Just R.RRecord
                 I.EmptyArr       -> Just R.RArray
                 I.Array     _    -> Just R.RArray

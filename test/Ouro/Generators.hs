@@ -153,7 +153,7 @@ genRecord :: Int -> Gen L.Expr
 genRecord depth = Gen.frequency
     [ (6, do keys <- Gen.subsequence ["a", "b", "label", "id"]
              L.Record I.EmptyMeta <$> traverse (\k -> (,) k <$> genData depth) keys)
-    , (1, pure (L.Primitive I.EmptyRec))
+    , (1, pure (L.Record I.EmptyMeta []))
     ]
 
 -- Arrays, whose elements are data and now and then a function

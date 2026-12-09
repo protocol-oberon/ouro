@@ -240,13 +240,12 @@ asArray = \case
     _notAnArray          -> Nothing
 
 
--- The attribute pairs of a record value. A record literal and the empty record, (make record),
--- are both records, the empty one with no pairs.
+-- The attribute pairs of a record value. The empty record, (make record), is a record with no
+-- pairs, its one form.
 asRecord :: Expr -> Maybe [(Text, Expr)]
 asRecord = \case
-    Record _ pairs       -> Just pairs
-    Primitive I.EmptyRec -> Just []
-    _notARecord          -> Nothing
+    Record _ pairs -> Just pairs
+    _notARecord    -> Nothing
 
 
 -- Type collapses L.Expr into internal I.Expr: a value the gate (validateAST) has let through
@@ -328,7 +327,6 @@ describePrimitive =
      I.Null           -> "Null value"
      I.BlankNode _    -> "BlankNode"
      I.EmptyArr       -> "Empty Array"
-     I.EmptyRec       -> "Empty Record"
      I.Record    _ _  -> "Record"
      I.Array     _    -> "Array"
 

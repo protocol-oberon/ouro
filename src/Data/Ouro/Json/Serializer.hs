@@ -126,7 +126,6 @@ buildJSON = \case
               Expr.Null            -> tell "null"
               Expr.BlankNode blank -> tell $ escapeString $ "_:" <> blank
               Expr.EmptyArr        -> tell $ "[]"
-              Expr.EmptyRec        -> tell $ "{}"
               Expr.EmptyMeta       -> tell "null"
 
               -- Structural Closures

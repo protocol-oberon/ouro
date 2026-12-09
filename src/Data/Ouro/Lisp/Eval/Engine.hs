@@ -136,7 +136,7 @@ evalExpr expr = do
         S.Literal _ (S.Num val) -> pure $ Primitive (I.Number val)
         S.Literal _ (S.Bool b)  -> pure $ Primitive (I.Boolean b)
         S.Literal _ S.EmptyArr  -> pure $ Primitive I.EmptyArr
-        S.Literal _ S.EmptyRec  -> pure $ Primitive I.EmptyRec
+        S.Literal _ S.EmptyRec  -> pure $ Record I.EmptyMeta []
 
         -- A refinement on its own, with nothing to check, is the subject-less form of
         -- (∈ text), which only a case branch head fills in
@@ -1347,7 +1347,6 @@ getPath value = \case
         -> case (step, value) of
                (_, EvalError err)                -> EvalError err
                (Key key, Record _ pairs)         -> lookupKey key stepPos (map fst pairs) (lookup key pairs) rest
-               (Key key, Primitive I.EmptyRec)   -> lookupKey key stepPos [] Nothing rest
                (Key key, notARecord)             -> typeMismatch ("a Record to look up '" <> key <> "' in") (humanReadableType notARecord)
                                                     & withBlurb (keyBlurb key notARecord)
                                                     & OuroError stepPos
@@ -1389,7 +1388,6 @@ findPath value = \case
     []                      -> Just value
     path@((step, _) : rest) -> case (step, value) of
         (Key key, Record _ pairs)        -> lookup key pairs >>= (`findPath` rest)
-        (Key _, Primitive I.EmptyRec)    -> Nothing
         (Index i, other)
             | Just xs <- L.asArray other -> elementAt i xs >>= (`findPath` rest)
         _stopped                         -> Just (getPath value path)
@@ -1421,7 +1419,6 @@ imageOf root = foldM step (valuesOf root)
     follow key keyPos = \case
         err@(EvalError _)    -> Left err
         Record _ pairs       -> Right (maybe [] valuesOf (lookup key pairs))
-        Primitive I.EmptyRec -> Right []
         notARecord           -> typeMismatch ("a Record to follow '" <> key <> "' from") (humanReadableType notARecord)
                                 & withBlurb ( "image follows keys through Records, and through the elements of an Array. "
                                            <> "A value on the way that is neither has no attribute pairs to follow, "

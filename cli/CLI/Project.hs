@@ -191,7 +191,6 @@ packageFunction file m =
 settings :: SourcePos -> L.Expr -> Either (NonEmpty OuroError) Package
 settings pos = \case
     L.Record _ pairs      -> fromPairs pairs
-    L.Primitive I.EmptyRec -> fromPairs []
     other
         -> Left (pure (mismatch "a Record" other
                          "The package function's value is a record of settings, as in (define/constant package (:sources \"src\"))."))

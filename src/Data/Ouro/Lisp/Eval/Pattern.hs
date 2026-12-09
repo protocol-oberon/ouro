@@ -120,7 +120,6 @@ matchPattern evaluator pattern value =
     matchRecord :: SourcePos -> [S.Expr] -> L.Expr -> EvalM MatchResult
     matchRecord pos elems = \case
         Record meta pairs    -> attrs meta pairs
-        Primitive I.EmptyRec -> attrs I.EmptyMeta []
         notARecord           -> noMatch (NotARecord notARecord)
         where
         keyed = [ (key, p) | S.Form _ [S.Symbol _ "%attr", S.Literal _ (S.Str key), p] <- elems ]

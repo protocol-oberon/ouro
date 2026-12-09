@@ -81,7 +81,7 @@ prop_lower_boolean = property $ do
 prop_lower_empty :: Property
 prop_lower_empty = withTests 1 . property $ do
     runEval (S.Literal dummyPos S.EmptyArr) === L.Primitive I.EmptyArr
-    runEval (S.Literal dummyPos S.EmptyRec) === L.Primitive I.EmptyRec
+    runEval (S.Literal dummyPos S.EmptyRec) === L.Record I.EmptyMeta []
 
 
 -- Structural Interceptions (Special Forms)

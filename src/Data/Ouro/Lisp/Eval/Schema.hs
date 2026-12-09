@@ -48,7 +48,6 @@ contextFromValue pos = \case
         EvalError err          -> Left err
         Primitive (I.String t) -> remote t
         Primitive (I.URI uri)  -> remote (uriText uri)
-        Primitive I.EmptyRec   -> Right (Schema [LocalContext mempty])
         Record _ pairs         -> Schema . pure . LocalContext <$> localContext pairs
         Array _                -> problem "A context array cannot hold another array."
                                           "Write the contexts in one array, in the order they apply: (\"https://...\" (:term \"https://...\"))."
@@ -80,7 +79,6 @@ contextFromValue pos = \case
     termDefinition :: Text -> Expr -> Either OuroError ContextValue
     termDefinition term = \case
         Record _ pairs       -> CObject <$> traverse (expanded term) pairs
-        Primitive I.EmptyRec -> Right (CObject [])
         value                -> checked ("The term '" <> term <> "'") termValue value
 
     expanded :: Text -> (Text, Expr) -> Either OuroError (Text, ContextValue)
@@ -171,7 +169,6 @@ jsonValue = \case
     Primitive (I.Number n)  -> Right (CNumber n)
     Primitive (I.Boolean b) -> Right (CBool b)
     Primitive I.EmptyArr    -> Right (CArray [])
-    Primitive I.EmptyRec    -> Right (CObject [])
     Array values            -> CArray  <$> traverse jsonValue values
     Record _ pairs          -> CObject <$> traverse (traverse jsonValue) pairs
     other                   -> Left other

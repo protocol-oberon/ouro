@@ -97,6 +97,10 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
     , ("the records inside too, an array's in order", compilesToJSON "(import ouro/prim/record) (document g (:a (record/eq-unordered (:r (:c 1 :d 2)) (:r (:d 2 :c 1))) :b (record/eq-unordered (:r (make array 1 2)) (:r (make array 2 1)))))"
                                                                   "{\"a\": true, \"b\": false}")
     , ("and records only",                         failsWith "role = ArgumentOf (Primitive \"record/eq-unordered\") 1" "(import ouro/prim/record) (document g (:a (record/eq-unordered (make array 1) (:a 1))))")
+    , ("the empty record is one value, eq and eq-unordered to itself", compilesToJSON "(import ouro/prim/record) (document g (:a (eq (make record) (make record)) :b (record/eq-unordered (make record) (make record)) :c (record/eq-unordered (make record) (:a 1)) :d (make record)))"
+                                                                  "{\"a\": true, \"b\": true, \"c\": false, \"d\": {}}")
+    , ("an empty record as a context is an empty context", compilesToJSON "(document g (:context (make record) :a 1))"
+                                                                  "{\"@context\": {}, \"a\": 1}")
     , ("std/record offers it",                     compilesToJSON "(import std/record) (document g (:a (record/eq-unordered (:a 1 :b 2) (:b 2 :a 1))))"
                                                                   "{\"a\": true}")
     , ("a kind's own built-in is never in scope",  failsWith "UnknownQualifier" "(document g (:a (text/length \"a\")))")
