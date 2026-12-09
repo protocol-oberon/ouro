@@ -311,6 +311,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   module imported. A bundled module is read once a run, when first loaded; a small program
   compiles in a third of the time, and one importing Linked Art's modules in a fifth (gap 71).
   <!-- vrmptrqn -->
+- A bundled module was still analysed and linked again in every compile, once read: with this
+  release's static checks, a few tenths of a millisecond for any program, `ouro/prelude` being
+  imported by all. A bundled module is loaded once a run, analysed and linked as it is read, its
+  imports and its prelude being bundled too, so a build of many files, or a run of many compiles,
+  pays for each once. <!-- ssxruvqq -->
 - Hints wrote types by their old names, `string`, `(record :label string)` and `(⊢ x string)`, and
   a case branch's head as `((∈ string) …)`, all warned of; they write `text`,
   `(record <label ↦ text>)`, `<x ⊢ text>` and the type alone, `(text "a text")` (gap 70).

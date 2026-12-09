@@ -26,6 +26,7 @@ import           Control.Monad.Trans          (lift)
 import           Control.Monad.Validate       (refute, runValidateT)
 import           Control.Monad.Writer         (runWriterT, tell)
 import           Data.Foldable                (traverse_)
+import           Data.Functor.Identity        (runIdentity)
 import           Data.List.NonEmpty           (NonEmpty)
 import qualified Data.List.NonEmpty           as NE
 import qualified Data.Map.Lazy                as Lazy
@@ -295,7 +296,8 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
                    modify (Map.insert key loaded)
                    either refute pure loaded
     where
-    -- A primitive module has no file: it is its names, each the built-in implementing it
+    -- A primitive module has no file: it is its names, each the built-in implementing it. Any
+    -- other bundled module is loaded once a run (see 'bundledLoaded'), a host's each compile.
     load
         | BundledModule name <- key, Just natives <- Map.lookup name primModules
             = pure Linked
@@ -310,12 +312,32 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
                                         , L.importedReexports = Map.empty
                                         }
                   }
+        | BundledModule name <- key, Just (outcome, warnings) <- Map.lookup name bundledLoaded
+            = tell warnings *> either refute pure outcome
         | otherwise
-            = loadSource
+            = loadSource pos path key
 
     emptyModule = Module Map.empty Map.empty [] [] Set.empty
 
-    loadSource = do
+
+-- Each bundled module loaded, once a run: read, made canonical, linted, its imports loaded and
+-- it analysed and linked, with the warnings that gave. Its source is the compiler's, its prelude
+-- ouro/prelude (or none, for ouro/prelude itself) and its imports bundled too, the roots being
+-- reserved, so it loads the same in every compile, whatever the project. Lazy in its values, so a
+-- module is loaded when first imported, never one that is not.
+bundledLoaded :: Map.Map Text (Either (NonEmpty OuroError) Linked, [OuroWarning])
+bundledLoaded = Lazy.mapWithKey (\name _ -> once name) bundled
+    where
+    once name = let path = name
+                    pos  = initialPos (T.unpack name)
+                    run  = runReaderT (loadSource pos path (BundledModule name)) bundledOnly
+                in fst (runIdentity (runStateT (runWriterT (runValidateT run)) Map.empty))
+
+
+-- A module from its source: read (once a run, for a bundled one), made canonical, linted, its
+-- prelude and imports loaded, analysed and linked into its own root
+loadSource :: Monad m => SourcePos -> Text -> ModuleKey -> LoaderT m Linked
+loadSource pos path key = do
         found <- case key of
                      BundledModule name -> pure (maybe (Unreadable (T.unpack name) "It is not bundled.") (uncurry Found) (Map.lookup name bundled))
                      HostModule name    -> asks readModule >>= \reader -> fromBase (reader name)
