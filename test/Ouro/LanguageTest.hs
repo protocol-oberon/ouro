@@ -90,7 +90,7 @@ serialisation = Group "Serialisation: only values reach the output"
       -- This fixed the function hint of gap 10, which suggested (name! args).
     , ("in an array, how to call it",               failsWith "Perhaps call it: (inc x)."
                                                               "(define/procedure inc (x) (+ x 1)) (document g (:r (array inc)))")
-    , ("as an attribute value",                     failsWith "This value is a function: perhaps call it, (inc x)."
+    , ("as an attribute value",                     failsWith "Perhaps call it: (inc x)."
                                                               "(define/procedure inc (x) (+ x 1)) (document g (:r inc))")
     , ("as an argument with a property",            failsWith "This value is a function: perhaps call it, (mk x)."
                                                               "(define/procedure f #record (#record r) r) (define/procedure mk (x) (:a x)) (document g (:r (f mk)))")
@@ -134,7 +134,7 @@ serialisation = Group "Serialisation: only values reach the output"
       -- and a function inside an array is reported at the graph, where its position is lost
     , ("the name is unqualified",                   failsWith "Perhaps call it: (aat id label)."
                                                               "(import linked-art/base) (document g (:r (array base/aat)))")
-    , ("an array's function is placed at the graph", importsFailAt "TYP0000" ("inline-test", 1, 26) ["The value at 'r[0]' is a function"] []
+    , ("an array's function is placed at its key",  importsFailAt "TYP0000" ("inline-test", 1, 42) ["The value at 'r[0]' is a function"] []
                                                                    "(import linked-art/base) (document g (:r (array base/aat)))")
     ]
 
@@ -328,7 +328,23 @@ returnedFunctions = Group "Functions: arity and returned functions"
                                                                    "{\"r\": [1]}")
     , ("so ((f x) y) does not call the result",     failsWith "a procedure"
                                                               "(define/procedure adder (n) (fn (x) (+ n x))) (document g (:r ((adder 1) 2)))")
+
+      -- A sequence holds any value: a record of closures is a handle, carried and used as any
+      -- record is, and refused only where a document writes it, data being what is written
+    , ("a record of closures is a handle",          compilesToJSON (handle <> "(document g (:a (apply-inc (ops 2) 3)))")
+                                                                   "{\"a\": 5}")
+    , ("a record, a sequence, and no data",         compilesToJSON (handle <> "(document g (:a <(ops 2) ∈ record> :b <(ops 2) ∈ sequence> :c <(ops 2) ∈ data>))")
+                                                                   "{\"a\": true, \"b\": true, \"c\": false}")
+    , ("which a document does not write",           importsFailAt "TYP0000" ("inline-test", 3, 7) ["expectedType = \"data\""] []
+                                                              (handle <> "\n(document g\n  (:a (ops 2)))"))
+    , ("an array holds one too",                    compilesToJSON "(document g (let ($fs (1 not)) (:a <fs ∈ array> :b <fs ∈ data>)))"
+                                                                   "{\"a\": true, \"b\": false}")
+    , ("a value holding an error is that error, asked", failsWithout "\"a\": true"
+                                                                 "(document g (:a <(make record :k (+ \"x\" 1)) ∈ record>))")
     ]
+    where
+    handle = "(define/procedure ops (<n ⊢ number>) (doc \"d\") (make record :inc (fn (x) (+ x n)))) "
+          <> "(define/procedure apply-inc (<r ⊢ (record <inc ↦ ?f>)> <x ⊢ number>) (doc \"d\") (f x)) "
 
 
 -- A key appears once in a record. Inlays are layers: a later inlay overrides an earlier
@@ -1920,7 +1936,7 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "{\"a\": true, \"b\": true}")
     , ("gap 72: asked as data, it is not, data being checked through", compilesToJSON "(define/procedure ops (<n ⊢ number>) (make record :inc (fn (x) (+ x n)))) (document g (:a <(ops 2) ∈ record> :b <(ops 2) ∈ data>))"
                                                                    "{\"a\": true, \"b\": false}")
-    , ("gap 72: though asserted a record, it is refused",           failsWith "a procedure"
+    , ("gap 72 (fixed): though asserted a record, it is refused",   fixedGap $ failsWith "a procedure"
                                                                    "(define/procedure ops (<n ⊢ number>) (make record :inc (fn (x) (+ x n)))) (define/procedure f (<r ⊢ record>) 1) (document g (:a (f (ops 2))))")
     , ("gap 73 (fixed): a parameter's type, named nothing by its caller, finds no parameter before it", fixedGap $ failsWith "is a value written"
                                                                    (later <> "(document g (:a (later 1 5)))"))

@@ -83,6 +83,8 @@ import qualified Data.Ouro.Lisp.Eval.Engine  as EN
 import           Data.Ouro.Lisp.Eval.Types   (Expr (..), freeze)
 import qualified Data.Ouro.Lisp.Eval.Types   as L
 import qualified Data.Ouro.Lisp.Lexer        as LX
+import           Data.Ouro.Lisp.Analysis.Forms (BlockTarget (..), bindableAttr, determineBlockTarget)
+import qualified Data.Ouro.Lisp.Surface      as S
 import           Data.Ouro.Lisp.Module.Bundled (bundledFile)
 import           Data.Ouro.Lisp.Module.Loader (LoadEnv, fromSources,
                                               loadImports, loadPrelude,
@@ -187,25 +189,57 @@ compileUsing loader filename trgt content = compilationResult <$> runWriterT (ru
 evaluateGraph :: Maybe L.Imported -> Map.Map Text L.Imported -> Module -> HigherExpression 'GraphExpr -> Either (NonEmpty OuroError) L.Expr
 evaluateGraph prelude imported ouroModule (Graph gPos _ gAst) =
     let (evalTree, bindingErrors) = EN.evaluate prelude imported ouroModule gAst
-    in maybe (Right evalTree) Left (validateAST gPos bindingErrors evalTree)
+    in maybe (Right evalTree) Left (validateAST gPos (writtenAt gAst) bindingErrors evalTree)
+
+
+-- Where a document writes each value it writes as a literal: the key paths of its records and
+-- the indexes of its arrays, reached through the body of a let, each to the position of the
+-- value there
+writtenAt :: S.Expr -> Map.Map Text M.SourcePos
+writtenAt = go ""
+    where
+    go path = \case
+        S.Form _ [S.Symbol _ name, _bindings, body]
+            | S.formName name == "let"
+            -> go path body
+        S.Form _ items
+            | TargetList <- determineBlockTarget items
+            -> Map.unions [ Map.insert here (S.exprPos item) (go here item)
+                          | (i, item) <- zip [0 :: Int ..] items
+                          , let here = path <> "[" <> T.pack (show i) <> "]" ]
+        S.Form _ items
+            -> Map.unions [ Map.insert here (S.exprPos valExpr) (go here valExpr)
+                          | Just (key, _, valExpr) <- map bindableAttr items
+                          , let here = joinedKey path key ]
+        _notWritten
+            -> Map.empty
+
+
+-- A key path one key deeper: k, or a.k
+joinedKey :: Text -> Text -> Text
+joinedKey path key = case T.null path of
+    True  -> key
+    False -> path <> "." <> key
 
 
 -- Errors in the graph's value, plus those found in bindings the output never used.
 -- An error in a binding that is also in the output is reported once.
-validateAST :: M.SourcePos -> [OuroError] -> L.Expr -> Maybe (NonEmpty OuroError)
-validateAST gPos bindingErrors root = NE.nonEmpty (sortOn errPos . nubOrd $ validateAST' gPos "" root <> bindingErrors)
+validateAST :: M.SourcePos -> Map.Map Text M.SourcePos -> [OuroError] -> L.Expr -> Maybe (NonEmpty OuroError)
+validateAST gPos written bindingErrors root =
+    NE.nonEmpty (sortOn errPos . nubOrd $ validateAST' gPos written "" root <> bindingErrors)
 
 -- Walks the evaluated L.Expr tree to extract any embedded dynamic EvalErrors.
--- Accepts exactly the nodes 'freeze' can serialise; anything else becomes an error
--- reported at the graph's position, with the key path to the offending value.
+-- Accepts exactly the nodes 'freeze' can serialise; anything else becomes an error with the key
+-- path to the offending value, reported where the document writes it: at the value itself, or
+-- at the nearest key above it the document writes, or at the document, when none is written.
 -- Errors are returned in traversal (source) order, so the stable sort in
 -- 'validateAST' keeps errors that share a position in the order they were written.
-validateAST' :: M.SourcePos -> Text -> L.Expr -> [OuroError]
-validateAST' gPos path valueGraph = case valueGraph of
+validateAST' :: M.SourcePos -> Map.Map Text M.SourcePos -> Text -> L.Expr -> [OuroError]
+validateAST' gPos written path valueGraph = case valueGraph of
                               EvalError err            -> [err]
                               -- Deeply traverse structural record attribute value branches
-                              Record    _        pairs -> concat [ validateAST' gPos (keyPath k) v | (k, v) <- pairs ]
-                              Array     elements       -> concat [ validateAST' gPos (indexPath i) v | (i, v) <- zip [0 :: Int ..] elements ]
+                              Record    _        pairs -> concat [ walk (keyPath k) v | (k, v) <- pairs ]
+                              Array     elements       -> concat (zipWith (walk . indexPath) [0 :: Int ..] elements)
                               -- JSON has no representation for Infinity or NaN
                               Primitive (I.Number n)
                                   | isInfinite n || isNaN n
@@ -213,7 +247,7 @@ validateAST' gPos path valueGraph = case valueGraph of
                                                           & withBlurb ( "The value at " <> location <> " is not a finite number, which JSON cannot represent."
                                                                      <> "\n\nPerhaps an arithmetic expression overflowed, or a numeric literal is too large."
                                                                       )
-                                                          & OuroError gPos
+                                                          & OuroError writtenHere
                                                           & pure
                               Primitive _              -> []
                               -- Compile-time only values (functions, schemas...) have no JSON form
@@ -221,13 +255,21 @@ validateAST' gPos path valueGraph = case valueGraph of
                                                               "data"
                                                               (L.humanReadableType unserialisable)
                                                           & withBlurb (unserialisableBlurb location unserialisable)
-                                                          & OuroError gPos
+                                                          & OuroError writtenHere
                                                           & pure
     where
-    keyPath   k = case T.null path of
-                      True  -> k
-                      False -> path <> "." <> k
+    walk        = validateAST' gPos written
+    keyPath     = joinedKey path
     indexPath i = path <> "[" <> T.pack (show i) <> "]"
+
+    -- The position of the value, or of the nearest key above it the document writes, each key
+    -- path's parent the path less its last key or index
+    writtenHere = case [ pos | above <- takeWhile (not . T.null) (iterate up path)
+                             , Just pos <- [Map.lookup above written] ] of
+                      pos : _ -> pos
+                      []      -> gPos
+
+    up = T.dropEnd 1 . T.dropWhileEnd (`notElem` (".[" :: String))
     location    = case T.null path of
                       True  -> "the root of the document"
                       False -> "'" <> path <> "'"

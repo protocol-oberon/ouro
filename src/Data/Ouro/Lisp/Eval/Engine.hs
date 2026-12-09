@@ -503,7 +503,7 @@ evalExpr expr = do
         -- last, has nothing after it, so it is read as a refinement on its own.
         S.Form _ [S.Symbol _ (S.asks -> True), subject, S.Asserted typePos ty (S.Hole _ "%subject")]
             | not (isSubjectHole subject)
-            -> evalExpr subject >>= \case
+            -> (errorWithin <$> evalExpr subject) >>= \case
                    err@(EvalError _) -> pure err
                    value             -> checkRefinement evaluator Asked ty typePos typePos value >>= \case
                                             EvalError (OuroError _ ctx) | isOutside ctx            -> pure (Primitive (I.Boolean False))
@@ -684,10 +684,19 @@ evalExpr expr = do
 -- Checks a value against a type, as a signature or an assertion such as <x ⊢ text> names
 -- it, written at the position given, in the role it is required in: an argument, a result or
 -- an assertion. The value passes on as itself, never converted.
+--
+-- A value holding an error anywhere, at a key or an element however deep, is that error, as a
+-- value that is one is: it is not yet a value, so no type is asked or asserted of it. Read once,
+-- where a check begins, never at each of its parts.
+errorWithin :: L.Expr -> L.Expr
+errorWithin value = case L.errorsIn value of
+    err : _ -> EvalError err
+    []      -> value
+
 assertType :: Role -> SourcePos -> R.Type -> S.Expr -> EvalM L.Expr
 assertType role typePos ty payload = do
     -- The value is the caller's, so it sees none of the parameters its type may name
-    evaluatedVal <- local (L.signatureScope .~ Map.empty) (evalExpr payload)
+    evaluatedVal <- errorWithin <$> local (L.signatureScope .~ Map.empty) (evalExpr payload)
     case evaluatedVal of
         err@(EvalError _) -> pure err
         _notError         -> checkRefinement evaluator role ty typePos (S.exprPos payload) evaluatedVal

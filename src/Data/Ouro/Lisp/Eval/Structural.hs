@@ -204,7 +204,13 @@ emitProps evaluator env attrAddrs expressions = go I.EmptyMeta expressions
                                         -- 4. Accept array configurations
                                         Array elements -> Record finalMeta ((key, Array elements) : nextPairs)
 
-                                        -- A value that is not data
+                                        -- 5. A procedure or a refinement: a record holds any value, as an
+                                        -- array does; only what a document writes must be data
+                                        fn@FunctionClosure {} -> Record finalMeta ((key, fn) : nextPairs)
+                                        fn@PrimitiveOp {}     -> Record finalMeta ((key, fn) : nextPairs)
+                                        ty@TypeValue {}       -> Record finalMeta ((key, ty) : nextPairs)
+
+                                        -- Anything else is no value at all
                                         otherVal -> let err = typeMismatch
                                                                   "data"
                                                                   (humanReadableType otherVal)
@@ -363,6 +369,13 @@ compileArray evaluator env pos elements = Array <$> compileElements env elements
                         Record      m  p   -> Record      m  p   : restL
                         Array       ls     -> Array       ls     : restL
 
+                        -- A procedure or a refinement: an array holds any value, as a record
+                        -- does; only what a document writes must be data
+                        fn@FunctionClosure {} -> fn : restL
+                        fn@PrimitiveOp {}     -> fn : restL
+                        ty@TypeValue {}       -> ty : restL
+
+                        -- Anything else is no value at all
                         otherVal -> let err = typeMismatch
                                                     "data"
                                                     (humanReadableType otherVal)
