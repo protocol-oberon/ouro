@@ -1,0 +1,32 @@
+Error [TYP0002]: Refinement Failed
+  ┌── │TYP0002-RefinementFailed-Conserved.ouro:8:15│
+  │
+8 │   (:earliest <(min (make array 2210 3000)) ⊢ year>
+  │               ^
+  │               required:  year
+  │               given:     2210
+  │               in:        an assertion
+  │               blaming:   the assertion
+  │               conserves: min keeps what its arguments share, and an element of its argument 'xs' is not year
+  │               └─ year asks: (∩ (geq 1000) (leq 2100))
+  │                 └─ the value: (∩ (geq 1000) (leq 2100))
+  │                   └─ the value: (leq 2100), given a number
+  │ 
+
+year: A year a work can be dated to.
+Error [TYP0002]: Refinement Failed
+  ┌── │TYP0002-RefinementFailed-Conserved.ouro:9:15│
+  │
+9 │    :first    <(first (make array 1990 2000)) ⊢ year>))
+  │               ^
+  │               required:  year
+  │               given:     3000
+  │               in:        an assertion
+  │               blaming:   the assertion
+  │               conserves: first keeps what its arguments share; they are year, so its result should be too
+  │               └─ year asks: (∩ (geq 1000) (leq 2100))
+  │                 └─ the value: (∩ (geq 1000) (leq 2100))
+  │                   └─ the value: (leq 2100), given a number
+  │ 
+
+year: A year a work can be dated to.

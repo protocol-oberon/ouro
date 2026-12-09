@@ -11,6 +11,7 @@ import           Control.Monad.Reader           (MonadReader (..), runReader)
 import           Control.Monad.State.Strict     (gets, modify)
 import qualified Data.IntMap.Strict             as IntMap
 import           Data.Function                  ((&))
+import           Data.Functor                   ((<&>))
 import qualified Data.Map                       as Map
 import           Data.Maybe                     (fromMaybe, listToMaybe, mapMaybe)
 import qualified Data.Set                       as Set
@@ -702,7 +703,10 @@ assertType role typePos ty payload = do
         err@(EvalError _) -> pure err
         _notError         -> local whereWritten
                                    (checkRefinement evaluator role ty typePos (S.exprPos payload) evaluatedVal)
+                             >>= local outsideSignature . conserving payload ty
     where
+    outsideSignature here = here & L.signatureScope .~ Map.empty & L.signatureFrames .~ Nothing
+
     -- An argument's type is read where its signature is written: its names are the signature's,
     -- the arguments before it, then the frames around the function and its module; the calls
     -- being made kept, as the recursion check reads them
@@ -710,6 +714,105 @@ assertType role typePos ty payload = do
         Just written -> written & L.signatureScope .~ (here ^. L.signatureScope)
                                 & L.callStack      .~ (here ^. L.callStack)
         Nothing      -> here
+
+
+-- A failure on a value a conserving call gave, explained. The call is the one written in the
+-- checked expression, or in the let binding it names; its callee's declared result is read
+-- against the type asserted, a = Year from a against Year. Each argument a read variable
+-- reaches is then asked of its parameter's type, the reading put in place: one outside is the
+-- argument's fault; none, the body's. Run only on the failure path, the arguments evaluated
+-- again, which evaluation being pure is safe; anything unread explains nothing.
+conserving :: S.Expr -> R.Type -> L.Expr -> EvalM L.Expr
+conserving payload asserted checked = case checked of
+    EvalError (OuroError _ ctx) | Just _ <- R.failureIn ctx
+        -> calledIn payload >>= \case
+               Just (callee, args, callEnv) -> do
+                   explained <- local (const callEnv) (explain callee args)
+                   pure (maybe checked (`R.withConservation` checked) explained)
+               Nothing -> pure checked
+    _notAFailure
+        -> pure checked
+    where
+    explain callee args = do
+        env <- ask
+        case declaredOf env callee of
+            Just (params, result, isVariable, erase)
+                | length params == length args
+                , Just readings <- R.variablesRead isVariable (domainIn env) result asserted
+                -> do
+                   faults <- sequence [ fault readings erase parameter arg | (parameter, arg) <- zip params args ]
+                   let reading = T.intercalate ", " (map R.renderType (Map.elems readings))
+                   pure $ Just $ case [ what | Just what <- faults ] of
+                       what : _ -> callee <> " keeps what its arguments share, and " <> what <> " is not " <> reading
+                       []       -> callee <> " keeps what its arguments share; they are " <> reading
+                                <> ", so its result should be too"
+            _unexplained
+                -> pure Nothing
+
+    -- An argument a read variable reaches, asked of its parameter's type with the reading put in
+    -- place: outside, what of it is at fault, an element where the variable is an element's type
+    fault readings erase (name, Just ty) arg
+        | any (`Map.member` readings) (R.definedNames ty)
+        = do
+          value <- errorWithin <$> evalExpr arg
+          let required = erase (R.substitute readings ty)
+          checkRefinement evaluator Asked required (S.exprPos arg) (S.exprPos arg) value <&> \case
+              EvalError (OuroError _ ctx) | isOutside ctx -> Just (part ty <> writtenAs name arg)
+              _inItOrBroken                               -> Nothing
+    fault _ _ _ _
+        = pure Nothing
+
+    part = \case
+        R.ArrayOf _  -> "an element of "
+        _notAnArray  -> ""
+
+    writtenAs name = \case
+        S.Symbol _ written -> written
+        _computed          -> "its argument '" <> name <> "'"
+
+-- The call a checked expression is, or the one the let binding it names is, with the
+-- environment its arguments are evaluated in
+calledIn :: S.Expr -> EvalM (Maybe (Text, [S.Expr], Env))
+calledIn = \case
+    S.Form _ (S.Symbol _ callee : args@(_ : _)) -> ask <&> \env -> Just (callee, args, env)
+    S.Symbol _ name                             -> do
+        env <- ask
+        case boundAt name env of
+            Just addr -> gets (IntMap.lookup addr . (^. L.promises)) <&> \case
+                Just promise | S.Form _ (S.Symbol _ callee : args@(_ : _)) <- promise ^. L.promiseExpr
+                    -> Just (callee, args, promise ^. L.promiseEnv)
+                _notACall
+                    -> Nothing
+            Nothing   -> pure Nothing
+    _notACall                                   -> pure Nothing
+    where
+    boundAt name env = case Map.lookup name (env ^. L.localScope) of
+        Just (L.Promised addr) -> Just addr
+        Nothing                -> env ^. L.parentEnv >>= boundAt name
+
+-- A callee's declared parameters and result, what a variable of them is, and how its types are
+-- read at a boundary: a module's procedure, its variables the names like one that are none of
+-- its parameters; or a built-in, every such name one, erased once the readings are in place
+declaredOf :: Env -> Text -> Maybe ([(Text, Maybe R.Type)], R.Type, Text -> Bool, R.Type -> R.Type)
+declaredOf env callee = case findFunction callee env of
+    Just (_, M.SomeFunction (M.Function M.ProcedureKind _ _ _ params (Just (_, result)) _))
+        -> let names = map S.paramName params
+           in Just ( [ (S.paramName p, snd <$> S.paramType p) | p <- params ], result
+                   , \v -> R.isTypeVariable v && v `notElem` names, id )
+    _notAProcedure
+        -> case Map.lookup callee builtinSignatures <|> Map.lookup (T.takeWhileEnd (/= '/') callee) builtinSignatures of
+               Just signature -> Just ( [ (n, Just t) | (n, t) <- signatureParams signature ], signatureResult signature
+                                      , R.isTypeVariable, R.eraseVariables )
+               Nothing        -> Nothing
+
+-- A refinement's domain, given its arguments, where the call is: for reading a variable
+-- through a refinement's signature
+domainIn :: Env -> Text -> [R.Type] -> Maybe R.Type
+domainIn env name given = case findFunction name env of
+    Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ _ (S.Param _ (Just (_, ty)) _ : arguments) _ _))
+        -> R.instantiate (map S.paramName arguments) ty given
+    _notARefinement
+        -> Nothing
 
 
 -- What the checker is given of the evaluator (Refinement.Check's Evaluator): a defined

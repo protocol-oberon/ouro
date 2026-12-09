@@ -95,6 +95,39 @@ eraseVariables = \case
         _notAVariable         -> False
 
 
+-- What a declared type's variables are, read off a type asserted of a value it gave: one-way,
+-- by what is written, never running a refinement. A variable reads the type at its place, a
+-- (array a) against (array titled) reading a = titled; an intersection on either side is read
+-- part by part; a refinement with no body unfolds to its signature, by the domain given, and one
+-- with a body is seen through its domain. Two readings of one variable that differ read
+-- nothing, as a wrong explanation is worse than none; so does a type nowhere read.
+variablesRead :: (Text -> Bool) -> (Text -> [Type] -> Maybe Type) -> Type -> Type -> Maybe (Map.Map Text Type)
+variablesRead isVariable domainOf declared asserted =
+    case traverse agreed (Map.fromListWith (<>) [ (v, [t]) | (v, t) <- go [] declared asserted ]) of
+        Just readings | not (Map.null readings) -> Just readings
+        _noneOrTwo                              -> Nothing
+    where
+    agreed = \case
+        t : more | all (== t) more -> Just t
+        _differing                 -> Nothing
+
+    go seen d t = case (d, t) of
+        (Named (RDefined v), _) | isVariable v              -> [(v, t)]
+        (_, Inter t1 t2)                                    -> go seen d t1 <> go seen d t2
+        (Inter d1 d2, _)                                    -> go seen d1 t <> go seen d2 t
+        (ArrayOf x, ArrayOf y)                              -> go seen x y
+        (At p x, At q y) | p == q                           -> go seen x y
+        (RecordOf ps, RecordOf qs)                          -> concat [ go seen x y | (k, x) <- ps, (k', y) <- qs
+                                                                                  , k == k' ]
+        (Named (RDefined n), _) | n `notElem` seen, Just dom <- domainOf n []
+                                                            -> go (n : seen) dom t
+        (Applied n args, _) | n `notElem` seen, Just dom <- domainOf n args
+                                                            -> go (n : seen) dom t
+        (_, Named (RDefined n)) | n `notElem` seen, Just dom <- domainOf n []
+                                                            -> go (n : seen) d dom
+        _unread                                             -> []
+
+
 -- The refinement a name names, as ⊢ and ∈ and a binder write it: a built-in by its word, any
 -- other name one defined in Ouro. string is text's old name, and function names procedure and
 -- refinement together, each warned of where it is written.

@@ -230,11 +230,12 @@ splitErrorContext = \case
     -- renders failures generically.
     Typing (RefinementFailed _ _ outside)
         -> ( "Refinement Failed"
-           , [ labeled "required: " (highlightDiagnostic (simplified (Ref.required outside)))
-             , labeled "given:    " (highlightDiagnostic (fromMaybe (Ref.given outside) (Ref.givenValue outside)))
-             , labeled "in:       " (pretty (roleText (Ref.role outside)))
-             , labeled "blaming:  " (pretty (blameText (Ref.role outside)))
+           , [ labeled "required:  " (highlightDiagnostic (simplified (Ref.required outside)))
+             , labeled "given:     " (highlightDiagnostic (fromMaybe (Ref.given outside) (Ref.givenValue outside)))
+             , labeled "in:        " (pretty (roleText (Ref.role outside)))
+             , labeled "blaming:   " (pretty (blameText (Ref.role outside)))
              ]
+             <> [ labeled "conserves: " (pretty why) | Just why <- [Ref.conservation outside] ]
              <> trailLines (Ref.trail outside) (Ref.found outside)
            , Nothing
            )

@@ -66,6 +66,7 @@ data Failure = Failure
     , found      :: Maybe Text        -- A sketch of the part that failed, where the trail ends; none without one
     , rule       :: Maybe Text        -- The failing refinement's doc, the rule it states
     , givenValue :: Maybe Text        -- The value as a reader is shown it, 5, when it is a singleton
+    , conservation :: Maybe Text      -- Why a conserving call's result is outside: its argument, or its body
     }
     deriving (Show, Eq, Ord, Generic)
 

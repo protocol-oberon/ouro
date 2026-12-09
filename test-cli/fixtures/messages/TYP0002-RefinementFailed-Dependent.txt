@@ -3,10 +3,10 @@ Error [TYP0002]: Refinement Failed
   │
 7 │   (- n 1))
   │   ^
-  │   required: (gt 3)
-  │   given:    2
-  │   in:       the result of above
-  │   blaming:  above (assuming the requirement is correct)
+  │   required:  (gt 3)
+  │   given:     2
+  │   in:        the result of above
+  │   blaming:   above (assuming the requirement is correct)
   │ 
 
 gt: A number greater than the one given.
@@ -15,10 +15,10 @@ Error [TYP0002]: Refinement Failed
    │
 10 │   (:later (later 9 5)
    │                    ^
-   │                    required: (gt 9)
-   │                    given:    5
-   │                    in:       the 2nd argument of later
-   │                    blaming:  the caller (assuming the requirement is correct)
+   │                    required:  (gt 9)
+   │                    given:     5
+   │                    in:        the 2nd argument of later
+   │                    blaming:   the caller (assuming the requirement is correct)
    │ 
 
 gt: A number greater than the one given.

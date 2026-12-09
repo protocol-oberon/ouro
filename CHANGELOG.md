@@ -167,7 +167,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   variable of a refinement's signature among them. `distinct`, `union`, `intersect`, `setminus`,
   `min` and `max` conserve their elements' refinements, `(array (∩ data a))` giving `(array a)`;
   a built-in's variable is never a name of the program, and is written as value where a failure
-  says what was required, `(array number)`. <!-- uzmlylrz qvrxprkn yukrsmxu -->
+  says what was required, `(array number)`. A failure on a conserving call's result says what
+  broke the conservation, the variable read off the type asserted: an argument, `conserves: min
+  keeps what its arguments share, and an element of years is not year`, or the body, `…; they
+  are year, so its result should be too`, through a `let`'s binding too. A failure's lines align
+  one column wider for it. <!-- uzmlylrz qvrxprkn yukrsmxu vrksqpmm -->
 
 ### Changed
 - **Breaking**: a record and an array hold any value, a procedure or a refinement among them, as a

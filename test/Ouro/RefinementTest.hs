@@ -6,6 +6,7 @@ module Ouro.RefinementTest
 , heads
 ) where
 
+import qualified Data.Map.Strict           as Map
 import qualified Data.Ouro.Internal.Expr   as I
 import           Data.Ouro.Lisp.Eval.Types (Expr (..))
 import qualified Data.Ouro.Refinement      as R
@@ -357,6 +358,30 @@ kinds = Group "Refinements: every level of the tree is written"
     , ("every one of a refinement's",                 warnsWith "The type variable 'a' of 'same' is in no result"
                                                                 "(define/refinement same <x ⊢ a> (<y ⊢ a>) (doc \"d\")) (document g (:one <1 ∈ (same 1)>))")
     , ("one conserved is neither",                    compilesWithoutWarnings "(define/procedure f ⊢ a (<x ⊢ a>) (doc \"d\") x) (document g (:one (f 1)))")
+      -- A failure on a conserving call's result explained, its variable read off the type
+      -- asserted, one-way, by what is written
+    , ("a variable reads the type at its place",      withTests 1 . property $
+                                                      readOff (var "a") (named "year") === Just [("a", named "year")])
+    , ("an array's elements too",                     withTests 1 . property $
+                                                      readOff (R.ArrayOf (var "a")) (R.ArrayOf (named "titled")) === Just [("a", named "titled")])
+    , ("through an intersection, by its part",        withTests 1 . property $
+                                                      readOff (R.Inter (R.ArrayOf (var "a")) (R.Applied "size" [R.Is (R.IsNumber 3)]))
+                                                              (R.ArrayOf (named "titled")) === Just [("a", named "titled")])
+    , ("two readings that differ read nothing",       withTests 1 . property $
+                                                      readOff (R.Inter (var "a") (R.ArrayOf (var "a"))) (R.Inter (named "year") (R.ArrayOf (named "text")))
+                                                          === Nothing)
+    , ("nor does a type nowhere read",                withTests 1 . property $
+                                                      readOff (R.ArrayOf (var "a")) (named "year") === Nothing)
+    , ("an argument outside is the argument's fault", failsWith "conservation = Just \"min keeps what its arguments share, and an element of its argument 'xs' is not year\""
+                                                                (year <> "(document g (:a <(min (make array 2210 3000)) ⊢ year>))"))
+    , ("none outside, the body's",                    failsWith "conservation = Just \"first keeps what its arguments share; they are year, so its result should be too\""
+                                                                (year <> "(define/procedure first ⊢ a (<xs ⊢ (array a)>) (doc \"d\") 3000) (document g (:a <(first (make array 1990)) ⊢ year>))"))
+    , ("through a let's binding",                     failsWith "conservation = Just \"min keeps"
+                                                                (year <> "(document g (let ($m (min (make array 2210))) (:a <m ⊢ year>)))"))
+    , ("a call conserving nothing is plain",          failsWith "conservation = Nothing"
+                                                                (year <> "(document g (:a <(+ 2000 500) ⊢ year>))"))
+    , ("and a question meets no conservation",        compilesToJSON (year <> "(document g (:a <(min (make array 2210)) ∈ year>))")
+                                                                     "{\"a\": false}")
     , ("and is the refinement where a type names it", compilesToJSON "(define/refinement p <x ⊢ (gt 0)> (doc \"d\")) (document g (:one <1 ∈ p> :two <-1 ∈ p>))"
                                                                      "{\"one\": true, \"two\": false}")
     , ("never a branch's head, nor a type",           warnsWithout "a refinement called"
@@ -392,6 +417,11 @@ kinds = Group "Refinements: every level of the tree is written"
     where
     functions = "(define/procedure double (x) x) (define/refinement short (<x ⊢ text>) (doc \"r\") true) "
     small     = "(define/refinement small <n ⊢ number> (doc \"Below 3.\") <n ∈ (lt 3)>) "
+    year      = "(define/refinement year <y ⊢ (∩ number (geq 1000) (leq 2100))> (doc \"A year.\")) "
+
+    var   = R.Named . R.RDefined
+    named = R.Named . R.RDefined
+    readOff declared asserted = Map.toList <$> R.variablesRead R.isTypeVariable (\_ _ -> Nothing) declared asserted
 
     number = Primitive (I.Number 1)
 

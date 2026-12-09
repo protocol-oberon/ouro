@@ -3,8 +3,8 @@ Error [TYP0002]: Refinement Failed
   │
 1 │ (document g (:a <1 ⊢ text>))
   │                  ^
-  │                  required: text
-  │                  given:    1
-  │                  in:       an assertion
-  │                  blaming:  the assertion
+  │                  required:  text
+  │                  given:     1
+  │                  in:        an assertion
+  │                  blaming:   the assertion
   │ 

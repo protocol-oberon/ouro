@@ -3,10 +3,10 @@ Error [TYP0002]: Refinement Failed
   │
 9 │   (:short (rgb (make array 1 "x" 3))
   │                ^
-  │                required: (vector number 3)
-  │                given:    an array
-  │                in:       the 1st argument of rgb
-  │                blaming:  the caller (assuming the requirement is correct)
+  │                required:  (vector number 3)
+  │                given:     an array
+  │                in:        the 1st argument of rgb
+  │                blaming:   the caller (assuming the requirement is correct)
   │                └─ vector asks: (∩ (array number) (size 3))
   │                  └─ the value: (array number)
   │                    └─ element 2: number, given text
@@ -18,9 +18,9 @@ Error [TYP0002]: Refinement Failed
    │
 10 │    :wrong <(make array 1 2) ∈ (vector number two)>))
    │                               ^
-   │                               required: number
-   │                               given:    "two"
-   │                               in:       the 3rd argument of vector
-   │                               blaming:  the caller (assuming the requirement is correct)
+   │                               required:  number
+   │                               given:     "two"
+   │                               in:        the 3rd argument of vector
+   │                               blaming:   the caller (assuming the requirement is correct)
    │                               └─ vector's argument 3: (vector number "two")
    │ 

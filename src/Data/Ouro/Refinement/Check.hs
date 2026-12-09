@@ -444,6 +444,7 @@ failureOf role required at value given doc = Q.Failure
     , Q.found      = Nothing
     , Q.rule       = doc
     , Q.givenValue = shown <$> singletonOf value
+    , Q.conservation = Nothing
     }
     where
     shown written = case given `elem` [aValue value, refinementOf value] of
@@ -501,6 +502,25 @@ throughStep step = \case
     onFailure = \case
         Typing (RefinementFailed expected actual failure)
             -> Typing (RefinementFailed expected actual (failure { Q.trail = step : Q.trail failure }))
+
+        AnnotatedContext blurb ctx
+            -> AnnotatedContext blurb (onFailure ctx)
+
+        other
+            -> other
+
+
+-- An error whose failure is explained by a conservation, what a conserving call's result was
+-- outside and who broke it; any other error unchanged
+withConservation :: Text -> L.Expr -> L.Expr
+withConservation why = \case
+    EvalError (OuroError at ctx) -> EvalError (OuroError at (onFailure ctx))
+    other                        -> other
+
+    where
+    onFailure = \case
+        Typing (RefinementFailed expected actual failure)
+            -> Typing (RefinementFailed expected actual (failure { Q.conservation = Just why }))
 
         AnnotatedContext blurb ctx
             -> AnnotatedContext blurb (onFailure ctx)
