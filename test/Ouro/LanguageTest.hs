@@ -1947,10 +1947,14 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    (later <> "(document g (let ($n 0) (:a (later 9 5))))") "{\"a\": 5}")
     , ("gap 74 (fixed): an earlier argument refused is refused",    failsWith "expectedRefinement = \"number\""
                                                                    (later <> "(document g (:a (later \"x\" 5)))"))
-    , ("gap 76: a constant in a signature's type reads the caller's name in its place", failsWith "expectedRefinement = \"(gt 100)\""
+    , ("gap 76 (fixed): a constant in a signature's type reads the caller's name in its place", fixedGap $ failsWith "expectedRefinement = \"(gt 100)\""
                                                                    (cutoff <> "(document g (let ($cutoff 100) (:a (f 50))))"))
-    , ("gap 76: and a type variable the caller's value of its name", failsWith "expectedRefinement = \"1\""
+    , ("gap 76 (fixed): and a type variable the caller's value of its name", fixedGap $ failsWith "expectedRefinement = \"1\""
                                                                    "(define/procedure f ⊢ a (<x ⊢ a>) (doc \"d\") x) (document g (:a (f 1) :b (f \"s\")))")
+    , ("gap 76 (fixed): a signature's constant is its own",         compilesToJSON (cutoff <> "(document g (let ($cutoff 100) (:a (f 50))))")
+                                                                   "{\"a\": 50}")
+    , ("gap 76 (fixed): and its variable a variable, beside any key", compilesToJSON "(define/procedure f ⊢ a (<x ⊢ a>) (doc \"d\") x) (document g (:a (f 1) :b (f \"s\")))"
+                                                                   "{\"a\": 1, \"b\": \"s\"}")
     , ("gap 75 (fixed): a function named where a relation takes a value is no value written", failsWith "is a value written"
                                                                    (half <> "(define/procedure f (<n ⊢ (gt half)>) (doc \"d\") n) (document g (:a 1))"))
     , ("gap 75 (fixed): and again, as no refinement",               fixedGap $ failsWith "'half' is a function, not a refinement"

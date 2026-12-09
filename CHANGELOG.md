@@ -157,6 +157,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - `asks`, in the prelude: a refinement's question as a procedure, true of a value in it, where a
   procedure is called, `(forall xs (asks titled))`. A refinement is asked, never called; a
   refinement given to a procedure of another module is asked where it is defined. <!-- kqzxvxzn -->
+- Type variables, as Lean names them: a single letter, `a` or `α`, or a word between tildes,
+  `~element~`, where nothing of its name is bound, `(define/procedure first ⊢ a (<xs ⊢ (array a)>)
+  …)`. A variable is read as `value` where it is checked. A single-letter value bound where the
+  type is written is that value, and a refinement of the name that refinement, warned of
+  (`WRN0019`), as in its module the name is never a variable. <!-- uzmlylrz -->
 
 ### Changed
 - **Breaking**: a record and an array hold any value, a procedure or a refinement among them, as a
@@ -273,6 +278,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   yet: `size` and slices give the first their refinement in 0.8.2.0. <!-- qsvnwoqz -->
 
 ### Fixed
+- A name in a signature's type was read where the call was written, so a caller's binding of it
+  took its place: inside `(let ($cutoff 100) …)`, `<x ⊢ (gt cutoff)>` read `(gt 100)`. A
+  signature's names are read where it is written; the argument, where the call is. <!-- ktytlkko -->
 - A record built with a function as a value was asked a record and data, `<r ∈ data>` true,
   though asserting either refused it; it is a record now, and no data. <!-- rwpwsvls uorvsnql -->
 - Arrays holding a function were never equal, `(eq xs xs)` `false`: `eq` takes data, and such an

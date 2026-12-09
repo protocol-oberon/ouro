@@ -3625,13 +3625,16 @@ A parameter's type may name a parameter before it, ~(define/procedure later ⊢ 
 
 /Fixed/ (2026-12-08): a name in a type bound to an error, an argument before it refused, is that error (=Check.boundHere=), so the earlier argument's refusal is the one error, as Racket's dependent contracts check an argument against its own contract before another's names it. An earlier argument forced for the parts its type binds is refused the same way, ending the call.
 
-** OPEN A name in a signature's type is read where the call is written
+** FIXED A name in a signature's type is read where the call is written
 :PROPERTIES:
 :ID:       76
 :FOUND:    2026-12-09
-:PINNED:   =gap 76= in =knownGaps=
+:FIXED_IN: 0.9.0.0
+:PINNED:   =gap 76 (fixed)= in =knownGaps=
 :END:
 A signature's type, =(define/procedure f (<x ⊢ (gt cutoff)>) …)= with =cutoff= a constant of the module, is checked where the call is written, so a name in it is read there: inside ~(let ($cutoff 100) …)~, ~(f 50)~ is refused, =(gt 100)=, though the signature means =(gt 10)=. The parameters before an argument are read from the signature (gap 73), but any other name, a constant, a refinement, and now a type variable, is the caller's when the caller binds it: =⊢ a (<x ⊢ a>)= called beside a key =a= reads =a= as that key's value. A signature's names should be read where it is written, as a function's body's are. Found while building type variables (2026-12-09).
+
+/Fixed/ (2026-12-09): each argument's promise carries where its signature is written, the function's closure, and its type is checked there (=Engine.assertType=), the arguments before it and the calls being made carried over; the argument itself is evaluated where the call is written. So a constant, a refinement and a type variable in a signature are its own, whatever the caller binds.
 
 ** FIXED A function named where a relation takes a value is refused twice
 :PROPERTIES:

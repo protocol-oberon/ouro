@@ -470,7 +470,8 @@ evalFunction evaluator closureEnv pos site fnId@(name, _) params resultType body
     argument (Left err) _ = pure (Left err)
     argument (Right (earlier, addrs)) (index, param, arg) = do
         callerEnv <- ask
-        (_, given) <- allocFrame (const (callerEnv & L.signatureScope .~ earlier))
+        (_, given) <- allocFrame (const (callerEnv & L.signatureScope  .~ earlier
+                                                   & L.signatureFrames .~ Just closureEnv))
                                  [ FrameEntry (S.paramName param) (S.exprPos arg) (requiredArgument (callee name) index param arg) False ]
         let scope = Map.fromList [ (S.paramName param, Promised addr) | addr <- given ] <> earlier
         case (given, any (`Set.member` namedInTypes) (bindersIn param)) of

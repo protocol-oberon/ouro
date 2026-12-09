@@ -696,10 +696,20 @@ errorWithin value = case L.errorsIn value of
 assertType :: Role -> SourcePos -> R.Type -> S.Expr -> EvalM L.Expr
 assertType role typePos ty payload = do
     -- The value is the caller's, so it sees none of the parameters its type may name
-    evaluatedVal <- errorWithin <$> local (L.signatureScope .~ Map.empty) (evalExpr payload)
+    evaluatedVal <- errorWithin <$> local (\here -> here & L.signatureScope .~ Map.empty & L.signatureFrames .~ Nothing)
+                                              (evalExpr payload)
     case evaluatedVal of
         err@(EvalError _) -> pure err
-        _notError         -> checkRefinement evaluator role ty typePos (S.exprPos payload) evaluatedVal
+        _notError         -> local whereWritten
+                                   (checkRefinement evaluator role ty typePos (S.exprPos payload) evaluatedVal)
+    where
+    -- An argument's type is read where its signature is written: its names are the signature's,
+    -- the arguments before it, then the frames around the function and its module; the calls
+    -- being made kept, as the recursion check reads them
+    whereWritten here = case here ^. L.signatureFrames of
+        Just written -> written & L.signatureScope .~ (here ^. L.signatureScope)
+                                & L.callStack      .~ (here ^. L.callStack)
+        Nothing      -> here
 
 
 -- What the checker is given of the evaluator (Refinement.Check's Evaluator): a defined
