@@ -459,7 +459,7 @@ distinctUnordered = go emptySet
 -- down, an array's values left in theirs
 canonical :: L.Expr -> L.Expr
 canonical = \case
-    L.Record m kvs -> L.Record m (sortOn fst [ (k, canonical v) | (k, v) <- kvs ])
+    L.Record kvs   -> L.Record (sortOn fst [ (k, canonical v) | (k, v) <- kvs ])
     L.Array xs     -> L.Array (map canonical xs)
     other          -> other
 
@@ -1011,7 +1011,7 @@ data SetKey
 setKey :: L.Expr -> SetKey
 setKey = \case
     L.Primitive p -> primitiveKey p
-    L.Record _ kvs -> KRecord [ (k, setKey v) | (k, v) <- kvs ]
+    L.Record kvs   -> KRecord [ (k, setKey v) | (k, v) <- kvs ]
     L.Array xs    -> KArray (map setKey xs)
     _other        -> KOther
     where
@@ -1025,7 +1025,7 @@ setKey = \case
         I.URI u        -> KUri (uriText u)
         I.Date d       -> KDate d
         I.BlankNode b  -> KBlank b
-        I.Record _ kvs -> KRecord [ (k, primitiveKey v) | (k, v) <- kvs ]
+        I.Record kvs   -> KRecord [ (k, primitiveKey v) | (k, v) <- kvs ]
         I.Array xs     -> KArray (map primitiveKey xs)
         _other         -> KOther
 
@@ -1113,8 +1113,8 @@ uncomparable pos name f =
 --   (adjoin (:k (1 1)) :k (1 3))      {"k": [1, 1, 3]}
 --   (adjoin (1 2) 2 3)                (1 2 3)
 --
--- A key keeps its place in the record, and a new key goes after the others. The base's
--- context is layered under an addition's, as an inlay's is under the record's.
+-- A key keeps its place in the record, and a new key goes after the others. "@context" is a
+-- key as any other, its values gathered as any key's are.
 handleAdjoin :: SourcePos -> [L.Expr] -> Reader Env L.Expr
 handleAdjoin pos = pure . \case
     base : additions -> foldl adjoinTo base additions
@@ -1123,11 +1123,11 @@ handleAdjoin pos = pure . \case
     adjoinTo acc addition = case (acc, addition) of
         (L.EvalError _, _)               -> acc
         (_, L.EvalError _)               -> addition
-        (L.Record m pairs, L.Record m' added)
-            -> foldl addPair (L.Record (m <> m') pairs) added
+        (L.Record pairs, L.Record added)
+            -> foldl addPair (L.Record pairs) added
         (L.Array xs, L.Array ys)
             -> withComparable (xs <> ys) (L.Array (xs <> newAmong xs ys))
-        (L.Record _ _, other)
+        (L.Record _, other)
             -> mismatch "attribute pairs, written :key value, to adjoin to a Record" (described other)
         (L.Array _, other)
             -> mismatch "elements to adjoin to an Array" (described other)
@@ -1136,15 +1136,15 @@ handleAdjoin pos = pure . \case
 
     -- A value is added to its key's values; an error, or a pair that is not a key's, is kept
     addPair acc (key, value) = case acc of
-        L.Record m pairs
-            | key `elem` ["*err*", "@context"] -> L.Record m (pairs <> [(key, value)])
+        L.Record pairs
+            | key == "*err*" -> L.Record (pairs <> [(key, value)])
             | otherwise
                 -> let existing = maybe [] valuesOf (lookup key pairs)
                        adjoined = case value of
                                       L.EvalError _ -> value
                                       _aValue       -> withComparable (existing <> valuesOf value)
                                                                       (L.Array (existing <> newAmong existing (valuesOf value)))
-                   in L.Record m (placed key adjoined pairs)
+                   in L.Record (placed key adjoined pairs)
         other
             -> other
 
@@ -1175,7 +1175,7 @@ handleAdjoin pos = pure . \case
 
     described = \case
         L.Array _    -> "elements, which adjoin adds to an Array"
-        L.Record _ _ -> "attribute pairs, which adjoin adds to a Record"
+        L.Record _   -> "attribute pairs, which adjoin adds to a Record"
         other        -> humanReadableType other
 
     mismatch expected got =

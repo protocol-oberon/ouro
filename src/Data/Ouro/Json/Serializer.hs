@@ -12,8 +12,6 @@ import           Data.Char                 (ord)
 import           Data.Ouro.Internal.Expr   (Expr)
 import qualified Data.Ouro.Internal.Expr   as Expr
 import qualified Data.Ouro.Internal.Kinds  as JLD
-import           Data.Ouro.Internal.Schema (ContextEntry, Schema (..))
-import qualified Data.Ouro.Internal.Schema as Sch
 import           Data.Ouro.Internal.Uri    (uriText)
 import           Data.Text                 (Text, replicate)
 import qualified Data.Text                 as T
@@ -48,16 +46,11 @@ data PrinterEnv = PrinterEnv
 -- A linear, append-only ledger for the accumulation of side effects during serialization.
 -- Uses a lazy text builder to accrue JSON as the AST is descended upon.
 --
--- We use a strict bang pattern ('!') on [ContextEntry] to avoid potential space leaks
--- during deep AST traversals. Since we modify this list linearly within a state layer
--- upon entry to an Expr.Context closure, we want this metadata to evaluate immediately.
---
 -- We use a Builder to drastically increase performance compared to normal string
 -- concatenation; it works by generating an internal execution graph of append actions,
 -- deferring chunk allocation until the entire output JSON is produced in a single pass.
 data PrinterState = PrinterState
-    { activeDirectives :: ![ContextEntry]
-    , outputBuffer     :: !B.Builder
+    { outputBuffer :: !B.Builder
     }
 
 -- Printer a.
@@ -72,7 +65,7 @@ data PrinterState = PrinterState
 --
 -- StateT PrinterState serves as our linear execution timeline, recording read-write state
 -- mutations that persist across the lifetime of the AST traversal. This allows strings to be
--- appended to the outputBuffer and context rules to be pushed onto activeDirectives.
+-- appended to the outputBuffer.
 --
 -- The Identity monad anchors the transformer stack, guaranteeing that the entire JSON
 -- serialization process remains purely functional and free of arbitrary side effects.
@@ -96,7 +89,7 @@ newtype Printer a = Printer
 toJSON :: PrinterOptions -> Expr t -> TL.Text
 toJSON opts expr =
     let initEnv   = PrinterEnv   { options = opts, nestingLevel = 0 }
-        initState = PrinterState { activeDirectives = [], outputBuffer = mempty }
+        initState = PrinterState { outputBuffer = mempty }
 
         -- Run the underlying transformer stack transformations layers
         (_, finalState) = runIdentity $ runStateT (runReaderT (runPrinterP (buildJSON expr)) initEnv) initState
@@ -125,10 +118,9 @@ buildJSON = \case
               Expr.Date      date  -> tell $ escapeString $ Expr.renderDate date
               Expr.Null            -> tell "null"
               Expr.BlankNode blank -> tell $ escapeString $ "_:" <> blank
-              Expr.EmptyMeta       -> tell "null"
 
               -- Structural Closures
-              Expr.Record metadata body -> renderFlatRecord metadata body
+              Expr.Record body -> renderRecord body
 
               Expr.Array elems -> case elems of
                                       [] -> tell "[]"
@@ -147,10 +139,6 @@ optionsL f e = (\o -> e { options = o }) <$> f (options e)
 
 nestingLevelL :: Lens' PrinterEnv Int
 nestingLevelL f e = (\l -> e { nestingLevel = l }) <$> f (nestingLevel e)
-
-
-activeDirectivesL :: Lens' PrinterState [ContextEntry]
-activeDirectivesL f s = (\d -> s { activeDirectives = d }) <$> f (activeDirectives s)
 
 
 outputBufferL :: Lens' PrinterState B.Builder
@@ -187,41 +175,16 @@ emitIndent = do
              tell $ B.fromText (Data.Text.replicate (level * spacing ) " ")
 
 
--- Serializes a flat JSON-LD Record block by unifying its metadata leaf
--- and data body fields into a single key-value brace block.
-renderFlatRecord :: Expr 'JLD.Meta -> [(Text, Expr 'JLD.Primitive)] -> Printer ()
-renderFlatRecord metadata bodyPairs =
-    case metadata of
-        -- Case A: Record has an atomic Context leaf
-        Expr.Context schema@(Schema directives)
-            -> do
-               modify' (activeDirectivesL %~ (++ directives))
-               tell "{\n"
-               nested $ do
-                       emitIndent
-                       tell "\"@context\": "
-                       buildJSON (contextJSON schema)
-
-                       -- Interleave data properties if they exist alongside the context keys
-                       case bodyPairs of
-                           [] -> pure ()
-                           ps -> do
-                               tell ",\n"
-                               intercalateM ",\n" (map renderProperty ps)
-               tell "\n"
-               emitIndent
-               tell "}"
-
-        -- Case B: Plain object with no schema metadata tracking
-        Expr.EmptyMeta
-            -> case bodyPairs of
-                   [] -> tell "{}"
-                   ps -> do
-                           tell "{\n"
-                           nested $ intercalateM ",\n" (map renderProperty ps)
-                           tell "\n"
-                           emitIndent
-                           tell "}"
+-- A record as a JSON object, its attribute pairs in order, each on a line of its own
+renderRecord :: [(Text, Expr 'JLD.Primitive)] -> Printer ()
+renderRecord = \case
+    [] -> tell "{}"
+    ps -> do
+          tell "{\n"
+          nested $ intercalateM ",\n" (map renderProperty ps)
+          tell "\n"
+          emitIndent
+          tell "}"
 
 
 -- Formats an individual object key-value property pair with indentation alignment.
@@ -230,30 +193,6 @@ renderProperty (k, v) = do
                                       emitIndent
                                       tell (escapeString k <> ": ")
                                       buildJSON v
-
-
--- A context is written in JSON's own terms: a context with one entry as that entry, and one
--- with several as an array of them, in order. A local context is an object, so it is printed
--- as a record is.
-contextJSON :: Schema -> Expr 'JLD.Primitive
-contextJSON = \case
-    Schema [entry] -> entryJSON entry
-    Schema entries -> Expr.Array (map entryJSON entries)
-    where
-    entryJSON = \case
-        Sch.RemoteContext uri -> Expr.URI uri
-        Sch.ClearContext      -> Expr.Null
-        Sch.LocalContext  ds  -> object (Sch.directiveList ds)
-
-    value = \case
-        Sch.CString t   -> Expr.String t
-        Sch.CNumber n   -> Expr.Number n
-        Sch.CBool   b   -> Expr.Boolean b
-        Sch.CNull       -> Expr.Null
-        Sch.CArray  vs  -> Expr.Array (map value vs)
-        Sch.CObject kvs -> object kvs
-
-    object kvs = Expr.Record Expr.EmptyMeta [ (k, value v) | (k, v) <- kvs ]
 
 
 -- Renders an individual value inside a JSON array, on a line of its own

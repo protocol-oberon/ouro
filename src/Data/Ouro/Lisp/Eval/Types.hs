@@ -110,10 +110,11 @@ data Expr where
     -- A leaf of the document
     Primitive   :: I.Expr 'JLD.Primitive -> Expr
 
-    -- A record or an array, whose values may still hold errors or program-only values. An
+    -- A record or an array, whose values may still hold errors or program-only values. A record
+    -- is its attribute pairs and nothing else, a context the ordinary key "@context"; an
     -- attribute pair is part of a record, never a value of its own.
-    Record      :: I.Expr 'JLD.Meta -> [(Text, Expr)] -> Expr
-    Array       :: [Expr]                             -> Expr
+    Record      :: [(Text, Expr)] -> Expr
+    Array       :: [Expr]         -> Expr
 
     -- A built-in, by its name in the primitive registry, so its signature can be found and a
     -- failure can name it
@@ -189,7 +190,7 @@ runEvalM env m = evalState (runReaderT m env) (Store IntMap.empty Map.empty)
 errorsIn :: Expr -> [OuroError]
 errorsIn = \case
     EvalError err -> [err]
-    Record _ kvs  -> concatMap (errorsIn . snd) kvs
+    Record kvs    -> concatMap (errorsIn . snd) kvs
     Array  elems  -> concatMap errorsIn elems
     _noErrors     -> []
 
@@ -198,7 +199,7 @@ instance Eq Expr where
     Primitive a == Primitive b = a == b
 
     -- A record's maplets in order, as an array's values: the same maplets in any order is record/eq-unordered
-    Record a1 b1 == Record a2 b2 = a1 == a2 && b1 == b2
+    Record a     == Record b     = a == b
     Array  a     == Array  b     = a == b
 
     -- Eval only leaves
@@ -217,7 +218,7 @@ instance Eq Expr where
 instance Show Expr where
   showsPrec d expr = showParen (d > 10) $ case expr of
     Primitive   p          -> showString "Primitive " . showsPrec 11 p
-    Record      meta kvs   -> showString "Record "    . showsPrec 11 meta . showChar ' ' . showsPrec 11 kvs
+    Record      kvs        -> showString "Record "    . showsPrec 11 kvs
     Array       arr        -> showString "Array "     . showsPrec 11 arr
     PrimitiveOp name _     -> showString "PrimitiveOp " . showsPrec 11 name . showString " <native_function>"
 
@@ -240,7 +241,7 @@ asArray = \case
 -- pairs, its one form.
 asRecord :: Expr -> Maybe [(Text, Expr)]
 asRecord = \case
-    Record _ pairs -> Just pairs
+    Record pairs   -> Just pairs
     _notARecord    -> Nothing
 
 
@@ -249,7 +250,7 @@ asRecord = \case
 freeze :: Expr -> I.Expr 'JLD.Primitive
 freeze = \case
           Primitive   p -> p
-          Record    m p -> I.Record m [ (k, freeze v) | (k, v) <- p ]
+          Record    p   -> I.Record [ (k, freeze v) | (k, v) <- p ]
           Array       p -> I.Array (map freeze p)
           EvalError err -> error $ "Invariant: EvalError survived harvest: " ++ show err
           other         -> error $ "Invariant: Non-serializable node type: " ++ (T.unpack $ humanReadableType other)
@@ -281,7 +282,7 @@ humanReadableType =
      Array       elems  -> describeArray elems
      PrimitiveOp {}     -> "a built-in procedure"
      EvalError   _      -> "an Error"
-     Record      _ _    -> "a Record"
+     Record      _      -> "a Record"
      FunctionClosure _ kind _ _ _ _
          -> case kind of
                 M.Procedure  -> "a procedure"
@@ -321,7 +322,7 @@ describePrimitive =
      I.Date      _    -> "Date"
      I.Null           -> "Null value"
      I.BlankNode _    -> "BlankNode"
-     I.Record    _ _  -> "Record"
+     I.Record    _    -> "Record"
      I.Array     _    -> "Array"
 
 

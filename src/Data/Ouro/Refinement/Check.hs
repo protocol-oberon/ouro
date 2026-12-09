@@ -92,7 +92,7 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
                        -> pure (noSingleton name value)
                    Just value@(Array _)
                        -> pure (noSingleton name value)
-                   Just value@(Record _ _)
+                   Just value@(Record _)
                        -> pure (noSingleton name value)
 
                    -- A type variable, a or ~element~, where no refinement has its name: value, every

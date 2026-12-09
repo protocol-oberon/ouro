@@ -6,12 +6,9 @@ module Data.Ouro.Json.Parser where
 
 import           Control.Applicative        (empty)
 import           Data.Char                  (chr, digitToInt, ord)
-import           Data.Maybe                 (listToMaybe)
 import           Data.Ouro.Internal.Expr    (Expr)
 import qualified Data.Ouro.Internal.Expr    as Expr
 import qualified Data.Ouro.Internal.Kinds   as JLD
-import           Data.Ouro.Internal.Schema  (Schema (..))
-import qualified Data.Ouro.Internal.Schema  as Schema
 import           Data.Ouro.Internal.Uri     (Uri, uriParser)
 import           Data.Scientific            (toRealFloat)
 import           Data.Text                  (Text, pack)
@@ -50,84 +47,22 @@ pExpr = lexeme $  pRecord
               <|> pNull
 
 
--- Intermediate parsing state updated to catch native explicit URI values
-data KeyVal
-    = ContextKV Schema
-    | DataKV Text (Expr 'JLD.Primitive)
-
-
--- Parse an Record where Context acts as a clean, self-contained metadata leaf.
+-- A record: its attribute pairs in the order they were written. "@context" is an ordinary key,
+-- its value read as any value is.
 pRecord :: Parser (Expr 'JLD.Primitive)
-pRecord = between (symbol "{") (symbol "}") $ do
-    fields <- pRecordField `sepBy` symbol ","
+pRecord = between (symbol "{") (symbol "}") $
+    Expr.Record <$> pRecordField `sepBy` symbol ","
 
-    let mSchema   = listToMaybe [ s | ContextField s <- fields ]
-    let dataLists = [ d | DataField d <- fields ]
-
-    -- Resolve the metadata block as an atomic leaf asset
-    let metadataBlock = case mSchema of
-            Just schema -> Expr.Context schema
-            Nothing     -> Expr.EmptyMeta
-
-    -- The record: its context, and its attribute pairs in the order they were written
-    return $ Expr.Record metadataBlock dataLists
-
-
--- An intermediate type to separate the structural processing
--- directives (@context) from the record's attribute pairs.
-data RecordField
-    = ContextField Schema
-    | DataField    (Text, Expr 'JLD.Primitive)
-
-pRecordField :: Parser RecordField
+pRecordField :: Parser (Text, Expr 'JLD.Primitive)
 pRecordField = choice
-    [ try (symbol "\"@context\"" *> symbol ":") *> (ContextField <$> pSchema)
-    , try pURIAttr
+    [ try pURIAttr
     , pDateAttr
-    , DataField <$> pAttr
+    , pAttr
     ]
 
 
 pQuotedURI :: Parser Uri
 pQuotedURI = between (char '"') (char '"') uriParser
-
-
--- A JSON-LD context: null, a remote context's URL, a local context, or an array of them,
--- which are combined in order, so the array's structure is kept
-pSchema :: Parser Schema
-pSchema = choice
-    [ Schema [Schema.ClearContext] <$ symbol "null"
-    , (\uri -> Schema [Schema.RemoteContext uri]) <$> try (lexeme pQuotedURI)
-    , (\ds -> Schema [Schema.LocalContext ds]) <$> pLocalContext
-    , mconcat <$> between (symbol "[") (symbol "]") (pSchema `sepBy` symbol ",")
-    ]
-
-
--- A local context's keywords and term definitions, each key kept once
-pLocalContext :: Parser Schema.Directives
-pLocalContext = between (symbol "{") (symbol "}") $
-    mconcat . map (uncurry Schema.directive) <$> (pContextPair `sepBy` symbol ",")
-
-
-pContextPair :: Parser (Text, Schema.ContextValue)
-pContextPair = do
-    key   <- pKey
-    _     <- symbol ":"
-    value <- pContextValue
-    pure (key, value)
-
-
--- A value in a local context, in JSON's own terms
-pContextValue :: Parser Schema.ContextValue
-pContextValue = choice
-    [ Schema.CObject <$> between (symbol "{") (symbol "}") (pContextPair `sepBy` symbol ",")
-    , Schema.CArray  <$> between (symbol "[") (symbol "]") (pContextValue `sepBy` symbol ",")
-    , Schema.CString . pack <$> lexeme (char '"' *> manyTill jsonChar (char '"'))
-    , Schema.CNumber . toRealFloat <$> lexeme L.scientific
-    , Schema.CBool True  <$ symbol "true"
-    , Schema.CBool False <$ symbol "false"
-    , Schema.CNull       <$ symbol "null"
-    ]
 
 
 -- Parse Array using the structural primitive wrapper
@@ -147,7 +82,7 @@ pAttr = do
 
 
 -- The "id" attribute pair, whose value is a blank node or a URI
-pURIAttr :: Parser RecordField
+pURIAttr :: Parser (Text, Expr 'JLD.Primitive)
 pURIAttr = do
            _   <- symbol "\"id\""
            _   <- symbol ":"
@@ -155,7 +90,7 @@ pURIAttr = do
                   [ try pBlankNodeCase
                   , pURICase
                   ]
-           pure (DataField ("id", val))
+           pure ("id", val)
 
            where
            pBlankNodeCase :: Parser (Expr 'JLD.Primitive)
@@ -171,7 +106,7 @@ pURIAttr = do
 
 -- A TimeSpan's dates. Once a date's key and its colon are read, the value must be a date:
 -- the parser does not go back to read the pair as an ordinary one (gap 54)
-pDateAttr :: Parser RecordField
+pDateAttr :: Parser (Text, Expr 'JLD.Primitive)
 pDateAttr = do
             key <- try (choice [ dateKey k | k <- dateKeys ] <* symbol ":")
             _   <- char '"'
@@ -179,7 +114,7 @@ pDateAttr = do
 
             -- Attempt to parse the timestamp value strictly
             case Expr.parseDate str of
-                Just utcTime -> pure (DataField (key, Expr.Date utcTime))
+                Just utcTime -> pure (key, Expr.Date utcTime)
                 -- Halts validation immediately and raises a localized parse error
                 Nothing      -> fail $ "Invalid ISO 8601 Timestamp format for "
                                     ++ show key

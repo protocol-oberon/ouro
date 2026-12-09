@@ -278,7 +278,7 @@ genValue :: Gen L.Expr
 genValue = Gen.frequency
     [ (3, genData 2)
     , (2, singletonValue <$> Gen.element singletons)
-    , (1, L.Record I.EmptyMeta <$> traverse (\k -> (,) k . singletonValue <$> Gen.element singletons) ["a", "label"])
+    , (1, L.Record <$> traverse (\k -> (,) k . singletonValue <$> Gen.element singletons) ["a", "label"])
     , (1, L.Array . map singletonValue <$> Gen.list (Range.linear 0 3) (Gen.element singletons))
     ]
 

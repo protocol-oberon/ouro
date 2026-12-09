@@ -153,7 +153,7 @@ readPackage file source = swap (runIdentity (runWriterT (runValidateT readIt)))
              -- the project's own prelude is one of the settings it holds
              value               <- either refute pure (evaluateGraph (Just prelude) imported canonical (Graph pos "package" (S.Form pos [S.Symbol pos "package"])))
              -- :graphs, the old name of :documents, still chooses the documents, with a warning
-             tell [ OuroWarning pos (deprecatedSyntax ":graphs" ":documents") | L.Record _ pairs <- [value], Just _ <- [lookup "graphs" pairs] ]
+             tell [ OuroWarning pos (deprecatedSyntax ":graphs" ":documents") | L.Record pairs <- [value], Just _ <- [lookup "graphs" pairs] ]
              either refute pure (settings pos value)
 
 
@@ -190,7 +190,7 @@ packageFunction file m =
 -- at the function.
 settings :: SourcePos -> L.Expr -> Either (NonEmpty OuroError) Package
 settings pos = \case
-    L.Record _ pairs      -> fromPairs pairs
+    L.Record pairs        -> fromPairs pairs
     other
         -> Left (pure (mismatch "a Record" other
                          "The package function's value is a record of settings, as in (define/constant package (:sources \"src\"))."))

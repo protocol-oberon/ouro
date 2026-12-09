@@ -13,8 +13,7 @@ import qualified Data.Ouro.Lisp.Surface        as S
 -- adjoin adds to the key's set of values. Its items are grouped into the values they add, in
 -- order, and %adjoin adds each in turn:
 --
---   (adjoin base :k v :l w)    (%adjoin base (:k v :l w))     attribute pairs, with any
---                                                              context beside them, as a record
+--   (adjoin base :k v :l w)    (%adjoin base (:k v :l w))     attribute pairs, as a record
 --   (adjoin base (inlay x))    (%adjoin base x)                an inlaid value as it is
 --   (adjoin base e)            (%adjoin base (list e))         any other item, an element
 --   (adjoin base)              base
@@ -23,7 +22,7 @@ import qualified Data.Ouro.Lisp.Surface        as S
 -- decides: a record adds a record's attribute pairs, an array an array's elements, and
 -- anything else is an error there. '%' cannot be written in Ouro, so the call cannot be
 -- confused with a user's function. Runs after 'threading', so an adjoin step of (-> x ...)
--- has already received x as its base, and after 'contexts', so a context is (%context e).
+-- has already received x as its base.
 adjoinForms :: S.Expr -> S.Expr
 adjoinForms = bottomUp $ \case
     S.Form pos (S.Symbol sPos "adjoin" : base : items)
@@ -39,8 +38,7 @@ adjoinForms = bottomUp $ \case
         item :| [] | not (isPair item)                              -> S.Form (S.exprPos item) [S.Symbol (S.exprPos item) "array", item]
         first :| rest                                               -> S.Form (S.exprPos first) (first : rest)
 
-    -- An attribute pair, or a context, which is written beside them
+    -- An attribute pair
     isPair = \case
-        S.Form _ (S.Symbol _ "%attr"    : _) -> True
-        S.Form _ (S.Symbol _ "%context" : _) -> True
-        _otherItem                           -> False
+        S.Form _ (S.Symbol _ "%attr" : _) -> True
+        _otherItem                        -> False

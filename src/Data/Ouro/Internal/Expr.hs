@@ -6,9 +6,8 @@
 module Data.Ouro.Internal.Expr where
 
 import           Data.Char                 (isDigit)
-import           Data.List                 (intercalate, sortOn)
+import           Data.List                 (sortOn)
 import qualified Data.Ouro.Internal.Kinds  as JLD
-import           Data.Ouro.Internal.Schema (Schema)
 import           Data.Ouro.Internal.Uri    (Uri)
 import           Data.Text                 (Text, unpack)
 import qualified Data.Text                 as T
@@ -21,9 +20,9 @@ import           Numeric                   (showFFloat)
 --
 -- A JSON-LD document, as the compiler builds it and the serialiser writes it.
 --
--- Indexed by the promoted 'JLD.Type' kind, so that an ill-formed document cannot be built:
--- a value ('JLD.Primitive') is a leaf, a record or an array, and a context ('JLD.Meta') can
--- only be a record's first slot, never written as a value.
+-- Indexed by the promoted 'JLD.Type' kind: a value ('JLD.Primitive') is a leaf, a record or an
+-- array. A record is its attribute pairs and nothing else: a context is the ordinary key
+-- "@context", put first by a vocabulary's function.
 data Expr (t :: JLD.Type) where
     -- Leaves
     String    :: Text    -> Expr 'JLD.Primitive
@@ -34,15 +33,11 @@ data Expr (t :: JLD.Type) where
     Null      ::            Expr 'JLD.Primitive
     BlankNode :: Text    -> Expr 'JLD.Primitive
 
-    -- A record's context, or its absence
-    Context   :: Schema -> Expr 'JLD.Meta
-    EmptyMeta ::           Expr 'JLD.Meta
-
-    -- Collections: a record's context and its attribute pairs, in order, and an array's
-    -- values, in order. Every value in either is a primitive, a record or an array, so an
-    -- attribute pair cannot stand in an array, nor a bare value in a record.
-    Record  :: Expr 'JLD.Meta -> [(Text, Expr 'JLD.Primitive)] -> Expr 'JLD.Primitive
-    Array   :: [Expr 'JLD.Primitive]                         -> Expr 'JLD.Primitive
+    -- Collections: a record's attribute pairs, in order, and an array's values, in order.
+    -- Every value in either is a primitive, a record or an array, so an attribute pair cannot
+    -- stand in an array, nor a bare value in a record.
+    Record  :: [(Text, Expr 'JLD.Primitive)] -> Expr 'JLD.Primitive
+    Array   :: [Expr 'JLD.Primitive]         -> Expr 'JLD.Primitive
 
 
 instance Eq (Expr (t :: JLD.Type)) where
@@ -55,33 +50,16 @@ instance Eq (Expr (t :: JLD.Type)) where
     Null        == Null        = True
     BlankNode a == BlankNode b = a == b
 
-    -- Structural Metadata Trees
-    Context   a == Context   b = a == b
-    EmptyMeta   == EmptyMeta   = True
-
     -- Collections: a record's attribute pairs in any order, as JSON-LD reads them, and an
     -- array's values in theirs
-    Record m1 l1 == Record m2 l2 = m1 == m2 && sortOn fst l1 == sortOn fst l2
-    Array l1     == Array l2     = l1 == l2
+    Record l1 == Record l2 = sortOn fst l1 == sortOn fst l2
+    Array l1  == Array l2  = l1 == l2
 
     -- Catch-all for structural mismatches sharing the same type index
     _ == _ = False
 
 
--- A record's metadata is a Monoid, built on its context's: two contexts combine as their
--- 'Schema's do, in order, and a record with no context is the identity. Layering a record
--- with an inlay is then 'inlaid <> own': the inlaid record's context is applied first, so
--- the record's own context, applied after it, overrides any term they both define.
-instance Semigroup (Expr 'JLD.Meta) where
-    Context a <> Context b = Context (a <> b)
-    Context a <> EmptyMeta = Context a
-    EmptyMeta <> meta      = meta
-
-instance Monoid (Expr 'JLD.Meta) where
-    mempty = EmptyMeta
-
--- An existential wrapper to erase GADT type indices for tree rendering, where a record's
--- context and its values are drawn side by side
+-- An existential wrapper to erase GADT type indices for tree rendering
 data SomeExpr where
     SomeExpr :: Expr t -> SomeExpr
 
@@ -103,16 +81,9 @@ instance Show (Expr t) where
                              Null         -> "Null"
                              BlankNode n  -> "BLANK "   ++ (unpack n)
 
-                             -- Closures
-                             Context schema -> let schemaStr      = show schema
-                                                   schemaLines    = lines schemaStr
-                                                   indentedSchema = intercalate ("\n" ++ concat env) schemaLines
-                                               in indentedSchema
-
-                             EmptyMeta -> "Null"
-
                              -- Collections: a child per attribute pair, or per value
-                             Record ctx  body -> "Record\n" ++ renderChildren env (("context -> ", SomeExpr ctx) : [ (show k ++ " -> ", SomeExpr v) | (k, v) <- body ])
+                             Record []        -> "Record []"
+                             Record body      -> "Record\n" ++ renderChildren env [ (show k ++ " -> ", SomeExpr v) | (k, v) <- body ]
                              Array  []        -> "Array []"
                              Array  values    -> "Array\n"  ++ renderChildren env [ ("- ", SomeExpr v) | v <- values ]
 

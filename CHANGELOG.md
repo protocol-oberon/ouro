@@ -28,6 +28,14 @@ version is 0.x, a new minor version may break programs, and each change that doe
   order, as two arrays are: `(eq (:a 1 :b 2) (:b 2 :a 1))` is `false`. A record is an ordered
   sequence of its pairs. `distinct` and the set operations over arrays compare as `eq` does, so
   they keep records whose pairs differ only in order. <!-- ynuvmvnv -->
+- **Breaking**: a record is its attribute pairs and nothing else, and a context is the ordinary
+  key `@context`. It is no longer read as a JSON-LD context, so it is not checked: a term mapped
+  to a number, or a remote context that is not a URL, is written as it is (`SYN0010` is no
+  longer raised). An inlay's context is a pair like any other, so a context the record writes,
+  or a later inlay's, wins over it, where contexts were layered into an array; `adjoin` gathers
+  a context's values as any key's; and a repeat in a context array is kept, where it was
+  dropped. `:context` is still read as `@context` and put first in its record. Checking a
+  vocabulary's context and shape is for the vocabulary's own functions. <!-- ysukzsns -->
 
 ## [0.9.0.0] - 2026-12-09
 

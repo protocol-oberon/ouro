@@ -25,11 +25,11 @@ refinementOf =
                 I.Boolean   _    -> "boolean"
                 I.URI       _    -> "uri"
                 I.Date      _    -> "date"
-                I.Record    _ _  -> "record"
+                I.Record    _    -> "record"
                 I.Array     _    -> "array"
                 I.Null           -> "null"
                 I.BlankNode _    -> "a blank node"
-     Record      _ _        -> "record"
+     Record      _          -> "record"
      Array       _          -> "array"
      FunctionClosure _ kind _ _ _ _
          -> case kind of
@@ -63,11 +63,11 @@ kindOf =
                 I.Boolean   _    -> Just R.RBoolean
                 I.URI       _    -> Just R.RUri
                 I.Date      _    -> Just R.RDate
-                I.Record    _ _  -> Just R.RRecord
+                I.Record    _    -> Just R.RRecord
                 I.Array     _    -> Just R.RArray
                 I.Null           -> Nothing
                 I.BlankNode _    -> Nothing
-     Record      _ _        -> Just R.RRecord
+     Record      _          -> Just R.RRecord
      Array       _          -> Just R.RArray
      FunctionClosure _ kind _ _ _ _
          -> case kind of
@@ -201,7 +201,7 @@ hasKind refinement value = case (refinement, value) of
     -- written already, a text, a number or a boolean, a frozen record or array, but no null and
     -- no blank node
     isData = \case
-        Record _ pairs          -> all (isData . snd) pairs
+        Record pairs            -> all (isData . snd) pairs
         Array items             -> all isData items
         Primitive I.Null        -> False
         Primitive (I.BlankNode _) -> False

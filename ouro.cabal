@@ -73,7 +73,6 @@ library
         Data.Ouro.Internal.Duration
         Data.Ouro.Internal.Expr
         Data.Ouro.Internal.Kinds
-        Data.Ouro.Internal.Schema
         Data.Ouro.Internal.Source
         Data.Ouro.Internal.Uri
         Data.Ouro.Internal.Utils
@@ -100,7 +99,6 @@ library
         Data.Ouro.Lisp.Eval.Pattern
         Data.Ouro.Lisp.Eval.Signatures
         Data.Ouro.Lisp.Eval.Prelude
-        Data.Ouro.Lisp.Eval.Schema
         Data.Ouro.Lisp.Eval.Scope
         Data.Ouro.Lisp.Eval.Structural
         Data.Ouro.Lisp.Eval.Types

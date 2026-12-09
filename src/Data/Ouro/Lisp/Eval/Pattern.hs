@@ -119,7 +119,7 @@ matchPattern evaluator pattern value =
 
     matchRecord :: SourcePos -> [S.Expr] -> L.Expr -> EvalM MatchResult
     matchRecord pos elems = \case
-        Record meta pairs    -> attrs meta pairs
+        Record pairs         -> attrs pairs
         notARecord           -> noMatch (NotARecord notARecord)
         where
         keyed = [ (key, p) | S.Form _ [S.Symbol _ "%attr", S.Literal _ (S.Str key), p] <- elems ]
@@ -130,7 +130,7 @@ matchPattern evaluator pattern value =
                    S.Form _ [S.Symbol _ "%attr", S.Literal _ (S.Str _), _] -> True
                    _other                                                   -> False
 
-        attrs meta pairs =
+        attrs pairs =
             case (strays, rests) of
                 (stray : _, _)
                     -> malformed (S.exprPos stray)
@@ -140,7 +140,7 @@ matchPattern evaluator pattern value =
                                  "A Record pattern can contain at most one '?..rest' hole."
                 _valid
                     -> let unmentioned = [ (k, v) | (k, v) <- pairs, k `notElem` map fst keyed ]
-                           restBinding = concat [ bindHole name (Record meta unmentioned) | name <- rests ]
+                           restBinding = concat [ bindHole name (Record unmentioned) | name <- rests ]
                            attr (key, p) = case lookup key pairs of
                                                 Just v  -> within key (matchPattern evaluator p v)
                                                 Nothing -> noMatch (MissingKey key (map fst pairs))

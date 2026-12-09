@@ -54,10 +54,11 @@ import           Data.Text                         (Text)
 --    5. guards        top-down   a case condition, (when c) or a guard ((lt 10) e), becomes a
 --                                (%when c) head; a guard names the case's target, bound once,
 --                                and alternatives (10) keep it
---    6. contexts      bottom-up  ':context e' becomes the record's metadata, (%context e)
---    7. adjoin        bottom-up  (adjoin base item ...) becomes (%adjoin base addition ...),
---                                its attribute pairs and context grouped into records
---    8. with          bottom-up  (with base item ...) becomes ((inlay base) item ...)
+--    6. adjoin        bottom-up  (adjoin base item ...) becomes (%adjoin base addition ...),
+--                                its attribute pairs grouped into records
+--    7. with          bottom-up  (with base item ...) becomes ((inlay base) item ...)
+--    8. contexts      bottom-up  ':context e' becomes the key ':@context e', first in its record,
+--                                after with, so a context added by with is a record's pair
 --    9. thru          bottom-up  (+ d (thru u)) becomes (shift/forward-through d u), - backward
 --   10. alternatives  bottom-up  a case branch (("a" "b") e) becomes ("a" e) ("b" e)
 --
@@ -91,9 +92,9 @@ laterPasses :: [Pass]
 laterPasses =
     [ Pass "bindings"     bindings
     , Pass "guards"       guards
-    , Pass "contexts"     contexts
     , Pass "adjoin"       adjoinForms
     , Pass "with"         withForms
+    , Pass "contexts"     contexts
     , Pass "thru"         thru
     , Pass "alternatives" alternatives
     ]

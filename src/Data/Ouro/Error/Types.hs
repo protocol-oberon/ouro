@@ -142,9 +142,9 @@ data SyntaxError
     | MalformedPattern
 
     -- SYNTAX VIOLATION: MALFORMED CONTEXT
-    -- Occurs when a record's :context is not a JSON-LD context: a remote context that is not
-    -- an absolute URL, an unknown '@' keyword, or a term mapped to something other than an
-    -- IRI, null or an expanded definition.
+    -- No longer raised: a context is the ordinary key "@context", not read as JSON-LD. Kept so
+    -- that the codes after it, numbered by position, stay as published until the codes are
+    -- redone (0.11.0.0).
     | MalformedContext
       { contextProblem :: Text }
 

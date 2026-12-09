@@ -98,7 +98,6 @@ main = withUtf8Console $ do
         , Language.logicAndCollections
         , Language.conditions
         , Language.contexts
-        , Language.contextAlgebra
         , Language.specialFormsAreBindings
         -- Refinements: a failure's role, blame and trail, and the tree of built-in refinements
         , Refinement.requirements

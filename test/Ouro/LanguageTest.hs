@@ -17,7 +17,6 @@ module Ouro.LanguageTest
 , logicAndCollections
 , conditions
 , contexts
-, contextAlgebra
 , specialFormsAreBindings
 , knownGaps
 ) where
@@ -30,11 +29,6 @@ import           Data.Ouro                 (LinterWarning (..),
                                             defaultOptions,
                                             smartWarningCode, validate)
 import qualified Data.Ouro.Internal.Duration as D
-import qualified Data.Ouro.Internal.Expr   as I
-import qualified Data.Ouro.Internal.Kinds  as JLD
-import           Data.Ouro.Internal.Schema (ContextEntry (..), ContextValue (..),
-                                            Directives, Schema (..), directive)
-import           Data.Ouro.Internal.Uri    (mkUri)
 import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinSignatures)
 import qualified Data.Ouro.Refinement.Type as R
 import qualified Data.Map.Strict           as Map
@@ -359,7 +353,7 @@ recordKeys = Group "Records: each key once"
                                                               "(document g (:a 1 :a 2))")
     , ("also in a nested record",                   failsWith "is written twice"
                                                               "(document g (:x (:a 1 :a 2)))")
-    , ("two contexts are an error",                 failsWith "The key 'context' is written twice"
+    , ("two contexts are an error",                 failsWith "The key '@context' is written twice"
                                                               "(document g (:context \"https://x.org/c.json\" :context \"https://y.org/c.json\" :a 1))")
     , ("a written attribute pair wins over an inlaid one", compilesToJSON (base <> "(document g (:type \"Mine\" (inlay (base))))")
                                                                    "{\"type\": \"Mine\", \"id\": \"1\"}")
@@ -1637,7 +1631,7 @@ contexts = Group "Contexts: a context is a value"
     , ("any key can be a keyword",                  compilesToJSON "(document g (:@id \"https://a.org/1\" :a 1))"
                                                                    "{\"@id\": \"https://a.org/1\", \"a\": 1}")
 
-    -- A context is the record's metadata, which is serialised first wherever it is written
+    -- A context is the ordinary key "@context", which the Lisp's :context puts first in its record
     , ("a context written last is serialised first", compilesToJSON "(document g (:a 1 :b 2 :context \"https://a.org/c.json\"))"
                                                                    "{\"@context\": \"https://a.org/c.json\", \"a\": 1, \"b\": 2}")
     , ("so is one written in the middle",           compilesToJSON "(document g (:a 1 :context (\"https://a.org/c.json\" (:ex \"https://e.org/\")) :b 2))"
@@ -1645,123 +1639,47 @@ contexts = Group "Contexts: a context is a value"
     , ("and one written after an inlay",            compilesToJSON "(define/procedure base () (:id \"1\" :type \"T\")) (document g ((inlay (base)) :a 1 :context \"https://a.org/c.json\"))"
                                                                    "{\"@context\": \"https://a.org/c.json\", \"id\": \"1\", \"type\": \"T\", \"a\": 1}")
 
-    -- An inlay layers its record's context under the record's own, as it layers attribute pairs:
-    -- the inlays' contexts in order, then the written one, applied last
+    -- An inlay's context is an attribute pair as any other: kept, unless the record writes its
+    -- own, which wins, and a later inlay's wins over an earlier one's
     , ("an inlay keeps its record's context",       compilesToJSON (ctx <> "(document g (:r ((inlay (c)) :b 2)))")
                                                                    "{\"r\": {\"@context\": \"https://a.org/c.json\", \"a\": 1, \"b\": 2}}")
-    , ("a written context is applied after it",     compilesToJSON (ctx <> "(document g (:r ((inlay (c)) :context \"https://w.org/c.json\" :b 2)))")
-                                                                   "{\"r\": {\"@context\": [\"https://a.org/c.json\", \"https://w.org/c.json\"], \"a\": 1, \"b\": 2}}")
+    , ("a written context wins over it",            compilesToJSON (ctx <> "(document g (:r ((inlay (c)) :context \"https://w.org/c.json\" :b 2)))")
+                                                                   "{\"r\": {\"@context\": \"https://w.org/c.json\", \"a\": 1, \"b\": 2}}")
     , ("wherever it is written",                    compilesToJSON (ctx <> "(document g (:r (:context \"https://w.org/c.json\" (inlay (c)) :b 2)))")
-                                                                   "{\"r\": {\"@context\": [\"https://a.org/c.json\", \"https://w.org/c.json\"], \"a\": 1, \"b\": 2}}")
-    , ("inlays' contexts keep their order",         compilesToJSON (ctx <> "(document g (:r ((inlay (c)) (inlay (d)) :b 2)))")
-                                                                   "{\"r\": {\"@context\": [\"https://a.org/c.json\", \"https://d.org/c.json\"], \"a\": 1, \"d\": 4, \"b\": 2}}")
+                                                                   "{\"r\": {\"@context\": \"https://w.org/c.json\", \"a\": 1, \"b\": 2}}")
+    , ("a later inlay's context wins, in its place", compilesToJSON (ctx <> "(document g (:r ((inlay (c)) (inlay (d)) :b 2)))")
+                                                                   "{\"r\": {\"a\": 1, \"@context\": \"https://d.org/c.json\", \"d\": 4, \"b\": 2}}")
     , ("a pipeline keeps its context",              compilesToJSON (ctx <> "(document g (:r (-> (c) (with :b 2) (with :x 3))))")
                                                                    "{\"r\": {\"@context\": \"https://a.org/c.json\", \"a\": 1, \"b\": 2, \"x\": 3}}")
     , ("the same context twice is written once",   compilesToJSON (ctx <> "(document g (:r ((inlay (c)) :context \"https://a.org/c.json\" :b 2)))")
                                                                    "{\"r\": {\"@context\": \"https://a.org/c.json\", \"a\": 1, \"b\": 2}}")
-    , ("so is a repeat written in the array",       compilesToJSON "(document g (:context (\"https://a.org/c.json\" \"https://a.org/c.json\") :a 1))"
-                                                                   "{\"@context\": \"https://a.org/c.json\", \"a\": 1}")
-    , ("but only next to itself",                   compilesToJSON "(document g (:context (\"https://a.org/c.json\" (:ex \"https://e.org/\") \"https://a.org/c.json\") :a 1))"
+    , ("a context array is written as it is",       compilesToJSON "(document g (:context (\"https://a.org/c.json\" \"https://a.org/c.json\") :a 1))"
+                                                                   "{\"@context\": [\"https://a.org/c.json\", \"https://a.org/c.json\"], \"a\": 1}")
+    , ("its entries in their order",                compilesToJSON "(document g (:context (\"https://a.org/c.json\" (:ex \"https://e.org/\") \"https://a.org/c.json\") :a 1))"
                                                                    "{\"@context\": [\"https://a.org/c.json\", {\"ex\": \"https://e.org/\"}, \"https://a.org/c.json\"], \"a\": 1}")
-    , ("validate collapses a repeat",               withTests 1 . property $
+    , ("validate keeps a repeat",                   withTests 1 . property $
                                                        fmap (T.filter (/= ' ') . T.filter (/= '\n') . TL.toStrict)
                                                             (validate "t.json" "{\"@context\": [\"https://a.org/c.json\", \"https://a.org/c.json\"], \"a\": 1}" defaultOptions)
-                                                       === Right "{\"@context\":\"https://a.org/c.json\",\"a\":1}")
+                                                       === Right "{\"@context\":[\"https://a.org/c.json\",\"https://a.org/c.json\"],\"a\":1}")
 
     , ("validate keeps a context array",            withTests 1 . property $
                                                        fmap (T.filter (/= ' ') . T.filter (/= '\n') . TL.toStrict)
                                                             (validate "t.json" "{\"@context\": [\"https://a.org/c.json\", {\"ex\": \"https://e.org/\"}], \"a\": 1}" defaultOptions)
                                                        === Right "{\"@context\":[\"https://a.org/c.json\",{\"ex\":\"https://e.org/\"}],\"a\":1}")
 
-    -- A malformed context is reported where it is written
-    , ("an unknown keyword",                        failsWith "'@vocabb' is not a JSON-LD context keyword"
-                                                              "(document g (:context (:@vocabb \"https://e.org/\") :a 1))")
-    , ("a term maps to an IRI",                     failsWith "The term 'ex' cannot be a Number"
-                                                              "(document g (:context (:ex 5) :a 1))")
-    , ("a remote context is an absolute URL",       failsWith "is not an absolute URL"
-                                                              "(document g (:context \"not a url\" :a 1))")
-    , ("a context array holds no arrays",           failsWith "cannot hold another array"
-                                                              "(document g (:context ((\"https://a.org/c.json\")) :a 1))")
-    , ("an expanded definition's keys are keywords", failsWith "cannot be part of the definition of the term 't'"
-                                                              "(document g (:context (:t (:@id \"x\" :foo 1)) :a 1))")
+    -- A context is not read as JSON-LD: the compiler knows no vocabulary, and a context's shape is
+    -- for a vocabulary's own functions and refinements to check, so any value is written as it is
+    , ("a context is not checked",                  compilesToJSON "(document g (:context (:ex 5) :a 1))"
+                                                                   "{\"@context\": {\"ex\": 5}, \"a\": 1}")
+    , ("nor is a remote one's URL",                 compilesToJSON "(document g (:context \"not a url\" :a 1))"
+                                                                   "{\"@context\": \"not a url\", \"a\": 1}")
     , ("a date is a string in a context too",       compilesToJSON "(document g (:context (:@vocab #date \"2020-01-01T00:00:00Z\") :a 1))"
                                                                    "{\"@context\": {\"@vocab\": \"2020-01-01T00:00:00Z\"}, \"a\": 1}")
-    , ("it is reported at the context",             failsWith "line 1, col 23"
-                                                              "(document g (:context (:ex 5) :a 1))")
     , ("the (context (...)) form is replaced",      failsWith "has been replaced by ':context value'"
                                                               "(document g ((context (vocab \"https://e.org/\")) :a 1))")
     ]
     where
     ctx = "(define/procedure c () (:context \"https://a.org/c.json\" :a 1)) (define/procedure d () (:context \"https://d.org/c.json\" :d 4)) "
-
-
--- Contexts compose: a context is a Monoid under concatenation, its entries applied in order,
--- and a local context is a Monoid under a right-biased union, where a key's later value wins
--- and its first position is kept.
-contextAlgebra :: Group
-contextAlgebra = Group "Contexts: combining them is a monoid"
-    [ ("contexts combine associatively",        property $ do
-                                                    (a, b, c) <- forAll ((,,) <$> genSchema <*> genSchema <*> genSchema)
-                                                    (a <> b) <> c === a <> (b <> c))
-    , ("the empty context changes nothing",     property $ do
-                                                    a <- forAll genSchema
-                                                    (mempty <> a, a <> mempty) === (a, a))
-    , ("local contexts combine associatively",  property $ do
-                                                    (a, b, c) <- forAll ((,,) <$> genDirectives <*> genDirectives <*> genDirectives)
-                                                    (a <> b) <> c === a <> (b <> c))
-    , ("the empty local context changes nothing", property $ do
-                                                    a <- forAll genDirectives
-                                                    (mempty <> a, a <> mempty) === (a, a))
-    , ("a later definition wins",               withTests 1 . property $
-                                                    (directive "ex" (CString "https://a.org/") <> directive "ex" (CString "https://b.org/"))
-                                                    === directive "ex" (CString "https://b.org/"))
-    , ("and keeps its first position",          withTests 1 . property $
-                                                    (directive "a" CNull <> directive "b" CNull <> directive "a" (CBool True))
-                                                    === (directive "a" (CBool True) <> directive "b" CNull))
-    , ("adjacent local contexts are not merged", withTests 1 . property $
-                                                    (Schema [LocalContext (directive "a" CNull)] <> Schema [LocalContext (directive "b" CNull)])
-                                                    === Schema [LocalContext (directive "a" CNull), LocalContext (directive "b" CNull)])
-    , ("an entry next to itself is applied once", withTests 1 . property $
-                                                    (remote "https://a.org/c.json" <> remote "https://a.org/c.json")
-                                                    === remote "https://a.org/c.json")
-    , ("but an entry apart from itself is kept",  withTests 1 . property $
-                                                    (remote "https://a.org/c.json" <> remote "https://b.org/c.json" <> remote "https://a.org/c.json")
-                                                    === Schema (map remoteEntry ["https://a.org/c.json", "https://b.org/c.json", "https://a.org/c.json"]))
-
-    -- A record's metadata is a Monoid over its context, with no context as the identity
-    , ("metadata combines associatively",       property $ do
-                                                    (a, b, c) <- forAll ((,,) <$> genMeta <*> genMeta <*> genMeta)
-                                                    (a <> b) <> c === a <> (b <> c))
-    , ("no context changes nothing",            property $ do
-                                                    a <- forAll genMeta
-                                                    (mempty <> a, a <> mempty) === (a, a))
-    ]
-    where
-    -- A few keys, so that unions overlap
-    genDirectives :: Gen Directives
-    genDirectives = mconcat <$> Gen.list (Range.linear 0 5)
-                        (directive <$> Gen.element ["@vocab", "@base", "ex", "label", "id"] <*> genValue)
-
-    genValue :: Gen ContextValue
-    genValue = Gen.choice [ CString <$> Gen.element ["https://a.org/", "ex:x", "@id"]
-                          , CBool <$> Gen.bool
-                          , pure CNull ]
-
-    genMeta :: Gen (I.Expr 'JLD.Meta)
-    genMeta = Gen.choice [ pure I.EmptyMeta, I.Context <$> genSchema ]
-
-    -- Built with '<>', as contexts are, so a context never holds two equal neighbours
-    genSchema :: Gen Schema
-    genSchema = mconcat <$> Gen.list (Range.linear 0 4)
-                    (Schema . pure <$> Gen.choice [ pure ClearContext
-                                                   , LocalContext <$> genDirectives
-                                                   , remoteEntry <$> Gen.element ["https://a.org/c.json", "https://b.org/c.json"] ])
-
-    remoteEntry :: T.Text -> ContextEntry
-    remoteEntry = either (error . show) RemoteContext . mkUri
-
-    remote :: T.Text -> Schema
-    remote = Schema . pure . remoteEntry
 
 
 -- A special form's name is bound like any other name, as in Scheme: a binding around a form,

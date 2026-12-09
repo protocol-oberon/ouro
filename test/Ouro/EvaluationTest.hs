@@ -81,7 +81,7 @@ prop_lower_boolean = property $ do
 prop_lower_empty :: Property
 prop_lower_empty = withTests 1 . property $ do
     runEval (S.Literal dummyPos S.EmptyArr) === L.Array []
-    runEval (S.Literal dummyPos S.EmptyRec) === L.Record I.EmptyMeta []
+    runEval (S.Literal dummyPos S.EmptyRec) === L.Record []
 
 
 -- Structural Interceptions (Special Forms)
@@ -171,7 +171,7 @@ prop_pass_order :: Property
 prop_pass_order = withTests 1 . property $
     map Canon.passName Canon.passes
         === [ "infix", "placeholders", "threading", "typing", "connectives", "bindings", "guards"
-            , "contexts", "adjoin", "with", "thru", "alternatives" ]
+            , "adjoin", "with", "contexts", "thru", "alternatives" ]
 
 -- A parameter pattern has infix first, as an expression does, and skips typing,
 -- placeholders, threading and connectives

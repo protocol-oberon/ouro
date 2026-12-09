@@ -238,7 +238,7 @@ validateAST' :: M.SourcePos -> Map.Map Text M.SourcePos -> Text -> L.Expr -> [Ou
 validateAST' gPos written path valueGraph = case valueGraph of
                               EvalError err            -> [err]
                               -- Deeply traverse structural record attribute value branches
-                              Record    _        pairs -> concat [ walk (keyPath k) v | (k, v) <- pairs ]
+                              Record             pairs -> concat [ walk (keyPath k) v | (k, v) <- pairs ]
                               Array     elements       -> concat (zipWith (walk . indexPath) [0 :: Int ..] elements)
                               -- JSON has no representation for Infinity or NaN
                               Primitive (I.Number n)

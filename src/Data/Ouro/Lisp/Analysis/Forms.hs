@@ -60,9 +60,8 @@ determineBlockTarget items =
     isStructuralAttr :: S.Expr -> Bool
     isStructuralAttr =
         \case
-         S.Form _ (S.Symbol _ "%attr"    : _) -> True
-         S.Form _ (S.Symbol _ "%context" : _) -> True
-         _other                               -> False
+         S.Form _ (S.Symbol _ "%attr" : _) -> True
+         _other                            -> False
 
 
 -- FrameEntry.

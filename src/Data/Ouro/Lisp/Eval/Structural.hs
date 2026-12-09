@@ -13,13 +13,10 @@ import           Data.Ouro.Error.Diagnostics (incorrectArity, lexicalError,
                                               typeMismatch, typeMismatchBlurb,
                                               withBlurb)
 import           Data.Ouro.Error.Types       (OuroError (..))
-import qualified Data.Ouro.Internal.Expr     as I
-import qualified Data.Ouro.Internal.Kinds    as JLD
 import           Data.Ouro.Lisp.Analysis.Forms (BlockTarget (..), FrameEntry (..),
                                               bindableAttr, collectBindings,
                                               determineBlockTarget, shadowsForm)
 import           Data.Ouro.Lisp.Eval.Pattern (matchPattern, mismatchError)
-import           Data.Ouro.Lisp.Eval.Schema  (contextFromValue)
 import           Data.Ouro.Lisp.Eval.Scope   (allocFrame, allocValues, boundIn, force)
 import           Data.Ouro.Lisp.Eval.Types   (Binding (..), Env (..), EvalM, Expr (..),
                                               humanReadableType)
@@ -86,11 +83,11 @@ emitProps
     -> Map.Map SourcePos L.Addr     -- The promise of each output attribute pair, by the position of its ':key'
     -> [S.Expr]
     -> EvalM L.Expr
-emitProps evaluator env attrAddrs expressions = go I.EmptyMeta expressions
+emitProps evaluator env attrAddrs expressions = go expressions
     where
     -- The keys written in this record. A key can be written once: a later attribute pair with the
-    -- same key is an error, and so is a second context. Inlays are layers: a later inlay
-    -- overrides an earlier one, and written attribute pairs override both.
+    -- same key is an error, "@context" as any other. Inlays are layers: a later inlay overrides
+    -- an earlier one, and written attribute pairs override both.
     writtenAttrs  = [ (key, attrPos) | Just (key, attrPos, _) <- map bindableAttr expressions ]
     writtenKeys   = Set.fromList (map fst writtenAttrs)
 
@@ -101,39 +98,22 @@ emitProps evaluator env attrAddrs expressions = go I.EmptyMeta expressions
         , key `elem` map fst (take i writtenAttrs)
         ]
 
-    laterContexts = drop 1 [ pos | S.Form _ (S.Symbol pos "%context" : _) <- expressions ]
+    -- An error where no attribute pair can hold it, kept under the error key
+    keptError err = (<&> \case
+                         Record nextPairs -> Record (("*err*", EvalError err) : nextPairs)
+                         otherVal         -> otherVal)
 
-    -- An error in the record's context is kept under its key
-    contextError err = (<&> \case
-                            Record finalMeta nextPairs -> Record finalMeta (("@context", EvalError err) : nextPairs)
-                            otherVal                   -> otherVal)
-
-    go :: I.Expr 'JLD.Meta -> [S.Expr] -> EvalM L.Expr
-    go metaAcc = \case
-                  [] -> pure (Record metaAcc [])
-
-                  -- Case A: The record's context, ':context value'. Its value is evaluated like any
-                  -- other, then read as a JSON-LD context and kept as the record's metadata.
-                  S.Form _ [S.Symbol pos "%context", _] : remaining
-                      | pos `elem` laterContexts
-                      -> contextError (writtenTwice "context" pos) (go metaAcc remaining)
-
-                  S.Form _ [S.Symbol _ "%context", contextExpr] : remaining
-                      -> do
-                         value <- evaluator env contextExpr
-                         case contextFromValue (S.exprPos contextExpr) value of
-                             Left  err    -> contextError err (go metaAcc remaining)
-                             Right schema -> go (I.Context schema) remaining
+    go :: [S.Expr] -> EvalM L.Expr
+    go = \case
+                  [] -> pure (Record [])
 
                   -- The old (context (...)) form, replaced by ':context value'
                   S.Form _ (S.Symbol pos "context" : _) : remaining
-                      -> contextError (removedContextForm pos) (go metaAcc remaining)
+                      -> keptError (removedContextForm pos) (go remaining)
 
                   -- The removed (attr key value) form, replaced by ':key value'
                   S.Form _ (S.Symbol pos "attr" : _) : rest
-                      -> go metaAcc rest <&> \case
-                             Record m p -> Record m (("*err*", EvalError (removedAttrForm pos)) : p)
-                             otherVal   -> otherVal
+                      -> keptError (removedAttrForm pos) (go rest)
 
                   -- Case B: Inlay evaluated record pairs directly into the current record scope, unless a
                   -- binding of the name shadows the form, as in Scheme
@@ -147,34 +127,30 @@ emitProps evaluator env attrAddrs expressions = go I.EmptyMeta expressions
                                                             "a valid Record (or Function resolving to a Record) to inlay"
                                                             "a List/Array block target"
                                                         & OuroError pos
-                                              in go metaAcc rest <&> \case
-                                                     Record finalMeta nextPairs -> Record finalMeta (("*err*", EvalError err) : nextPairs)
-                                                     otherVal                   -> otherVal
+                                              in keptError err (go rest)
 
                                 -- Catch both TargetRecord AND TargetFunctionApp
-                                _ -> go metaAcc rest >>= \case
-                                        Record finalMeta nextPairs
+                                _ -> go rest >>= \case
+                                        Record nextPairs
                                             -> evaluator env iExpr <&> \case
                                                     -- 1. If evaluation fails, embed the error so the tree retains it
-                                                    EvalError err -> Record finalMeta (("*err*", EvalError err) : nextPairs)
+                                                    EvalError err -> Record (("*err*", EvalError err) : nextPairs)
 
                                                     -- 2. The successful path: Merge the evaluated pairs (p) into the current scope.
                                                     --    A key written in this record, or supplied by a later inlay
-                                                    --    (already in nextPairs), overrides this inlay's attribute pair.
-                                                    --    The inlay's context is layered under the record's in the same
-                                                    --    order: finalMeta already holds the later inlays' contexts and
-                                                    --    the written one, which are applied after it.
-                                                    Record m p    -> let laterKeys = Set.fromList [ k | (k, _) <- nextPairs, k `notElem` ["*err*", "@context"] ]
+                                                    --    (already in nextPairs), overrides this inlay's attribute pair,
+                                                    --    "@context" as any other.
+                                                    Record p      -> let laterKeys = Set.fromList [ k | (k, _) <- nextPairs, k /= "*err*" ]
                                                                          overridden k = Set.member k writtenKeys || Set.member k laterKeys
                                                                          spliced   = [ (k, v) | (k, v) <- p, not (overridden k) ]
-                                                                     in Record (m <> finalMeta) (spliced <> nextPairs)
+                                                                     in Record (spliced <> nextPairs)
 
                                                     -- 3. If it evaluated to something other than a record, throw a type mismatch
                                                     otherVal      -> let err = typeMismatch
                                                                                    "a valid Record to inlay into the current Record scope"
                                                                                    (humanReadableType otherVal)
                                                                                & OuroError (S.exprPos iExpr)
-                                                                     in Record finalMeta (("*err*", EvalError err) : nextPairs)
+                                                                     in Record (("*err*", EvalError err) : nextPairs)
 
                                         otherVal -> pure otherVal
 
@@ -183,23 +159,23 @@ emitProps evaluator env attrAddrs expressions = go I.EmptyMeta expressions
                   attrExpr : rest
                       | Just (key, attrPos, _) <- bindableAttr attrExpr
                       , Just err <- Map.lookup attrPos writtenAgain
-                      -> go metaAcc rest <&> \case
-                             Record finalMeta nextPairs -> Record finalMeta ((key, EvalError err) : nextPairs)
-                             otherVal                   -> otherVal
+                      -> go rest <&> \case
+                             Record nextPairs -> Record ((key, EvalError err) : nextPairs)
+                             otherVal         -> otherVal
 
                   attrExpr : rest
                       | Just (key, attrPos, valExpr) <- bindableAttr attrExpr
-                      -> go metaAcc rest >>= \case
+                      -> go rest >>= \case
                              -- A record holds any value, an error kept where it is, as an array
                              -- does; only what a document writes must be data
-                             Record finalMeta nextPairs
-                                 -> attrValue attrPos valExpr <&> \value -> Record finalMeta ((key, value) : nextPairs)
+                             Record nextPairs
+                                 -> attrValue attrPos valExpr <&> \value -> Record ((key, value) : nextPairs)
 
                              otherVal -> pure otherVal
 
                   -- Case D (Replaces Old B.25 and Old D): Safely drop malformed/loose attribute blocks
                   -- or attributes wrapping blocked structural layouts, and keep moving
-                  S.Form _ (S.Symbol _ "%attr" : _) : rest -> go metaAcc rest
+                  S.Form _ (S.Symbol _ "%attr" : _) : rest -> go rest
 
                   -- Case E: Catch dangling expressions instead of silently erasing them
                   expr : rest
@@ -210,9 +186,7 @@ emitProps evaluator env attrAddrs expressions = go I.EmptyMeta expressions
                                               <> "an inlay or a context, and this value has no key. Perhaps give it one, (:k value); "
                                               <> "or, if an array was meant, put the attribute pair in a record of its own, (1 (:a 2))." )
                                    & OuroError (S.exprPos expr)
-                         in go metaAcc rest <&> \case
-                                Record m p -> Record m (("*err*", EvalError err) : p)
-                                otherVal   -> otherVal
+                         in keptError err (go rest)
 
 
     -- Forces the attribute pair's promise. Every bindable attribute pair is given one by compileRecord,
@@ -324,7 +298,7 @@ compileArray evaluator env pos elements = Array <$> compileElements env elements
                           EvalError err -> EvalError err : restL
 
                           -- Seamlessly capture the open record superset node
-                          Record    m p -> Record    m p : restL
+                          Record    p   -> Record    p   : restL
                           Primitive p   -> Primitive p   : restL
                           otherVal      -> typeMismatch
                                                "data"

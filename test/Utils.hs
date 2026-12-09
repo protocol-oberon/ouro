@@ -127,7 +127,7 @@ errorText (OuroError _ context) = contextText context
 
 -- A record without a context, of the given attribute pairs: {"k1": v1, "k2": v2}
 mkObj :: [(String, I.Expr 'JLD.Primitive)] -> I.Expr 'JLD.Primitive
-mkObj pairs = I.Record I.EmptyMeta [ (T.pack k, val) | (k, val) <- pairs ]
+mkObj pairs = I.Record [ (T.pack k, val) | (k, val) <- pairs ]
 
 mkArr :: [I.Expr 'JLD.Primitive] -> I.Expr 'JLD.Primitive
 mkArr = I.Array

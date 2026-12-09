@@ -1033,15 +1033,14 @@ branch target = \case
             -> id
 
 
--- A record's attribute pairs see each other, but never themselves (see 'frame'). Its context
--- and its inlays are read inside it; an inlay of an array literal is the evaluator's error.
+-- A record's attribute pairs see each other, but never themselves (see 'frame'), "@context"
+-- among them. Its inlays are read inside it; an inlay of an array literal is the evaluator's error.
 record :: [S.Expr] -> Walk
 record items = case collectBindings items of
     Left _rejected -> mempty
     Right entries  -> frame entries
                    <> entering (framing entries) (withScope $ \inner ->
-                          mconcat (take 1 [ names e | S.Form _ [S.Symbol _ "%context", e] <- items ])
-                       <> mconcat [ names e | S.Form _ inlay@[S.Symbol _ (S.formName -> "inlay"), e] <- items
+                          mconcat [ names e | S.Form _ inlay@[S.Symbol _ (S.formName -> "inlay"), e] <- items
                                             , not (shadowsForm (bound inner) inlay), not (literal TargetList e) ])
 
 
