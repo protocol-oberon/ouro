@@ -93,9 +93,8 @@ builtinSignatures = Map.fromList $
              `relating` "A text holding the part given.")
        , ("array/length", sig [("xs", array)] number
              "array/length takes one array: (array/length xs).")
-       , ("array/contains", sig [("xs", array), ("x", data')] boolean
+       , ("array/contains", sig [("xs", ArrayOf data'), ("x", data')] boolean
              "array/contains takes an array, then the element to look for: (array/contains xs 2)."
-             `refusing` [Uncomparable]
              `relating` "An array holding the value given.")
        , ("size", sig [("xs", array), ("n", number)] boolean
              "size takes an array, then a length: (size xs 3), or in a type (size 3)."

@@ -88,6 +88,7 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
     , ("and an array's for an element",            compilesToJSON "(import ouro/prim/array) (document g (:a (array/contains (make array 1 2) 2) :b (array/length (make array 1 2 3))))"
                                                                   "{\"a\": true, \"b\": 3}")
     , ("array's contains takes an array only",     failsWith "role = ArgumentOf (Primitive \"array/contains\") 1" "(import ouro/prim/array) (document g (:a (array/contains \"Amsterdam\" \"dam\")))")
+    , ("an array of data, comparing as eq does",    failsWith "expectedRefinement = \"(array data)\"" "(import ouro/prim/array) (document g (:a (array/contains (make array 1 not) 1)))")
     , ("array's join, of two arrays",              compilesToJSON "(import ouro/prim/array) (document g (:a (array/join (make array 1) (make array \"a\"))))"
                                                                   "{\"a\": [1, \"a\"]}")
     , ("and arrays only",                          failsWith "role = ArgumentOf (Primitive \"array/join\") 2" "(import ouro/prim/array) (document g (:a (array/join (make array 1) \"b\")))")
