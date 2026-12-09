@@ -104,16 +104,17 @@ builtinSignatures = Map.fromList $
        ]
 
     -- Arrays as sets, whose values are compared as eq compares, so each takes arrays of data, a
-    -- function anywhere in them outside its domain
-    <> [ ("union", sig [("xs", ArrayOf data'), ("ys", ArrayOf data')] (ArrayOf data')
+    -- function anywhere in them outside its domain. Those that give elements they were given
+    -- conserve them: whatever refinements the elements share, the result's share, a
+    <> [ ("union", sig [("xs", ArrayOf (data' ∩ a)), ("ys", ArrayOf (data' ∩ a))] (ArrayOf a)
              (setHint "union" "is every value of either" "unions"))
-       , ("intersect", sig [("xs", ArrayOf data'), ("ys", ArrayOf data')] (ArrayOf data')
+       , ("intersect", sig [("xs", ArrayOf (data' ∩ a)), ("ys", ArrayOf (data' ∩ a))] (ArrayOf a)
              (setHint "intersect" "is every value of both" "intersections"))
-       , ("setminus", sig [("xs", ArrayOf data'), ("ys", ArrayOf data')] (ArrayOf data')
+       , ("setminus", sig [("xs", ArrayOf (data' ∩ a)), ("ys", ArrayOf (data' ∩ a))] (ArrayOf a)
              (setHint "setminus" "is every value of the first that is not in the second" "setminus"))
        , ("subset", sig [("xs", ArrayOf data'), ("ys", ArrayOf data')] boolean
              (setHint "subset" "is true when every value of the first is in the second" "subset"))
-       , ("distinct", sig [("xs", ArrayOf data')] (ArrayOf data')
+       , ("distinct", sig [("xs", ArrayOf (data' ∩ a))] (ArrayOf a)
              "distinct takes one Array: (distinct (1 2 1)).")
        , ("unions", sig [("sets", ArrayOf (ArrayOf data'))] (ArrayOf data')
              "unions takes one Array of Arrays: (unions ((1) (2 3))).")
@@ -123,8 +124,8 @@ builtinSignatures = Map.fromList $
        , ("zip", sig [("xs", array), ("ys", array)] (ArrayOf array)
              "zip takes two Arrays of one length: (zip (1 2) (\"a\" \"b\"))."
              `refusing` [UnequalLengths])
-       , ("min", sig [("xs", ArrayOf number)] number (extremeHint "min") `refusing` [NoElements])
-       , ("max", sig [("xs", ArrayOf number)] number (extremeHint "max") `refusing` [NoElements])
+       , ("min", sig [("xs", ArrayOf (number ∩ a))] a (extremeHint "min") `refusing` [NoElements])
+       , ("max", sig [("xs", ArrayOf (number ∩ a))] a (extremeHint "max") `refusing` [NoElements])
        ]
 
     -- legacy's, which take a text or an array
@@ -245,6 +246,16 @@ relating s rule = s { signatureRelation = Just rule }
 -- The rule a built-in relation states, by its name; Nothing for a procedure, or no built-in
 relationRule :: Text -> Maybe Text
 relationRule name = Map.lookup name builtinSignatures >>= signatureRelation
+
+
+-- The type variable a signature that conserves writes, a: whatever refinements the elements
+-- given share, the result shares
+a :: Type
+a = Named (RDefined "a")
+
+infixr 6 ∩
+(∩) :: Type -> Type -> Type
+(∩) = Inter
 
 
 -- The built-in refinements a signature names, and ∪ as a signature writes it

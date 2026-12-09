@@ -1341,17 +1341,23 @@ callable = \case
 -- typed arguments are, the caller blamed and the built-in named; one outside its type is the
 -- failure, which the built-in passes on as it does any error. With the wrong number of them
 -- they go unchecked, for the built-in to report the arity, as do those of a built-in Ouro
--- cannot write, which has no signature.
+-- cannot write, which has no signature. A built-in's signature is the compiler's, so its names
+-- are read nowhere in the program: none is bound, a relation is the built-in one, and a type
+-- variable, (array (∩ data a)), is a variable whatever the program names a, erased as it is
+-- checked, value at the boundary, so a failure says (array data).
 primitiveArguments :: Text -> SourcePos -> [S.Expr] -> [L.Expr] -> EvalM [L.Expr]
 primitiveArguments name at argumentExprs values =
     case Map.lookup name builtinSignatures of
         Just signature
             | length (signatureParams signature) == length values
-            -> sequence [ checkRefinement evaluator (ArgumentOf (R.Primitive name) i) ty at (S.exprPos argumentExpr) value
+            -> sequence [ checkRefinement builtInSide (ArgumentOf (R.Primitive name) i) (R.eraseVariables ty) at
+                                          (S.exprPos argumentExpr) value
                         | (i, (_, ty), argumentExpr, value) <- zip4 [1 ..] (signatureParams signature) argumentExprs values ]
 
         _unchecked
             -> pure values
+    where
+    builtInSide = evaluator { boundValue = \_ _ -> pure Nothing, definedAt = \_ -> pure False }
 
 
 -- Calls a function on one element of an Array, for map, exists, forall, omits and filter. The call

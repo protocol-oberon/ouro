@@ -70,6 +70,31 @@ isTypeVariable name = case T.unpack name of
     _notAVariable                                                   -> False
 
 
+-- A type as it is checked at a boundary, where a type variable is value: met with a type, the
+-- type alone, (∩ number a) number; alone, value. For a signature that names nothing of the
+-- program, a built-in's, so that every name like a variable's is one.
+eraseVariables :: Type -> Type
+eraseVariables = \case
+    Inter x y
+        | variable x -> eraseVariables y
+        | variable y -> eraseVariables x
+        | otherwise  -> Inter (eraseVariables x) (eraseVariables y)
+    Named (RDefined name)
+        | isTypeVariable name -> Named RValue
+    Union x y      -> Union (eraseVariables x) (eraseVariables y)
+    Minus x y      -> Minus (eraseVariables x) (eraseVariables y)
+    ArrayOf t      -> ArrayOf (eraseVariables t)
+    RecordOf pairs -> RecordOf [ (k, eraseVariables t) | (k, t) <- pairs ]
+    At place t     -> At place (eraseVariables t)
+    Bind name t    -> Bind name (eraseVariables t)
+    Applied n ts   -> Applied n (map eraseVariables ts)
+    other          -> other
+    where
+    variable = \case
+        Named (RDefined name) -> isTypeVariable name
+        _notAVariable         -> False
+
+
 -- The refinement a name names, as ⊢ and ∈ and a binder write it: a built-in by its word, any
 -- other name one defined in Ouro. string is text's old name, and function names procedure and
 -- refinement together, each warned of where it is written.

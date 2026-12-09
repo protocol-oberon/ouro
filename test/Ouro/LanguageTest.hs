@@ -35,6 +35,9 @@ import qualified Data.Ouro.Internal.Kinds  as JLD
 import           Data.Ouro.Internal.Schema (ContextEntry (..), ContextValue (..),
                                             Directives, Schema (..), directive)
 import           Data.Ouro.Internal.Uri    (mkUri)
+import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinSignatures)
+import qualified Data.Ouro.Refinement.Type as R
+import qualified Data.Map.Strict           as Map
 import qualified Data.Text                 as T
 import qualified Data.Text.Lazy            as TL
 import           Hedgehog
@@ -1523,6 +1526,15 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                            "(document g (:r (union (1) 2)))")
     , ("a set cannot hold a function",           failsWith "expectedRefinement = \"(array data)\""
                                                            "(document g (:r (union (array (fn (x) x)) ())))")
+
+      -- distinct, the set operations, min and max conserve their elements' refinements, a, which
+      -- is value where it is checked and never a name of the program
+    , ("a built-in's variable is never the program's", compilesToJSON "(document g (let ($a 5) (:m (min (make array 3 1 2)) :d (distinct (make array 1 1 2)))))"
+                                                                      "{\"m\": 1, \"d\": [1, 2]}")
+    , ("erased where it is checked",              failsWith "expectedRefinement = \"(array number)\""
+                                                            "(document g (:m (min (make array 1 \"x\"))))")
+    , ("its signature conserving",                withTests 1 . property $
+                                                  fmap signatureResult (Map.lookup "min" builtinSignatures) === Just (R.Named (R.RDefined "a")))
     , ("a set operation needs an Array",         failsWith "nameOfFunc = \"intersect\""
                                                            "(document g (:r (intersect)))")
     , ("subset is true when all are in the other", compilesToJSON "(document g (:a (subset (1 2) (2 3 1)) :b (subset (1 4) (1 2)) :c (subset () (1)) :d (subset (1 1) (1))))"

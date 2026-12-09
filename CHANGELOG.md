@@ -164,7 +164,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (`WRN0019`), as in its module the name is never a variable. A variable in the result's type
   that no parameter's type names is refused, as it would put the result in every refinement; one
   in the parameters' types and no result is warned of (`WRN0020`), conserving nothing, every
-  variable of a refinement's signature among them. <!-- uzmlylrz qvrxprkn -->
+  variable of a refinement's signature among them. `distinct`, `union`, `intersect`, `setminus`,
+  `min` and `max` conserve their elements' refinements, `(array (∩ data a))` giving `(array a)`;
+  a built-in's variable is never a name of the program, and is written as value where a failure
+  says what was required, `(array number)`. <!-- uzmlylrz qvrxprkn yukrsmxu -->
 
 ### Changed
 - **Breaking**: a record and an array hold any value, a procedure or a refinement among them, as a
