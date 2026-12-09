@@ -112,6 +112,8 @@ primitiveRegistry = builtinRegistry <> Map.fromList
                         , ("array/contains", handleArrayContains)
                         , ("array/join",     handleJoinArrays)
                         , ("record/eq-unordered", handleEqUnordered)
+                        , ("record/distinct",     handleRecordDistinct)
+                        , ("record/union",        handleRecordUnion)
                         ]
 
 
@@ -427,15 +429,39 @@ handleEqUnordered :: SourcePos -> [L.Expr] -> Reader Env L.Expr
 handleEqUnordered pos = withArity "record/eq-unordered" 2 compared pos
     where
     compared = \case
-        [r, s] -> boolean (unordered r s)
+        [r, s] -> boolean (canonical r == canonical s)
         other  -> wrongOperandCount "record/eq-unordered" other & OuroError pos & L.EvalError & pure
 
-    unordered (L.Record m kvs) (L.Record m' kvs') = m == m' && pairsOf kvs == pairsOf kvs'
-                                                     && and (zipWith unordered (map snd (sortOn fst kvs)) (map snd (sortOn fst kvs')))
-    unordered (L.Array xs) (L.Array ys)           = length xs == length ys && and (zipWith unordered xs ys)
-    unordered x y                                 = x == y
 
-    pairsOf = map fst . sortOn fst
+-- handleRecordDistinct and handleRecordUnion.
+--
+-- (record/distinct xs): the records of xs without those eq-unordered to an earlier one, the
+-- first of each kept, in order. (record/union xs ys): those of both, xs's first.
+handleRecordDistinct, handleRecordUnion :: SourcePos -> [L.Expr] -> Reader Env L.Expr
+handleRecordDistinct pos = withArity "record/distinct" 1 (\case
+    [xs] | Just records <- L.asArray xs -> pure (L.Array (distinctUnordered records))
+    other -> wrongOperandCount "record/distinct" other & OuroError pos & L.EvalError & pure) pos
+
+handleRecordUnion pos = withArity "record/union" 2 (\case
+    [xs, ys] | Just as <- L.asArray xs, Just bs <- L.asArray ys -> pure (L.Array (distinctUnordered (as <> bs)))
+    other -> wrongOperandCount "record/union" other & OuroError pos & L.EvalError & pure) pos
+
+-- The values without repeats as record/eq-unordered compares them, the first of each kept
+distinctUnordered :: [L.Expr] -> [L.Expr]
+distinctUnordered = go emptySet
+    where
+    go _ [] = []
+    go seen (x : xs) = case member (canonical x) seen of
+        True  -> go seen xs
+        False -> x : go (insert (canonical x) seen) xs
+
+-- A value as record/eq-unordered compares it: each record's pairs in key order, all the way
+-- down, an array's values left in theirs
+canonical :: L.Expr -> L.Expr
+canonical = \case
+    L.Record m kvs -> L.Record m (sortOn fst [ (k, canonical v) | (k, v) <- kvs ])
+    L.Array xs     -> L.Array (map canonical xs)
+    other          -> other
 
 
 -- handleNot.

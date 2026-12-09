@@ -2,6 +2,8 @@
 (import ouro/prim/record)
 
 (export record/eq-unordered
+        record/distinct
+        record/union
         empty)
 
 (define/constant empty ⊢ record

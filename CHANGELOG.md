@@ -17,6 +17,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - `record/empty` and `array/empty`, in `std/record` and `std/array`: the empty record and the
   empty array by name, `{}` and `[]` in JSON. They are two values, each of its own kind, never
   equal. <!-- lmzptuly -->
+- `record/distinct` and `record/union`, in `std/record`: the set operations over arrays of
+  records, comparing records as `record/eq-unordered` does, so two records whose attribute pairs
+  differ only in order count once. The first of each is kept, in order, and `record/union` puts
+  its first array's first. `array/distinct` and `array/union` compare as `eq` does, keeping
+  both. <!-- oqumzoux -->
 
 ### Changed
 - **Breaking**: two records are `eq` only when they hold the same attribute pairs in the same

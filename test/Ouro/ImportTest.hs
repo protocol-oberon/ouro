@@ -107,6 +107,15 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                                   "{\"a\": {}, \"b\": [], \"c\": true, \"d\": true, \"e\": false}")
     , ("each in its own kind, never the other's",  compilesToJSON "(import std/record) (import std/array) (document g (:a <record/empty ∈ record> :b <record/empty ∈ array> :c <array/empty ∈ array> :d <array/empty ∈ record>))"
                                                                   "{\"a\": true, \"b\": false, \"c\": true, \"d\": false}")
+    , ("record/distinct drops a record whose pairs differ only in order", compilesToJSON "(import std/record) (document g (:a (record/distinct (make array (:a 1 :b 2) (:c 3) (:b 2 :a 1)))))"
+                                                                  "{\"a\": [{\"a\": 1, \"b\": 2}, {\"c\": 3}]}")
+    , ("where array/distinct keeps both",          compilesToJSON "(import std/array) (document g (:a (array/distinct (make array (:a 1 :b 2) (:b 2 :a 1)))))"
+                                                                  "{\"a\": [{\"a\": 1, \"b\": 2}, {\"b\": 2, \"a\": 1}]}")
+    , ("the records inside them too",              compilesToJSON "(import std/record) (import std/array) (document g (:a (array/length (record/distinct (make array (:r (:c 1 :d 2)) (:r (:d 2 :c 1)))))))"
+                                                                  "{\"a\": 1}")
+    , ("record/union, the first array's first",    compilesToJSON "(import std/record) (document g (:a (record/union (make array (:a 1) (:b 2)) (make array (:b 2) (:c 3)))))"
+                                                                  "{\"a\": [{\"a\": 1}, {\"b\": 2}, {\"c\": 3}]}")
+    , ("arrays of records only",                   failsWith "role = ArgumentOf (Primitive \"record/distinct\") 1" "(import std/record) (document g (:a (record/distinct (make array (:a 1) 2))))")
     , ("std/record offers it",                     compilesToJSON "(import std/record) (document g (:a (record/eq-unordered (:a 1 :b 2) (:b 2 :a 1))))"
                                                                   "{\"a\": true}")
     , ("a kind's own built-in is never in scope",  failsWith "UnknownQualifier" "(document g (:a (text/length \"a\")))")

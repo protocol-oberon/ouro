@@ -98,6 +98,10 @@ builtinSignatures = Map.fromList $
              `relating` "An array holding the value given.")
        , ("record/eq-unordered", sig [("r", data' ∩ record), ("s", data' ∩ record)] boolean
              "record/eq-unordered takes two records: (record/eq-unordered r s).")
+       , ("record/distinct", sig [("xs", ArrayOf ((data' ∩ record) ∩ a))] (ArrayOf a)
+             "record/distinct takes one array of records: (record/distinct xs).")
+       , ("record/union", sig [("xs", ArrayOf ((data' ∩ record) ∩ a)), ("ys", ArrayOf ((data' ∩ record) ∩ a))] (ArrayOf a)
+             "record/union takes two arrays of records: (record/union xs ys).")
        , ("size", sig [("xs", array), ("n", natural)] boolean
              "size takes an array, then a length: (size xs 3), or in a type (size 3)."
              `relating` "An array of the length given.")
