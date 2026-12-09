@@ -109,7 +109,7 @@ defaultPackage :: FilePath -> Package
 defaultPackage dir = Package "." "out" Nothing Nothing (initialPos (normalise (dir </> packageFileName)))
 
 
--- This compiler's version, as :ouro is written: 0.8.0.1
+-- This compiler's version, as :ouro is written: 0.9.0.0
 ouroVersion :: Text
 ouroVersion = T.intercalate "." (map (T.pack . show) (versionBranch version))
 
