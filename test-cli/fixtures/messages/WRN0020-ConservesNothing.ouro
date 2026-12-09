@@ -1,0 +1,5 @@
+(define/procedure same-kind ⊢ boolean (<x ⊢ a> <y ⊢ a>)
+  (doc "Whether two values are equal, both of any refinement.")
+  (eq x y))
+
+(document g (:same (same-kind 1 1)))

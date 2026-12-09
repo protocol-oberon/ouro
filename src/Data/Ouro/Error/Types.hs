@@ -657,6 +657,18 @@ data LinterWarning
     | RefinementNamedAsVariable
       { variableNamed :: Text -- The refinement's name
       }
+
+    -- LINT WARNING: A TYPE VARIABLE THAT CONSERVES NOTHING
+    -- Occurs when a type variable is named in a function's parameters' types and not in its
+    -- result's: it reads as value at the boundary and is conserved into nothing, so it says no
+    -- more than value would. Every variable of a refinement's signature is one, its result never
+    -- written.
+    --
+    -- * Remediation: Issue warning. Suggest value, or naming it in the result.
+    | ConservesNothing
+      { unconservedVariable :: Text -- The variable
+      , unconservedIn       :: Text -- The function
+      }
     deriving (Show, Eq, Ord, Generic)
 
 

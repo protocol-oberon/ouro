@@ -161,7 +161,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `~element~`, where nothing of its name is bound, `(define/procedure first ⊢ a (<xs ⊢ (array a)>)
   …)`. A variable is read as `value` where it is checked. A single-letter value bound where the
   type is written is that value, and a refinement of the name that refinement, warned of
-  (`WRN0019`), as in its module the name is never a variable. <!-- uzmlylrz -->
+  (`WRN0019`), as in its module the name is never a variable. A variable in the result's type
+  that no parameter's type names is refused, as it would put the result in every refinement; one
+  in the parameters' types and no result is warned of (`WRN0020`), conserving nothing, every
+  variable of a refinement's signature among them. <!-- uzmlylrz qvrxprkn -->
 
 ### Changed
 - **Breaking**: a record and an array hold any value, a procedure or a refinement among them, as a

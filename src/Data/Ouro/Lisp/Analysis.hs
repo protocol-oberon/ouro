@@ -231,17 +231,32 @@ analyseModule prelude imported ouroModule =
     -- Its parameters are arguments throughout its body, its result's type included.
     function :: SomeFunction -> Walk
     function (SomeFunction (Function kind pos name _ params resultType body)) =
-        case body of
-            S.Form bodyPos []
-                -> entering itsOwn (parameters (orderOf kind) ownParameters params (S.Literal bodyPos (S.Bool True)))
+        resultVariables params resultType
+        <> case body of
+               S.Form bodyPos []
+                   -> entering itsOwn (parameters (orderOf kind) ownParameters params (S.Literal bodyPos (S.Bool True)))
 
-            S.Form _ exprs | Right result <- functionBody name pos exprs
-                -> entering itsOwn (parameters (orderOf kind) ownParameters params (returned resultType result))
+               S.Form _ exprs | Right result <- functionBody name pos exprs
+                   -> entering itsOwn (parameters (orderOf kind) ownParameters params (returned resultType result))
 
-            _rejected
-                -> mempty
+               _rejected
+                   -> mempty
         where
         itsOwn around = (inside (Defn name) around) { scopeArguments = argumentsOf kind params }
+
+    -- A type variable in the result's type that no parameter's type names puts the result in
+    -- every refinement, which nothing is: it is refused there, as Lean refuses an implicit it
+    -- cannot synthesise. A variable is a single letter or a word between tildes that names no
+    -- parameter and no function of the module.
+    resultVariables :: [S.Param] -> Maybe (SourcePos, R.Type) -> Walk
+    resultVariables params = \case
+        Just (tPos, result) -> withScope $ \here ->
+            let variablesOf ty = [ v | v <- R.definedNames ty, R.isTypeVariable v
+                                     , v `notElem` map S.paramName params, Map.notMember v (scopeFunctions here) ]
+                given          = concat [ variablesOf ty | Just (_, ty) <- map S.paramType params ]
+            in foldMap (report . OuroError tPos . resultOnlyVariable)
+                       (nubOrd [ v | v <- variablesOf result, v `notElem` given ])
+        Nothing             -> mempty
 
     returned resultType result = maybe result (\(tPos, ty) -> S.Asserted tPos ty result) resultType
 
@@ -542,6 +557,15 @@ latticeOf scope = Lat.builtInsOnly
           _notARefinement
               -> Nothing
     }
+
+
+-- A type variable in a result's type that no parameter's type names
+resultOnlyVariable :: Text -> ErrorContext
+resultOnlyVariable variable =
+    lexicalError ( "The result's type names the type variable '" <> variable <> "', which no parameter's type names, "
+                <> "so it would put the result in every refinement." )
+    & withBlurb ( "A variable says the result keeps what the arguments share: name it in a parameter's type too, "
+               <> "(<x ⊢ " <> variable <> ">), or write the type the result has." )
 
 
 -- A parameter's type naming the parameter, or one after it or a part one binds, which it cannot

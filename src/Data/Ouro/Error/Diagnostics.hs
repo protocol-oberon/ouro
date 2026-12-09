@@ -712,6 +712,10 @@ unstatedResult = Lint . UnstatedResult
 refinementNamedAsVariable :: Text -> WarningContext
 refinementNamedAsVariable = Lint . RefinementNamedAsVariable
 
+-- Create a warning for a type variable in a function's parameters and not in its result
+conservesNothing :: Text -> Text -> WarningContext
+conservesNothing variable function = Lint (ConservesNothing variable function)
+
 -- Create a compile-time elided property assignment semantic warning
 elidedPropertyAssign :: Text -> Text -> WarningContext
 elidedPropertyAssign key construct = Semantic $ ElidedPropertyAssign
@@ -853,6 +857,12 @@ warningBlurb = \case
         <> "never a variable: a signature written ⊢ " <> name <> " (<x ⊢ " <> name <> ">) asks the refinement.\n\n"
         <> "Perhaps name the refinement with a word."
 
+    Lint (ConservesNothing variable function)
+        -> "A type variable says a result keeps what the arguments share. '" <> variable <> "' is in no result of '"
+        <> function <> "', so it is conserved into nothing and reads as value where it is checked: it says no more "
+        <> "than value would. A refinement's result is never written, so a variable in its signature is always one.\n\n"
+        <> "Perhaps write value, or the type meant; or name '" <> variable <> "' in the result, if it keeps it."
+
     Lint (BodyIsAType name binder)
         -> "A body that only asks types of its subject, joined by and, or and not, is itself a type, which the "
         <> "subject's binder can say: a refinement with no body is its domain, and a failure is then reported "
@@ -895,6 +905,7 @@ warningSummary = \case
     Lint (ResultOutside given stated)   -> "This branch gives " <> given <> ", outside " <> stated
     Lint (UnstatedResult kinds)         -> "This case gives " <> kinds <> ", stated nowhere"
     Lint (RefinementNamedAsVariable n)  -> "The refinement '" <> n <> "' takes a type variable's name"
+    Lint (ConservesNothing v f)         -> "The type variable '" <> v <> "' of '" <> f <> "' is in no result"
     Semantic (ElidedPropertyAssign k _) -> "Property assignment '" <> k <> "' binds to an elided value"
     Vocab (UnboundTypeReference t _)    -> "Unbound schema type reference '" <> t <> "'"
 

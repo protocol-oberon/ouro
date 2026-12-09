@@ -4,9 +4,11 @@
 module Data.Ouro.Error.Linter where
 
 import           Data.Char                   (isDigit, isLower, isUpper, toLower)
+import           Data.Containers.ListUtils   (nubOrd)
 import qualified Data.Map.Strict             as Map
 import           Data.List                   (find)
-import           Data.Ouro.Error.Diagnostics (bodyIsAType, bodyOfTrue, booleanInSignature, crossingHeads,
+import           Data.Ouro.Error.Diagnostics (bodyIsAType, bodyOfTrue, booleanInSignature, conservesNothing,
+                                              crossingHeads,
                                               deprecatedSyntax, emptyRecordType, emptyType, notKebabCase,
                                               resultOutside, unreachableBranch, unstatedResult,
                                               parenthesisedResult,
@@ -123,7 +125,9 @@ lintTokens =
 -- before Canon, as written.
 lintModule :: M.Module -> [OuroWarning]
 lintModule ouroModule =
-       concatMap (lintFunction known refinements results) (Map.elems (ouroModule ^. M.functionRegistry))
+       concatMap (lintFunction known refinements results)  (Map.elems (ouroModule ^. M.functionRegistry))
+    <> concatMap (lintVariables (Map.keysSet (ouroModule ^. M.functionRegistry)))
+                 (Map.elems (ouroModule ^. M.functionRegistry))
     <> concatMap (lintGraph known refinements results)    (Map.elems (ouroModule ^. M.graphRegistry))
     where
     known = knownOf ouroModule
@@ -197,6 +201,20 @@ lintFunction known refinements results f@(M.SomeFunction (M.Function kind pos na
     undocumented = case doc of
         Nothing -> [OuroWarning pos (undocumentedRefinement name)]
         Just _  -> []
+
+
+-- A type variable a function's parameters' types name and its result's does not: it conserves
+-- nothing, and says no more than value would. A variable is a single letter or a word between
+-- tildes that names no parameter and no function of the module; a result written as nothing
+-- names none, a refinement's among them.
+lintVariables :: Set.Set Text -> M.SomeFunction -> [OuroWarning]
+lintVariables functions (M.SomeFunction (M.Function _ pos name _ params resultType _)) =
+    [ OuroWarning pos (conservesNothing variable name)
+    | variable <- nubOrd (concatMap variablesOf [ ty | Just (_, ty) <- map S.paramType params ])
+    , variable `notElem` concatMap variablesOf (snd <$> maybe [] pure resultType) ]
+    where
+    variablesOf ty = [ v | v <- R.definedNames ty, R.isTypeVariable v
+                         , v `notElem` map S.paramName params, v `Set.notMember` functions ]
 
 
 -- A document: named in kebab-case, and its expression

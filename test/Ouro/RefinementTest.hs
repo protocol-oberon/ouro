@@ -350,6 +350,13 @@ kinds = Group "Refinements: every level of the tree is written"
                                                                 "(define/procedure f (<x ⊢ titeld>) (doc \"d\") x) (document g (:one 1))")
     , ("a refinement named as a variable is warned of", warnsWith "The refinement 'p' takes a type variable's name"
                                                                   "(define/refinement p <x ⊢ number> (doc \"d\")) (document g (:one <1 ∈ p>))")
+    , ("a variable in no parameter is refused",       failsWith "names the type variable 'a', which no parameter's type names"
+                                                                "(define/procedure f ⊢ a (<x ⊢ number>) (doc \"d\") x) (document g (:one (f 1)))")
+    , ("one in no result is warned of",               warnsWith "The type variable 'a' of 'f' is in no result"
+                                                                "(define/procedure f ⊢ number (<x ⊢ a> <y ⊢ a>) (doc \"d\") 1) (document g (:one (f 1 2)))")
+    , ("every one of a refinement's",                 warnsWith "The type variable 'a' of 'same' is in no result"
+                                                                "(define/refinement same <x ⊢ a> (<y ⊢ a>) (doc \"d\")) (document g (:one <1 ∈ (same 1)>))")
+    , ("one conserved is neither",                    compilesWithoutWarnings "(define/procedure f ⊢ a (<x ⊢ a>) (doc \"d\") x) (document g (:one (f 1)))")
     , ("and is the refinement where a type names it", compilesToJSON "(define/refinement p <x ⊢ (gt 0)> (doc \"d\")) (document g (:one <1 ∈ p> :two <-1 ∈ p>))"
                                                                      "{\"one\": true, \"two\": false}")
     , ("never a branch's head, nor a type",           warnsWithout "a refinement called"
