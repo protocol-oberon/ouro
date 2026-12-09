@@ -1,0 +1,13 @@
+Warning [WRN0019]: The refinement 'p' takes a type variable's name
+  ┌── │WRN0019-RefinementNamedAsVariable.ouro:1:1│
+  │
+1 │ (define/refinement p <x ⊢ (∩ number (gt 0))> (doc "A positive number."))
+  │ ^
+  │ Refinement: p
+  │ 
+
+A single letter, a or α, or a word between tildes, ~element~, is a type variable where nothing of its
+name is bound. A refinement comes first where a type names it, so in this module 'p' is never a
+variable: a signature written ⊢ p (<x ⊢ p>) asks the refinement.
+
+Perhaps name the refinement with a word.

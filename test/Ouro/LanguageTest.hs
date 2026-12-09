@@ -1829,8 +1829,9 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                      "(document g (:ex:a.b 1 :y 2))")
     , ("gap 31: a '/' ends a key",                   importsFailAt "SCP0000" ("inline-test", 1, 19) ["variableName = \"/b\""] []
                                                                      "(document g (:ex:a/b 1 :y 2))")
-    , ("gap 31: a '#' ends a key",                   importsFailAt "SYN0000" ("inline-test", 1, 19) ["Unknown refinement: b"] []
-                                                                     "(document g (:ex:a#b 1 :y 2))")
+    , ("gap 31: a '#' ends a key",                   compilesToJSON
+                                                                     "(document g (:ex:a#b 1 :y 2))"
+                                                                     "{\"ex:a\": 1, \"y\": 2}")
     , ("gap 39 (fixed): insert floors a fractional index", fixedGap $ compilesToJSON "(document g (:r (insert (1 2) 1.5 \"x\")))"
                                                                    "{\"r\": [1, \"x\", 2]}")
     , ("gap 41 (fixed): WRN0000 says a value is erased", fixedGap $ warnsWith "will be completely erased"

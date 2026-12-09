@@ -817,6 +817,11 @@ splitWarningContext ctx =
                , [ labeled "Gives: " (pretty kinds) ]
                , Just blurb
                )
+        Lint (RefinementNamedAsVariable name)
+            -> ( title
+               , [ labeled "Refinement: " (highlightDiagnostic name) ]
+               , Just blurb
+               )
         Semantic (ElidedPropertyAssign key construct)
             -> ( title
                , [ labeled "Omitted Attribute: " (highlightDiagnostic key)

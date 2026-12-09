@@ -1,0 +1,3 @@
+(define/refinement p <x ⊢ (∩ number (gt 0))> (doc "A positive number."))
+
+(document g (:count <3 ⊢ p>))

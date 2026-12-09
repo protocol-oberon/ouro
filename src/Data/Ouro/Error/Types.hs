@@ -647,6 +647,16 @@ data LinterWarning
     | UnstatedResult
       { resultKinds :: Text -- The kinds the branches give, "a text or a number"
       }
+
+    -- LINT WARNING: A REFINEMENT NAMED AS A TYPE VARIABLE
+    -- Occurs when a refinement is named with a single letter, a or α, or a word between tildes,
+    -- ~element~, the names type variables take: a refinement comes first where a type names it,
+    -- so in its module that name is never a variable.
+    --
+    -- * Remediation: Issue warning. Suggest a word.
+    | RefinementNamedAsVariable
+      { variableNamed :: Text -- The refinement's name
+      }
     deriving (Show, Eq, Ord, Generic)
 
 

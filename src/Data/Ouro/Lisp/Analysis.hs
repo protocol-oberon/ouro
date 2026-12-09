@@ -706,7 +706,9 @@ relationIn pos name args sizes scope =
 -- refinement, people/titled, is not yet read, and a built-in refinement names nothing. A name
 -- bound where the type is written comes first: an argument given a refinement is the type it is
 -- given, naming no function of the module; a value, an argument given data, a binding holding
--- no fn or a constant, is its singleton, <m ⊢ n> asking that m is n.
+-- no fn or a constant, is its singleton, <m ⊢ n> asking that m is n. A name nothing binds and no
+-- refinement has, a single letter or a word between tildes, a or ~element~, is a type variable,
+-- read as value where it is checked.
 refinementName :: SourcePos -> R.Refinement -> Maybe [Size] -> Walk
 refinementName pos refinement args = case refinement of
     R.RDefined name
@@ -723,6 +725,9 @@ refinementName pos refinement args = case refinement of
                           Just (SomeFunction (Function ProcedureKind _ _ _ _ _ _))
                               -> report (OuroError pos (notARefinement name))
                           Nothing
+                              | R.isTypeVariable name
+                              -> mempty
+                              | otherwise
                               -> report (OuroError pos (unknownRefinement name (refinements here)))
     _builtIn
         -> mempty

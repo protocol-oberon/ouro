@@ -11,6 +11,7 @@ import           Data.Ouro.Error.Diagnostics (bodyIsAType, bodyOfTrue, booleanIn
                                               resultOutside, unreachableBranch, unstatedResult,
                                               parenthesisedResult,
                                               procedureOfNoParameters,
+                                              refinementNamedAsVariable,
                                               refinementOverValue,
                                               shadowedBuiltin,
                                               tripleQuotedString,
@@ -182,11 +183,16 @@ lintFunction known refinements results f@(M.SomeFunction (M.Function kind pos na
 
     refinement = case (kind, params, body) of
         (M.RefinementKind, [S.Param subject (Just (_, domain)) Nothing], [expr])
-            -> undocumented <> lintBody known name subject domain expr
+            -> undocumented <> asVariable <> lintBody known name subject domain expr
         (M.RefinementKind, _, _)
-            -> undocumented
+            -> undocumented <> asVariable
         _procedure
             -> []
+
+    -- A refinement named as a type variable is, a or ~element~: never one in this module
+    asVariable = case R.isTypeVariable name of
+        True  -> [OuroWarning pos (refinementNamedAsVariable name)]
+        False -> []
 
     undocumented = case doc of
         Nothing -> [OuroWarning pos (undocumentedRefinement name)]

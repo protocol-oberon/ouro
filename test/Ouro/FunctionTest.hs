@@ -787,7 +787,7 @@ properties = Group "Properties: define/refinement"
       -- Russell's refinement: a subject typed refinement is a type in its body, asked of itself,
       -- never in its signature; a refinement asked of itself goes down into nothing, and is refused
     , ("a refinement subject is asked of itself", compilesWithoutWarnings (russell <> "(document g (:r 1))"))
-    , ("so is half a body, the other half a type", compilesWithoutWarnings (small <> "(define/refinement r <r ⊢ refinement> (doc \"d\") (and <r ∈ small> (not <r ∈ r>))) (document g (:r 1))"))
+    , ("so is half a body, the other half a type", compilesWithoutWarnings (small <> "(define/refinement mixed <r ⊢ refinement> (doc \"d\") (and <r ∈ small> (not <r ∈ r>))) (document g (:r 1))"))
     , ("a data subject is its singleton, so in itself", compilesToJSON "(define/refinement r <x ⊢ number> (doc \"d\") <x ∈ x>) (document g (:r <5 ∈ r>))"
                                                                        "{\"r\": true}")
     , ("a refinement given another asks it",      compilesToJSON (small <> "(define/refinement asks <r ⊢ refinement> (<p ⊢ refinement>) (doc \"d\") <r ∈ p>) (document g (:a <small ∈ (asks refinement)> :b <small ∈ (asks small)>))")

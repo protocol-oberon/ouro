@@ -708,6 +708,10 @@ resultOutside given stated = Lint (ResultOutside given stated)
 unstatedResult :: Text -> WarningContext
 unstatedResult = Lint . UnstatedResult
 
+-- Create a warning for a refinement named as a type variable is, a or ~element~
+refinementNamedAsVariable :: Text -> WarningContext
+refinementNamedAsVariable = Lint . RefinementNamedAsVariable
+
 -- Create a compile-time elided property assignment semantic warning
 elidedPropertyAssign :: Text -> Text -> WarningContext
 elidedPropertyAssign key construct = Semantic $ ElidedPropertyAssign
@@ -843,6 +847,12 @@ warningBlurb = \case
         <> "value holds, and nothing after it can rely on it.\n\n"
         <> "Perhaps state it, (case ⊢ T subject …), a union if more than one kind is meant."
 
+    Lint (RefinementNamedAsVariable name)
+        -> "A single letter, a or α, or a word between tildes, ~element~, is a type variable where nothing of its "
+        <> "name is bound. A refinement comes first where a type names it, so in this module '" <> name <> "' is "
+        <> "never a variable: a signature written ⊢ " <> name <> " (<x ⊢ " <> name <> ">) asks the refinement.\n\n"
+        <> "Perhaps name the refinement with a word."
+
     Lint (BodyIsAType name binder)
         -> "A body that only asks types of its subject, joined by and, or and not, is itself a type, which the "
         <> "subject's binder can say: a refinement with no body is its domain, and a failure is then reported "
@@ -884,6 +894,7 @@ warningSummary = \case
     Lint (CrossingHeads earlier _)      -> "This head crosses an earlier one, " <> earlier
     Lint (ResultOutside given stated)   -> "This branch gives " <> given <> ", outside " <> stated
     Lint (UnstatedResult kinds)         -> "This case gives " <> kinds <> ", stated nowhere"
+    Lint (RefinementNamedAsVariable n)  -> "The refinement '" <> n <> "' takes a type variable's name"
     Semantic (ElidedPropertyAssign k _) -> "Property assignment '" <> k <> "' binds to an elided value"
     Vocab (UnboundTypeReference t _)    -> "Unbound schema type reference '" <> t <> "'"
 

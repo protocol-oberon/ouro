@@ -1,5 +1,6 @@
 module Data.Ouro.Refinement.Type where
 
+import           Data.Char       (isAlpha)
 import qualified Data.Map.Strict as Map
 import           Data.Text       (Text)
 import qualified Data.Text       as T
@@ -57,6 +58,16 @@ data Refinement
     | RDuration         -- the texts that parse as an xsd:duration magnitude: "P19D"
     | RDefined Text     -- a refinement defined in Ouro, by its name as written: titled, people/titled
     deriving (Show, Eq, Ord, Generic)
+
+
+-- A type variable's name, Lean's convention: a single letter, Latin or Greek, a or α, or a word
+-- between tildes, ~element~. It is a variable only where nothing of its name is bound, a value
+-- or a refinement, so only a name no refinement may take is one unbidden.
+isTypeVariable :: Text -> Bool
+isTypeVariable name = case T.unpack name of
+    [letter]                                                        -> isAlpha letter
+    '~' : word@(_ : _ : _) | last word == '~', all (/= '~') (init word) -> True
+    _notAVariable                                                   -> False
 
 
 -- The refinement a name names, as ⊢ and ∈ and a binder write it: a built-in by its word, any

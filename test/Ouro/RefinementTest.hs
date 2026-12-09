@@ -337,6 +337,21 @@ kinds = Group "Refinements: every level of the tree is written"
                                                                 (small <> "(document g (:a (forall (make array 1 2) small)))"))
     , ("a refinement parameter called too",           warnsWith "'a refinement called' is now written '<x ∈ p>'"
                                                                 "(define/procedure f (<p ⊢ refinement> <x ⊢ number>) (doc \"d\") (p x)) (document g (:a 1))")
+      -- A type variable, a, α or ~element~, where nothing of its name is bound: value, as checked
+    , ("a single letter is a type variable",          compilesToJSON "(define/procedure f ⊢ a (<x ⊢ a>) (doc \"d\") x) (document g (:one (f 1) :two (f \"s\")))"
+                                                                     "{\"one\": 1, \"two\": \"s\"}")
+    , ("a Greek one too, in an array",                compilesToJSON "(define/procedure f ⊢ (array α) (<xs ⊢ (array α)>) (doc \"d\") xs) (document g (:one (f (make array 1 \"s\"))))"
+                                                                     "{\"one\": [1, \"s\"]}")
+    , ("a word between tildes",                       compilesToJSON "(define/procedure f ⊢ ~element~ (<x ⊢ ~element~>) (doc \"d\") x) (document g (:one (f true)))"
+                                                                     "{\"one\": true}")
+    , ("a single-letter value bound there is that value", failsWith "RefinementFailed"
+                                                                    "(define/procedure f ⊢ number (<n ⊢ number> <m ⊢ n>) (doc \"d\") m) (document g (:one (f 3 4)))")
+    , ("a typo of a refinement stays one",            failsWith "Unknown refinement: titeld"
+                                                                "(define/procedure f (<x ⊢ titeld>) (doc \"d\") x) (document g (:one 1))")
+    , ("a refinement named as a variable is warned of", warnsWith "The refinement 'p' takes a type variable's name"
+                                                                  "(define/refinement p <x ⊢ number> (doc \"d\")) (document g (:one <1 ∈ p>))")
+    , ("and is the refinement where a type names it", compilesToJSON "(define/refinement p <x ⊢ (gt 0)> (doc \"d\")) (document g (:one <1 ∈ p> :two <-1 ∈ p>))"
+                                                                     "{\"one\": true, \"two\": false}")
     , ("never a branch's head, nor a type",           warnsWithout "a refinement called"
                                                                    (small <> "(document g (:a (case 1 (small \"s\") (otherwise \"o\")) :b <1 ∈ small>))"))
 
