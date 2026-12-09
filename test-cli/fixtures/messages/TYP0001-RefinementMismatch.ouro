@@ -1,1 +1,1 @@
-(document g (:a (days 1.5)))
+(document g (:a (filter (make array 1 2) (fn (x) x))))

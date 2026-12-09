@@ -86,17 +86,17 @@ builtinSignatures = Map.fromList $
 
     -- Texts and arrays, each operation its own kind's
     <> [ ("++", sig [("a", text), ("b", text)] text (operandHint "++"))
-       , ("text/length", sig [("t", text)] number
+       , ("text/length", sig [("t", text)] natural
              "text/length takes one text: (text/length \"Manet\").")
        , ("text/contains", sig [("t", text), ("part", text)] boolean
              "text/contains takes a text, then the part to look for: (text/contains \"Amsterdam\" \"dam\")."
              `relating` "A text holding the part given.")
-       , ("array/length", sig [("xs", array)] number
+       , ("array/length", sig [("xs", array)] natural
              "array/length takes one array: (array/length xs).")
        , ("array/contains", sig [("xs", ArrayOf data'), ("x", data')] boolean
              "array/contains takes an array, then the element to look for: (array/contains xs 2)."
              `relating` "An array holding the value given.")
-       , ("size", sig [("xs", array), ("n", number)] boolean
+       , ("size", sig [("xs", array), ("n", natural)] boolean
              "size takes an array, then a length: (size xs 3), or in a type (size 3)."
              `relating` "An array of the length given.")
        , ("array/join", sig [("xs", array), ("ys", array)] array
@@ -129,7 +129,7 @@ builtinSignatures = Map.fromList $
        ]
 
     -- legacy's, which take a text or an array
-    <> [ ("len", sig [("xs", text ∪ array)] number
+    <> [ ("len", sig [("xs", text ∪ array)] natural
              "len takes one Array or String: (len xs).")
        , ("contains", sig [("xs", text ∪ array), ("x", data')] boolean
              "contains takes an Array or a String, then the value to look for: (contains (1 2 3) 2)."
@@ -163,8 +163,7 @@ builtinSignatures = Map.fromList $
              "date/after takes two dates: (date/after a b), true when a comes after b."
              `relating` "A date after the one given.")
        ]
-    <> [ (unit, sig [("n", number)] duration (unit <> " takes one Number: (" <> unit <> " 2).")
-                `refusing` [Fraction, NotFinite])
+    <> [ (unit, sig [("n", integer)] duration (unit <> " takes one integer: (" <> unit <> " 2)."))
        | unit <- ["years", "months", "days", "hours", "minutes"] ]
     <> [ ("seconds", sig [("n", number)] duration "seconds takes one Number: (seconds 2)." `refusing` [NotFinite]) ]
 
@@ -185,12 +184,12 @@ builtinSignatures = Map.fromList $
              "starts-with takes a String, then the prefix: (starts-with s \"lob:\").")
        , ("ends-with", sig [("s", text), ("suffix", text)] boolean
              "ends-with takes a String, then the suffix: (ends-with s \".jpg\").")
-       , ("slice", sig [("s", text), ("start", number), ("end", number)] text
+       , ("slice", sig [("s", text), ("start", integer), ("end", integer)] text
              "slice takes a String, a start and an end: (slice \"C-0042\" 2 6)."
-             `refusing` [NotWhole, OutsideText])
-       , ("pad-start", sig [("s", text), ("width", number), ("fill", text)] text
+             `refusing` [OutsideText])
+       , ("pad-start", sig [("s", text), ("width", natural), ("fill", text)] text
              "pad-start takes a String, a width and one character: (pad-start \"42\" 4 \"0\")."
-             `refusing` [NotWhole, NotOneCharacter])
+             `refusing` [NotOneCharacter])
        , ("replace-all", sig [("s", text), ("old", text), ("new", text)] text
              "replace-all takes a String, what to replace and what with: (replace-all s \"-\" \" \")."
              `refusing` [EmptyPart])
@@ -259,8 +258,10 @@ infixr 6 ∩
 
 
 -- The built-in refinements a signature names, and ∪ as a signature writes it
-number, text, boolean, array, date, duration, data' :: Type
+number, integer, natural, text, boolean, array, date, duration, data' :: Type
 number   = Named RNumber
+integer  = Named RInteger
+natural  = Named RNatural
 text     = Named RText
 boolean  = Named RBoolean
 array    = Named RArray

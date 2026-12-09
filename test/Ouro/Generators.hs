@@ -34,6 +34,8 @@ genOf :: R.Type -> Gen L.Expr
 genOf = \case
     R.Named refinement -> case refinement of
         R.RNumber   -> number <$> genNumber
+        R.RInteger  -> number . fromIntegral <$> Gen.int (Range.linearFrom 0 (-10) 10)
+        R.RNatural  -> number . fromIntegral <$> Gen.int (Range.linear 0 10)
         R.RText     -> text <$> genText
         R.RLine     -> text <$> genLine
         R.RDate     -> text <$> genDate

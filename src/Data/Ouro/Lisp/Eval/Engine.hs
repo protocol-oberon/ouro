@@ -596,14 +596,12 @@ evalExpr expr = do
                    (EvalError e, _, _) -> pure $ EvalError e
                    (_, EvalError e, _) -> pure $ EvalError e
 
-                   -- An index is a whole number, as in a path: a fractional one is never floored
+                   -- An index is an integer, required as a signature's argument is: a fractional
+                   -- one is never floored
                    (Primitive (I.Number i), _, _)
                         | i /= fromIntegral (floor i :: Int)
-                       -> targetMismatch "a whole number to index an Array with" (I.renderNumber i)
-                          & withBlurb ("An index counts the elements: (" <> opName <> " (a b c) 1 x) puts x at the second place.")
-                          & OuroError (S.exprPos posExpr)
-                          & EvalError
-                          & pure
+                       -> checkRefinement evaluator (ArgumentOf (R.Primitive opName) 2) (R.Named R.RInteger)
+                                          (S.exprPos posExpr) (S.exprPos posExpr) posVal
 
                    -- Array manipulation: any value can be an element, but a ':key value'
                    -- attribute pair belongs in a record
@@ -1095,7 +1093,11 @@ applyFunction pos exprs =
                           evaledArgs  <- mapM evalExpr argumentExprs
                           checkedArgs <- primitiveArguments name (S.exprPos operatorExpr) argumentExprs evaledArgs
                           env         <- ask
-                          pure $ runReader (nativeFunc pos checkedArgs) env
+                          -- An argument refused by the signature, or an error, is the call's
+                          -- result: the built-in is never run on it
+                          pure $ case [ err | err@(EvalError _) <- checkedArgs ] of
+                              err : _ -> err
+                              []      -> runReader (nativeFunc pos checkedArgs) env
 
                    err@(EvalError _) -> pure err
                    otherVal          -> let what = case operatorExpr of

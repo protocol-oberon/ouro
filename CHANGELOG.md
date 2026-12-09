@@ -189,6 +189,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `setminus`, `subset`, `distinct`, `unions` and `intersections`, take data, comparing as `eq`
   does, so an array holding a function, wherever it lies, is outside their domain, where it was
   compared as never equal. <!-- rwpwsvls mkoupsuq -->
+- A length is a `natural`, `text/length`, `array/length` and `len` giving one and `size` taking
+  one, and an index or a unit's amount an `integer`: `slice`'s bounds, `pad-start`'s width, a
+  natural, `insert`'s and `replace-at`'s positions, and the units but `seconds`. A fraction there
+  is a requirement failing, `required: integer`, `given: 1.5, a number with a fraction`, where
+  each built-in refused it in its own words; a range keeps its own, having no one signature.
+  <!-- mvvnnvpo -->
 - **Breaking**: `∖` no longer chains in infix, `<a ∖ b ∖ c>`: `(a ∖ b) ∖ c` is not `a ∖ (b ∖ c)`,
   so it is written as one of them, nested, or as `(∖ a (∪ b c))`. It was folded left.
   <!-- svqslzqr -->

@@ -440,9 +440,9 @@ types = Group "Types: the rules as they are"
                                                                    "{\"r\": [1], \"s\": [], \"t\": [1]}")
     , ("insert takes any value into an array",      compilesToJSON "(document g (:r (insert (1 2) 0 \"x\") :s (insert #array-empty 0 1)))"
                                                                    "{\"r\": [\"x\", 1, 2], \"s\": [1]}")
-    , ("insert's index is a whole number",          importsFailAt "SYN0003" ("inline-test", 1, 31) ["a whole number to index an Array with", "1.5"] []
+    , ("insert's index is an integer",              importsFailAt "TYP0002" ("inline-test", 1, 31) ["expectedRefinement = \"integer\"", "1.5"] []
                                                                    "(document g (:r (insert (1 2) 1.5 \"x\")))")
-    , ("and so is replace-at's",                    failsWith "a whole number to index an Array with"
+    , ("and so is replace-at's",                    failsWith "expectedRefinement = \"integer\""
                                                                    "(document g (:r (replace-at (1 2) 0.5 \"x\")))")
     , ("a whole number written with a point is one", compilesToJSON "(document g (:r (insert (1 2) 1.0 \"x\")))"
                                                                    "{\"r\": [1, \"x\", 2]}")
@@ -1067,9 +1067,9 @@ durations :: Group
 durations = Group "Durations: strings in xsd:duration form"
     [ ("a unit writes its duration",                compilesToJSON "(document g (:a (days 19) :b (hours 3) :c (seconds 1.5) :d (months 0) :e (years 2) :f (minutes 5)))"
                                                                    "{\"a\": \"P19D\", \"b\": \"PT3H\", \"c\": \"PT1.5S\", \"d\": \"P0M\", \"e\": \"P2Y\", \"f\": \"PT5M\"}")
-    , ("a fraction of a day is refused",            failsWith "expectedRefinement = \"a whole number of days\", actualRefinement = \"a fraction\""
+    , ("a fraction of a day is refused",            failsWith "expectedRefinement = \"integer\", actualRefinement = \"a number with a fraction\""
                                                               "(document g (:a (days 1.5)))")
-    , ("as is an amount that is not finite",        failsWith "expectedRefinement = \"a finite number of days\", actualRefinement = \"Infinity\""
+    , ("as is an amount that is not finite",        failsWith "expectedRefinement = \"integer\", actualRefinement = \"a number that is not finite\""
                                                               "(document g (:a (days (* 1e308 10))))")
     , ("duration holds the magnitudes written as xsd:duration", compilesToJSON "(document g (:a <\"P19D\" ∈ duration> :b <\"P1Y2M3DT4H5M6.5S\" ∈ duration> :c <\"PT1.5S\" ∈ duration> :d <\"P0M\" ∈ duration>))"
                                                                    "{\"a\": true, \"b\": true, \"c\": true, \"d\": true}")
@@ -1273,7 +1273,7 @@ stringBuiltins = Group "Strings: built-ins, each taking the string first"
                                                               "(document g (:r (slice \"C-0042\" 2 9)))")
     , ("as is an end before the start",             failsWith "the start first"
                                                               "(document g (:r (slice \"C-0042\" 4 2)))")
-    , ("an index is a whole number",                failsWith "a whole number for each of start and end"
+    , ("an index is a whole number",                failsWith "expectedRefinement = \"integer\", actualRefinement = \"a number with a fraction\""
                                                               "(document g (:r (slice \"abc\" 0.5 1)))")
 
       -- pad-start
