@@ -16,6 +16,10 @@
 module Data.Ouro.ML.Parser
 ( parseModule
 , parseText
+  -- * The partial order of operators, which the printer writes by
+, Family (..)
+, familyOf
+, tighter
 ) where
 
 import           Control.Monad               (guard, void, when)
@@ -31,6 +35,7 @@ import           Data.Ouro.Lisp.Module.Types (FunctionKind (..), HigherExpressio
 import           Data.Ouro.Lisp.Parser       (ParsedDecl (..), buildModuleRegistry, checkExports, foldProse)
 import qualified Data.Ouro.Lisp.Surface      as S
 import qualified Data.Ouro.Refinement.Type   as R
+import qualified Data.Set                    as Set
 import           Data.Text                   (Text)
 import qualified Data.Text                   as T
 import           Text.Megaparsec             hiding (parse)
@@ -49,14 +54,26 @@ data Offside = Offside
 type Parser = ReaderT Offside (Parsec Layout Text)
 
 
--- A line out of its block, by columns: where it is, and where the block's lines are
-data Layout = Misaligned Pos Pos
+-- Where the parser stops rather than guess, each in its own words: a line out of its block, by
+-- columns; two operators with no order between them; a literal applied to what follows it
+data Layout
+    = Misaligned Pos Pos
+    | Unrelated Text Text
+    | LiteralApplied
     deriving (Eq, Ord, Show)
 
 instance ShowErrorComponent Layout where
-    showErrorComponent (Misaligned found expected) =
-        "This line is at column " <> show (unPos found) <> ", but the lines of the block above it are at column "
-            <> show (unPos expected) <> ": it belongs to none of them. Perhaps move it to column " <> show (unPos expected) <> "."
+    showErrorComponent = \case
+        Misaligned found expected
+            -> "This line is at column " <> show (unPos found) <> ", but the lines of the block above it are at column "
+                   <> show (unPos expected) <> ": it belongs to none of them. Perhaps move it to column " <> show (unPos expected) <> "."
+        Unrelated first second
+            -> T.unpack first <> " and " <> T.unpack second <> " have no order between them, so which applies first is not "
+                   <> "guessed. Perhaps group one with ( ): (a " <> T.unpack first <> " b) " <> T.unpack second <> " c, or a "
+                   <> T.unpack first <> " (b " <> T.unpack second <> " c)."
+        LiteralApplied
+            -> "A literal is never applied, so this is no call. Perhaps separate the elements with |, [ 1 | x | 2 ], "
+                   <> "or group a call with ( ), [ 1 | (x 2) ]; a run of literals alone needs neither, [ 1 2 3 ]."
 
 
 -- A definition as written, before the compiler's checks of it: a let's name, parameters,
@@ -406,9 +423,17 @@ blockLines = do
 
 isRecordLine :: S.Expr -> Bool
 isRecordLine = \case
-    S.Form _ (S.Symbol _ "%attr" : _) -> True
-    S.Form _ (S.Symbol _ "inlay" : _) -> True
-    _other                            -> False
+    S.Form _ (S.Symbol _ "%attr" : _)  -> True
+    S.Form _ (S.Symbol _ "%inlay" : _) -> True
+    _other                             -> False
+
+-- include e: the Lisp's inlay in the spelling no binding shadows, include being a keyword
+included :: Parser S.Expr
+included = do
+    pos <- here
+    keyword "include"
+    e <- expression
+    pure (S.Form pos [S.Symbol pos "%inlay", e])
 
 blockLine :: Parser S.Expr
 blockLine = choice
@@ -416,10 +441,7 @@ blockLine = choice
          keyword "doc"
          text <- stringLiteral <|> prose
          pure (S.Form pos [S.Symbol pos "doc", S.Literal pos (S.Str text)])
-    , do pos <- here
-         keyword "include"
-         e <- expression
-         pure (S.Form pos [S.Symbol pos "inlay", e])
+    , included
     , pair
     , lineExpression ]
 
@@ -447,10 +469,7 @@ recordBelow = do
 
 recordLine :: Parser S.Expr
 recordLine = choice
-    [ do pos <- here
-         keyword "include"
-         e <- expression
-         pure (S.Form pos [S.Symbol pos "inlay", e])
+    [ included
     , pair ]
 
 
@@ -472,8 +491,9 @@ whereClause e = do
     clause <- optional $ do
         pos <- here
         whereKeyword
-        bindings <- block binding
-        pure (pos, concat bindings)
+        -- One or more bindings a line, each ended where the next name = begins; the lines aligned
+        bindings <- block (some binding)
+        pure (pos, concat (concat bindings))
     pure $ case clause of
         Nothing            -> e
         Just (pos, pairs') -> S.Form pos [S.Symbol pos "let", S.Form pos pairs', e]
@@ -556,7 +576,7 @@ asserted = do
 piped :: Parser S.Expr
 piped = do
     pos <- here
-    first <- disjunction
+    first <- operation
     steps <- many step
     pure $ case (steps, first) of
         ([], _)            -> first
@@ -570,7 +590,7 @@ piped = do
              keyword "with"
              (kPos, k) <- key
              sym "="
-             v <- disjunction
+             v <- operation
              pure (Right (pos, S.Form kPos [S.Symbol kPos "%attr", S.Literal kPos (S.Str k), v])) ]
 
     isWith = either (const False) (const True)
@@ -582,35 +602,114 @@ piped = do
         Left f                   -> S.Form (S.exprPos f) [f]
         Right (p, attr)          -> S.Form p [S.Symbol p "with", attr]
 
-disjunction :: Parser S.Expr
-disjunction = rightAssociative conjunction (keyword "or" >> pure "or")
-
-conjunction :: Parser S.Expr
-conjunction = rightAssociative comparison (keyword "and" >> pure "and")
-
--- a == b, a < b, x ∈ T: none chains
-comparison :: Parser S.Expr
-comparison = do
-    pos <- here
-    a <- joined
-    choice
+-- Operands joined by operators, grouped by the partial order (see 'order'): two operators side by
+-- side group as the order says, and with no order between them the parser stops. ∈ takes a type.
+operation :: Parser S.Expr
+operation = do
+    first <- application
+    rest  <- many $ try $ do
+        offset <- lift getOffset
+        pos <- here
+        (written, name) <- operatorSign
         -- A '>' with nothing after it closes a set-builder, so the sign is taken back
-        [ try $ do
-             op <- comparisonSign
-             b <- joined
-             pure (S.Form pos [S.Symbol pos "%infix", a, S.Symbol pos op, b])
-        , do sym "∈" <|> keyword "in"
-             t <- typeExpr
-             pure (S.Form pos [S.Symbol pos "%infix", a, S.Symbol pos "in", t])
-        , pure a ]
-    where
-    comparisonSign = choice [ name <$ sym written | (written, name) <- signs ]
-    signs = [("==", "eq"), ("!=", "neq"), ("<=", "leq"), (">=", "geq"), ("<", "lt"), (">", "gt")]
+        operand <- case name of
+                       "in" -> typeExpr
+                       _    -> application
+        pure (Op offset pos written name, operand)
+    grouped first rest
 
-joined, sumExpr, productExpr :: Parser S.Expr
-joined      = leftAssociative sumExpr (sym "++" >> pure "++")
-sumExpr     = leftAssociative productExpr (choice [sym "+" >> pure "+", sym "-" >> pure "-"])
-productExpr = leftAssociative application (choice [sym "*" >> pure "*", sym "/" >> pure "/"])
+-- An operator as written, and its name in the compiler's spelling
+data Op = Op
+    { opOffset  :: Int
+    , opPos     :: SourcePos
+    , opWritten :: Text
+    , opName    :: Text
+    }
+
+operatorSign :: Parser (Text, Text)
+operatorSign = choice
+    [ ("or", "or")   <$ keyword "or"
+    , ("and", "and") <$ keyword "and"
+    , ("∈", "in")    <$ (sym "∈" <|> keyword "in")
+    , choice [ (written, name) <$ sym written | (written, name) <- signs ] ]
+    where
+    signs = [ ("==", "eq"), ("!=", "neq"), ("<=", "leq"), (">=", "geq"), ("<", "lt"), (">", "gt")
+            , ("++", "++"), ("+", "+"), ("-", "-"), ("*", "*"), ("/", "/") ]
+
+-- The families of operators, which the order relates
+data Family = Times | Plus | Join | Compare | And | Or
+    deriving (Eq)
+
+familyOf :: Text -> Family
+familyOf = \case
+    "*"   -> Times
+    "/"   -> Times
+    "+"   -> Plus
+    "-"   -> Plus
+    "++"  -> Join
+    "and" -> And
+    "or"  -> Or
+    _     -> Compare
+
+-- Whether one family binds tighter than another: * and / over + and -; both, and ++, over the
+-- comparisons; every one of them over and, and over or. ++ and the arithmetic are unrelated.
+tighter :: Family -> Family -> Bool
+tighter a b = (a, b) `elem` pairs
+    where
+    pairs = [ (Times, Plus), (Times, Compare), (Plus, Compare), (Join, Compare) ]
+         <> [ (x, And) | x <- [Times, Plus, Join, Compare] ]
+         <> [ (x, Or)  | x <- [Times, Plus, Join, Compare, And] ]
+
+-- What the operator on the stack does when the next arrives: applies first, waits, or meets one
+-- it has no order with
+data Step = Reduce | Shift | Refuse
+
+order :: Op -> Op -> Step
+order left right =
+    let (a, b) = (familyOf (opName left), familyOf (opName right))
+    in case (a == b, tighter a b, tighter b a) of
+           (True, _, _) -> case a of
+                               Compare -> Refuse                 -- no comparison chains
+                               And     -> Shift                  -- right to left
+                               Or      -> Shift
+                               _       -> Reduce                 -- left to right
+           (_, True, _) -> Reduce
+           (_, _, True) -> Shift
+           _neither     -> Refuse
+
+-- The operands and operators, grouped by the order, by a stack: as the shunting-yard does it,
+-- each operator compared with the one before it, never chosen between where they are unrelated
+grouped :: S.Expr -> [(Op, S.Expr)] -> Parser S.Expr
+grouped first rest = go [first] [] rest
+    where
+    go operands ops = \case
+        [] -> pure (finish operands ops)
+        (op, operand) : more
+            -> case ops of
+                   waiting : _ -> case order waiting op of
+                                      Reduce -> go (reduce operands waiting) (drop 1 ops) ((op, operand) : more)
+                                      Shift  -> go (operand : operands) (op : ops) more
+                                      Refuse -> lift (refuseAt (opOffset op) (Unrelated (opWritten waiting) (opWritten op)))
+                   []          -> go (operand : operands) [op] more
+
+    finish operands = \case
+        []            -> head' operands
+        waiting : ops -> finish (reduce operands waiting) ops
+
+    reduce (b : a : operands) op = applied op a b : operands
+    reduce operands _            = operands
+
+    head' (e : _) = e
+    head' []      = first
+
+    -- The forms the Lisp writes: arithmetic, ++, and and or prefix; a comparison or ∈ infix
+    applied op a b = case familyOf (opName op) of
+        Compare -> S.Form (opPos op) [S.Symbol (opPos op) "%infix", a, S.Symbol (opPos op) (opName op), b]
+        _       -> S.Form (opPos op) [S.Symbol (opPos op) (opName op), a, b]
+
+-- A problem raised where it is, not where the parser has got to
+refuseAt :: Int -> Layout -> Parsec Layout Text a
+refuseAt offset problem = parseError (FancyError offset (Set.singleton (ErrorCustom problem)))
 
 -- Application by juxtaposition; a record's lines below, deeper, as the last argument of a
 -- function's name standing alone at its line's end
@@ -618,9 +717,12 @@ application :: Parser S.Expr
 application = do
     pos <- here
     headLine <- line
+    headOffset <- lift getOffset
     f <- atom
     -- 'key =' always begins an item, never an argument: = is an item marker
     args <- many (notFollowedBy (try (key >> sym "=")) *> atom)
+    -- A literal is never applied: the parser stops rather than read it as elements or a call
+    when (isLiteral f && not (null args)) (lift (refuseAt headOffset LiteralApplied))
     nextLine <- line
     let alone = null args && nextLine > headLine && isName f
     blockArgument <- case alone of
@@ -634,24 +736,15 @@ application = do
         S.Symbol _ _ -> True
         _notAName    -> False
 
+    isLiteral = \case
+        S.Literal _ _ -> True
+        _notOne       -> False
+
     recordBelowDeeper = do
         ref <- asks refCol
         c <- column
         guard (c > ref)
         local (\o -> o { itemStart = -1 }) recordBelow
-
-leftAssociative :: Parser S.Expr -> Parser Text -> Parser S.Expr
-leftAssociative operand operator = do
-    pos <- here
-    first <- operand
-    let go a = (do o <- operator; b <- operand; go (S.Form pos [S.Symbol pos o, a, b])) <|> pure a
-    go first
-
-rightAssociative :: Parser S.Expr -> Parser Text -> Parser S.Expr
-rightAssociative operand operator = do
-    pos <- here
-    a <- operand
-    (do o <- operator; b <- rightAssociative operand operator; pure (S.Form pos [S.Symbol pos o, a, b])) <|> pure a
 
 atom :: Parser S.Expr
 atom = choice
@@ -661,8 +754,26 @@ atom = choice
     , do pos <- here; S.Literal pos (S.Bool False) <$ keyword "false"
     , do pos <- here; S.Literal pos . S.Str <$> prose
     , array
-    , try (sym "(" *> expression <* sym ")")
+    , inlineRecord
+    -- ( e ), or ( e where a = 1  b = 2 ): a where after any expression
+    , try (sym "(" *> (expression >>= whereClause) <* sym ")")
     , uncurry S.Symbol <$> valueName ]
+
+-- ( k = v  l = w ): a record on one line, its pairs ended where the next key = begins, an include
+-- first if it has one
+inlineRecord :: Parser S.Expr
+inlineRecord = do
+    pos <- here
+    _ <- try (sym "(" <* lookAhead ((key >> sym "=") <|> keyword "include"))
+    items <- some (included <|> inlinePair)
+    sym ")"
+    pure (S.Form pos items)
+    where
+    inlinePair = do
+        (kPos, k) <- try (key <* lookAhead (sym "="))
+        sym "="
+        value <- expression
+        pure (S.Form kPos [S.Symbol kPos "%attr", S.Literal kPos (S.Str k), value])
 
 -- prose | text, each later line's bar in the first's column, folded as the Lisp's prose is
 prose :: Parser Text
@@ -687,14 +798,28 @@ array :: Parser S.Expr
 array = do
     pos <- here
     sym "["
-    elements <- element `sepBy` (sym "---" <|> sym "|")
+    elements <- concat <$> (element `sepBy` (sym "---" <|> sym "|"))
     sym "]"
     pure (S.Form pos (S.Symbol pos "make" : S.Symbol pos "array" : elements))
     where
-    element = recordElement <|> expression
+    element = literalRun <|> (pure <$> recordElement) <|> (pure <$> expression)
+
+    -- Literals side by side, and nothing else up to the next separator: each an element, a
+    -- literal never being applied
+    literalRun = try $ do
+        literals <- some literalAtom
+        guard (length literals >= 2)
+        _ <- lookAhead (sym "|" <|> sym "---" <|> sym "]")
+        pure literals
+    literalAtom = choice
+        [ do p <- here; S.Literal p . S.Str <$> stringLiteral
+        , do p <- here; S.Literal p . S.Num <$> number
+        , do p <- here; S.Literal p (S.Bool True)  <$ keyword "true"
+        , do p <- here; S.Literal p (S.Bool False) <$ keyword "false" ]
+    -- A record's lines, begun by a pair or an include
     recordElement = do
         pos <- here
-        _ <- try (lookAhead (key >> sym "="))
+        _ <- try (lookAhead ((key >> sym "=") <|> keyword "include"))
         S.Form pos <$> block recordLine
 
 
@@ -726,7 +851,8 @@ appliedType = do
         [] -> f
         _  -> S.Form pos (f : args)
     where
-    typeArgument = choice
+    -- 'key ->' begins a record type's next maplet, and 'key =' a record's next pair, never an argument
+    typeArgument = notFollowedBy (try (key >> (sym "->" <|> sym "="))) *> choice
         [ uncurry S.Symbol <$> typeName
         , do p <- here; S.Literal p . S.Str <$> stringLiteral
         , do p <- here; S.Literal p . S.Num <$> number
@@ -750,7 +876,8 @@ recordType :: Parser S.Expr
 recordType = do
     pos <- here
     _ <- token' (try (string "Record" <* notFollowedBy (satisfy (\c -> isAlphaNum c || c == '-'))))
-    maplets <- option [] (block (maplet <|> openEnd))
+    -- One or more maplets a line, each ended where the next key -> begins; the lines aligned
+    maplets <- concat <$> option [] (block (some (maplet <|> openEnd)))
     pure $ case [ m | Just m <- maplets ] of
         []       -> S.Symbol pos "record"
         written  -> S.Form pos (S.Symbol pos "record" : written)

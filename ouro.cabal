@@ -112,6 +112,7 @@ library
         Data.Ouro.Lisp.Surface
         Data.Ouro.Lisp.Tokens
         Data.Ouro.ML.Parser
+        Data.Ouro.ML.Printer
         Data.Ouro.Refinement
         Data.Ouro.Refinement.Check
         Data.Ouro.Refinement.Lattice

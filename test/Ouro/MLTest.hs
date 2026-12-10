@@ -2,16 +2,26 @@
 module Ouro.MLTest
 ( twins
 , layout
+, noGuessing
+, roundTrips
 ) where
 
-import           Data.Ouro.Lisp.Canon  (canonicalModule)
-import qualified Data.Ouro.Lisp.Lexer  as LX
+import qualified Data.ByteString             as BS
+import           Data.List                   (sort)
+import           Data.Ouro                   (CompilationResult (..), compile, compileML, decodeSource,
+                                              defaultOptions, toJSON)
+import           Data.Ouro.Lisp.Canon        (canonicalModule)
+import qualified Data.Ouro.Lisp.Lexer        as LX
 import           Data.Ouro.Lisp.Module.Types (Module)
-import qualified Data.Ouro.Lisp.Parser as LP
-import qualified Data.Ouro.ML.Parser   as ML
-import           Data.Text             (Text)
-import qualified Data.Text             as T
+import qualified Data.Ouro.Lisp.Parser       as LP
+import qualified Data.Ouro.ML.Parser         as ML
+import           Data.Ouro.ML.Printer        (Conversion (..), convertLisp)
+import           Data.String                 (fromString)
+import           Data.Text                   (Text)
+import qualified Data.Text                   as T
 import           Hedgehog
+import           System.Directory            (doesDirectoryExist, listDirectory)
+import           System.FilePath             (makeRelative, takeBaseName, takeExtension, (</>))
 
 
 -- ML Ouro is the Lisp's meaning in other clothes: each ML program here parses to the very tree
@@ -42,7 +52,17 @@ twins = Group "ML Ouro: each program the tree of its Lisp twin"
     , ("include, an inlay, first",                sameTree (ml [ "let named (r : Record) : Record ="
                                                                , "    include r"
                                                                , "    language = [ 1 ]" ])
-                                                           "(define/procedure named ⊢ record (<r ⊢ record>) ((inlay r) :language (make array 1)))")
+                                                           "(define/procedure named ⊢ record (<r ⊢ record>) (with r :language (make array 1)))")
+    , ("a record on one line, in an expression",  sameTree "let r = f (type = \"Person\" _label = \"Seller\") 2"
+                                                           "(define/constant r (f (:type \"Person\" :_label \"Seller\") 2))")
+    , ("an include in a record on one line",      sameTree "let r (x : Record) = [ (include x a = 1) ]"
+                                                           "(define/procedure r (<x ⊢ record>) (make array (with x :a 1)))")
+    , ("a where inside an expression",            sameTree "let n = f (a + b where a = 1 b = 2) 3"
+                                                           "(define/constant n (f (let ($a 1 $b 2) (+ a b)) 3))")
+    , ("an assertion's type ends at the next key", sameTree "let r = [ (id = \"u\" :: Uri type = \"Type\") ]"
+                                                           "(define/constant r (make array (:id <\"u\" ⊢ uri> :type \"Type\")))")
+    , ("maplets on one line, in a parameter",     sameTree "let f (r : Record a -> Text b -> (?n : Number)) = r"
+                                                           "(define/procedure f (<r ⊢ (record <a ↦ text> <b ↦ <?n ⊢ number>>)>) r)")
     , ("a record nested below its key",           sameTree (ml [ "let made : Record ="
                                                                , "    produced_by ="
                                                                , "        type     = \"Production\""
@@ -171,6 +191,123 @@ layout = Group "ML Ouro: a line out of its block"
                                  , "            type           = \"Production\""
                                  , third
                                  , fourth ]
+
+-- A space is application, everywhere; a run of literals alone is elements; operators group by
+-- a partial order. Where a reading is unclear the parser stops, saying where ( ) or | goes.
+noGuessing :: Group
+noGuessing = Group "ML Ouro: a space is application, and the parser never guesses"
+    [ ("a run of literals is elements",           sameTree "let xs = [ 1 2 3 4 ]"
+                                                           "(define/constant xs (make array 1 2 3 4))")
+    , ("texts too, beside a bar",                 sameTree "let xs (x : Text) = [ \"en\" \"fr\" | x ]"
+                                                           "(define/procedure xs (<x ⊢ text>) (make array \"en\" \"fr\" x))")
+    , ("a call in an array, no parentheses",      sameTree "let xs = [ f 1 2 | g 3 ]"
+                                                           "(define/constant xs (make array (f 1 2) (g 3)))")
+    , ("operators across orders, grouped",        sameTree "let b (x : Number) (y : Text) = x + 1 * 2 == 3 and y ++ \"a\" != \"b\""
+                                                           "(define/procedure b (<x ⊢ number> <y ⊢ text>) (and <(+ x (* 1 2)) eq 3> <(++ y \"a\") neq \"b\">))")
+    , ("a literal and a name: stop",              refusedWith "line 1, col 12" "A literal is never applied"
+                                                              "let xs = [ 1 x 2 ]")
+    , ("a literal applied anywhere: stop",        refusedWith "line 1, col 9" "A literal is never applied"
+                                                              "let n = 1 2")
+    , ("++ beside +: stop, no order",             refusedWith "line 1, col 27" "++ and + have no order between them"
+                                                              "let t (a : Text) = a ++ b + c")
+    , ("+ beside ++: stop the other way",         refusedWith "line 1, col 28" "+ and ++ have no order between them"
+                                                              "let t (a : Number) = a + b ++ c")
+    , ("comparisons do not chain",                refusedWith "line 1, col 28" "< and < have no order between them"
+                                                              "let b (x : Number) = 1 < x < 3")
+    ]
+
+
+-- The round trip, the proof of the switch: every Lisp file, converted to ML and read back by the
+-- ML parser, is the very tree it was, after Canon; or, where the ML has one spelling for what the
+-- Lisp writes two ways (a threading of withs written as one record), it compiles to the very JSON.
+-- A file whose conversion lists forms the ML cannot yet spell is pinned with them, named, so a
+-- form newly unspelt, or one newly spelt, fails here.
+roundTrips :: IO [Group]
+roundTrips = do
+    fixtures <- ouroFiles "test/fixtures/ouro"
+    modules  <- ouroFiles "lib"
+    pure [ Group "ML Ouro: each fixture converted, and read back the same"
+                 [ (fromString (takeBaseName file), roundTrip file) | file <- fixtures ]
+         , Group "ML Ouro: each bundled module converted, and read back the same"
+                 [ (fromString (makeRelative "lib" file), roundTrip file) | file <- modules ] ]
+
+-- The forms each file's conversion leaves unspelt today: adjoin with its additions loose waits for
+-- adjoin to take a record of them; a parameter named as an ML keyword, for a name; an operator
+-- re-exported, for a way to name one; std/record's empty, for a primitive empty record
+unspeltToday :: [(String, [Text])]
+unspeltToday =
+    [ ("activity-exha-1",                ["adjoin with its additions written loose", "adjoin with its additions written loose"])
+    , ("activity-exhb-1",                ["adjoin with its additions written loose", "adjoin with its additions written loose"])
+    , ("object-nightwatch-10",           ["adjoin with its additions written loose"])
+    , ("object-nightwatch-70",           ["adjoin with its additions written loose"])
+    , ("person-0",                       ["the parameter where, an ML keyword"])
+    , ("person-rembrandt-7",             ["adjoin with its additions written loose"])
+    , ("person-wiley-1",                 ["adjoin with its additions written loose"])
+    , ("provenance-nuveen-commission-1", ["adjoin with its additions written loose"])
+    , ("provenance-ziwei-yuag-1",        ["adjoin with its additions written loose"])
+    , ("actor",                          ["adjoin with its additions written loose"])
+    , ("base",                           ["adjoin with its additions written loose", "adjoin with its additions written loose"])
+    , ("object",                         ["adjoin with its additions written loose"])
+    , ("prelude",                        ["the operator number/- re-exported", "the operator number/* re-exported", "the operator text/++ re-exported", "the operator legacy/+ re-exported"])
+    ]
+
+-- The files a module's empty record names itself: std/record's empty is written record/empty
+selfNamed :: [String]
+selfNamed = ["record"]
+
+roundTrip :: FilePath -> Property
+roundTrip file = withTests 1 . property $ do
+    source <- evalIO (BS.readFile file) >>= either (\e -> annotate (T.unpack e) >> failure) pure . decodeSource file
+    let name = takeBaseName file
+    case convertLisp file source of
+        Left err
+            -> annotate ("conversion: " <> show err) >> failure
+        Right (Conversion converted unconverted)
+            -> do
+               annotate (T.unpack converted)
+               case (lookup name unspeltToday, unconverted) of
+                   -- Pinned: exactly the forms listed, and nothing else
+                   (Just expected, _) -> map snd unconverted === expected
+                   (Nothing, _ : _)   -> annotateShow unconverted >> failure
+                   (Nothing, [])
+                       | name `elem` selfNamed -> success
+                       | otherwise             -> sameAfterConversion file name source converted
+
+-- The same tree after Canon, or, failing that, the same JSON for the document named after the file
+sameAfterConversion :: FilePath -> String -> Text -> Text -> PropertyT IO ()
+sameAfterConversion file name source converted =
+    case (ML.parseModule file converted, LX.tokenize file source >>= LP.parseModule) of
+        (Left err, _)        -> annotate ("ML: " <> show err) >> failure
+        (_, Left err)        -> annotate ("Lisp: " <> show err) >> failure
+        (Right fromML, Right fromLisp)
+            | normalised (canonicalModule fromML) == normalised (canonicalModule fromLisp)
+            -> success
+            | otherwise
+            -> case (compile file name source, compileML file name converted) of
+                   (CompilationSuccess _ a, CompilationSuccess _ b) -> toJSON defaultOptions b === toJSON defaultOptions a
+                   (_, CompilationFailure _ err)                    -> annotate ("ML compile: " <> show err) >> failure
+                   _noDocument                                      -> do
+                                                                       annotate "the trees differ, and there is no document to compare"
+                                                                       erased (canonicalModule fromML) === erased (canonicalModule fromLisp)
+
+-- A module without positions, the old value spelling (array …) as (make array …), which the
+-- conversion writes [ … ] and reads back so
+normalised :: Module -> Text
+normalised = T.replace "Form @ [Symbol @ \"array\"," "Form @ [Symbol @ \"make\",Symbol @ \"array\"," . T.replace "(@)" "@" . erased
+
+-- The .ouro files under a folder, at every depth, in order
+ouroFiles :: FilePath -> IO [FilePath]
+ouroFiles folder = do
+    entries <- sort <$> listDirectory folder
+    concat <$> traverse (\entry -> do
+                             let path = folder </> entry
+                             isFolder <- doesDirectoryExist path
+                             case (isFolder, takeExtension entry == ".ouro") of
+                                 (True, _)     -> ouroFiles path
+                                 (False, True) -> pure [path]
+                                 _otherFile    -> pure [])
+                        entries
+
 
 -- An ML program refused at a place, with a message saying what is wrong
 refusedWith :: Text -> Text -> Text -> Property

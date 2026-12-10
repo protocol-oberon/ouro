@@ -30,6 +30,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `Document`), refinements as a set-builder or a type alone, record types by their maplets, and
   binders in types; a line that lines up with no block is an error naming both columns.
   <!-- uwxzrmvt -->
+- In ML Ouro a space is always application, and the parser never guesses: a run made only of
+  literals is elements, `[ 1 2 3 4 ]`, a literal applied to anything is an error saying where
+  `|` or `( )` goes, and operators are grouped by a partial order, so two with no order between
+  them, `a ++ b + c` or `1 < x < 3`, ask for parentheses where a table would have chosen. The
+  printer writes Lisp Ouro as ML Ouro, the conversion of a file keeping its order and the
+  comments above its definitions. <!-- oomonykt -->
 
 ### Changed
 - **Breaking**: two records are `eq` only when they hold the same attribute pairs in the same
