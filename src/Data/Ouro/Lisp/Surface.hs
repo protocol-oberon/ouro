@@ -18,6 +18,14 @@ data Expr
     | Required    SourcePos Type Role Expr  -- a signature's requirement in its role, made at a call, never written
     | Hole        SourcePos Text            -- ?, ?name or ?..name in a case pattern
     | Form        SourcePos [Expr]          -- (...): records, arrays, special forms and calls alike
+    | Chain       SourcePos Expr [(Operator, Expr)]
+                                            -- a + b * c: operands and operators in turn, as ML writes
+                                            -- them, not yet grouped; the grouping pass makes them
+                                            -- forms, so no pass after it meets one
+    deriving (Show, Eq)
+
+-- An operator in a chain, where it is written, in the compiler's spelling: eq for ==
+data Operator = Operator SourcePos Text
     deriving (Show, Eq)
 
 
@@ -175,6 +183,7 @@ exprPos = \case
     Required pos _ _ _ -> pos
     Hole     pos _     -> pos
     Form     pos _     -> pos
+    Chain    pos _ _   -> pos
 
 
 -- A case branch head is a destructuring pattern when it is a record form, or when a ? hole

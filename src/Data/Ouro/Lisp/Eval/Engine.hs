@@ -138,6 +138,13 @@ evalExpr expr = do
         S.Literal _ S.EmptyArr  -> pure $ Array []
         S.Literal _ S.EmptyRec  -> pure $ Record []
 
+        -- An operator chain is grouped before Canon, so none reaches the engine
+        S.Chain pos _ _
+            -> lexicalError "This operator chain was never grouped, which is the compiler's fault, not the program's."
+               & OuroError pos
+               & EvalError
+               & pure
+
         -- A refinement on its own, with nothing to check, is the subject-less form of
         -- (∈ text), which only a case branch head fills in
         S.Asserted pos _ (S.Hole _ "%subject")

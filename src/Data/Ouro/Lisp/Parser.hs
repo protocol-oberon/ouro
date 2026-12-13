@@ -23,12 +23,12 @@ import           Data.Ouro.Lisp.Function     (checkFunctionName, checkParams, un
                                               isFunctionKeyword, patternParam,
                                               refinementParams, refinementResult,
                                               removedLocalDefn)
-import           Data.Ouro.Lisp.Module.Types (Declaration (..),
+import           Data.Ouro.Lisp.Module.Types (Declaration (..), Fixity,
                                               FunctionKind (..),
                                               HigherExpression (..),
                                               Import (..), Module (..),
                                               SomeFunction (..),
-                                              exports, functionRegistry,
+                                              exports, fixities, functionRegistry,
                                               graphRegistry, imports,
                                               offeredName, qualifierOf,
                                               splitQualified)
@@ -80,6 +80,7 @@ data ParsedDecl
     | PGraph    (HigherExpression 'GraphExpr)
     | PImport   Import
     | PExport   SourcePos [(Text, SourcePos)]
+    | PInfix    Fixity                          -- ML's alone: the order of a module's own operators
 
 
 -- Top-level entry point
@@ -99,7 +100,7 @@ parseModule tokens = do
 buildModuleRegistry :: [ParsedDecl] -> Either OuroError Module
 buildModuleRegistry = foldM insertDecl emptyModule
     where
-    emptyModule = Module Map.empty Map.empty [] [] Set.empty
+    emptyModule = Module Map.empty Map.empty [] [] Set.empty []
 
     insertDecl :: Module -> ParsedDecl -> Either OuroError Module
     insertDecl m = \case
@@ -119,6 +120,8 @@ buildModuleRegistry = foldM insertDecl emptyModule
                            case filter ((== qualifierOf imp) . qualifierOf) (m ^. imports) of
                                earlier : _ -> Left (qualifierClash earlier imp)
                                []          -> Right $ m & imports %~ (<> [imp])
+                    (PInfix fixity)
+                        -> Right $ m & fixities %~ (<> [fixity])
                     (PExport pos names)
                         -> do
                            comesFirst m pos

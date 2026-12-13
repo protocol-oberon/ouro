@@ -111,6 +111,7 @@ library
         Data.Ouro.Lisp.Parser
         Data.Ouro.Lisp.Surface
         Data.Ouro.Lisp.Tokens
+        Data.Ouro.ML.Fixity
         Data.Ouro.ML.Parser
         Data.Ouro.ML.Printer
         Data.Ouro.Refinement

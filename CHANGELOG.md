@@ -14,9 +14,6 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `record/eq-unordered`: two records holding the same attribute pairs in any order, as `eq`
   compared them before, the records inside them compared the same way and an array's values in
   order. It takes records only. <!-- orvlnqpz -->
-- `record/empty` and `array/empty`, in `std/record` and `std/array`: the empty record and the
-  empty array by name, `{}` and `[]` in JSON. They are two values, each of its own kind, never
-  equal. <!-- lmzptuly -->
 - `record/distinct` and `record/union`, in `std/record`: the set operations over arrays of
   records, comparing records as `record/eq-unordered` does, so two records whose attribute pairs
   differ only in order count once. The first of each is kept, in order, and `record/union` puts
@@ -40,6 +37,15 @@ version is 0.x, a new minor version may break programs, and each change that doe
   data; a value's name never one. The empty values are written `empty` with their kind beside
   them, `let r : Record = empty` or `empty :: Array`, the empty array also `[ ]`; an `empty` with
   no type written is an error saying where one goes. <!-- ktzylttx -->
+- ML Ouro's operators are ordered by declaration, as Fortress orders them: a module defines an
+  operator as any other value, `let (<+>) (a : Number) (b : Number) : Number = …`, and declares
+  its order with an infix line, `infix left (<+>) above (+) below ( * )`. The order is not
+  transitive: two operators are grouped only by an edge declared between them, or by sharing a
+  line, so `1 <+> 2 ++ 3` asks for parentheses, and `1 < x < 3` is refused as `<` not chaining.
+  An operator is declared once in a program and by the module defining it, and no pair is
+  ordered both ways; an importer groups by its imports' lines. An operator is a value written
+  in parentheses, `fold xs 0 (+)`, `number/(-)`, spaced where it begins with `*`, `( * )`, as
+  `(*` opens a comment. <!-- kntoxntm -->
 
 ### Changed
 - **Breaking**: two records are `eq` only when they hold the same attribute pairs in the same

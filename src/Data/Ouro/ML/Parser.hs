@@ -16,23 +16,20 @@
 module Data.Ouro.ML.Parser
 ( parseModule
 , parseText
-  -- * The partial order of operators, which the printer writes by
-, Family (..)
-, familyOf
-, tighter
 ) where
 
 import           Control.Monad               (guard, void, when)
 import           Control.Monad.Reader        (ReaderT, ask, asks, lift, local, runReaderT)
-import           Data.Char                   (isAlphaNum, isDigit, isLower, isUpper, toLower)
+import           Data.Char                   (GeneralCategory (MathSymbol), generalCategory, isAlphaNum,
+                                              isDigit, isLower, isUpper, toLower)
 import           Data.Foldable               (traverse_)
 import           Data.List.NonEmpty          (NonEmpty (..))
 import           Data.Ouro.Error.Diagnostics (lexicalError)
 import           Data.Ouro.Error.Types       (OuroError (..))
 import           Data.Ouro.Lisp.Function     (checkParams, functionBody, functionDoc, graphBody,
                                               refinementParams, refinementResult)
-import           Data.Ouro.Lisp.Module.Types (FunctionKind (..), HigherExpression (..), Import (..),
-                                              Module, SomeFunction (..))
+import           Data.Ouro.Lisp.Module.Types (Associativity (..), Fixity (..), FunctionKind (..),
+                                              HigherExpression (..), Import (..), Module, SomeFunction (..))
 import           Data.Ouro.Lisp.Parser       (ParsedDecl (..), buildModuleRegistry, checkExports, foldProse)
 import qualified Data.Ouro.Lisp.Surface      as S
 import qualified Data.Ouro.Refinement.Type   as R
@@ -59,7 +56,6 @@ type Parser = ReaderT Offside (Parsec Layout Text)
 -- columns; two operators with no order between them; a literal applied to what follows it
 data Layout
     = Misaligned Pos Pos
-    | Unrelated Text Text
     | LiteralApplied
     | EmptyTagUnread
     deriving (Eq, Ord, Show)
@@ -69,10 +65,6 @@ instance ShowErrorComponent Layout where
         Misaligned found expected
             -> "This line is at column " <> show (unPos found) <> ", but the lines of the block above it are at column "
                    <> show (unPos expected) <> ": it belongs to none of them. Perhaps move it to column " <> show (unPos expected) <> "."
-        Unrelated first second
-            -> T.unpack first <> " and " <> T.unpack second <> " have no order between them, so which applies first is not "
-                   <> "guessed. Perhaps group one with ( ): (a " <> T.unpack first <> " b) " <> T.unpack second <> " c, or a "
-                   <> T.unpack first <> " (b " <> T.unpack second <> " c)."
         LiteralApplied
             -> "A literal is never applied, so this is no call. Perhaps separate the elements with |, [ 1 | x | 2 ], "
                    <> "or group a call with ( ), [ 1 | (x 2) ]; a run of literals alone needs neither, [ 1 2 3 ]."
@@ -274,7 +266,7 @@ sym s = void (token' (try (string s <* notFollowedBy (oneOf operatorChars))))
 
 keywords :: [Text]
 keywords = [ "let", "refinement", "import", "export", "include", "doc", "prose", "fn", "where", "with"
-           , "and", "or", "otherwise", "in", "true", "false", "empty" ]
+           , "and", "or", "otherwise", "in", "true", "false", "empty", "infix" ]
 
 keyword :: Text -> Parser ()
 keyword w = void (token' (try (string w <* notFollowedBy (satisfy identChar))))
@@ -345,7 +337,42 @@ topLevel :: Parser [Written]
 topLevel = lift sc *> many (do offset <- lift getOffset; local (const (Offside (mkPos 1) offset)) top) <* lift eof
 
 top :: Parser Written
-top = choice [importDecl, exportDecl, letDecl, refinementDecl]
+top = choice [importDecl, exportDecl, infixDecl, letDecl, refinementDecl]
+
+-- infix left (<>) above (==) below (*): the order of a module's own operators, those named alike,
+-- then the operators they are declared above and below. left, right, none, above and below are
+-- words of this line alone.
+infixDecl :: Parser Written
+infixDecl = do
+    pos <- here
+    keyword "infix"
+    chaining  <- choice [ LeftToRight <$ word "left", RightToLeft <$ word "right", NotChaining <$ word "none" ]
+    operators <- some fixityOperator
+    above     <- option [] (word "above" *> some fixityOperator)
+    below     <- option [] (word "below" *> some fixityOperator)
+    pure (WrittenDecl (PInfix (Fixity pos chaining operators above below)))
+    where
+    word w = void (token' (try (string w <* notFollowedBy (satisfy identChar))))
+
+    -- An operator on an infix line: (op), or the words the built-ins' are, and, or, in
+    fixityOperator = choice
+        [ "and" <$ keyword "and"
+        , "or"  <$ keyword "or"
+        , "in"  <$ (keyword "in" <|> sym "∈")
+        , snd <$> operatorRef ]
+
+-- An operator named as a value, (<>), or qualified, number/(-), in the compiler's spelling. Spaces
+-- may sit inside the parentheses, and must for one beginning with *, ( * ), (* opening a comment.
+operatorRef :: Parser (SourcePos, Text)
+operatorRef = do
+    pos <- here
+    name <- token' . try $ do
+        qualifiers <- many (try (lowerPart <* char '/'))
+        _ <- char '(' <* hspace
+        op <- operatorToken
+        _ <- hspace *> char ')'
+        pure (T.intercalate "/" (map internal qualifiers <> [internalOperator op]))
+    pure (pos, name)
 
 -- import linked_art/base
 importDecl :: Parser Written
@@ -360,7 +387,7 @@ exportDecl :: Parser Written
 exportDecl = do
     pos <- here
     keyword "export"
-    names <- block valueName
+    names <- block (operatorRef <|> valueName)
     pure (WrittenDecl (PExport pos [ (name, at') | (at', name) <- names ]))
 
 -- let name params : Type = body
@@ -368,7 +395,8 @@ letDecl :: Parser Written
 letDecl = do
     pos <- here
     keyword "let"
-    (_, name) <- valueName
+    -- a value's name, or an operator's in parentheses, let (<>) (xs : Array a) (ys : Array a)
+    (_, name) <- operatorRef <|> valueName
     params    <- many parameter
     result    <- optional (sym ":" *> typeExpr)
     WrittenLet pos name params result <$> definitionBody
@@ -664,106 +692,56 @@ piped = do
 -- side group as the order says, and with no order between them the parser stops. ∈ takes a type.
 operation :: Parser S.Expr
 operation = do
+    pos   <- here
     first <- application
     rest  <- many $ try $ do
-        offset <- lift getOffset
-        pos <- here
-        (written, name) <- operatorSign
-        -- A '>' with nothing after it closes a set-builder, so the sign is taken back
+        opPos <- here
+        name  <- operatorName
+        -- A '>' with nothing after it closes a set-builder, so the operator is taken back
         operand <- case name of
                        "in" -> typeExpr
                        _    -> application
-        pure (Op offset pos written name, operand)
-    grouped first rest
+        pure (S.Operator opPos name, operand)
+    -- Read flat: the grouping pass, which knows every operator's declared order, groups it
+    pure $ case rest of
+        [] -> first
+        _  -> S.Chain pos first rest
 
--- An operator as written, and its name in the compiler's spelling
-data Op = Op
-    { opOffset  :: Int
-    , opPos     :: SourcePos
-    , opWritten :: Text
-    , opName    :: Text
-    }
+-- An operator, in the compiler's spelling: the words and, or and in (∈ too), or a run of the
+-- operator characters that is no structural sign; the comparisons spelt eq, neq, lt, leq, gt, geq
+operatorName :: Parser Text
+operatorName = choice
+    [ "or"  <$ keyword "or"
+    , "and" <$ keyword "and"
+    , "in"  <$ (sym "∈" <|> keyword "in")
+    , internalOperator <$> token' (try operatorToken) ]
 
-operatorSign :: Parser (Text, Text)
-operatorSign = choice
-    [ ("or", "or")   <$ keyword "or"
-    , ("and", "and") <$ keyword "and"
-    , ("∈", "in")    <$ (sym "∈" <|> keyword "in")
-    , choice [ (written, name) <$ sym written | (written, name) <- signs ] ]
+-- A run of operator characters, but the signs the grammar keeps for itself
+operatorToken :: Parsec Layout Text Text
+operatorToken = do
+    written <- takeWhile1P (Just "an operator") isOperatorChar
+    guard (written `notElem` structural)
+    pure written
     where
-    signs = [ ("==", "eq"), ("!=", "neq"), ("<=", "leq"), (">=", "geq"), ("<", "lt"), (">", "gt")
-            , ("++", "++"), ("+", "+"), ("-", "-"), ("*", "*"), ("/", "/") ]
+    structural = ["=", "->", "=>", "::", ":", "..", "---", "∈"]
 
--- The families of operators, which the order relates
-data Family = Times | Plus | Join | Compare | And | Or
-    deriving (Eq)
+-- The ASCII operator characters as listed, | among none of them, it separating; and beyond ASCII,
+-- Unicode's mathematical symbols, ∪ ∩ ⊕, but ∈, the word in's sign
+isOperatorChar :: Char -> Bool
+isOperatorChar c
+    | c < '\x80' = c `elem` ("+-*/<>=!&^%~?@$.:" :: String)
+    | otherwise  = generalCategory c == MathSymbol && c /= '∈'
 
-familyOf :: Text -> Family
-familyOf = \case
-    "*"   -> Times
-    "/"   -> Times
-    "+"   -> Plus
-    "-"   -> Plus
-    "++"  -> Join
-    "and" -> And
-    "or"  -> Or
-    _     -> Compare
-
--- Whether one family binds tighter than another: * and / over + and -; both, and ++, over the
--- comparisons; every one of them over and, and over or. ++ and the arithmetic are unrelated.
-tighter :: Family -> Family -> Bool
-tighter a b = (a, b) `elem` pairs
-    where
-    pairs = [ (Times, Plus), (Times, Compare), (Plus, Compare), (Join, Compare) ]
-         <> [ (x, And) | x <- [Times, Plus, Join, Compare] ]
-         <> [ (x, Or)  | x <- [Times, Plus, Join, Compare, And] ]
-
--- What the operator on the stack does when the next arrives: applies first, waits, or meets one
--- it has no order with
-data Step = Reduce | Shift | Refuse
-
-order :: Op -> Op -> Step
-order left right =
-    let (a, b) = (familyOf (opName left), familyOf (opName right))
-    in case (a == b, tighter a b, tighter b a) of
-           (True, _, _) -> case a of
-                               Compare -> Refuse                 -- no comparison chains
-                               And     -> Shift                  -- right to left
-                               Or      -> Shift
-                               _       -> Reduce                 -- left to right
-           (_, True, _) -> Reduce
-           (_, _, True) -> Shift
-           _neither     -> Refuse
-
--- The operands and operators, grouped by the order, by a stack: as the shunting-yard does it,
--- each operator compared with the one before it, never chosen between where they are unrelated
-grouped :: S.Expr -> [(Op, S.Expr)] -> Parser S.Expr
-grouped first rest = go [first] [] rest
-    where
-    go operands ops = \case
-        [] -> pure (finish operands ops)
-        (op, operand) : more
-            -> case ops of
-                   waiting : _ -> case order waiting op of
-                                      Reduce -> go (reduce operands waiting) (drop 1 ops) ((op, operand) : more)
-                                      Shift  -> go (operand : operands) (op : ops) more
-                                      Refuse -> lift (refuseAt (opOffset op) (Unrelated (opWritten waiting) (opWritten op)))
-                   []          -> go (operand : operands) [op] more
-
-    finish operands = \case
-        []            -> head' operands
-        waiting : ops -> finish (reduce operands waiting) ops
-
-    reduce (b : a : operands) op = applied op a b : operands
-    reduce operands _            = operands
-
-    head' (e : _) = e
-    head' []      = first
-
-    -- The forms the Lisp writes: arithmetic, ++, and and or prefix; a comparison or ∈ infix
-    applied op a b = case familyOf (opName op) of
-        Compare -> S.Form (opPos op) [S.Symbol (opPos op) "%infix", a, S.Symbol (opPos op) (opName op), b]
-        _       -> S.Form (opPos op) [S.Symbol (opPos op) (opName op), a, b]
+-- An operator as the compiler spells it: the comparisons by their names, any other as written
+internalOperator :: Text -> Text
+internalOperator = \case
+    "==" -> "eq"
+    "!=" -> "neq"
+    "<"  -> "lt"
+    "<=" -> "leq"
+    ">"  -> "gt"
+    ">=" -> "geq"
+    other -> other
 
 -- A problem raised where it is, not where the parser has got to
 refuseAt :: Int -> Layout -> Parsec Layout Text a
@@ -814,6 +792,7 @@ atom = choice
     , do pos <- here; S.Literal pos (S.Bool False) <$ keyword "false"
     , do pos <- here; S.Literal pos . S.Str <$> prose
     , array
+    , uncurry S.Symbol <$> operatorRef
     , inlineRecord
     -- ( e ), or ( e where a = 1  b = 2 ): a where after any expression
     , try (sym "(" *> (expression >>= whereClause) <* sym ")")

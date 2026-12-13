@@ -54,6 +54,7 @@ data Imported = Imported
     , importedExports   :: Set Text
     , importedNatives   :: Map.Map Text Text
     , importedReexports :: Map.Map Text (Imported, Text)
+    , importedFixities  :: [M.Fixity]               -- the infix lines of the operators it defines
     }
 
 

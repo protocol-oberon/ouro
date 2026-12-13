@@ -1,11 +1,6 @@
-;; std/record: the operations on records, ouro/prim/record's, and the empty record.
+;; std/record: the operations on records, ouro/prim/record's.
 (import ouro/prim/record)
 
 (export record/eq-unordered
         record/distinct
-        record/union
-        empty)
-
-(define/constant empty ⊢ record
-  (doc "The empty record, with no attribute pairs: {} in JSON.")
-  (make record))
+        record/union)

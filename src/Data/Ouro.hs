@@ -95,6 +95,7 @@ import           Data.Ouro.Lisp.Module.Types (Declaration (..),
                                               acceptedCalls, graphRegistry)
 import qualified Data.Ouro.Lisp.Parser       as LP
 import qualified Data.Ouro.ML.Parser         as MLP
+import           Data.Ouro.ML.Fixity         (builtinFixities, coherent, groupModule)
 import qualified Data.Ouro.Refinement        as R
 import           Data.Text                   (Text)
 import qualified Data.Text                   as T
@@ -158,20 +159,27 @@ compileSurface surface loader filename trgt content = compilationResult <$> runW
 
     compile' :: CompilerT m (I.Expr 'JLD.Primitive)
     compile' = do
-               ouroModule <- readRoot
+               parsedModule <- readRoot
 
-               -- Pass 3.0: Linting the parsed functions and graphs
+               -- Pass 3.0: Load its prelude and the modules it imports, each linked into its own
+               -- root frame, read through the loader, from memory or from disk. First, Canon never
+               -- changing what a module imports, so that its operators' order is known.
+               (prelude, imported) <- runLoader loader ((,) <$> loadPrelude <*> loadImports parsedModule)
+
+               -- Pass 3.1: Its operator chains grouped by the order in scope, the built-ins', its
+               -- prelude's and imports', and its own, each declared once (see 'Fixity')
+               let inScope = builtinFixities <> concatMap L.importedFixities (prelude : Map.elems imported)
+               either (refute . pure) pure (coherent inScope parsedModule)
+               ouroModule <- either (refute . pure) pure (groupModule inScope parsedModule)
+
+               -- Pass 3.2: Linting the parsed functions and graphs
                tell $ LN.lintModule ouroModule
 
-               -- Pass 3.1 Desugar all ASTs, running Canon's passes in order (see 'Canon.passes')
+               -- Pass 3.3: Desugar all ASTs, running Canon's passes in order (see 'Canon.passes')
                let desugaredModule = Canon.canonicalModule ouroModule
 
-               -- Pass 3.1.1: Linting the types it writes, assertions in expressions among them
+               -- Pass 3.3.1: Linting the types it writes, assertions in expressions among them
                tell $ LN.lintTypes desugaredModule
-
-               -- Pass 3.2: Load its prelude and the modules it imports, each linked into its own
-               -- root frame. They are read through the loader: from memory, or from disk.
-               (prelude, imported) <- runLoader loader ((,) <$> loadPrelude <*> loadImports desugaredModule)
                tell $ LN.lintPrelude (Just prelude) desugaredModule
 
                -- Pass 3.3: Static analysis: every function and graph checked as written, before

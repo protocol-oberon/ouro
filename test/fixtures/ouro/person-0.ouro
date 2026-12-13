@@ -16,11 +16,11 @@
   (:type "Place" :_label label))
 
 ;; Born and died over a day, from midnight to midnight, at a place
-(define/procedure life-event ⊢ record (<type ⊢ text> <label ⊢ text> <day ⊢ date> <where ⊢ text>)
+(define/procedure life-event ⊢ record (<type ⊢ text> <label ⊢ text> <day ⊢ date> <at ⊢ text>)
   (:type          type
    :_label        label
    :timespan      (time/span day (+ day (days 1)))
-   :took_place_at (array (place where))))
+   :took_place_at (array (place at))))
 
 ;; A person's life: gender and nationality, birth and death, working life, home and address
 (document person-0

@@ -22,10 +22,11 @@ import           Data.Maybe                  (isJust)
 import           Data.Ouro.Error.Types       (OuroError)
 import           Data.Ouro.Lisp.Analysis.Forms (BlockTarget (..), determineBlockTarget)
 import qualified Data.Ouro.Lisp.Lexer        as LX
-import           Data.Ouro.Lisp.Module.Types (HigherExpression (..), Import (..), SomeFunction (..))
+import           Data.Ouro.Lisp.Module.Types (Associativity (..), Fixity (..), HigherExpression (..), Import (..),
+                                              SomeFunction (..))
 import qualified Data.Ouro.Lisp.Module.Types as M
 import           Data.Ouro.Lisp.Parser       (ParseState (..), ParsedDecl (..), collectHigherExpressions, foldProse)
-import           Data.Ouro.ML.Parser         (familyOf, tighter)
+import           Data.Ouro.ML.Fixity         (alike, builtinFixities, mlSign, tighterIn)
 import qualified Data.Ouro.Lisp.Surface      as S
 import qualified Data.Ouro.Lisp.Tokens       as Tkn
 import qualified Data.Ouro.Refinement.Type   as R
@@ -86,6 +87,7 @@ declLine = \case
     PGraph (Graph pos _ _)                              -> lineOf pos
     PImport imp                                         -> lineOf (importPos imp)
     PExport pos _                                       -> lineOf pos
+    PInfix fixity                                       -> lineOf (fixityPos fixity)
 
 lineOf :: SourcePos -> Int
 lineOf = unPos . sourceLine
@@ -98,10 +100,31 @@ printDecl = \case
     PImport imp
         -> "import " <> mlPath (importPath imp) <> "\n"
 
+    -- infix left (<>) above (==): ML's alone, written as it was read
+    PInfix (Fixity _ chaining operators above below)
+        -> "infix " <> chainingWord chaining <> foldMap ((" " <>) . operatorRef) operators
+           <> edges "above" above <> edges "below" below <> "\n"
+        where
+        chainingWord = \case
+            LeftToRight -> "left"
+            RightToLeft -> "right"
+            NotChaining -> "none"
+        edges word = \case
+            []  -> ""
+            ops -> " " <> word <> foldMap ((" " <>) . operatorRef) ops
+        operatorRef op
+            | op `elem` ["and", "or", "in"] = op
+            | otherwise                     = operatorValue op
+
     PExport _ names
-        -> case map (mlName . fst) names of
+        -> case map (exported . fst) names of
                first : rest -> T.unlines (("export " <> first) : map ("       " <>) rest)
                []           -> ""
+        where
+        -- an operator in parentheses after its qualifier, number/(-); any other name in ML's spelling
+        exported name = case isOperatorName name of
+            True  -> operatorValue name
+            False -> mlName name
 
     PGraph (Graph _ name body)
         -> "\nlet " <> mlName name <> " : Document =\n" <> T.unlines (bodyLines 4 Nothing body)
@@ -362,11 +385,16 @@ expr context e =
     where
     shown :: S.Expr -> (Int, Text)
     shown = \case
-        S.Symbol _ name               -> (10, mlName name)
+        -- an operator as a value is written in parentheses, (+); any other name in ML's spelling
+        S.Symbol _ name
+            | isOperatorName name     -> (10, operatorValue name)
+            | otherwise               -> (10, mlName name)
         S.Literal _ literal           -> (10, literalText literal)
         S.Hole _ hole                 -> (10, mlHole hole)
         S.Asserted _ t x              -> (1, expr 2 x <> " :: " <> typeText t)
         S.Required _ _ _ x            -> shown x
+        -- a chain as written, its operators in turn: the grouping pass's to group
+        S.Chain _ first rest          -> (1, expr 2 first <> foldMap (\(S.Operator _ op, x) -> " " <> op <> " " <> expr 2 x) rest)
 
         -- infix as written, left to right
         S.Form pos (S.Symbol _ "%infix" : first : rest)
@@ -381,8 +409,8 @@ expr context e =
                        Just inner | bare inner side -> expr 0 x
                        Just _                       -> "(" <> expr 0 x <> ")"
                        Nothing                      -> expr (level + 1) x
-                   bare inner side = tighter (familyOf inner) (familyOf op)
-                                     || (familyOf inner == familyOf op && sameSide side)
+                   bare inner side = tighterIn builtinFixities inner op
+                                     || (alike builtinFixities inner op && sameSide side)
                    sameSide side = case (assoc, side) of
                        (L, LeftSide)  -> True
                        (R, RightSide) -> True
@@ -543,6 +571,36 @@ typeNameOf name =
 
 -- Names, literals and layout
 
+-- A name that is an operator: no letter in what follows its qualifier, + or number//, which ML
+-- writes (+) and number/(/) as values
+isOperatorName :: Text -> Bool
+isOperatorName name =
+    let (_, rest) = qualified name
+    in not (T.null rest) && not (T.any (\c -> isWordChar c && c /= '-') rest)
+
+-- A name's qualifier, its words each followed by /, and the rest: number//, number/ and /
+qualified :: Text -> (Text, Text)
+qualified name = case T.span isWordChar name of
+    (word, after)
+        | not (T.null word), Just rest <- T.stripPrefix "/" after, not (T.null rest)
+            -> let (qualifier, op) = qualified rest in (word <> "/" <> qualifier, op)
+    _unqualified
+        -> ("", name)
+
+isWordChar :: Char -> Bool
+isWordChar c = c `elem` ['a' .. 'z'] || c `elem` ['A' .. 'Z'] || c `elem` ['0' .. '9'] || c `elem` ("_-" :: String)
+
+-- An operator as a value: its sign in parentheses, after its qualifier, number/(-); spaced inside
+-- where it begins with *, ( * ), (* opening a comment
+operatorValue :: Text -> Text
+operatorValue name =
+    let (qualifier, op) = qualified name
+        sign            = mlSign op
+        inner           = case T.isPrefixOf "*" sign of
+                              True  -> " " <> sign <> " "
+                              False -> sign
+    in mlName qualifier <> "(" <> inner <> ")"
+
 -- A value's name in ML's spelling: kebab-case as snake_case, its qualifier too
 mlName :: Text -> Text
 mlName = T.map (\c -> case c of '-' -> '_'; other -> other)
@@ -592,7 +650,6 @@ unspelt = \case
            <> concatMap (paramUnspelt pos) params <> exprUnspelt body
     PGraph (Graph _ _ body)                                     -> exprUnspelt body
     PImport imp | isJust (importAlias imp)                      -> [(importPos imp, "an import with as")]
-    PExport _ names                                             -> [ (p, "the operator " <> n <> " re-exported") | (n, p) <- names, operatorName n ]
     _other                                                      -> []
     where
     paramUnspelt pos = \case
@@ -600,11 +657,6 @@ unspelt = \case
         S.Param name _ _
             | mlName name `elem` mlKeywords -> [(pos, "the parameter " <> name <> ", an ML keyword")]
         _plain                        -> []
-
-    -- A name whose last part is no word: an operator, -, *, eq's sign
-    operatorName n = case T.unsnoc (T.takeWhileEnd (/= '/') n) of
-        Just _ -> not (T.any (\c -> c `elem` ['a' .. 'z']) (T.takeWhileEnd (/= '/') n))
-        Nothing -> False
 
     mlKeywords = [ "let", "refinement", "import", "export", "include", "doc", "prose", "fn", "where", "with"
                  , "and", "or", "otherwise", "in", "true", "false", "empty" ]

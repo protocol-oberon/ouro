@@ -39,13 +39,14 @@ import           Data.Ouro.Error.Types        (ErrorContext, OuroError (..),
                                                OuroWarning (..))
 import           Data.Ouro.Internal.Compiler  (CompilerT)
 import           Data.Ouro.Lisp.Analysis      (analyseModule)
+import           Data.Ouro.ML.Fixity          (builtinFixities, coherent, groupModule)
 import qualified Data.Ouro.Lisp.Canon         as Canon
 import qualified Data.Ouro.Lisp.Eval.Types    as L
 import qualified Data.Ouro.Lisp.Lexer         as LX
 import           Data.Ouro.Lisp.Module.Bundled (bundled, bundledPaths)
 import           Data.Ouro.Lisp.Module.Prim   (primModules)
 import           Data.Ouro.Lisp.Module.Types  (Import (..), Module (..), acceptedCalls,
-                                               exports, imports, offeredName,
+                                               exports, fixities, imports, offeredName,
                                                qualifierOf, splitQualified)
 import qualified Data.Ouro.Lisp.Parser        as LP
 import qualified Data.Set                     as Set
@@ -310,6 +311,7 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
                                         , L.importedExports   = Map.keysSet natives
                                         , L.importedNatives   = natives
                                         , L.importedReexports = Map.empty
+                                        , L.importedFixities  = []      -- the built-ins' are always in scope
                                         }
                   }
         | BundledModule name <- key, Just (outcome, warnings) <- Map.lookup name bundledLoaded
@@ -317,7 +319,7 @@ loadKey pos path key = gets (Map.lookup key) >>= \case
         | otherwise
             = loadSource pos path key
 
-    emptyModule = Module Map.empty Map.empty [] [] Set.empty
+    emptyModule = Module Map.empty Map.empty [] [] Set.empty []
 
 
 -- Each bundled module loaded, once a run: read, made canonical, linted, its imports loaded and
@@ -354,11 +356,16 @@ loadSource pos path key = do
                                                  _readNow                                       -> readSource file source
                    tell warnings
                    parsed <- either (refute . pure) pure outcome
-                   let canonical = Canon.canonicalModule parsed
-                   tell (LN.lintTypes canonical)
+                   -- Its imports loaded first, Canon never changing them, so its operator chains can
+                   -- be grouped by the order its imports and it declare, before Canon meets them
                    (prelude, dependencies) <- (,) <$> preludeOf key
                                                   <*> local (\env -> env { importStack = key : importStack env })
-                                                            (loadImports canonical)
+                                                            (loadImports parsed)
+                   let inScope = builtinFixities <> concatMap L.importedFixities (maybe [] pure prelude <> Map.elems dependencies)
+                   either (refute . pure) pure (coherent inScope parsed)
+                   grouped <- either (refute . pure) pure (groupModule inScope parsed)
+                   let canonical = Canon.canonicalModule grouped
+                   tell (LN.lintTypes canonical)
                    tell (LN.lintPrelude prelude canonical)
                    let (problems, accepted) = analyseModule prelude dependencies canonical
                        analysed             = canonical & acceptedCalls .~ accepted
@@ -373,6 +380,7 @@ loadSource pos path key = do
                                                           , L.importedExports   = Set.fromList (map (offeredName . fst) (analysed ^. exports))
                                                           , L.importedNatives   = Map.empty
                                                           , L.importedReexports = reexports dependencies analysed
+                                                          , L.importedFixities  = analysed ^. fixities
                                                           }
                                     }
                    pure linked

@@ -132,7 +132,24 @@ data Module = Module
     , _imports          :: [Import]
     , _exports          :: [(Text, SourcePos)]
     , _acceptedCalls    :: Set.Set SourcePos
+    , _fixities         :: [Fixity]
     } deriving (Show, Eq)
+
+
+-- An infix line, the order of a module's own operators: those named on it alike, one level and
+-- one associativity, and the operators each is declared above and below. Not transitive, as
+-- Fortress's: two operators are ordered by an edge declared between them or by being alike, never
+-- by a path through a third. Operators are named in the compiler's spelling, eq for ==.
+data Fixity = Fixity
+    { fixityPos       :: SourcePos
+    , associativity   :: Associativity
+    , fixityOperators :: [Text]
+    , fixityAbove     :: [Text]
+    , fixityBelow     :: [Text]
+    } deriving (Show, Eq)
+
+data Associativity = LeftToRight | RightToLeft | NotChaining
+    deriving (Show, Eq)
 
 
 -- Applies an expression transformation across all declarations in a Module.

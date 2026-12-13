@@ -3,6 +3,7 @@ module Ouro.MLTest
 ( twins
 , layout
 , noGuessing
+, operators
 , roundTrips
 ) where
 
@@ -14,6 +15,8 @@ import           Data.Ouro.Lisp.Canon        (canonicalModule)
 import qualified Data.Ouro.Lisp.Lexer        as LX
 import           Data.Ouro.Lisp.Module.Types (Module)
 import qualified Data.Ouro.Lisp.Parser       as LP
+import           Data.Ouro.Error.Types       (OuroError)
+import           Data.Ouro.ML.Fixity         (builtinFixities, coherent, groupModule)
 import qualified Data.Ouro.ML.Parser         as ML
 import           Data.Ouro.ML.Printer        (Conversion (..), convertLisp)
 import           Data.String                 (fromString)
@@ -212,7 +215,7 @@ noGuessing = Group "ML Ouro: a space is application, and the parser never guesse
                                                               "let t (a : Text) = a ++ b + c")
     , ("+ beside ++: stop the other way",         refusedWith "line 1, col 28" "+ and ++ have no order between them"
                                                               "let t (a : Number) = a + b ++ c")
-    , ("comparisons do not chain",                refusedWith "line 1, col 28" "< and < have no order between them"
+    , ("comparisons do not chain",                refusedWith "line 1, col 28" "< does not chain"
                                                               "let b (x : Number) = 1 < x < 3")
 
     -- A key may be any word, a keyword among them; a value's name never one
@@ -239,6 +242,34 @@ noGuessing = Group "ML Ouro: a space is application, and the parser never guesse
                                                               "let r = empty :: Titled")
     ]
 
+-- Operators a module defines, ordered by its infix lines: grouped by the edges declared, and
+-- refused where two have none, as the built-ins are. A module declares its own operators alone,
+-- each once in a program, and no pair both ways.
+operators :: Group
+operators = Group "ML Ouro: operators, ordered by infix lines"
+    [ ("a declared operator, grouped by its edge", sameML (withPlus "let n = 1 <+> 2 * 3")
+                                                          (withPlus "let n = 1 <+> (2 * 3)"))
+    , ("and by the other edge",                    sameML (withPlus "let n = 1 + 2 <+> 3")
+                                                          (withPlus "let n = 1 + (2 <+> 3)"))
+    , ("left to right, as its line says",          sameML (withPlus "let n = 1 <+> 2 <+> 3")
+                                                          (withPlus "let n = (1 <+> 2) <+> 3"))
+    , ("an edge undeclared: stop",                 refusedWith "line 3, col 17" "<+> and ++ have no order between them"
+                                                               (withPlus "let n = 1 <+> 2 ++ 3"))
+    , ("an operator as a value, in ( )",           sameTree "let n (xs : Array Number) = fold xs 0 (+)"
+                                                            "(define/procedure n (<xs ⊢ (array number)>) (fold xs 0 +))")
+    , ("a built-in's declared again: stop",        refusedWith "line 1, col 1" "The operator + is declared twice"
+                                                               "infix left (+)")
+    , ("another module's operator: stop",          refusedWith "line 1, col 1" "which this module does not define"
+                                                               "infix left (<+>)")
+    , ("a pair ordered both ways: stop",           refusedWith "line 1, col 1" "<+> and * are each declared tighter than the other"
+                                                               (ml [ "infix left (<+>) above ( * ) below ( * )"
+                                                                   , "let (<+>) (a : Number) (b : Number) : Number = a" ]))
+    ]
+    where
+    withPlus line = ml [ "infix left (<+>) above (+) below ( * )"
+                       , "let (<+>) (a : Number) (b : Number) : Number = a + b"
+                       , line ]
+
 
 -- The round trip, the proof of the switch: every Lisp file, converted to ML and read back by the
 -- ML parser, is the very tree it was, after Canon; or, where the ML has one spelling for what the
@@ -263,7 +294,6 @@ unspeltToday =
     , ("activity-exhb-1",                ["adjoin with its additions written loose", "adjoin with its additions written loose"])
     , ("object-nightwatch-10",           ["adjoin with its additions written loose"])
     , ("object-nightwatch-70",           ["adjoin with its additions written loose"])
-    , ("person-0",                       ["the parameter where, an ML keyword"])
     , ("person-rembrandt-7",             ["adjoin with its additions written loose"])
     , ("person-wiley-1",                 ["adjoin with its additions written loose"])
     , ("provenance-nuveen-commission-1", ["adjoin with its additions written loose"])
@@ -271,10 +301,6 @@ unspeltToday =
     , ("actor",                          ["adjoin with its additions written loose"])
     , ("base",                           ["adjoin with its additions written loose", "adjoin with its additions written loose"])
     , ("object",                         ["adjoin with its additions written loose"])
-    , ("prelude",                        ["the operator number/- re-exported", "the operator number/* re-exported", "the operator text/++ re-exported", "the operator legacy/+ re-exported"])
-    -- std/array's and std/record's empty, which ML writes empty with its kind beside it, a keyword
-    , ("array",                          ["the definition empty, an ML keyword"])
-    , ("record",                         ["the definition empty, an ML keyword"])
     ]
 
 roundTrip :: FilePath -> Property
@@ -296,7 +322,7 @@ roundTrip file = withTests 1 . property $ do
 -- The same tree after Canon, or, failing that, the same JSON for the document named after the file
 sameAfterConversion :: FilePath -> String -> Text -> Text -> PropertyT IO ()
 sameAfterConversion file name source converted =
-    case (ML.parseModule file converted, LX.tokenize file source >>= LP.parseModule) of
+    case (readML file converted, LX.tokenize file source >>= LP.parseModule) of
         (Left err, _)        -> annotate ("ML: " <> show err) >> failure
         (_, Left err)        -> annotate ("Lisp: " <> show err) >> failure
         (Right fromML, Right fromLisp)
@@ -332,7 +358,7 @@ ouroFiles folder = do
 -- An ML program refused at a place, with a message saying what is wrong
 refusedWith :: Text -> Text -> Text -> Property
 refusedWith place message source = withTests 1 . property $
-    case ML.parseModule "layout.ouro" source of
+    case readML "layout.ouro" source of
         Left err -> do
                     annotateShow err
                     assert (place `T.isInfixOf` T.pack (show err) && message `T.isInfixOf` T.pack (show err))
@@ -350,10 +376,26 @@ sameBodyless subject = sameTreeAs (T.replace "\"%subject\"" ("\"" <> subject <> 
 
 sameTreeAs :: (Text -> Text) -> Text -> Text -> Property
 sameTreeAs fromMLAs mlSource lispSource = withTests 1 . property $
-    case (canonicalModule <$> ML.parseModule "twin.ouro" mlSource, canonicalModule <$> (LX.tokenize "twin.ouro" lispSource >>= LP.parseModule)) of
+    case (canonicalModule <$> readML "twin.ouro" mlSource, canonicalModule <$> (LX.tokenize "twin.ouro" lispSource >>= LP.parseModule)) of
         (Right fromML, Right fromLisp) -> fromMLAs (erased fromML) === erased fromLisp
         (Left err, _)                  -> annotate ("ML: " <> show err) >> failure
         (_, Left err)                  -> annotate ("Lisp: " <> show err) >> failure
+
+-- Two ML programs, read and made canonical, the same tree without positions
+sameML :: Text -> Text -> Property
+sameML one other = withTests 1 . property $
+    case (canonicalModule <$> readML "one.ouro" one, canonicalModule <$> readML "other.ouro" other) of
+        (Right a, Right b) -> erased a === erased b
+        (Left err, _)      -> annotate ("first: " <> show err) >> failure
+        (_, Left err)      -> annotate ("second: " <> show err) >> failure
+
+-- An ML module read as the compiler reads one: parsed, then its operator chains grouped by the
+-- order in scope, here the built-ins', these programs importing no operator
+readML :: FilePath -> Text -> Either OuroError Module
+readML file source = do
+    parsed <- ML.parseModule file source
+    coherent builtinFixities parsed
+    groupModule builtinFixities parsed
 
 -- A module shown with its positions set aside
 erased :: Module -> Text

@@ -54,6 +54,7 @@ preludeModule = Imported
     , importedExports   = Map.keysSet preludeNatives
     , importedNatives   = preludeNatives
     , importedReexports = Map.empty
+    , importedFixities  = []
     }
 
 
