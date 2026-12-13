@@ -84,6 +84,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   dropped. `:context` is still read as `@context` and put first in its record. Checking a
   vocabulary's context and shape is for the vocabulary's own functions. <!-- ysukzsns -->
 
+### Fixed
+- A case is judged only against the type that states its value: a function's result reaches its
+  body, a `let`'s body and a branch's result, never a case given as an argument, which was warned
+  of as outside it (`WRN0017`, gap 77); and an assertion states the type of a case it asserts,
+  `<(case …) ⊢ text>`. <!-- yxlntoon -->
+
 ## [0.9.0.0] - 2026-12-09
 
 ### Added

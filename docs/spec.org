@@ -3649,13 +3649,16 @@ A signature's type, =(define/procedure f (<x ⊢ (gt cutoff)>) …)= with =cutof
 
 /Fixed/ (2026-12-08): a built-in relation's arguments are values, =size='s aside, which takes a type, so none is read as a type (=Analysis.typesGiven=), and an argument that is no value is refused once, as no value written.
 
-** OPEN A case given as an argument is judged against the function's result
+** FIXED A case given as an argument is judged against the function's result
 :PROPERTIES:
 :ID:       77
 :FOUND:    2026-12-13
-:PINNED:   =gap 77= in =knownGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 77 (fixed)= in =knownGaps=
 :END:
 ~(define/procedure label ⊢ text (<x ⊢ number>) (to-string (case x (1 2) (otherwise 3))))~ warns twice, "This branch gives 2, outside Text" and the same of 3: the case is =to-string='s argument, and its results numbers, as they should be, but the lint judges every case in a body against the function's result type, the stated type passing unchanged into every part of the body (=Linter.lintCases=). Only the expression whose value is the function's, the body, a =let='s body, a branch's result, is stated by it. Found while reading the lint for the ML case's stated type (2026-12-13).
+
+/Fixed/ (2026-12-13): a stated type reaches only the values it states, a body, a =let='s body and a branch's result; an argument, an operand, an element or a binding is stated by nothing. An assertion states the type of what it asserts, so a case in parentheses is stated by one around it, =(x | … ) :: Line= (=Linter.lintCases=).
 
 * Appendix C: Benchmarks
 :PROPERTIES:

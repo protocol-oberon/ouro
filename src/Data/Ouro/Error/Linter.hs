@@ -587,10 +587,16 @@ lintHeads = \case
 lintCases :: Lat.Known -> Declared -> S.Expr -> [OuroWarning]
 lintCases known declared = \case
     S.Form casePos (S.Symbol _ "case" : (caseOf -> Just (written, subject, branches)))
-        -> unreachable [] branches <> results <> concatMap (lintCases known inner) (subject : branches)
+        -> unreachable [] branches <> results <> lintCases known unstated subject
+           <> concatMap branchCases branches
         where
-        inner       = declared { declaredContext = Nothing }
         subjectType = declaredType subject
+
+        -- A branch's result is the case's value, so a case there is stated as this one is; its
+        -- head states nothing
+        branchCases = \case
+            S.Form _ [h, body] -> lintCases known unstated h <> lintCases known (statedAs stated) body
+            other              -> lintCases known unstated other
 
         -- The type the model states the case gives: its own, (case ⊢ T …), or the function's
         -- result, the case its body. Each branch's result whose type is known is judged against
@@ -677,11 +683,25 @@ lintCases known declared = \case
         takenByAll heads = "the earlier branches, asking " <> T.intercalate ", " (map R.renderType heads)
                         <> ", take every value it would between them"
 
-    S.Form _ items        -> concatMap (lintCases known declared) items
-    S.Asserted _ _ inner  -> lintCases known declared inner
-    _leaf                 -> []
+    -- An assertion states the type of what it asserts, (x | … ) :: Line, as a function's result
+    -- does its body
+    S.Form _ [S.Symbol _ "assert", x, t]                      -> lintCases known (statedAs (typeOf t)) x
+    S.Form _ [S.Symbol _ "%infix", x, S.Symbol _ "assert", t] -> lintCases known (statedAs (typeOf t)) x
+    S.Asserted _ t x                                          -> lintCases known (statedAs (Just t)) x
+
+    -- A let's body is the let's value, stated as it is; its bindings are not
+    S.Form _ [S.Symbol _ "let", bindings, body]               -> lintCases known unstated bindings
+                                                                 <> lintCases known declared body
+
+    -- Any other part of an expression, an argument, an operand, an element or a record's value,
+    -- is no value the stated type states
+    S.Form _ items                                            -> concatMap (lintCases known unstated) items
+    _leaf                                                     -> []
 
     where
+    unstated   = declared { declaredContext = Nothing }
+    statedAs t = declared { declaredContext = t }
+
     -- The type a well-formed branch asks: (∈ T), a comparison with values written, as Canon reads
     -- one, or a value written, its singleton. A malformed branch is the parser's to report.
     askedBy = \case

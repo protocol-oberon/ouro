@@ -76,6 +76,19 @@ heads = Group "Case: heads are types, asked of the subject"
                                                               "(define/procedure f (x) (case ⊢ (∪ text number) x (1 \"one\") (otherwise 2))) (document g (:r (f 1)))")
     , ("nor are results of one kind",                warnsWithout "stated nowhere"
                                                               "(define/procedure f (x) (case x (1 \"one\") (otherwise \"2020-01-01T00:00:00Z\"))) (document g (:r (f 1)))")
+
+      -- Stated by the written type around it: an assertion, a constant's type, the case a branch
+      -- result is of; never the slot it is passed into
+    , ("as against an assertion around it",          warnsWith "This branch gives 2, outside Text"
+                                                              "(define/procedure f (<x ⊢ number>) <(case x (1 \"one\") (otherwise 2)) ⊢ text>) (document g (:r (f 1)))")
+    , ("an assertion stating a union states it",     warnsWithout "stated nowhere"
+                                                              "(define/procedure f (<x ⊢ number>) (to-string <(case x (1 \"one\") (otherwise 2)) ⊢ (∪ text number)>)) (document g (:r (f 1)))")
+    , ("as against a constant's type",               warnsWith "This branch gives 2, outside Text"
+                                                              "(define/constant c ⊢ text (case 1 (1 \"one\") (otherwise 2))) (document g (:r c))")
+    , ("a case in a branch's result, as its case",   warnsWith "This branch gives 2, outside Text"
+                                                              "(define/procedure f ⊢ text (<x ⊢ number> <y ⊢ number>) (case x (1 (case y (1 2) (otherwise \"b\"))) (otherwise \"c\"))) (document g (:r (f 2 2)))")
+    , ("a case given as an argument, not as the function's result", warnsWithout "outside Text"
+                                                              "(define/procedure f ⊢ text (<x ⊢ number>) (to-string (case x (1 2) (otherwise 3)))) (document g (:r (f 1)))")
     ]
     where
     person = "(define/refinement person <p ⊢ (record <type ↦ \"Person\">)> (doc \"A person.\")) "

@@ -1895,7 +1895,7 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    (half <> "(define/procedure f (<n ⊢ (gt half)>) (doc \"d\") n) (document g (:a 1))"))
     , ("gap 74 (fixed): and again, as no value, in the type that names it", fixedGap $ failsWith "is a value written"
                                                                    (later <> "(document g (:a (later \"x\" 5)))"))
-    , ("gap 77: a case given as an argument is judged against the function's result", warnsWith "This branch gives 2, outside Text"
+    , ("gap 77 (fixed): a case given as an argument is judged against the function's result", fixedGap $ warnsWith "This branch gives 2, outside Text"
                                                                    "(define/procedure label ⊢ text (<x ⊢ number>) (to-string (case x (1 2) (otherwise 3)))) (document g (:a (label 1)))")
     ]
     where
