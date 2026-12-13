@@ -282,7 +282,7 @@ mapping = Group "Functions: map calls a function on each element"
                                                             "(document g (:r (map 5 (+ ? 1))))")
     , ("a record is not an array",                failsWith "an Array to map over"
                                                             "(document g (:r (map (:a 1) (+ ? 1))))")
-    , ("map takes an array and a function",       failsWith "map is written (map array f)"
+    , ("map takes an array and a function",       failsWith "map is written map xs f"
                                                             "(document g (:r (map (+ ? 1))))")
     , ("map can name a function, which shadows it", compilesToJSON "(define/procedure map (x) x) (document g (:r (map 1)))"
                                                             "{\"r\": 1}")
@@ -535,7 +535,7 @@ constants = Group "Functions: a function of no parameters, named, is its value"
                                                             "(define/constant c #string 1) (document g (:r c))")
     , ("a define/procedure of no parameters warns", warnsWith "The procedure 'c' takes no parameters, so it is a constant"
                                                             "(define/procedure c () 1) (document g (:r c))")
-    , ("suggesting define/constant",              warnsWith "Perhaps define it as one: (define/constant c value)."
+    , ("suggesting define/constant",              warnsWith "Perhaps define it as one: let c = value."
                                                             "(define/procedure c () 1) (document g (:r c))")
     , ("as it does with a return type",           warnsWith "The procedure 'c' takes no parameters"
                                                             "(define/procedure c #string () \"a\") (document g (:r c))")
@@ -923,9 +923,9 @@ assertions = Group "Properties: assertions, #titled x"
                                                             (titled <> "(document g (:r #titled (:x 1)))"))
     , ("at the value",                            failsWith "line 1, col 79"
                                                             (titled <> "(document g (:r #titled (:x 1)))"))
-    , ("with its doc as the rule it broke",       failsWith "titled: Has a label."
+    , ("with its doc as the rule it broke",       failsWith "Titled: Has a label."
                                                             "(define/refinement titled (#record r) (doc \"Has a label.\") (has r _label)) (document g (:r #titled (:x 1)))")
-    , ("or saying it has none",                   failsWith "titled has no doc, so the rule it asserts cannot be shown."
+    , ("or saying it has none",                   failsWith "Titled has no doc, so the rule it asserts cannot be shown."
                                                             (titled <> "(document g (:r #titled (:x 1)))"))
     , ("an error inside it stays that error",     failsWith "expectedRefinement = \"Record\", actualRefinement = \"Text\""
                                                             (titled <> "(document g (:r #titled \"a\"))"))

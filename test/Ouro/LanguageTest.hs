@@ -109,7 +109,7 @@ serialisation = Group "Serialisation: only values reach the output"
                                                               "(document g (:p (:a 1) :r (get p b)))")
     , ("+ joins its operands of one kind",          failsWith "expectedType = \"two numbers, two strings or two arrays\""
                                                               "(document g (:r (+ \"Type \" 1)))")
-    , ("and joining a number to a text, a hint",    failsWith "Perhaps make the number a text first, (to-string n)."
+    , ("and joining a number to a text, a hint",    failsWith "Perhaps make the number a text first, to_string n."
                                                               "(document g (:r (+ \"Type \" 1)))")
     , ("subtraction takes two numbers",             failsWith "role = ArgumentOf (Primitive \"-\") 1"
                                                               "(document g (:r (- \"a\" 1)))")
@@ -179,9 +179,9 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"r\": [2, 3]}")
     , ("a comparison takes two operands",           compilesToJSON "(document g (:a (eq 1 1) :b (neq 1 2)))"
                                                                    "{\"a\": true, \"b\": true}")
-    , ("so three are an arity error",               failsWith "eq takes two operands, (eq a b). For more, fold them"
+    , ("so three are an arity error",               failsWith "eq takes two operands, a == b. For more, fold them"
                                                               "(document g (:r (eq 1 1 1)))")
-    , ("as for arithmetic",                         failsWith "+ takes two operands, (+ a b). For more, fold them: (fold (a b c) start +)."
+    , ("as for arithmetic",                         failsWith "(+) takes two operands, a + b. For more, fold them: fold [a | b | c] start (+)."
                                                               "(document g (:r (+ 1 2 3)))")
 
       -- min and max, of one Array
@@ -189,7 +189,7 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"lower\": 3.12, \"upper\": 4.19}")
     , ("several Numbers are written as one Array",  compilesToJSON "(document g (:a (min (3 1 2)) :b (max (3 1 2)) :d (max (7))))"
                                                                    "{\"a\": 1, \"b\": 3, \"d\": 7}")
-    , ("not as the Numbers themselves",             failsWith "(min xs) takes one Array of Numbers"
+    , ("not as the Numbers themselves",             failsWith "min xs takes one Array of Numbers"
                                                               "(document g (:r (min 3 1 2)))")
     , ("nor as one Number",                         failsWith "role = ArgumentOf (Primitive \"min\") 1"
                                                               "(document g (:r (min 5)))")
@@ -238,7 +238,7 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"a\": true, \"b\": false}")
     , ("and takes two operands",                    failsWith "and takes two operands, (and a b), and was given 1."
                                                               "(document g (:r (and true)))")
-    , ("with the n-ary form as the hint",           failsWith "(all (a b c)) is true when every condition is"
+    , ("with the n-ary form as the hint",           failsWith "all [a | b | c] is true when every condition is"
                                                               "(document g (:r (and true true true)))")
     , ("and so does or",                            failsWith "or takes two operands, (or a b), and was given 0."
                                                               "(document g (:r (or)))")
@@ -304,7 +304,7 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                               "(document g (:r (fold (1 2) 0 1)))")
     , ("fold needs an Array",                       failsWith "an Array to fold"
                                                               "(document g (:r (fold 5 0 +)))")
-    , ("fold is written with three",                failsWith "fold is written (fold array init f)"
+    , ("fold is written with three",                failsWith "fold is written fold xs init f"
                                                               "(document g (:r (fold (1 2) +)))")
     , ("an error stops it",                         failsWith "Index"
                                                               "(document g (:r (fold (1 2) 0 (fn (s x) (+ s (get () 5))))))")
@@ -1512,7 +1512,7 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                 "{\"a\": [2, 3], \"b\": []}")
     , ("setminus removes the second",            compilesToJSON "(document g (:a (setminus (1 2 3) (2)) :c (setminus (1 1 2) ())))"
                                                                 "{\"a\": [1, 3], \"c\": [1, 2]}")
-    , ("a set operation takes two sets",         failsWith "union takes two Arrays: (union (1 2) (2 3)) is every value of either. For more, unions takes one Array of them: (unions (a b c))."
+    , ("a set operation takes two sets",         failsWith "union takes two Arrays: union [1 2] [2 3] is every value of either. For more, unions takes one Array of them: unions [a | b | c]."
                                                            "(document g (:r (union (1) (2) (1 3))))")
     , ("many sets are unions over an Array",     compilesToJSON "(document g (:a (unions ((1) (2) (1 3))) :b (intersections ((1 2 3) (2 3) (3)))))"
                                                                 "{\"a\": [1, 2, 3], \"b\": [3]}")

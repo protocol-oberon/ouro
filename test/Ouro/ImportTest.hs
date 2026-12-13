@@ -209,7 +209,7 @@ stdModules = Group "Modules: std, each kind's operations"
     , ("join-with takes texts",                    failsWith "actualRefinement = \"an array whose element 2 is Number\"" "(import std/text) (document g (:a (text/join-with (make array \"a\" 1) \", \")))")
     , ("and a text to join with",                  failsWith "role = ArgumentOf (Defined \"join-with\") 2" "(import std/text) (document g (:a (text/join-with (make array \"a\") 1)))")
     , ("join-with is called with both",            failsWith "It is called (join-with texts sep)." "(import std/text) (document g (:a (text/join-with (make array \"a\"))))")
-    , ("a kind's name suggests std's module",      failsWith "perhaps add (import std/text) at the top of the file" "(document g (:a (text/length \"a\")))")
+    , ("a kind's name suggests std's module",      failsWith "perhaps add import std/text at the top of the file" "(document g (:a (text/length \"a\")))")
     , ("a project's std/text never stands in for it", importsToJSON [("std/text", "(export join-with)\n(define/procedure join-with (a b) \"mine\")")]
                                                                   "(import std/text) (document g (:a (text/join-with (make array \"a\" \"b\") \"-\")))"
                                                                   "{\"a\": \"a-b\"}")
@@ -223,7 +223,7 @@ stdModules = Group "Modules: std, each kind's operations"
     , ("join is text/join-with",                   warnsWith "'join' is now written 'text/join-with'" "(document g (:a (join (make array \"a\") \",\")))")
     , ("a name passed as a value too",             warnsWith "'upper-case' is now written 'text/upper-case'" "(document g (:a (map (make array \"a\") upper-case)))")
     , ("inside a procedure",                       warnsWith "'trim' is now written 'text/trim'" "(define/procedure f (s) (trim s)) (document g (:a (f \" a \")))")
-    , ("+ of a text is ++",                        warnsWith "'(+ text text)' is now written '++'" "(document g (:a (+ \"a\" \"b\")))")
+    , ("+ of a text is ++",                        warnsWith "'+ of texts' is now written '++'" "(document g (:a (+ \"a\" \"b\")))")
     , ("+ of numbers is not",                      warnsWithout "'(+ text text)'" "(document g (:a (+ 1 2)))")
     , ("nor is std's name",                        compilesWithoutWarnings "(import std/text) (document g (:a (text/upper-case \"a\") :b (text/length \"a\")))")
     , ("nor is ++",                                compilesWithoutWarnings "(document g (:a (++ \"a\" \"b\")))")
@@ -326,7 +326,7 @@ imports = Group "Modules: import, export and the bundled libraries"
     , ("the module must exist",                    failsWith "missingModule = \"nope\""
                                                              "(import nope) (document g (:r 1))")
     , ("every missing module is reported",         everyMissingModule)
-    , ("a qualifier must be imported",             failsWith "perhaps add (import linked_art/base)"
+    , ("a qualifier must be imported",             failsWith "perhaps add import linked_art/base"
                                                              "(document g (base/name \"A\"))")
     , ("an unknown qualifier suggests one",        failsWith "Perhaps you meant 'base'"
                                                              "(import linked-art/base) (document g (basee/name \"A\"))")
@@ -664,11 +664,11 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "(define/procedure f ((?a/b)) 1) (document g (:r 1))")
 
       -- Finding a module
-    , ("a module that does not exist",             importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"nope\"", "The bundled modules are in the folders aat, linked-art, ouro and std, and importing a folder, as (import aat), lists its modules."] []
+    , ("a module that does not exist",             importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"nope\"", "The bundled modules are in the folders aat, linked-art, ouro and std, and importing a folder, as import aat, lists its modules."] []
                                                                  "(import nope) (document g (:r 1))")
     , ("a module near a bundled one",              importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"linked_art/bsae\"", "Perhaps you meant 'linked_art/base'"] []
                                                                  "(import linked-art/bsae) (document g (:r 1))")
-    , ("a folder of bundled modules is not one",   importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"linked_art\"", "'linked_art' is a folder of modules, not a module: perhaps (import linked_art/base)", "Its modules are: linked_art/actor, linked_art/base, linked_art/digital, linked_art/exhibition, linked_art/object, linked_art/provenance, linked_art/time, linked_art/vocab."] []
+    , ("a folder of bundled modules is not one",   importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"linked_art\"", "'linked_art' is a folder of modules, not a module: perhaps import linked_art/base", "Its modules are: linked_art/actor, linked_art/base, linked_art/digital, linked_art/exhibition, linked_art/object, linked_art/provenance, linked_art/time, linked_art/vocab."] []
                                                                  "(import linked-art) (document g (:r 1))")
     , ("std is reserved beyond its modules",       importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"std/nope\""] [("std/nope", "(export f)\n(define/procedure f () 1)")]
                                                                  "(import std/nope) (document g (:r 1))")
@@ -697,7 +697,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "(import broken-body) (document g (:r (broken-body/bad)))")
 
       -- Qualified names
-    , ("a bundled module that is not imported",    importsFailAt "SCP0007" ("inline-test", 1, 14) ["qualifierName = \"base\"", "perhaps add (import linked_art/base) at the top of the file"] []
+    , ("a bundled module that is not imported",    importsFailAt "SCP0007" ("inline-test", 1, 14) ["qualifierName = \"base\"", "perhaps add import linked_art/base at the top of the file"] []
                                                                  "(document g (base/name \"A\"))")
     , ("a qualifier near an import",               importsFailAt "SCP0007" ("inline-test", 1, 39) ["qualifierName = \"basee\"", "Perhaps you meant 'base'"] []
                                                                  "(import linked-art/base) (document g (basee/name \"A\"))")
@@ -709,7 +709,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "(import linked-art/base) (document g (base/nam \"A\"))")
     , ("a name not exported, inside a module",     importsFailAt "SCP0008" ("uses.ouro", 3, 25) ["unexportedName = \"nope\""] [("uses", "(import linked-art/base)\n(export f)\n(define/procedure f () (base/nope))")]
                                                                  "(import uses) (document g (:r (uses/f)))")
-    , ("a qualifier unknown inside a module",      importsFailAt "SCP0007" ("uses.ouro", 2, 25) ["qualifierName = \"base\"", "perhaps add (import linked_art/base)"] [("uses", "(export f)\n(define/procedure f () (base/name \"A\"))")]
+    , ("a qualifier unknown inside a module",      importsFailAt "SCP0007" ("uses.ouro", 2, 25) ["qualifierName = \"base\"", "perhaps add import linked_art/base"] [("uses", "(export f)\n(define/procedure f () (base/name \"A\"))")]
                                                                  "(import uses) (document g (:r (uses/f)))")
 
       -- A failed import stops the compile: nothing after it is evaluated, so nothing echoes it
@@ -721,7 +721,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "(import badly-named) (document g (:r (badly-named/badName)))")
 
       -- A module says where it was looked for, and std/… is always the bundled module
-    , ("a missing module says where it looked",    importsFailAt "SCP0006" ("inline-test", 1, 1) ["Looked for nope.ouro.", "The bundled modules are in the folders aat, linked-art, ouro and std, and importing a folder, as (import aat), lists its modules."] []
+    , ("a missing module says where it looked",    importsFailAt "SCP0006" ("inline-test", 1, 1) ["Looked for nope.ouro.", "The bundled modules are in the folders aat, linked-art, ouro and std, and importing a folder, as import aat, lists its modules."] []
                                                                  "(import nope) (document g (:r 1))")
     , ("a project's linked-art/base is not imported",     importsToJSON [mineStd] "(import linked-art/base) (document g (base/aat \"1\" \"A\"))"
                                                                           "{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}")

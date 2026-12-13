@@ -192,7 +192,7 @@ bodyless = Group "Refinements: body-less, true by their signature"
                                                                     "{\"r\": {\"type\": \"Name\", \"part\": [{\"type\": \"Name\", \"content\": \"Manet\"}]}}")
     , ("and fails on a part outside it",             failsWith "rule = Just \"A Name, whose parts are Names.\""
                                                               (nameTree <> "(document g (:r <(make record :type \"Name\" :part (make array (make record :type \"Name\" :contents \"Manet\"))) ⊢ name-tree>))"))
-    , ("an unknown refinement in its domain is named", failsWith "titeld"
+    , ("an unknown refinement in its domain is named", failsWith "Titeld"
                                                               "(define/refinement t <x ⊢ titeld> (doc \"t\")) (document g (:ok 1))")
     , ("a procedure still needs a body",             failsWith "has no result expression"
                                                               "(define/procedure f (x)) (document g (:ok 1))")
@@ -334,7 +334,7 @@ kinds = Group "Refinements: every level of the tree is written"
                                                                      "{\"a\": true, \"b\": [1, 2]}")
     , ("a refinement called is warned of",            warnsWith "'a refinement called' is now written '1 ∈ Small'"
                                                                 (small <> "(document g (:a (small 1)))"))
-    , ("and one given to be called",                  warnsWith "'a refinement given to be called' is now written '(asks small)'"
+    , ("and one given to be called",                  warnsWith "'a refinement given to be called' is now written 'fn x => x ∈ Small'"
                                                                 (small <> "(document g (:a (forall (make array 1 2) small)))"))
     , ("a refinement parameter called too",           warnsWith "'a refinement called' is now written 'x ∈ P'"
                                                                 "(define/procedure f (<p ⊢ refinement> <x ⊢ number>) (doc \"d\") (p x)) (document g (:a 1))")

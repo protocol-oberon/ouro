@@ -79,11 +79,11 @@ calls = Group "Static analysis: a call of a known function has its arity"
                                                                  "{\"r\": 1}")
 
       -- A built-in takes a fixed number of arguments, checked as a function's are
-    , ("a built-in's wrong arity, uncalled",      importsFailAt "SCP0002" ("inline-test", 1, 24) ["nameOfFunc = \"(+)\"", "+ takes two operands, (+ a b). For more, fold them: (fold (a b c) start +)."] []
+    , ("a built-in's wrong arity, uncalled",      importsFailAt "SCP0002" ("inline-test", 1, 24) ["nameOfFunc = \"(+)\"", "(+) takes two operands, a + b. For more, fold them: fold [a | b | c] start (+)."] []
                                                                 "(define/procedure h () (+ 1 2 3)) (document g (:r 1))")
-    , ("in a branch not taken",                   importsFailAt "SCP0002" ("inline-test", 1, 47) ["nameOfFunc = \"len\"", "len takes one Array or String: (len xs)."] []
+    , ("in a branch not taken",                   importsFailAt "SCP0002" ("inline-test", 1, 47) ["nameOfFunc = \"len\"", "len takes one Array or String: len xs."] []
                                                                 "(document g (:r (case 1 ((eq 1) 1) (otherwise (len (1) (2))))))")
-    , ("with the hint for many sets",             importsFailAt "SCP0002" ("inline-test", 1, 24) ["For more, unions takes one Array of them: (unions (a b c))."] []
+    , ("with the hint for many sets",             importsFailAt "SCP0002" ("inline-test", 1, 24) ["For more, unions takes one Array of them: unions [a | b | c]."] []
                                                                 "(define/procedure h () (union (1) (2) (3))) (document g (:r 1))")
     , ("and in a guard, with the target",         importsFailAt "SCP0002" ("inline-test", 1, 26) ["nameOfFunc = \"lt\""] []
                                                                 "(document g (:r (case 5 ((lt 1 9) \"a\") (otherwise \"b\"))))")
