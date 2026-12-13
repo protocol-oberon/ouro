@@ -3,4 +3,5 @@
 
 (export record/eq-unordered
         record/distinct
-        record/union)
+        record/union
+        record/adjoin)

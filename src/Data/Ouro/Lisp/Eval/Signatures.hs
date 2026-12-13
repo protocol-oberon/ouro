@@ -102,6 +102,8 @@ builtinSignatures = Map.fromList $
              "record/distinct takes one array of records: (record/distinct xs).")
        , ("record/union", sig [("xs", ArrayOf ((data' ∩ record) ∩ a)), ("ys", ArrayOf ((data' ∩ record) ∩ a))] (ArrayOf a)
              "record/union takes two arrays of records: (record/union xs ys).")
+       , ("record/adjoin", sig [("r", data' ∩ record), ("additions", data' ∩ record)] (data' ∩ record)
+             "record/adjoin takes a record, then a record of the values to add: (record/adjoin r (:k v)).")
        , ("size", sig [("xs", array), ("n", natural)] boolean
              "size takes an array, then a length: (size xs 3), or in a type (size 3)."
              `relating` "An array of the length given.")

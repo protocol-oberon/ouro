@@ -114,6 +114,7 @@ primitiveRegistry = builtinRegistry <> Map.fromList
                         , ("record/eq-unordered", handleEqUnordered)
                         , ("record/distinct",     handleRecordDistinct)
                         , ("record/union",        handleRecordUnion)
+                        , ("record/adjoin",       handleRecordAdjoin)
                         ]
 
 
@@ -431,6 +432,15 @@ handleEqUnordered pos = withArity "record/eq-unordered" 2 compared pos
     compared = \case
         [r, s] -> boolean (canonical r == canonical s)
         other  -> wrongOperandCount "record/eq-unordered" other & OuroError pos & L.EvalError & pure
+
+
+-- handleRecordAdjoin.
+--
+-- (record/adjoin r additions): r with each value of additions added to its key's values, as
+-- adjoin adds attribute pairs, the record of them one argument. An ordinary function, where
+-- adjoin is a form; its signature has both records before it runs.
+handleRecordAdjoin :: SourcePos -> [L.Expr] -> Reader Env L.Expr
+handleRecordAdjoin pos = withArity "record/adjoin" 2 (handleAdjoin pos) pos
 
 
 -- handleRecordDistinct and handleRecordUnion.

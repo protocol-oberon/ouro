@@ -13,7 +13,7 @@ import           Data.Ouro                   (CompilationResult (..), compile, c
                                               defaultOptions, toJSON)
 import           Data.Ouro.Lisp.Canon        (canonicalModule)
 import qualified Data.Ouro.Lisp.Lexer        as LX
-import           Data.Ouro.Lisp.Module.Types (Module)
+import           Data.Ouro.Lisp.Module.Types (Import (..), Module (..))
 import qualified Data.Ouro.Lisp.Parser       as LP
 import           Data.Ouro.Error.Types       (OuroError)
 import           Data.Ouro.ML.Fixity         (builtinFixities, coherent, groupModule)
@@ -285,23 +285,10 @@ roundTrips = do
          , Group "ML Ouro: each bundled module converted, and read back the same"
                  [ (fromString (makeRelative "lib" file), roundTrip file) | file <- modules ] ]
 
--- The forms each file's conversion leaves unspelt today: adjoin with its additions loose waits for
--- adjoin to take a record of them; a parameter named as an ML keyword, for a name; an operator
--- re-exported, for a way to name one; std/record's empty, for a primitive empty record
+-- The forms each file's conversion leaves unspelt today, none: a form newly unspelt is pinned
+-- here, named, with its file
 unspeltToday :: [(String, [Text])]
-unspeltToday =
-    [ ("activity-exha-1",                ["adjoin with its additions written loose", "adjoin with its additions written loose"])
-    , ("activity-exhb-1",                ["adjoin with its additions written loose", "adjoin with its additions written loose"])
-    , ("object-nightwatch-10",           ["adjoin with its additions written loose"])
-    , ("object-nightwatch-70",           ["adjoin with its additions written loose"])
-    , ("person-rembrandt-7",             ["adjoin with its additions written loose"])
-    , ("person-wiley-1",                 ["adjoin with its additions written loose"])
-    , ("provenance-nuveen-commission-1", ["adjoin with its additions written loose"])
-    , ("provenance-ziwei-yuag-1",        ["adjoin with its additions written loose"])
-    , ("actor",                          ["adjoin with its additions written loose"])
-    , ("base",                           ["adjoin with its additions written loose", "adjoin with its additions written loose"])
-    , ("object",                         ["adjoin with its additions written loose"])
-    ]
+unspeltToday = []
 
 roundTrip :: FilePath -> Property
 roundTrip file = withTests 1 . property $ do
@@ -326,7 +313,7 @@ sameAfterConversion file name source converted =
         (Left err, _)        -> annotate ("ML: " <> show err) >> failure
         (_, Left err)        -> annotate ("Lisp: " <> show err) >> failure
         (Right fromML, Right fromLisp)
-            | normalised (canonicalModule fromML) == normalised (canonicalModule fromLisp)
+            | normalised (canonicalModule (addedImportsOff fromLisp fromML)) == normalised (canonicalModule fromLisp)
             -> success
             | otherwise
             -> case (compile file name source, compileML file name converted) of
@@ -337,9 +324,19 @@ sameAfterConversion file name source converted =
                                                                        erased (canonicalModule fromML) === erased (canonicalModule fromLisp)
 
 -- A module without positions, the old value spelling (array …) as (make array …), which the
--- conversion writes [ … ] and reads back so
+-- conversion writes [ … ] and reads back so; and record/adjoin as the call Canon makes adjoin,
+-- %adjoin, with the same base and the same record of additions
 normalised :: Module -> Text
-normalised = T.replace "Form @ [Symbol @ \"array\"," "Form @ [Symbol @ \"make\",Symbol @ \"array\"," . T.replace "(@)" "@" . erased
+normalised = T.replace "Symbol @ \"record/adjoin\"" "Symbol @ \"%adjoin\""
+           . T.replace "Form @ [Symbol @ \"array\"," "Form @ [Symbol @ \"make\",Symbol @ \"array\","
+           . T.replace "(@)" "@" . erased
+
+-- The ML module without the import the conversion adds, std/record for record/adjoin, where the
+-- Lisp has none
+addedImportsOff :: Module -> Module -> Module
+addedImportsOff fromLisp fromML =
+    let written = map importPath (_imports fromLisp)
+    in fromML { _imports = filter (\i -> importPath i `elem` written || importPath i /= "std/record") (_imports fromML) }
 
 -- The .ouro files under a folder, at every depth, in order
 ouroFiles :: FilePath -> IO [FilePath]

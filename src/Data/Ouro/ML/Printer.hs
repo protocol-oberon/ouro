@@ -26,6 +26,7 @@ import           Data.Ouro.Lisp.Module.Types (Associativity (..), Fixity (..), H
                                               SomeFunction (..))
 import qualified Data.Ouro.Lisp.Module.Types as M
 import           Data.Ouro.Lisp.Parser       (ParseState (..), ParsedDecl (..), collectHigherExpressions, foldProse)
+import           Data.Ouro.Lisp.Canon.Traverse (bottomUp)
 import           Data.Ouro.ML.Fixity         (alike, builtinFixities, mlSign, tighterIn)
 import qualified Data.Ouro.Lisp.Surface      as S
 import qualified Data.Ouro.Lisp.Tokens       as Tkn
@@ -52,11 +53,25 @@ convertLisp file source = do
     let start = case tokens of
                     t : _ -> Tkn.pos t
                     []    -> MP.initialPos file
-    (decls, _) <- runStateT (collectHigherExpressions []) (ParseState tokens (start, ")"))
-    let comments = commentLines source
-        placed   = [ (declLine d, d) | d <- decls ]
-        chunks   = [ commentsBefore comments previous line' <> printDecl d
-                   | ((line', d), previous) <- zip placed (0 : map fst placed) ]
+    (read', _) <- runStateT (collectHigherExpressions []) (ParseState tokens (start, ")"))
+    let rewritten = map adjoinCalls read'
+        decls     = map snd rewritten
+        -- record/adjoin needs std/record, unless a module named record is imported already
+        needed    = or (map fst rewritten) && not (any importsRecord decls)
+        comments  = commentLines source
+        placed    = [ (declLine d, d) | d <- decls ]
+        lastImport = case [ line' | (line', PImport _) <- placed ] of
+                         [] -> 0
+                         ls -> maximum ls
+        withImport line' d = case (needed, line' == lastImport, d) of
+                                 (True, True, PImport _) -> printDecl d <> "import std/record\n"
+                                 _otherwise              -> printDecl d
+        opening   = case (needed, lastImport) of
+                        (True, 0) -> ["import std/record\n"]
+                        _other    -> []
+        chunks    = opening
+                    <> [ commentsBefore comments previous line' <> withImport line' d
+                       | ((line', d), previous) <- zip placed (0 : map fst placed) ]
         trailing = commentsBefore comments (maybe 0 fst (lastOf placed)) maxBound
         written  = T.intercalate "\n" (filter (not . T.null) (chunks <> [trailing]))
     pure (Conversion (T.stripEnd written <> "\n") (concatMap unspelt decls))
@@ -64,6 +79,37 @@ convertLisp file source = do
     lastOf xs = case reverse xs of
         x : _ -> Just x
         []    -> Nothing
+
+
+-- adjoin with its additions written loose, (adjoin r :k v :l w), as ML writes it: a call of
+-- record/adjoin, its additions one record, record/adjoin r (k = v l = w); a step of a threading
+-- has its base given. Whether any was rewritten, as std/record is then imported. Additions of
+-- another kind, an element or an inlay among them, are left, unspelt.
+adjoinCalls :: ParsedDecl -> (Bool, ParsedDecl)
+adjoinCalls = \case
+    PFunction (SomeFunction (Function kind pos name doc params result body))
+        -> let body' = rewrite body in (body' /= body, PFunction (SomeFunction (Function kind pos name doc params result body')))
+    PGraph (Graph pos name body)
+        -> let body' = rewrite body in (body' /= body, PGraph (Graph pos name body'))
+    other
+        -> (False, other)
+    where
+    rewrite = bottomUp $ \case
+        S.Form pos (S.Symbol sPos "adjoin" : items)
+            | (base, additions@(_ : _)) <- span (not . isPair) items, length base <= 1, all isPair additions
+            -> S.Form pos (S.Symbol sPos "record/adjoin" : base <> [S.Form pos additions])
+        other
+            -> other
+
+    isPair = \case
+        S.Form _ (S.Symbol _ "%attr" : _) -> True
+        _other                            -> False
+
+-- An import whose qualifier is record, std/record's or ouro/prim/record's
+importsRecord :: ParsedDecl -> Bool
+importsRecord = \case
+    PImport imp -> M.qualifierOf imp == "record"
+    _other      -> False
 
 
 -- The whole-line comments of a source, by line, their ';' taken off

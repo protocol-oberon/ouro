@@ -107,6 +107,10 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                                   "{\"a\": {}, \"b\": [], \"c\": false}")
     , ("each in its own kind, never the other's",  compilesToJSON "(document g (:a <(make record) ∈ record> :b <(make record) ∈ array> :c <(make array) ∈ array> :d <(make array) ∈ record>))"
                                                                   "{\"a\": true, \"b\": false, \"c\": true, \"d\": false}")
+    , ("record/adjoin adds each value to its key's, as adjoin does", compilesToJSON "(import std/record) (document g (:a (record/adjoin (:k 1 :l 2) (:k 3 :m 4)) :b (eq (record/adjoin (:k 1) (:k 2)) (adjoin (:k 1) :k 2))))"
+                                                                  "{\"a\": {\"k\": [1, 3], \"l\": 2, \"m\": [4]}, \"b\": true}")
+    , ("record/adjoin takes records alone",        failsWith "expectedRefinement = \"(\\8745 data record)\", actualRefinement = \"array\""
+                                                             "(import std/record) (document g (:a (record/adjoin (make array 1) (:k 2))))")
     , ("record/distinct drops a record whose pairs differ only in order", compilesToJSON "(import std/record) (document g (:a (record/distinct (make array (:a 1 :b 2) (:c 3) (:b 2 :a 1)))))"
                                                                   "{\"a\": [{\"a\": 1, \"b\": 2}, {\"c\": 3}]}")
     , ("where array/distinct keeps both",          compilesToJSON "(import std/array) (document g (:a (array/distinct (make array (:a 1 :b 2) (:b 2 :a 1)))))"

@@ -46,6 +46,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   ordered both ways; an importer groups by its imports' lines. An operator is a value written
   in parentheses, `fold xs 0 (+)`, `number/(-)`, spaced where it begins with `*`, `( * )`, as
   `(*` opens a comment. <!-- kntoxntm -->
+- `record/adjoin r additions`, in `ouro/prim/record` and `std/record`: `adjoin` as an ordinary
+  function, its additions one record, `(record/adjoin r (:k v))`, each value added to its key's
+  values as `adjoin` adds them. ML Ouro writes `adjoin` so, `record/adjoin r (k = v)`.
+  <!-- nprpmtly -->
 
 ### Changed
 - **Breaking**: two records are `eq` only when they hold the same attribute pairs in the same
