@@ -871,8 +871,8 @@ assertedTypes check = \case
 -- record type's key
 emptyRecords :: SourcePos -> R.Type -> [OuroWarning]
 emptyRecords pos = \case
-    R.RecordOf []    -> [OuroWarning pos emptyRecordType]
-    R.RecordOf pairs -> concatMap (emptyRecords pos . snd) pairs
+    R.RecordOf _ []  -> [OuroWarning pos emptyRecordType]
+    R.RecordOf _ ps  -> concatMap (emptyRecords pos . snd) ps
     R.ArrayOf  t     -> emptyRecords pos t
     R.At       _ t   -> emptyRecords pos t
     R.Bind     _ t   -> emptyRecords pos t

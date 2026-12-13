@@ -623,6 +623,7 @@ trailLine depth step found =
         Ref.Element i    -> "element " <> T.pack (show i)
         Ref.Key key      -> "key " <> key
         Ref.Missing key  -> "key " <> key <> ", missing"
+        Ref.Extra key    -> "key " <> key <> ", not in the type"
         Ref.Body name    -> "inside " <> typeName name
         Ref.Asks name    -> typeName name <> " asks"
         Ref.Given name i -> typeName name <> "'s argument " <> T.pack (show i)

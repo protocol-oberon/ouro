@@ -3,12 +3,12 @@ Warning [WRN0012]: The body of the refinement 'Painting' is a type
   │
 3 │   (and <w ∈ (has classified_as)> <w ∈ <type ↦ "HumanMadeObject">>))
   │   ^
-  │   Write: Record classified_as -> Value type -> "HumanMadeObject"
+  │   Write: Record classified_as -> Value type -> "HumanMadeObject" ..
   │ 
 
 A body that only asks types of its subject, joined by and, or and not, is itself a type, which the
 refinement can be: a refinement written as a type alone is that type, and a failure is then reported
 with the trail down to the part that failed.
 
-Perhaps write it as its type, the body left out: refinement Painting = Record classified_as -> Value
-type -> "HumanMadeObject".
+Perhaps write it as its type, refinement Painting = Record classified_as -> Value type ->
+"HumanMadeObject" .., the body left out.

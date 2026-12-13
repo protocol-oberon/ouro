@@ -146,12 +146,18 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
                Nothing    -> notIn [] Nothing
                Just items -> everyElement element (zip [1 :: Int ..] items)
 
-    -- (record :k p …): a record with at least these keys, each value in its type: the keys
-    -- are asked in the order written, and the first missing or outside is named
-    R.RecordOf pairs
+    -- Record k -> p: a record with these keys, each value in its type: the keys are asked in
+    -- the order written, and the first missing or outside is named; closed, no other key, the
+    -- first the type does not list named after them
+    R.RecordOf openness pairs
         -> case L.asRecord evaluatedVal of
                Nothing     -> notIn [] Nothing
-               Just fields -> everyKey fields pairs
+               Just fields -> everyKey fields pairs >>= \case
+                   err@(EvalError _) -> pure err
+                   inIt              -> case (openness, [ key | (key, _) <- fields, key `notElem` map fst pairs ]) of
+                       (R.Closed, extra : _) -> failRefinement ty ("a record with " <> extra)
+                                                               [Q.Step typePos (Q.Extra extra) ty] Nothing
+                       _openOrNoOther        -> pure inIt
 
     -- <k ↦ p>: a record whose value at k is in p, checked as a record type of that one key;
     -- with a position, an array whose element there is in p, counted from 0
@@ -413,7 +419,7 @@ bindersOf ty value = case ty of
     R.Bind name t           -> (name, value) : bindersOf t value
     R.At (R.KeyAt key) t    -> foldMap (bindersOf t) (L.asRecord value >>= lookup key)
     R.At (R.PositionAt i) t -> foldMap (bindersOf t) (foldMap (take 1 . drop i) (L.asArray value))
-    R.RecordOf pairs        -> concat [ foldMap (bindersOf t) (L.asRecord value >>= lookup key) | (key, t) <- pairs ]
+    R.RecordOf _ pairs      -> concat [ foldMap (bindersOf t) (L.asRecord value >>= lookup key) | (key, t) <- pairs ]
     R.Inter a b             -> bindersOf a value <> bindersOf b value
     R.Minus a _             -> bindersOf a value
     _namesNone              -> []

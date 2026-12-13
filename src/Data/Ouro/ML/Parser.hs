@@ -24,6 +24,7 @@ import           Data.Char                   (GeneralCategory (MathSymbol), gene
                                               isDigit, isLower, isUpper, toLower)
 import           Data.Foldable               (traverse_)
 import           Data.List.NonEmpty          (NonEmpty (..))
+import           Data.Maybe                  (isNothing)
 import           Data.Ouro.Error.Diagnostics (lexicalError)
 import           Data.Ouro.Error.Types       (OuroError (..))
 import           Data.Ouro.Lisp.Function     (checkParams, functionBody, functionDoc, graphBody,
@@ -914,18 +915,20 @@ typeAtom = choice
     , typedBinder
     , try (sym "(" *> typeExpr <* sym ")") ]
 
--- Record, then its maplets, key -> Type, one a line and aligned, and .. last if it is open:
--- the Lisp's (record <k ↦ p> …). Record alone is every record. Until the switch's changes of
--- meaning, every record type is open, as the Lisp's is, and .. changes nothing.
+-- Record, then its maplets, key -> Type, one a line and aligned, and .. last if it is open: the
+-- records with exactly these keys, or with .. at least them, the Lisp's (record <k ↦ p> …),
+-- which is always open. A closed one is marked (%closed (record …)). Record alone is every record.
 recordType :: Parser S.Expr
 recordType = do
     pos <- here
     _ <- token' (try (string "Record" <* notFollowedBy (satisfy (\c -> isAlphaNum c || c == '-'))))
     -- One or more maplets a line, each ended where the next key -> begins; the lines aligned
     maplets <- concat <$> option [] (block (some (maplet <|> openEnd)))
-    pure $ case [ m | Just m <- maplets ] of
-        []       -> S.Symbol pos "record"
-        written  -> S.Form pos (S.Symbol pos "record" : written)
+    let open = any isNothing maplets
+    pure $ case ([ m | Just m <- maplets ], open) of
+        ([], _)          -> S.Symbol pos "record"
+        (written, True)  -> S.Form pos (S.Symbol pos "record" : written)
+        (written, False) -> S.Form pos [S.Symbol pos "%closed", S.Form pos (S.Symbol pos "record" : written)]
     where
     maplet = do
         (pos, k) <- try (key <* lookAhead (sym "->"))

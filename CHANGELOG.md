@@ -53,6 +53,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - In ML Ouro a case may stand in parentheses, `(x | 1 = "one" | otherwise = "other") :: Line`,
   so an assertion around it states what it gives. A case states no type of its own: the written
   type around it does, the function's result, a constant's type or an assertion. <!-- pnzppplm -->
+- In ML Ouro a record type is closed, the records with exactly its keys, unless it ends in `..`,
+  those with at least them: `Record a -> Number` refuses `(a = 1 b = 2)`, its trail naming the
+  key, `key b, not in the type`, and `Record a -> Number ..` takes it. A closed type met with
+  one asking a key it does not list holds nothing, and is warned of. The Lisp's record types stay
+  open, written with `..` in messages and when converted. <!-- zxunupom -->
 
 ### Changed
 - Messages write types as ML Ouro writes them, the printer and the messages sharing one

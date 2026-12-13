@@ -4,6 +4,7 @@ module Ouro.MLTest
 , layout
 , noGuessing
 , operators
+, closedRecords
 , roundTrips
 ) where
 
@@ -15,7 +16,9 @@ import           Data.Ouro.Lisp.Canon        (canonicalModule)
 import qualified Data.Ouro.Lisp.Lexer        as LX
 import           Data.Ouro.Lisp.Module.Types (Import (..), Module (..))
 import qualified Data.Ouro.Lisp.Parser       as LP
-import           Data.Ouro.Error.Types       (OuroError)
+import           Data.Ouro.Error.Types       (OuroError, OuroWarning)
+import qualified Data.Text.Lazy              as TL
+import           Utils                       (squash)
 import           Data.Ouro.ML.Fixity         (builtinFixities, coherent, groupModule)
 import qualified Data.Ouro.ML.Parser         as ML
 import           Data.Ouro.ML.Printer        (Conversion (..), convertLisp)
@@ -64,7 +67,7 @@ twins = Group "ML Ouro: each program the tree of its Lisp twin"
                                                            "(define/constant n (f (let ($a 1 $b 2) (+ a b)) 3))")
     , ("an assertion's type ends at the next key", sameTree "let r = [ (id = \"u\" :: Uri type = \"Type\") ]"
                                                            "(define/constant r (make array (:id <\"u\" ⊢ uri> :type \"Type\")))")
-    , ("maplets on one line, in a parameter",     sameTree "let f (r : Record a -> Text b -> (?n : Number)) = r"
+    , ("maplets on one line, in a parameter",     sameTree "let f (r : Record a -> Text b -> (?n : Number) ..) = r"
                                                            "(define/procedure f (<r ⊢ (record <a ↦ text> <b ↦ <?n ⊢ number>>)>) r)")
     , ("a record nested below its key",           sameTree (ml [ "let made : Record ="
                                                                , "    produced_by ="
@@ -160,7 +163,7 @@ twins = Group "ML Ouro: each program the tree of its Lisp twin"
                                                            "(define/refinement big <n ⊢ number> (gt n 3))")
     , ("its arguments after its subject",         sameTree "refinement Sized (n : Natural) = <xs ∈ Array : xs ∈ Size n>"
                                                            "(define/refinement sized <xs ⊢ array> (<n ⊢ natural>) <xs ∈ (size n)>)")
-    , ("a refinement as a type alone",            sameBodyless "r" "refinement Titled = Record _label -> Line"
+    , ("a refinement as a type alone",            sameBodyless "r" "refinement Titled = Record _label -> Line .."
                                                                    "(define/refinement titled <r ⊢ (record <_label ↦ line>)>)")
     , ("a record type's maplets, one a line",     sameBodyless "r" (ml [ "refinement Named ="
                                                                        , "    doc \"A name, in a language.\""
@@ -172,7 +175,7 @@ twins = Group "ML Ouro: each program the tree of its Lisp twin"
                                                                    "(define/refinement vector <s ⊢ (∩ (array p) (size n))> (<p ⊢ refinement> <n ⊢ natural>))")
     , ("a binder in a record type",               sameTree (ml [ "refinement Aat-term ="
                                                                , "    <t ∈ Record id   -> (?i : Uri)"
-                                                               , "                type -> \"Type\""
+                                                               , "                type -> \"Type\" .."
                                                                , "       : text/starts_with i \"http://vocab.getty.edu/aat/\">" ])
                                                            "(define/refinement aat-term <t ⊢ (record <id ↦ <?i ⊢ uri>> <type ↦ \"Type\">)> (text/starts-with i \"http://vocab.getty.edu/aat/\"))")
     , ("a relation met with a refinement",        sameTree "let f (x : Titled ∩ Gt 3) = x"
@@ -241,13 +244,62 @@ noGuessing = Group "ML Ouro: a space is application, and the parser never guesse
                                                            "(define/constant r (:xs (make array)))")
     , ("empty :: Record, the empty record",       sameTree "let r = [ empty :: Record ]"
                                                            "(define/constant r (make array (make record)))")
-    , ("empty under a record type, asserted",     sameTree "let r = empty :: Record a -> Text"
+    , ("empty under a record type, asserted",     sameTree "let r = empty :: Record a -> Text .."
                                                            "(define/constant r <(make record) ⊢ (record <a ↦ text>)>)")
     , ("empty with no type: stop",                refusedWith "line 1, col 9" "empty takes its kind from a type written beside it"
                                                               "let r = empty")
     , ("empty under a refinement: not yet",       refusedWith "line 1, col 15" "A refinement as its type"
                                                               "let r = empty :: Titled")
     ]
+
+-- A record type in ML is closed, exactly its keys, unless it ends in .., at least them; the
+-- Lisp's is always open. A closed type refuses a key it does not list, naming it in the trail,
+-- and met with one asking such a key holds nothing.
+closedRecords :: Group
+closedRecords = Group "ML Ouro: a record type closed unless it says .."
+    [ ("closed, a record of exactly its keys",    mlCompiles (taking "Record a -> Number" "(a = 1)") "{\"out\": {\"a\": 1}}")
+    , ("closed, a key it does not list refused",  mlFails (taking "Record a -> Number" "(a = 1 b = 2)") ["stepPart = Extra \"b\""])
+    , ("and the type written without ..",         mlFails (taking "Record a -> Number" "(a = 1 b = 2)") ["expectedRefinement = \"Record a -> Number\""])
+    , ("open with .., a key more allowed",        mlCompiles (taking "Record a -> Number .." "(a = 1 b = 2)") "{\"out\": {\"a\": 1, \"b\": 2}}")
+    , ("a missing key refused by either",         mlFails (taking "Record a -> Number .." "(b = 2)") ["stepPart = Missing \"a\""])
+    , ("closed met with a key unlisted, empty",   mlWarns (ml [ "let f (r : (Record a -> Text) ∩ Has b) = r"
+                                                              , "let out : Document ="
+                                                              , "    n = 1" ])
+                                                          "EmptyType")
+    , ("open met with it, not",                   mlWarnsWithout (ml [ "let f (r : (Record a -> Text ..) ∩ Has b) = r"
+                                                                     , "let out : Document ="
+                                                                     , "    n = 1" ])
+                                                                 "EmptyType")
+    ]
+    where
+    taking t r = ml [ "let f (r : " <> t <> ") = r"
+                    , "let out : Document ="
+                    , "    out = f " <> r ]
+
+-- An ML program compiled for its document out, and its JSON; or its errors, or warnings, mentioning each text
+mlCompiles :: Text -> Text -> Property
+mlCompiles source expected = withTests 1 . property $
+    case compileML "closed.ouro" "out" source of
+        CompilationSuccess _ ast  -> squash (TL.toStrict (toJSON defaultOptions ast)) === squash expected
+        CompilationFailure _ errs -> annotateShow errs >> failure
+
+mlFails :: Text -> [Text] -> Property
+mlFails source messages = withTests 1 . property $
+    case compileML "closed.ouro" "out" source of
+        CompilationFailure _ errs -> do
+                                     annotateShow errs
+                                     assert (all (\m -> any (T.isInfixOf m . T.pack . show) errs) messages)
+        CompilationSuccess _ ast  -> annotateShow ast >> failure
+
+mlWarns, mlWarnsWithout :: Text -> Text -> Property
+mlWarns source message = mlWarning source (any (T.isInfixOf message . T.pack . show))
+mlWarnsWithout source message = mlWarning source (not . any (T.isInfixOf message . T.pack . show))
+
+mlWarning :: Text -> ([OuroWarning] -> Bool) -> Property
+mlWarning source holds = withTests 1 . property $
+    case compileML "closed.ouro" "out" source of
+        CompilationSuccess warnings _ -> annotateShow warnings >> assert (holds warnings)
+        CompilationFailure _ errs     -> annotateShow errs >> failure
 
 -- Operators a module defines, ordered by its infix lines: grouped by the edges declared, and
 -- refused where two have none, as the built-ins are. A module declares its own operators alone,

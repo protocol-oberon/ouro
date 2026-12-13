@@ -16,7 +16,8 @@ import           Data.List                  (sortOn)
 import qualified Data.Map.Strict            as Map
 import           Data.Maybe                 (isNothing)
 import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinSignatures)
-import           Data.Ouro.Refinement.Type  (Place (..), Refinement (..), Singleton (..), Type (..), binderNames)
+import           Data.Ouro.Refinement.Type  (Openness (..), Place (..), Refinement (..), Singleton (..), Type (..),
+                                             binderNames)
 import           Data.Ouro.Refinement.Value (Node (..), builtIns)
 import           Data.Set                   (Set)
 import qualified Data.Set                   as Set
@@ -102,6 +103,10 @@ shapeOf known seen = \case
     Inter a b
         | Just bounds <- interval (Inter a b), emptyInterval bounds
         -> nothing
+        -- A closed record type met with one asking a key it does not list, or two closed
+        -- listing different keys: no record has exactly the keys of one and those of the other
+        | Just pa <- recordPairs a, Just pb <- recordPairs b, keysClash pa pb
+        -> nothing
         | otherwise
         -> case (go a, go b) of
                (Values vs, _)      -> Values (Set.filter (\v -> memberOf known seen v b /= Just False) vs)
@@ -119,7 +124,7 @@ shapeOf known seen = \case
         -> Kinds (Set.singleton KArray)
 
     -- A key whose type holds nothing is a key no record can have
-    RecordOf pairs
+    RecordOf _ pairs
         | any (isEmpty . go . snd) pairs -> nothing
         | otherwise                      -> Kinds (Set.singleton KRecord)
 
@@ -197,7 +202,7 @@ memberOf known seen value = \case
     Inter a b    -> allOf (go a) (go b)
     Minus a b    -> allOf (go a) (not <$> go b)
     ArrayOf _    -> Just False
-    RecordOf _   -> Just False
+    RecordOf _ _ -> Just False
     At _ _       -> Just False
     Bind _ t     -> go t
 
@@ -275,9 +280,13 @@ withinOf known seen a b
         (_, Named r')
             | wholeKind r', kindsHeld a `Set.isSubsetOf` kindsOf r' -> True
 
-        -- Records by width and depth: each key the second asks, the first asks too, narrower
-        _   | Just pa <- recordPairs a, Just pb <- recordPairs b
+        -- Records by width and depth: each key the second asks, the first asks too, narrower; into
+        -- a closed one, only a closed one asking no other key
+        _   | Just (oa, pa) <- recordPairs a, Just (ob, pb) <- recordPairs b
             -> all (\(key, tb) -> any (`go` tb) [ ta | (k, ta) <- pa, k == key ]) pb
+               && case ob of
+                      Open   -> True
+                      Closed -> oa == Closed && all ((`elem` map fst pb) . fst) pa
 
         -- Within a union as a union: every kind it may hold held whole by the union
         _   | Set.isSubsetOf (kindsHeld a) (wholeKindsOf b), not (Set.null (kindsHeld a))
@@ -314,7 +323,7 @@ simplify known = go
         Union a b    -> rebuild Union (pruned wider (disjuncts (Union (go a) (go b))))
         Minus a b    -> Minus (go a) (go b)
         ArrayOf t    -> ArrayOf (go t)
-        RecordOf ps  -> RecordOf [ (key, go t) | (key, t) <- ps ]
+        RecordOf o ps -> RecordOf o [ (key, go t) | (key, t) <- ps ]
         At place t   -> At place (go t)
         Bind name t  -> Bind name (go t)
         Applied n ts -> Applied n (map go ts)
@@ -341,21 +350,31 @@ simplify known = go
         dropping i t (j, u) = j /= i && null (binderNames t) && covers u t && (not (covers t u) || j < i)
 
     -- Record types side by side, (record <a ↦ p>) and <b ↦ q>, are one record type, a key
-    -- written in both met
-    records ts = case [ ps | Just ps <- map recordLike ts ] of
-        _ : _ : _ -> merged ts
-        _oneOrNone -> ts
+    -- written in both met, closed if either is. Ones whose keys clash, a closed type met with a
+    -- key it does not list, hold nothing and are left as written, the emptiness the lint's.
+    records ts = case [ rp | Just rp <- map recordLike ts ] of
+        rps@(_ : _ : _) | not (clashing rps) -> merged ts
+        _oneOrNone                           -> ts
         where
         merged = \case
             t : rest
-                | Just _ <- recordLike t -> RecordOf (combined (concat [ ps | Just ps <- map recordLike (t : rest) ]))
-                                            : [ u | u <- rest, isNothing (recordLike u) ]
-                | otherwise              -> t : merged rest
+                | Just _ <- recordLike t
+                -> let alike = [ rp | Just rp <- map recordLike (t : rest) ]
+                       open  = case any ((== Closed) . fst) alike of
+                                   True  -> Closed
+                                   False -> Open
+                   in RecordOf open (combined (concatMap snd alike)) : [ u | u <- rest, isNothing (recordLike u) ]
+                | otherwise
+                -> t : merged rest
             []  -> []
 
+        clashing = \case
+            rp : rest -> any (keysClash rp) rest || clashing rest
+            []        -> False
+
     recordLike = \case
-        RecordOf ps         -> Just ps
-        At (KeyAt key) t    -> Just [(key, t)]
+        RecordOf o ps       -> Just (o, ps)
+        At (KeyAt key) t    -> Just (Open, [(key, t)])
         _notARecordType     -> Nothing
 
     combined = foldl' (\acc (key, t) -> case lookup key acc of
@@ -371,15 +390,28 @@ simplify known = go
         []     -> Named RValue
 
 
--- The pairs of a record type, or of record types met: the keys asked and their types
-recordPairs :: Type -> Maybe [(Text, Type)]
+-- The pairs of a record type, or of record types met: the keys asked and their types, and
+-- whether other keys are allowed, closed if any side is
+recordPairs :: Type -> Maybe (Openness, [(Text, Type)])
 recordPairs = \case
-    Named RRecord       -> Just []
-    RecordOf ps         -> Just ps
-    At (KeyAt key) t    -> Just [(key, t)]
-    Inter a b           -> (<>) <$> recordPairs a <*> recordPairs b
+    Named RRecord       -> Just (Open, [])
+    RecordOf o ps       -> Just (o, ps)
+    At (KeyAt key) t    -> Just (Open, [(key, t)])
+    Inter a b           -> met <$> recordPairs a <*> recordPairs b
     Bind _ t            -> recordPairs t
     _notARecordType     -> Nothing
+    where
+    met (o, ps) (o', qs) = (case (o, o') of
+                                (Open, Open) -> Open
+                                _closed      -> Closed, ps <> qs)
+
+-- Whether two record types share no record: a closed one and a key the other asks that it does
+-- not list, either way round, two closed ones thereby listing the same keys
+keysClash :: (Openness, [(Text, Type)]) -> (Openness, [(Text, Type)]) -> Bool
+keysClash (o, ps) (o', qs) = outside o ps qs || outside o' qs ps
+    where
+    outside Closed listed asked = any ((`notElem` map fst listed) . fst) asked
+    outside Open   _      _     = False
 
 
 -- The numbers a type holds as bounds, each an end and whether it is in: number, a number written,

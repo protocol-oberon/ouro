@@ -16,11 +16,21 @@ data Type
     | Inter    Type Type        -- (∩ a b): in a and in b
     | Minus    Type Type        -- (∖ a b): in a and not in b
     | ArrayOf  Type             -- (array p): an array whose every element is in p
-    | RecordOf [(Text, Type)]   -- (record <k ↦ p> …): a record with at least these keys, each in its type
+    | RecordOf Openness [(Text, Type)] -- a record with these keys, each in its type, and no other when
+                                       -- closed: ML's Record k -> p, open as Record k -> p .., the Lisp's
+                                       -- (record <k ↦ p> …), always open
     | At       Place Type       -- <k ↦ p>: a record whose value at k is in p, or an array whose element at i is
     | Bind     Text Type        -- ?x, or <?x ⊢ p>: a value in p, named x where the type is checked
     | Is       Singleton        -- "Person", 3, true: the one value written, as a value stands for its singleton
     | Applied  Text [Type]      -- (gt 1600), (size (gt 0)): a relation given all but its subject, each argument a type
+    deriving (Show, Eq, Ord, Generic)
+
+
+-- Whether a record type admits keys it does not list: open, at least its keys; closed, exactly
+-- them. ML's is closed unless it says .., the stronger claim the default.
+data Openness
+    = Open
+    | Closed
     deriving (Show, Eq, Ord, Generic)
 
 
@@ -87,7 +97,7 @@ eraseVariables = \case
     Union x y      -> Union (eraseVariables x) (eraseVariables y)
     Minus x y      -> Minus (eraseVariables x) (eraseVariables y)
     ArrayOf t      -> ArrayOf (eraseVariables t)
-    RecordOf pairs -> RecordOf [ (k, eraseVariables t) | (k, t) <- pairs ]
+    RecordOf o pairs -> RecordOf o [ (k, eraseVariables t) | (k, t) <- pairs ]
     At place t     -> At place (eraseVariables t)
     Bind name t    -> Bind name (eraseVariables t)
     Applied n ts   -> Applied n (map eraseVariables ts)
@@ -120,7 +130,7 @@ variablesRead isVariable domainOf declared asserted =
         (Inter d1 d2, _)                                    -> go seen d1 t <> go seen d2 t
         (ArrayOf x, ArrayOf y)                              -> go seen x y
         (At p x, At q y) | p == q                           -> go seen x y
-        (RecordOf ps, RecordOf qs)                          -> concat [ go seen x y | (k, x) <- ps, (k', y) <- qs
+        (RecordOf _ ps, RecordOf _ qs)                      -> concat [ go seen x y | (k, x) <- ps, (k', y) <- qs
                                                                                   , k == k' ]
         (Named (RDefined n), _) | n `notElem` seen, Just dom <- domainOf n []
                                                             -> go (n : seen) dom t
@@ -184,9 +194,14 @@ renderType = typeAt 0
                                                   False -> "false")
         Bind name (Named RValue)       -> (3, "?" <> valueName name)
         Bind name narrower             -> (3, "(?" <> valueName name <> " : " <> typeAt 0 narrower <> ")")
-        RecordOf []                    -> (3, "Record")
-        RecordOf [(key, Named RValue)] -> (2, "Has " <> key)
-        RecordOf maplets               -> (2, "Record " <> T.unwords [ key <> " -> " <> typeAt 3 x | (key, x) <- maplets ])
+        RecordOf Open []               -> (3, "Record")
+        -- the empty record alone, which ML never writes as a type, Record being every record
+        RecordOf Closed []             -> (3, "(* the record with no keys *)")
+        RecordOf Open [(key, Named RValue)] -> (2, "Has " <> key)
+        RecordOf o maplets             -> (2, "Record " <> T.unwords [ key <> " -> " <> typeAt 3 x | (key, x) <- maplets ]
+                                              <> case o of
+                                                     Open   -> " .."
+                                                     Closed -> "")
         At (KeyAt key) (Named RValue)  -> (2, "Has " <> key)
         At (KeyAt key) x               -> (2, "Record " <> key <> " -> " <> typeAt 3 x)
         -- a position has no spelling of its own until tuples
@@ -208,7 +223,7 @@ binderNames :: Type -> [Text]
 binderNames = \case
     Bind name t    -> name : binderNames t
     At _ t         -> binderNames t
-    RecordOf pairs -> concatMap (binderNames . snd) pairs
+    RecordOf _ ps  -> concatMap (binderNames . snd) ps
     Inter a b      -> binderNames a <> binderNames b
     Minus a _      -> binderNames a
     _namesNone     -> []
@@ -219,7 +234,7 @@ strayBinders :: Type -> [Text]
 strayBinders = \case
     Bind _ t       -> strayBinders t
     At _ t         -> strayBinders t
-    RecordOf pairs -> concatMap (strayBinders . snd) pairs
+    RecordOf _ ps  -> concatMap (strayBinders . snd) ps
     Inter a b      -> strayBinders a <> strayBinders b
     Minus a b      -> strayBinders a <> everyBinder b
     Union a b      -> everyBinder a <> everyBinder b
@@ -246,7 +261,7 @@ definedNames = \case
     Inter a b             -> definedNames a <> definedNames b
     Minus a b             -> definedNames a <> definedNames b
     ArrayOf t             -> definedNames t
-    RecordOf ps           -> concatMap (definedNames . snd) ps
+    RecordOf _ ps         -> concatMap (definedNames . snd) ps
     At _ t                -> definedNames t
     Bind _ t              -> definedNames t
     Applied _ ts          -> concatMap definedNames ts
@@ -265,7 +280,7 @@ substitute given = go
         Inter a b    -> Inter (go a) (go b)
         Minus a b    -> Minus (go a) (go b)
         ArrayOf t    -> ArrayOf (go t)
-        RecordOf ps  -> RecordOf [ (key, go t) | (key, t) <- ps ]
+        RecordOf o ps -> RecordOf o [ (key, go t) | (key, t) <- ps ]
         At place t   -> At place (go t)
         Bind name t  -> Bind name (go t)
         Applied n ts -> Applied n (map go ts)

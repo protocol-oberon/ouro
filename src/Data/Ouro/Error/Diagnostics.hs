@@ -893,7 +893,7 @@ warningBlurb = \case
         -> "A body that only asks types of its subject, joined by and, or and not, is itself a type, which the "
         <> "refinement can be: a refinement written as a type alone is that type, and a failure is then reported "
         <> "with the trail down to the part that failed.\n\n"
-        <> "Perhaps write it as its type, the body left out: refinement " <> name <> " = " <> written <> "."
+        <> "Perhaps write it as its type, refinement " <> name <> " = " <> written <> ", the body left out."
 
     Semantic (ElidedPropertyAssign key construct)
         -> "The expression assigned to the property attribute '" <> key <> "' evaluates exclusively to a compile-time '"

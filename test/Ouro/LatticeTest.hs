@@ -217,7 +217,7 @@ substitution = Group "The lattice: a refinement applied, its arguments put in pl
         R.Inter a b            -> naming name a || naming name b
         R.Minus a b            -> naming name a || naming name b
         R.ArrayOf t            -> naming name t
-        R.RecordOf ps          -> any (naming name . snd) ps
+        R.RecordOf _ ps        -> any (naming name . snd) ps
         R.At _ t               -> naming name t
         R.Bind _ t             -> naming name t
         R.Applied _ ts         -> any (naming name) ts
@@ -235,7 +235,7 @@ genTemplate = Gen.recursive Gen.choice
     , R.Minus <$> genTemplate <*> genTemplate
     , R.ArrayOf <$> genTemplate
     , R.Applied "size" . pure <$> genTemplate
-    , R.RecordOf <$> Gen.list (Range.linear 1 2) ((,) <$> Gen.element keys <*> genTemplate)
+    , R.RecordOf <$> Gen.element [R.Open, R.Closed] <*> Gen.list (Range.linear 1 2) ((,) <$> Gen.element keys <*> genTemplate)
     , R.At . R.KeyAt <$> Gen.element keys <*> genTemplate
     , R.Bind "x" <$> genTemplate ]
 
@@ -257,7 +257,7 @@ genType = Gen.recursive Gen.choice
     , R.Inter <$> genType <*> genType
     , R.Minus <$> genType <*> genType
     , R.ArrayOf <$> genType
-    , R.RecordOf <$> Gen.list (Range.linear 1 2) ((,) <$> Gen.element keys <*> genType)
+    , R.RecordOf <$> Gen.element [R.Open, R.Closed] <*> Gen.list (Range.linear 1 2) ((,) <$> Gen.element keys <*> genType)
     , R.At . R.KeyAt <$> Gen.element keys <*> genType
     , R.At . R.PositionAt <$> Gen.int (Range.linear 0 2) <*> genType
     ]

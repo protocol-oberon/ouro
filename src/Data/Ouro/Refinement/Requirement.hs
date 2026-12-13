@@ -86,6 +86,7 @@ data Part
     = Element Int  -- An array's element, counted from 1
     | Key Text     -- A record's value at a key
     | Missing Text -- A key the record does not have
+    | Extra Text   -- A key the record has and its closed record type does not list
     | Body Text    -- Inside a refinement's body, by the refinement's name: an error there, never an answer
     | Asks Text    -- The type a refinement asks of its subject, by the refinement's name: the value outside it
     | Given Text Int -- An argument a type gives a refinement, by its name and place, counted from 1,

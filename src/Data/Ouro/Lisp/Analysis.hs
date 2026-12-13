@@ -539,7 +539,7 @@ typeNames pos ty args = case ty of
     R.Inter a b        -> typeNames pos a args <> typeNames pos b args
     R.Minus a b        -> typeNames pos a args <> typeNames pos b args
     R.ArrayOf element  -> typeNames pos element (fmap (map partOf) args)
-    R.RecordOf pairs   -> foldMap (\(_, t) -> typeNames pos t (fmap (map partOf) args)) pairs
+    R.RecordOf _ pairs -> foldMap (\(_, t) -> typeNames pos t (fmap (map partOf) args)) pairs
     R.At _ t           -> typeNames pos t (fmap (map partOf) args)
     R.Bind _ t         -> typeNames pos t args
     R.Is _             -> mempty

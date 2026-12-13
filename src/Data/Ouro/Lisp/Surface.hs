@@ -2,7 +2,7 @@
 module Data.Ouro.Lisp.Surface where
 
 import           Data.Ouro.Refinement.Requirement (Role)
-import           Data.Ouro.Refinement.Type        (Place (..), Refinement (RValue), Singleton (..), Type (..),
+import           Data.Ouro.Refinement.Type        (Openness (..), Place (..), Refinement (RValue), Singleton (..), Type (..),
                                                    refinementNamed)
 import           Data.Text                        (Text)
 import qualified Data.Text                        as T
@@ -60,7 +60,12 @@ readType = \case
     -- (record <k ↦ p> …), and the old (record :k p …): the records with at least these keys,
     -- each read as a type, no key twice
     Form _ (Symbol _ "record" : written)
-        -> RecordOf <$> (traverse keyed written >>= distinct)
+        -> RecordOf Open <$> (traverse keyed written >>= distinct)
+
+    -- (%closed (record …)): ML's record type without .., the records with exactly these keys.
+    -- The % keeps it from being written in the Lisp, whose record types are open.
+    Form _ [Symbol _ "%closed", Form _ (Symbol _ "record" : written)]
+        -> RecordOf Closed <$> (traverse keyed written >>= distinct)
 
     -- <k ↦ p>, (at k p) once infix is read: a record whose value at k is in p, or, with a
     -- position, an array whose element there is
@@ -69,7 +74,7 @@ readType = \case
 
     -- (has k): the records with the key, whatever its value
     Form _ [Symbol _ "has", Symbol _ key]
-        -> Right (RecordOf [(key, Named RValue)])
+        -> Right (RecordOf Open [(key, Named RValue)])
 
     -- A text, a number or a boolean written in a type: that one value, its singleton
     Literal _ (Str s)  -> Right (Is (IsText s))
