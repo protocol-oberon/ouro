@@ -149,8 +149,8 @@ evalExpr expr = do
         -- A refinement on its own, with nothing to check, is the subject-less form of
         -- (∈ text), which only a case branch head fills in
         S.Asserted pos _ (S.Hole _ "%subject")
-            -> lexicalError "A refinement on its own has nothing to check: it is asserted of a value, <x ⊢ text>, or asked, <x ∈ text>."
-               & withBlurb "Heading a case branch, the type alone asks it of the case's target: (case x (text \"a text\") (otherwise \"other\"))."
+            -> lexicalError "A refinement on its own has nothing to check: it is asserted of a value, x :: Text, or asked, x ∈ Text."
+               & withBlurb "Heading a case branch, the type alone asks it of the case's subject: | Text = \"a text\"."
                & OuroError pos
                & EvalError
                & pure
@@ -278,7 +278,7 @@ evalExpr expr = do
                    (_, f)
                        | not (callable f)
                        -> typeMismatch "a function to map with" (humanReadableType f)
-                          & withBlurb "map calls a function on each element of an Array: (map array f), e.g. (map (1 2 3) (+ ? 1))."
+                          & withBlurb "map calls a function on each element of an Array: map xs f, e.g. map [1 2 3] (fn n => n + 1)."
                           & OuroError (S.exprPos fnExpr)
                           & EvalError
                           & pure
@@ -289,14 +289,14 @@ evalExpr expr = do
 
                    (arr, _)
                        -> typeMismatch "an Array to map over" (humanReadableType arr)
-                          & withBlurb "map calls a function on each element of an Array: (map (1 2 3) f)."
+                          & withBlurb "map calls a function on each element of an Array: map [1 2 3] f."
                           & OuroError (S.exprPos arrExpr)
                           & EvalError
                           & pure
 
         S.Form pos (S.Symbol _ "map" : _)
-            -> lexicalError "map is written (map array f): the Array, then a function to call on each element."
-               & withBlurb "Perhaps write (map (1 2 3) (+ ? 1)), or (map xs f) with a function f."
+            -> lexicalError "map is written map xs f: the Array, then a function to call on each element."
+               & withBlurb "Perhaps write map [1 2 3] (fn n => n + 1), or map xs f with a function f."
                & OuroError pos
                & EvalError
                & pure
@@ -433,7 +433,7 @@ evalExpr expr = do
                           & pure
 
         S.Form pos (S.Symbol _ "fold" : _)
-            -> lexicalError "fold is written (fold array init f): the Array, the value to start from, then a function of the running value and an element."
+            -> lexicalError "fold is written fold xs init f: the Array, the value to start from, then a function of the running value and an element."
                & withBlurb foldUsage
                & OuroError pos
                & EvalError
@@ -1546,17 +1546,17 @@ keepWhere answer = go []
 
 predicateUsage :: Text -> Text
 predicateUsage form =
-    form <> " calls a function that answers true or false on each element of an Array: ("
-    <> form <> " array f), e.g. (" <> form <> " (1 2 3) (> ? 1))."
+    form <> " calls a function that answers true or false on each element of an Array: "
+    <> form <> " xs f, e.g. " <> form <> " [1 2 3] (fn x => x > 1)."
 
 -- all and any, the n-ary and and or, over one Array of Booleans
 connectiveUsage :: Text -> Text
 connectiveUsage form =
-    "(" <> form <> " (a b c)) is true when " <> (case form of { "all" -> "every condition is"; _any -> "one condition is" })
+    form <> " [a | b | c] is true when " <> (case form of { "all" -> "every condition is"; _any -> "one condition is" })
     <> "; written in place, it stops at the one that decides, as and and or do."
 
 foldUsage :: Text
-foldUsage = "fold calls a function on the running value and each element in turn: (fold (1 2 3) 0 +) is 6."
+foldUsage = "fold calls a function on the running value and each element in turn: fold [1 2 3] 0 (+) is 6."
 
 
 -- One call of fold's function, on the running value and an element, made as callOnElement

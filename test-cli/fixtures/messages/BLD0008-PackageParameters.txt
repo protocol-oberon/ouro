@@ -6,5 +6,5 @@ Error [BLD0008]: Package Parameters
   │ Parameters: 1
   │ 
 
-The package function takes no parameters: its settings are a value, as in (define/constant package
-(:sources "src")).
+The package function takes no parameters: its settings are a value, as in let package = (sources =
+"src").

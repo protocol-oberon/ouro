@@ -7,4 +7,4 @@ Error [SCP0006]: Module Not Found
   │ 
 
 Looked for nope.ouro. The bundled modules are in the folders aat, linked-art, ouro and std, and
-importing a folder, as (import aat), lists its modules.
+importing a folder, as import aat, lists its modules.

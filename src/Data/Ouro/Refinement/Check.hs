@@ -304,9 +304,9 @@ checkDefined ev role typePos pos name arguments v = outsideSlot ev typePos name 
 
     -- The refinement's doc, stated as the rule it asserts
     rule = \case
-        Just text -> name <> ": " <> text
-        Nothing   -> name <> " has no doc, so the rule it asserts cannot be shown. "
-                  <> "Perhaps write one: (define/refinement " <> name <> " (<r ⊢ record>) (doc \"...\") ...)."
+        Just text -> typeName name <> ": " <> text
+        Nothing   -> typeName name <> " has no doc, so the rule it asserts cannot be shown. "
+                  <> "Perhaps write one, the first line of its body: doc \"...\"."
 
 
 -- A built-in relation given all but its subject, (gt 1600): the value is first in the relation's

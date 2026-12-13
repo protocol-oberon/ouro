@@ -258,7 +258,7 @@ lintCalls refinements = \case
            : concatMap (lintCalls refinements) items
     S.Form _ items@(S.Symbol _ op : arguments)
         | Just (S.Symbol fPos f) <- calledArgument op arguments, f `Set.member` refinements
-        -> OuroWarning fPos (deprecatedSyntax "a refinement given to be called" ("(asks " <> f <> ")"))
+        -> OuroWarning fPos (deprecatedSyntax "a refinement given to be called" ("fn x => x ∈ " <> typeName f))
            : concatMap (lintCalls refinements) items
     S.Form _ items
         -> concatMap (lintCalls refinements) items
@@ -343,7 +343,7 @@ lintPrelude prelude ouroModule =
 lintKinds :: S.Expr -> [OuroWarning]
 lintKinds = \case
     S.Form _ [S.Symbol pos "+", a, b]
-        | any isText [a, b]                 -> OuroWarning pos (deprecatedSyntax "(+ text text)" "++") : concatMap lintKinds [a, b]
+        | any isText [a, b]                 -> OuroWarning pos (deprecatedSyntax "+ of texts" "++") : concatMap lintKinds [a, b]
     S.Symbol pos name
         | Just new <- Map.lookup name moved -> [OuroWarning pos (deprecatedSyntax name new)]
     -- A type names no built-in: ∪ there is the union of two types, never array/union

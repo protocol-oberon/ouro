@@ -179,7 +179,8 @@ unboundName name inScope =
 unknownRefinement :: Text -> [Text] -> ErrorContext
 unknownRefinement name refinements =
     withBlurb ( "No refinement of this module, and no built-in refinement, is named '" <> typeName name <> "'. "
-             <> "A refinement is defined with (define/refinement " <> name <> " (<r ⊢ record>) ...); an imported one, people/titled, is not yet checked."
+             <> "A refinement is defined with refinement " <> typeName name <> " = …, its type or a set-builder, "
+             <> "<r ∈ Record : …>; an imported one, people/Titled, is not yet checked."
              <> suggestion
               )
               (lexicalError ("Unknown refinement: " <> typeName name))
@@ -217,7 +218,7 @@ recursiveCall :: [Text] -> ErrorContext
 recursiveCall written =
     withBlurb ( "'" <> T.concat (take 1 circle) <> "' calls itself" <> through <> ", and might never finish. "
              <> "Recursion must go down into a value: each time round, some call passes on a part of one of its "
-             <> "parameters, such as a path into it, (get x part), a hole of its pattern, or an element of it, through map. "
+             <> "parameters, such as one of its keys' values, a hole of its pattern, or an element of it, through map. "
              <> "A number counting down is not a part."
               )
               (typeMismatch "a terminating function call" "a recursive function call")
@@ -248,12 +249,12 @@ moduleNotFound path searched bundledNames =
     -- A folder of bundled modules, such as linked-art, is not a module itself: name its modules,
     -- suggesting its base module, which the others build on, when it has one
     hint = case folder of
-               first : _ -> "'" <> valueName path <> "' is a folder of modules, not a module: perhaps (import "
-                         <> valueName (suggested first) <> "). " <> "Its modules are: "
+               first : _ -> "'" <> valueName path <> "' is a folder of modules, not a module: perhaps import "
+                         <> valueName (suggested first) <> ". " <> "Its modules are: "
                          <> T.intercalate ", " (map valueName folder) <> "."
                []        -> "The bundled modules are in the folders " <> andList roots
-                         <> ", and importing a folder, as (import " <> T.concat (take 1 (map valueName roots))
-                         <> "), lists its modules." <> closest path bundledNames
+                         <> ", and importing a folder, as import " <> T.concat (take 1 (map valueName roots))
+                         <> ", lists its modules." <> closest path bundledNames
 
     folder = filter ((path <> "/") `T.isPrefixOf`) bundledNames
 
@@ -287,9 +288,9 @@ unknownQualifier qualifier known bundledNames =
         | not (T.null (closest qualifier known))
             = "A qualified name, module/function, names a function of an imported module." <> closest qualifier known
         | Just path <- bundledWith qualifier
-            = "A qualified name needs its module imported: perhaps add (import " <> valueName path <> ") at the top of the file."
+            = "A qualified name needs its module imported: perhaps add import " <> valueName path <> " at the top of the file."
         | null known
-            = "A qualified name, module/function, names a function of a module imported at the top of the file with (import ...). This file imports nothing."
+            = "A qualified name, module/function, names a function of a module imported at the top of the file with import …. This file imports nothing."
         | otherwise
             = "A qualified name, module/function, names a function of an imported module. This file imports: "
               <> T.intercalate ", " (map valueName known) <> "."
@@ -343,8 +344,8 @@ reservedPackageNames = ["inputs", "build", "exports"]
 -- A setting of package.ouro that is not one of its schema's
 unknownBuildSetting :: Text -> ErrorContext
 unknownBuildSetting setting =
-    withBlurb ( "package.ouro's settings are " <> T.intercalate ", " (map (":" <>) buildSettings) <> "."
-             <> closest (":" <> setting) (map (":" <>) buildSettings)
+    withBlurb ( "package.ouro's settings are " <> T.intercalate ", " buildSettings <> "."
+             <> closest setting buildSettings
               )
               (Build (UnknownBuildSetting { unknownSetting = setting }))
 
@@ -374,8 +375,8 @@ missingSourceFolder folder looked =
 -- A declaration package.ouro cannot hold, such as "a document"
 notPackageData :: Text -> ErrorContext
 notPackageData declaration =
-    withBlurb ( "package.ouro holds one function, (define/constant package ...), and nothing else, so it cannot have "
-             <> declaration <> ". Perhaps move it into a module under :sources."
+    withBlurb ( "package.ouro holds one definition, let package = …, and nothing else, so it cannot have "
+             <> declaration <> ". Perhaps move it into a module under sources."
               )
               (Build (NotPackageData { packageDeclaration = declaration }))
 
@@ -383,7 +384,7 @@ notPackageData declaration =
 -- package.ouro without a function named package: the name of the function it has instead, if any
 noPackageFunction :: Maybe Text -> ErrorContext
 noPackageFunction found =
-    withBlurb ( "package.ouro holds one function, named package, as in (define/constant package (:sources \"src\"))."
+    withBlurb ( "package.ouro holds one definition, named package, as in let package = (sources = \"src\")."
              <> maybe " An empty package.ouro is an error: perhaps delete it, since a project needs none."
                       (\name -> " Its function is named '" <> name <> "': perhaps rename it to package.") shown
               )
@@ -395,15 +396,15 @@ noPackageFunction found =
 -- A package function that takes parameters, how many
 packageParameters :: Int -> ErrorContext
 packageParameters count =
-    withBlurb "The package function takes no parameters: its settings are a value, as in (define/constant package (:sources \"src\"))."
+    withBlurb "The package function takes no parameters: its settings are a value, as in let package = (sources = \"src\")."
               (Build (PackageParameters { parameterCount = count }))
 
 
 -- A module under :sources whose path starts with a bundled folder, such as std/base
 reservedModule :: Text -> ErrorContext
 reservedModule name =
-    withBlurb ( "The module '" <> name <> "' is under :sources, but " <> root <> " is the folder of the modules bundled with Ouro, "
-             <> "so (import " <> valueName name <> ") always means the bundled one. Perhaps rename the " <> renamed
+    withBlurb ( "The module '" <> name <> "' is under sources, but " <> root <> " is the folder of the modules bundled with Ouro, "
+             <> "so import " <> valueName name <> " always means the bundled one. Perhaps rename the " <> renamed
               )
               (Build (ReservedModule { reservedPath = name }))
     where
@@ -427,7 +428,7 @@ reservedPackageName name =
 reservedCollection :: Text -> ErrorContext
 reservedCollection name =
     withBlurb ( "vendor/" <> name <> " cannot be a collection: " <> name <> " is the folder of the modules bundled with Ouro, "
-             <> "so (import " <> name <> "/…) always means the bundled one. Perhaps rename the folder."
+             <> "so import " <> valueName name <> "/… always means the bundled one. Perhaps rename the folder."
               )
               (Build (ReservedCollection { reservedFolder = name }))
 
@@ -445,7 +446,7 @@ nestedVendor name =
 collectionOverlap :: Text -> Text -> ErrorContext
 collectionOverlap name folder =
     withBlurb ( name <> " is a collection, vendor/" <> name <> ", and a module or folder of " <> folder
-             <> ", so (import " <> name <> "/…) could mean either. Perhaps rename one of them."
+             <> ", so import " <> valueName name <> "/… could mean either. Perhaps rename one of them."
               )
               (Build (CollectionOverlap { overlapName = name, overlapFolder = folder }))
 
@@ -453,7 +454,7 @@ collectionOverlap name folder =
 -- An import spelt in another case than its file: as written, and as the file spells it
 importCase :: Text -> Text -> ErrorContext
 importCase written spelt =
-    withBlurb ( "The module is spelt " <> spelt <> ": perhaps write (import " <> spelt <> "). "
+    withBlurb ( "The module is spelt " <> spelt <> ": perhaps write import " <> valueName spelt <> ". "
              <> "A file system that ignores case finds it as written, but one that does not, such as Linux's, would not."
               )
               (Build (ImportCase { writtenImport = written, fileImport = spelt }))
@@ -609,13 +610,13 @@ binaryOpMismatchBlurb op a b = case op of
     _   -> op <> " takes two numbers."
     where
     numberAndText = case (refinementOf a, refinementOf b) of
-        ("Number", _) -> " Perhaps make the number a text first, (to-string n)."
-        (_, "Number") -> " Perhaps make the number a text first, (to-string n)."
+        ("Number", _) -> " Perhaps make the number a text first, to_string n."
+        (_, "Number") -> " Perhaps make the number a text first, to_string n."
         _otherKinds   -> ""
 
     numberWithText = case (refinementOf a, refinementOf b) of
-        ("Number", "Text") -> " Perhaps make the number a text first, (to-string n)."
-        ("Text", "Number") -> " Perhaps make the number a text first, (to-string n)."
+        ("Number", "Text") -> " Perhaps make the number a text first, to_string n."
+        ("Text", "Number") -> " Perhaps make the number a text first, to_string n."
         _otherKinds        -> ""
 
 
@@ -813,17 +814,17 @@ warningBlurb = \case
     Lint (ProcedureOfNoParameters name)
         -> "A function of no parameters is a constant: named as a value it is its result, worked out once per document, "
         <> "whichever keyword defines it.\n\n"
-        <> "Perhaps define it as one: (define/constant " <> name <> " value)."
+        <> "Perhaps define it as one: let " <> name <> " = value."
 
     Lint (UndocumentedRefinement name)
         -> "A refinement's doc is the rule it asserts: a value that fails it is reported with the doc as the rule it broke, "
         <> "as in '" <> name <> ": Has a label.'. Without one, a failure can only name the refinement.\n\n"
-        <> "Perhaps write one: (define/refinement " <> name <> " (<r ⊢ record>) (doc \"...\") ...)."
+        <> "Perhaps write one, the first line of its body: doc \"...\"."
 
     Lint EmptyRecordType
         -> "A record type lists the keys a record must have, each with its type. With none it requires nothing, "
-        <> "so it is every record, which record already says.\n\n"
-        <> "Perhaps write record: <r ⊢ record>."
+        <> "so it is every record, which Record already says.\n\n"
+        <> "Perhaps write Record."
 
     Lint TripleQuotedString
         -> "Ouro has no triple-quoted strings: \"\"\"Spring\"\"\" is read as three strings, \"\", \"Spring\" and \"\", "
@@ -834,16 +835,16 @@ warningBlurb = \case
         -> "Every value is in value, so a refinement declared over it says nothing about its subject: its body decides "
         <> "everything, and nothing in its signature tells a reader what " <> name <> " is about. That is allowed, "
         <> "for a refinement that decides across kinds, but a narrower domain says more.\n\n"
-        <> "Perhaps write the kinds it is about: (define/refinement " <> name <> " (<x ⊢ data>) ...), or (<r ⊢ record>)."
+        <> "Perhaps write the kinds it is about: refinement " <> name <> " = <x ∈ Data : …>, or <r ∈ Record : …>."
 
     Lint (BodyOfTrue name)
         -> "A refinement whose body holds of every value in its domain, true, or a type the domain already lies "
-        <> "within, adds nothing to its signature, which says everything. A refinement with no body is its "
-        <> "domain, its doc the rule.\n\n"
-        <> "Perhaps leave the body out: (define/refinement " <> name <> " <x ⊢ …> (doc \"...\"))."
+        <> "within, adds nothing to its signature, which says everything. A refinement written as a type alone is "
+        <> "that type, its doc the rule.\n\n"
+        <> "Perhaps leave the body out, its domain alone: refinement " <> name <> " = …."
 
     Lint (EmptyType written)
-        -> "No value is in " <> written <> ": kinds that share no value, such as number and text, two different "
+        -> "No value is in " <> written <> ": kinds that share no value, such as Number and Text, two different "
         <> "values, or a key whose type holds nothing, are met in it. A value asserted to be in it always fails, "
         <> "and one asked always answers false. It will be an error from 0.10.0.0.\n\n"
         <> "Perhaps ∪ was meant, a value in either of them, where ∩ asks for a value in both."
@@ -873,7 +874,7 @@ warningBlurb = \case
     Lint (UnstatedResult kinds)
         -> "This case gives " <> kinds <> ", and nothing states what it gives: the model has not said what the "
         <> "value holds, and nothing after it can rely on it.\n\n"
-        <> "Perhaps state it, (case ⊢ T subject …), a union if more than one kind is meant."
+        <> "Perhaps state it as the function's result type, : T, a union if more than one kind is meant."
 
     Lint (RefinementNamedAsVariable name)
         -> "A single letter, a or α, or a word between tildes, ~element~, is a type variable where nothing of its "

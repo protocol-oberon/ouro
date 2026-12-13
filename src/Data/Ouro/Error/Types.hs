@@ -191,7 +191,7 @@ data TypeError
     --   The two texts are the failure rendered, kept until the printer and the tests read the
     --   failure alone.
     | RefinementFailed
-      { expectedRefinement :: Text     -- The type required, rendered: "(array number)"
+      { expectedRefinement :: Text     -- The type required, rendered: "Array Number"
       , actualRefinement   :: Text     -- The value given, sketched
       , failure            :: Failure  -- The failure as data
       }

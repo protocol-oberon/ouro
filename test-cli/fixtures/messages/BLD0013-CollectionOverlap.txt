@@ -6,5 +6,5 @@ Error [BLD0013]: Collection Overlap
   │ 
 
 tate is a collection, vendor/tate, and a module or folder of
-test-cli/fixtures/messages/BLD0013-CollectionOverlap, so (import tate/…) could mean either. Perhaps
+test-cli/fixtures/messages/BLD0013-CollectionOverlap, so import tate/… could mean either. Perhaps
 rename one of them.

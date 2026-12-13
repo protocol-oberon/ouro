@@ -13,7 +13,7 @@ Error [TYP0002]: Refinement Failed
   │                   └─ the value: Leq 2100, given a number
   │ 
 
-year: A year a work can be dated to.
+Year: A year a work can be dated to.
 Error [TYP0002]: Refinement Failed
   ┌── │TYP0002-RefinementFailed-Conserved.ouro:9:15│
   │
@@ -29,4 +29,4 @@ Error [TYP0002]: Refinement Failed
   │                   └─ the value: Leq 2100, given a number
   │ 
 
-year: A year a work can be dated to.
+Year: A year a work can be dated to.

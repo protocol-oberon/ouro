@@ -6,7 +6,7 @@ Warning [WRN0008]: (record) is the type record
   │                                         Write: record
   │ 
 
-A record type lists the keys a record must have, each with its type. With none it requires nothing, so it is every record, which record
+A record type lists the keys a record must have, each with its type. With none it requires nothing, so it is every record, which Record
 already says.
 
-Perhaps write record: <r ⊢ record>.
+Perhaps write Record.

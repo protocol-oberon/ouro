@@ -9,6 +9,7 @@ module Data.Ouro.Lisp.Eval.Signatures
 ) where
 
 import qualified Data.Map                  as Map
+import           Data.Ouro.ML.Spelling     (operatorSign, valueName)
 import           Data.Ouro.Refinement.Type (Refinement (..), Type (..))
 import           Data.Text                 (Text)
 
@@ -82,33 +83,33 @@ builtinSignatures = Map.fromList $
     <> [ (op, sig [("a", data'), ("b", data')] boolean (operandHint op) `relating` rule)
        | (op, rule) <- [ ("eq",  "The value given, compared by value.")
                        , ("neq", "Any value but the one given, compared by value.") ] ]
-    <> [ ("not", sig [("b", boolean)] boolean "not takes one Boolean: (not b).") ]
+    <> [ ("not", sig [("b", boolean)] boolean "not takes one Boolean: not b.") ]
 
     -- Texts and arrays, each operation its own kind's
     <> [ ("++", sig [("a", text), ("b", text)] text (operandHint "++"))
        , ("text/length", sig [("t", text)] natural
-             "text/length takes one text: (text/length \"Manet\").")
+             "text/length takes one text: text/length \"Manet\".")
        , ("text/contains", sig [("t", text), ("part", text)] boolean
-             "text/contains takes a text, then the part to look for: (text/contains \"Amsterdam\" \"dam\")."
+             "text/contains takes a text, then the part to look for: text/contains \"Amsterdam\" \"dam\"."
              `relating` "A text holding the part given.")
        , ("array/length", sig [("xs", array)] natural
-             "array/length takes one array: (array/length xs).")
+             "array/length takes one array: array/length xs.")
        , ("array/contains", sig [("xs", ArrayOf data'), ("x", data')] boolean
-             "array/contains takes an array, then the element to look for: (array/contains xs 2)."
+             "array/contains takes an array, then the element to look for: array/contains xs 2."
              `relating` "An array holding the value given.")
        , ("record/eq-unordered", sig [("r", data' ∩ record), ("s", data' ∩ record)] boolean
-             "record/eq-unordered takes two records: (record/eq-unordered r s).")
+             "record/eq_unordered takes two records: record/eq_unordered r s.")
        , ("record/distinct", sig [("xs", ArrayOf ((data' ∩ record) ∩ a))] (ArrayOf a)
-             "record/distinct takes one array of records: (record/distinct xs).")
+             "record/distinct takes one array of records: record/distinct xs.")
        , ("record/union", sig [("xs", ArrayOf ((data' ∩ record) ∩ a)), ("ys", ArrayOf ((data' ∩ record) ∩ a))] (ArrayOf a)
-             "record/union takes two arrays of records: (record/union xs ys).")
+             "record/union takes two arrays of records: record/union xs ys.")
        , ("record/adjoin", sig [("r", data' ∩ record), ("additions", data' ∩ record)] (data' ∩ record)
-             "record/adjoin takes a record, then a record of the values to add: (record/adjoin r (:k v)).")
+             "record/adjoin takes a record, then a record of the values to add: record/adjoin r (k = v).")
        , ("size", sig [("xs", array), ("n", natural)] boolean
-             "size takes an array, then a length: (size xs 3), or in a type (size 3)."
+             "size takes an array, then a length: size xs 3, or in a type Size 3."
              `relating` "An array of the length given.")
        , ("array/join", sig [("xs", array), ("ys", array)] array
-             "array/join takes two arrays: (array/join xs ys).")
+             "array/join takes two arrays: array/join xs ys.")
        ]
 
     -- Arrays as sets, whose values are compared as eq compares, so each takes arrays of data, a
@@ -123,14 +124,14 @@ builtinSignatures = Map.fromList $
        , ("subset", sig [("xs", ArrayOf data'), ("ys", ArrayOf data')] boolean
              (setHint "subset" "is true when every value of the first is in the second" "subset"))
        , ("distinct", sig [("xs", ArrayOf (data' ∩ a))] (ArrayOf a)
-             "distinct takes one Array: (distinct (1 2 1)).")
+             "distinct takes one Array: distinct [1 2 1].")
        , ("unions", sig [("sets", ArrayOf (ArrayOf data'))] (ArrayOf data')
-             "unions takes one Array of Arrays: (unions ((1) (2 3))).")
+             "unions takes one Array of Arrays: unions [[1] | [2 3]].")
        , ("intersections", sig [("sets", ArrayOf (ArrayOf data'))] (ArrayOf data')
-             "intersections takes one Array of Arrays: (intersections ((1 2) (2 3)))."
+             "intersections takes one Array of Arrays: intersections [[1 2] | [2 3]]."
              `refusing` [NoElements])
        , ("zip", sig [("xs", array), ("ys", array)] (ArrayOf array)
-             "zip takes two Arrays of one length: (zip (1 2) (\"a\" \"b\"))."
+             "zip takes two Arrays of one length: zip [1 2] [\"a\" \"b\"]."
              `refusing` [UnequalLengths])
        , ("min", sig [("xs", ArrayOf (number ∩ a))] a (extremeHint "min") `refusing` [NoElements])
        , ("max", sig [("xs", ArrayOf (number ∩ a))] a (extremeHint "max") `refusing` [NoElements])
@@ -138,68 +139,68 @@ builtinSignatures = Map.fromList $
 
     -- legacy's, which take a text or an array
     <> [ ("len", sig [("xs", text ∪ array)] natural
-             "len takes one Array or String: (len xs).")
+             "len takes one Array or String: len xs.")
        , ("contains", sig [("xs", text ∪ array), ("x", data')] boolean
-             "contains takes an Array or a String, then the value to look for: (contains (1 2 3) 2)."
+             "contains takes an Array or a String, then the value to look for: contains [1 2 3] 2."
              `refusing` [Unpaired, Uncomparable])
        , ("join", sig [("texts", ArrayOf text), ("separator", text)] text
-             "join takes an Array of Strings, then the separator: (join (\"a\" \"b\") \", \").")
+             "join takes an Array of Strings, then the separator: join [\"a\" \"b\"] \", \".")
        ]
 
     -- Dates and durations
     <> [ ("shift", sig [("d", date), ("by", text)] date
-             "shift takes a date, then the duration to move it by: (shift d (days 1)), or (days -1) to move it back."
+             "shift takes a date, then the duration to move it by: shift d (days 1), or (days -1) to move it back."
              `refusing` [NotADuration, BeforeYearZero])
        , ("shift/forward", sig [("d", date), ("by", duration)] date
-             "shift/forward takes a date, then the duration to move it on by: (shift/forward d (days 1)).")
+             "shift/forward takes a date, then the duration to move it on by: shift/forward d (days 1).")
        , ("shift/backward", sig [("d", date), ("by", duration)] date
-             "shift/backward takes a date, then the duration to move it back by: (shift/backward d (days 1))."
+             "shift/backward takes a date, then the duration to move it back by: shift/backward d (days 1)."
              `refusing` [BeforeYearZero])
        , ("shift/forward-through", sig [("d", date), ("by", duration)] date
-             ( "shift/forward-through takes a date, then a duration: (shift/forward-through d (days 1)), "
+             ( "shift/forward_through takes a date, then a duration: shift/forward_through d (days 1), "
             <> "the last second of the day after." ))
        , ("shift/backward-through", sig [("d", date), ("by", duration)] date
-             ( "shift/backward-through takes a date, then a duration: (shift/backward-through d (days 1)), "
+             ( "shift/backward_through takes a date, then a duration: shift/backward_through d (days 1), "
             <> "the first second of the day before." )
              `refusing` [BeforeYearZero])
        , ("duration/add", sig [("a", duration), ("b", duration)] duration
-             "duration/add takes two durations: (duration/add (days 1) (hours 2)).")
+             "duration/add takes two durations: duration/add (days 1) (hours 2).")
        , ("date/before", sig [("a", date), ("b", date)] boolean
-             "date/before takes two dates: (date/before a b), true when a comes before b."
+             "date/before takes two dates: date/before a b, true when a comes before b."
              `relating` "A date before the one given.")
        , ("date/after", sig [("a", date), ("b", date)] boolean
-             "date/after takes two dates: (date/after a b), true when a comes after b."
+             "date/after takes two dates: date/after a b, true when a comes after b."
              `relating` "A date after the one given.")
        ]
-    <> [ (unit, sig [("n", integer)] duration (unit <> " takes one integer: (" <> unit <> " 2)."))
+    <> [ (unit, sig [("n", integer)] duration (unit <> " takes one integer: " <> unit <> " 2."))
        | unit <- ["years", "months", "days", "hours", "minutes"] ]
-    <> [ ("seconds", sig [("n", number)] duration "seconds takes one Number: (seconds 2)." `refusing` [NotFinite]) ]
+    <> [ ("seconds", sig [("n", number)] duration "seconds takes one Number: seconds 2." `refusing` [NotFinite]) ]
 
     -- Texts
     <> [ ("to-string", sig [("x", text ∪ number ∪ boolean)] text
-             "to-string takes one value: (to-string 42)."
+             "to_string takes one value: to_string 42."
              `refusing` [NotFinite])
        , ("split", sig [("s", text), ("separator", text)] (ArrayOf text)
-             "split takes a String, then the separator: (split \"a, b\" \", \")."
+             "split takes a String, then the separator: split \"a, b\" \", \"."
              `refusing` [EmptyPart])
        , ("upper-case", sig [("s", text)] text
-             "upper-case takes one String: (upper-case s).")
+             "upper_case takes one String: upper_case s.")
        , ("lower-case", sig [("s", text)] text
-             "lower-case takes one String: (lower-case s).")
+             "lower_case takes one String: lower_case s.")
        , ("trim", sig [("s", text)] text
-             "trim takes one String: (trim s).")
+             "trim takes one String: trim s.")
        , ("starts-with", sig [("s", text), ("prefix", text)] boolean
-             "starts-with takes a String, then the prefix: (starts-with s \"lob:\").")
+             "starts_with takes a String, then the prefix: starts_with s \"lob:\".")
        , ("ends-with", sig [("s", text), ("suffix", text)] boolean
-             "ends-with takes a String, then the suffix: (ends-with s \".jpg\").")
+             "ends_with takes a String, then the suffix: ends_with s \".jpg\".")
        , ("slice", sig [("s", text), ("start", integer), ("end", integer)] text
-             "slice takes a String, a start and an end: (slice \"C-0042\" 2 6)."
+             "slice takes a String, a start and an end: slice \"C-0042\" 2 6."
              `refusing` [OutsideText])
        , ("pad-start", sig [("s", text), ("width", natural), ("fill", text)] text
-             "pad-start takes a String, a width and one character: (pad-start \"42\" 4 \"0\")."
+             "pad_start takes a String, a width and one character: pad_start \"42\" 4 \"0\"."
              `refusing` [NotOneCharacter])
        , ("replace-all", sig [("s", text), ("old", text), ("new", text)] text
-             "replace-all takes a String, what to replace and what with: (replace-all s \"-\" \" \")."
+             "replace_all takes a String, what to replace and what with: replace_all s \"-\" \" \"."
              `refusing` [EmptyPart])
        ]
     where
@@ -217,26 +218,28 @@ builtinArity :: Map.Map Text (Int, Text)
 builtinArity = Map.map (\s -> (length (signatureParams s), signatureHint s)) builtinSignatures
 
 
--- The hint for an operator given any number of operands but two
+-- The hint for an operator given any number of operands but two, as ML writes it: between its
+-- operands, and as a value in parentheses
 operandHint :: Text -> Text
 operandHint op =
-    op <> " takes two operands, (" <> op <> " a b). For more, fold them: (fold (a b c) start " <> op <> ")."
+    valueName op <> " takes two operands, a " <> operatorSign op <> " b. For more, fold them: fold [a | b | c] start "
+    <> valueName op <> "."
 
 -- The hint for min or max given any number of arguments but one
 extremeHint :: Text -> Text
 extremeHint name =
-    "(" <> name <> " xs) takes one Array of Numbers, (" <> name <> " (3.72 3.36)); "
-    <> "several Numbers are written as one, (" <> name <> " (a b c))."
+    name <> " xs takes one Array of Numbers, " <> name <> " [3.72 3.36]; "
+    <> "several Numbers are written as one, " <> name <> " [a | b | c]."
 
 -- The hint for a set operation given any number of Arrays but two, pointing to the operation
 -- over an Array of sets, where there is one
 setHint :: Text -> Text -> Text -> Text
 setHint name meaning many =
-    name <> " takes two Arrays: (" <> name <> " (1 2) (2 3)) " <> meaning <> "." <> manySets
+    name <> " takes two Arrays: " <> name <> " [1 2] [2 3] " <> meaning <> "." <> manySets
     where
     manySets = case many == name of
                    True  -> ""
-                   False -> " For more, " <> many <> " takes one Array of them: (" <> many <> " (a b c))."
+                   False -> " For more, " <> many <> " takes one Array of them: " <> many <> " [a | b | c]."
 
 
 -- A signature with no refusals, and one with these

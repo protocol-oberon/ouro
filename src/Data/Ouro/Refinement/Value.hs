@@ -107,11 +107,11 @@ builtIns =
               ]
         , Node R.RBoolean "true, false" []
         , Node R.RSequence "the containers, holding any value"
-              [ Node R.RRecord "(:k v), (make record)" []
-              , Node R.RArray  "(1 2 3), (make array)" []
+              [ Node R.RRecord "(k = v), empty :: Record" []
+              , Node R.RArray  "[1 2 3], [ ]" []
               ]
-        , Node R.RProcedure  "what is called: define/procedure, fn, the built-ins" []
-        , Node R.RRefinement "named regions of values: define/refinement"         []
+        , Node R.RProcedure  "what is called: let with parameters, fn, the built-ins" []
+        , Node R.RRefinement "named regions of values: refinement"                  []
         ]
 
 

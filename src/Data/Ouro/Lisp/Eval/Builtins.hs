@@ -651,7 +651,7 @@ functionComparison pos op a b =
     Data.Ouro.Error.Diagnostics.typeMismatch "two comparable values (functions cannot be compared)"
         (humanReadableType a <> " " <> op <> " " <> humanReadableType b)
     & Data.Ouro.Error.Diagnostics.withBlurb ( "Functions have no meaningful equality. "
-                                           <> "Perhaps compare the values they return instead, e.g. (eq (f! x) (g! x))."
+                                           <> "Perhaps compare the values they return instead, e.g. f x == g x."
                                             )
     & OuroError pos
     & L.EvalError
@@ -1305,7 +1305,7 @@ handleToString pos = withArity "to-string" 1 written pos
         other : _                    -> wrongArgument pos "a String, a finite Number, a Boolean, a URI or a Date" toStringBlurb other
         []                           -> wrongArgument pos "a String, a finite Number, a Boolean, a URI or a Date" toStringBlurb (L.Array [])
 
-    toStringBlurb = "to-string writes one value as text: (to-string 42) is \"42\". A Record or an Array has no single text; build one with join."
+    toStringBlurb = "to_string writes one value as text: to_string 42 is \"42\". A Record or an Array has no single text; build one with join."
 
 
 -- handleSplit.
@@ -1344,7 +1344,7 @@ handleJoin pos = withArity "join" 2 joined pos
         other : _                         -> wrongArgument pos "an Array of Strings to join" joinBlurb other
         []                                -> wrongArgument pos "an Array of Strings to join" joinBlurb (L.Array [])
 
-    joinBlurb = "join takes the Array first and the separator second: (join (\"a\" \"b\") \", \"). Write a Number with to-string first: (map xs to-string)."
+    joinBlurb = "join takes the Array first and the separator second: join [\"a\" \"b\"] \", \". Write a Number with to_string first: map xs to_string."
     isString  = \case
         L.Primitive (I.String _) -> True
         _notAString              -> False

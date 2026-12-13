@@ -7,5 +7,5 @@ Error [BLD0014]: Import Case
   │ File:    people
   │ 
 
-The module is spelt people: perhaps write (import people). A file system that ignores case finds it
-as written, but one that does not, such as Linux's, would not.
+The module is spelt people: perhaps write import people. A file system that ignores case finds it as
+written, but one that does not, such as Linux's, would not.

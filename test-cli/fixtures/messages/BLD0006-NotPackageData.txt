@@ -6,5 +6,5 @@ Error [BLD0006]: Not Package Data
   │ Found: a document
   │ 
 
-package.ouro holds one function, (define/constant package ...), and nothing else, so it cannot have a
-document. Perhaps move it into a module under :sources.
+package.ouro holds one definition, let package = …, and nothing else, so it cannot have a document.
+Perhaps move it into a module under sources.
