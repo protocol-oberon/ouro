@@ -58,6 +58,14 @@ version is 0.x, a new minor version may break programs, and each change that doe
   key, `key b, not in the type`, and `Record a -> Number ..` takes it. A closed type met with
   one asking a key it does not list holds nothing, and is warned of. The Lisp's record types stay
   open, written with `..` in messages and when converted. <!-- zxunupom -->
+- In ML Ouro a line may begin with the infix operator that continues the line above, at the
+  column of what it continues, as F# allows: a pipeline's `|>` steps under its subject, a `++`
+  under the text it joins. A `where` at a record's column, after its pairs, scopes over the whole
+  record; and a definition's result type runs to its `=`, so `: Array a =` reads `a` as the
+  type's argument. A definition may be laid out as F*'s: its parameters, its result's type on a
+  line of its own, `: Record`, then `= ` and the body, its lines under its first; the printer
+  writes a function's body of more than one line so, and indents by two. A range is Haskell's,
+  `[1 .. n]`, the Lisp's `(1..n)`. <!-- zkplzows -->
 
 ### Changed
 - Messages write types as ML Ouro writes them, the printer and the messages sharing one

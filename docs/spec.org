@@ -3670,7 +3670,24 @@ A signature's type, =(define/procedure f (<x ⊢ (gt cutoff)>) …)= with =cutof
 
 /Left for the cleanup/ (2026-12-13): a lowercase name in a type is never a refinement's, but a type variable's or a value's, so a refinement's own parameters render lowercase too, =Vector a Natural=, not =Vector P N=. A list of the built-in relations would patch the one case and leave the rest; names kept as written at the cleanup render every one as it was written, with no rule.
 
-* Appendix C: Benchmarks
+** OPEN In ML, a key named where a value's name stands is translated, and names no key
+:PROPERTIES:
+:ID:       79
+:FOUND:    2026-12-13
+:PINNED:   =gap 79= in =knownMLGaps=
+:END:
+~image r part classified_as~ finds nothing in ML, where the Lisp's ~(image r part classified_as)~ finds the values, and ~r ∈ Has classified_as~ is =false= of a record with the key. The ML parser reads a word where a value's name stands as one, translating its snake_case to the compiler's kebab-case, =classified-as=; a key written in a record, data, is never translated, so the two name different keys. Only a key with an underscore is affected, which is every Linked Art key that has one. Found writing =scratch/test.ouro= in ML (2026-12-13), its =arabica= documents differing from the Lisp's.
+
+The cleanup, names kept as ML writes them, removes the translation and the gap with it; before it, =Has='s argument can be read as a key, and =image='s path cannot be told from a call's arguments.
+
+** OPEN In ML, a key with a hyphen has no spelling
+:PROPERTIES:
+:ID:       80
+:FOUND:    2026-12-13
+:PINNED:   =gap 80= in =knownMLGaps=
+:END:
+~sitter-null = true~ is read as =sitter - null=, refused: a key is a word, so a JSON key with a hyphen cannot be written, though =@graph= can. The conversion writes such a key as it is, without listing it as unspelt. Found writing =scratch/test.ouro= in ML (2026-12-13).
+
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE
 :END:

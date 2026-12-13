@@ -173,7 +173,7 @@ printDecl = \case
             False -> mlName name
 
     PGraph (Graph _ name body)
-        -> "\nlet " <> mlName name <> " : Document =\n" <> T.unlines (bodyLines 4 Nothing body)
+        -> "\nlet " <> mlName name <> " : Document =\n" <> T.unlines (bodyLines indentStep Nothing body)
 
     PFunction (SomeFunction (Function kind _ name doc params result (S.Form _ body)))
         -> case kind of
@@ -190,8 +190,19 @@ printDecl = \case
         in "\n" <> case (doc, body) of
                (Nothing, [e]) | Just one <- inline e, not (isRecord e), T.length header + T.length one < 110
                    -> header <> " " <> one <> "\n"
+
+               -- A function's body of more lines, laid out as F*'s: its parameters, its result's
+               -- type on a line of its own, then = and the body, its lines under its first
+               (_, [e]) | not (null params)
+                   -> let signature = "let " <> mlName name <> foldMap ((" " <>) . param) params
+                          typed     = [ pad indentStep <> ": " <> typeText t | Just (_, t) <- [result] ]
+                          after     = indentStep + 2
+                          equals    = \case
+                              first : rest -> (pad indentStep <> "= " <> T.drop after first) : rest
+                              []           -> []
+                      in T.unlines (signature : typed <> equals (bodyLines after doc e))
                (_, [e])
-                   -> header <> "\n" <> T.unlines (bodyLines 4 doc e)
+                   -> header <> "\n" <> T.unlines (bodyLines indentStep doc e)
                _malformed
                    -> header <> " (* a body the printer cannot read *)\n"
 
@@ -204,7 +215,8 @@ printDecl = \case
                                     []  -> typeText domain
                                     [c] -> "<" <> mlName subject <> " ∈ " <> typeText domain <> " : " <> expr 0 c <> ">"
                                     _   -> "(* a body the printer cannot read *)"
-                   in "\n" <> header <> "\n" <> foldMap (\d -> "    doc " <> quoted d <> "\n") doc <> "    " <> shown <> "\n"
+                   in "\n" <> header <> "\n" <> foldMap (\d -> pad indentStep <> "doc " <> quoted d <> "\n") doc
+                      <> pad indentStep <> shown <> "\n"
             _noSubject
                 -> "\n(* " <> name <> ": a refinement without a typed subject *)\n"
 
@@ -328,7 +340,7 @@ recordBlock indent items =
     line' = \case
         Include e -> [pad indent <> "include " <> expr 9 e]
         Pair k v  -> case recordLines v of
-                         Just inner -> (pad indent <> T.justifyLeft width ' ' k <> " =") : recordBlock (indent + 4) inner
+                         Just inner -> (pad indent <> T.justifyLeft width ' ' k <> " =") : recordBlock (indent + indentStep) inner
                          Nothing    -> let start = indent + width + 3
                                            shown = block start v
                                        in case shown of
@@ -340,7 +352,7 @@ recordBlock indent items =
 block :: Int -> S.Expr -> [Text]
 block indent = \case
     S.Form _ (S.Symbol _ "case" : subject : branches)
-        -> (pad indent <> expr 0 subject) : map (branch (indent + 4)) branches
+        -> (pad indent <> expr 0 subject) : map (branch (indent + indentStep)) branches
     S.Form _ [S.Symbol _ "let", S.Form _ bindings, body]
         -> block indent body <> whereBlock indent (pairsOf bindings)
     -- An array down the page when it holds a record, or would pass the line's 120 columns
@@ -362,7 +374,7 @@ block indent = \case
         | S.Literal _ (S.Str text) <- last args
         , not (isRecord e), Nothing <- arrayElements e
         , indent + T.length (expr 0 e) > 120
-        , Just written <- proseLines (indent + 4) text
+        , Just written <- proseLines (indent + indentStep) text
         -> (pad indent <> expr 9 (S.Form (S.exprPos e) (f : init args))) : written
 
     e
@@ -475,6 +487,10 @@ expr context e =
                         _  -> "[ " <> T.intercalate " | " (map (expr 1) elements) <> " ]")
         x | looseAdjoin x
             -> (10, "(* adjoin with its additions written loose, which ML writes once adjoin takes a record of them *)")
+
+        -- a range, Haskell's: [1 .. n]
+        S.Form _ [S.Symbol _ "%range", start, end]
+            -> (10, "[" <> expr 1 start <> " .. " <> expr 1 end <> "]")
 
         -- a let inside an expression: ( body where a = 1  b = 2 )
         S.Form _ [S.Symbol _ "let", S.Form _ bindings, body]
@@ -601,6 +617,10 @@ literalText = \case
     S.EmptyArr  -> "[ ]"
     S.EmptyRec  -> "(empty :: Record)"
 
+-- How far a block stands right of what opens it: ML Ouro indents by two
+indentStep :: Int
+indentStep = 2
+
 pad :: Int -> Text
 pad n = T.replicate n " "
 
@@ -625,7 +645,6 @@ unspelt = \case
     mlKeywords = [ "let", "refinement", "import", "export", "include", "doc", "prose", "fn", "where", "with"
                  , "and", "or", "otherwise", "in", "true", "false", "empty" ]
     exprUnspelt = \case
-        S.Form pos (S.Symbol _ "%range" : _) -> [(pos, "a range")]
         x@(S.Form pos _) | looseAdjoin x     -> [(pos, "adjoin with its additions written loose")]
         S.Form _ xs                          -> concatMap exprUnspelt xs
         S.Asserted _ _ x                     -> exprUnspelt x

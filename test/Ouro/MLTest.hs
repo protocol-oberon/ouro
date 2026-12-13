@@ -5,6 +5,7 @@ module Ouro.MLTest
 , noGuessing
 , operators
 , closedRecords
+, knownMLGaps
 , roundTrips
 ) where
 
@@ -134,6 +135,49 @@ twins = Group "ML Ouro: each program the tree of its Lisp twin"
                                                                , "    where a = 1"
                                                                , "          b = 2" ])
                                                            "(define/constant total (let ($a 1 $b 2) (+ a b)))")
+    , ("|> at its subject's column, F#'s exception", sameTree (ml [ "let f (xs : Array Number) : Array Number ="
+                                                               , "    xs"
+                                                               , "    |> array/union [ 1 ]"
+                                                               , "    |> array/setminus [ 2 ]" ])
+                                                           "(define/procedure f ⊢ (array number) (<xs ⊢ (array number)>) (-> xs (array/union (make array 1)) (array/setminus (make array 2))))")
+    , ("and an operator, a line's first",         sameTree (ml [ "let t (a : Text) : Text ="
+                                                               , "    a"
+                                                               , "    ++ \"!\"" ])
+                                                           "(define/procedure t ⊢ text (<a ⊢ text>) (++ a \"!\"))")
+    , ("a record's next key still a pair",        sameTree (ml [ "let r ="
+                                                               , "    a = 1"
+                                                               , "    b = 2" ])
+                                                           "(define/constant r (:a 1 :b 2))")
+    , ("one begun with an operator's character too", sameTree (ml [ "let r ="
+                                                               , "    a      = \"x\""
+                                                               , "    @graph = 2" ])
+                                                           "(define/constant r (:a \"x\" :@graph 2))")
+    , ("a range, Haskell's",                      sameTree "let r (n : Number) : Array = [1 .. n]"
+                                                           "(define/procedure r ⊢ array (<n ⊢ number>) (1..n))")
+    , ("its ends any expressions, unspaced too",  sameTree "let r (n : Number) : Array = [2..n + 1]"
+                                                           "(define/procedure r ⊢ array (<n ⊢ number>) (2..(+ n 1)))")
+    , ("F*'s layout: the type, then = and the body", sameTree (ml [ "let search (sought : Text) (found : Array)"
+                                                               , "  : Record"
+                                                               , "  = type   = \"Activity\""
+                                                               , "    _label = \"Search for \" ++ sought"
+                                                               , "    found  = found" ])
+                                                           "(define/procedure search ⊢ record (<sought ⊢ text> <found ⊢ array>) (:type \"Activity\" :_label (++ \"Search for \" sought) :found found))")
+    , ("and an expression after the =",           sameTree (ml [ "let twice (n : Number)"
+                                                               , "  : Number"
+                                                               , "  = n * 2" ])
+                                                           "(define/procedure twice ⊢ number (<n ⊢ number>) (* n 2))")
+    , ("a result's type runs to the body's =",    sameTree "let same (xs : Array a) : Array a = xs"
+                                                           "(define/procedure same ⊢ (array a) (<xs ⊢ (array a)>) xs)")
+    , ("a where at a record's column, over the record", sameTree (ml [ "let r ="
+                                                               , "    a = b"
+                                                               , "    c = b + 1"
+                                                               , "    where b = 1" ])
+                                                           "(define/constant r (let ($b 1) (:a b :c (+ b 1))))")
+    , ("one right of the last pair, its value's",  sameTree (ml [ "let r ="
+                                                               , "    a = 1"
+                                                               , "    c = b + 1"
+                                                               , "        where b = 1" ])
+                                                           "(define/constant r (:a 1 :c (let ($b 1) (+ b 1))))")
     , ("prose, folded as the Lisp's",             sameTree (ml [ "let t ="
                                                                , "    prose | one line"
                                                                , "          | and the next" ])
@@ -275,6 +319,29 @@ closedRecords = Group "ML Ouro: a record type closed unless it says .."
     taking t r = ml [ "let f (r : " <> t <> ") = r"
                     , "let out : Document ="
                     , "    out = f " <> r ]
+
+-- ML Ouro's known gaps, each as it behaves today (see spec Appendix B)
+knownMLGaps :: Group
+knownMLGaps = Group "ML Ouro: known gaps"
+    [ ("gap 79: a key named as a value's name is translated, and names no key", mlCompiles (ml
+          [ "let r = (part = [ (classified_as = [ 1 ]) | (classified_as = [ 2 ]) ])"
+          , "let out : Document ="
+          , "    direct = image r part classified_as"
+          , "    asked  = r ∈ Has part" ]) "{\"direct\": [], \"asked\": true}")
+    , ("gap 79: so Has names a key no record has", mlCompiles (ml
+          [ "let r = (classified_as = 1)"
+          , "let out : Document ="
+          , "    asked = r ∈ Has classified_as" ]) "{\"asked\": false}")
+    , ("gap 80: a key with a hyphen has no spelling, read as a subtraction", mlFailsToParse (ml
+          [ "let out : Document ="
+          , "    sitter-null = true" ]))
+    ]
+
+mlFailsToParse :: Text -> Property
+mlFailsToParse source = withTests 1 . property $
+    case compileML "gap.ouro" "out" source of
+        CompilationFailure _ errs -> annotateShow errs >> assert (any (T.isInfixOf "Syntax" . T.pack . show) errs)
+        CompilationSuccess _ ast  -> annotateShow ast >> failure
 
 -- An ML program compiled for its document out, and its JSON; or its errors, or warnings, mentioning each text
 mlCompiles :: Text -> Text -> Property

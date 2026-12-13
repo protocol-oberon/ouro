@@ -46,8 +46,10 @@ import qualified Text.Megaparsec.Char.Lexer  as L
 -- What a token must stand right of: the column of the item it belongs to, and where that item
 -- began, whose first token stands at that column
 data Offside = Offside
-    { refCol    :: Pos
-    , itemStart :: Int
+    { refCol     :: Pos
+    , itemStart  :: Int
+    , pairsAhead :: Bool   -- whether a record's pair may follow a type on its line, ending it at
+                           -- key = ; never in a definition's header, its = the body's
     }
 
 type Parser = ReaderT Offside (Parsec Layout Text)
@@ -103,7 +105,7 @@ parseModule file source = do
 -- The declarations alone, each definition checked as the Lisp's parser checks its own
 parseText :: FilePath -> Text -> Either OuroError [ParsedDecl]
 parseText file source =
-    case M.parse (runReaderT topLevel (Offside (mkPos 1) 0)) file source of
+    case M.parse (runReaderT topLevel (Offside (mkPos 1) 0 True)) file source of
         Right written -> traverse declared written
         Left bundle   -> Left (firstError bundle)
 
@@ -223,11 +225,32 @@ line   = sourceLine <$> here
 -- A token: right of its item's column, or its item's first
 token' :: Parsec Layout Text a -> Parser a
 token' p = do
-    Offside ref start <- ask
+    Offside ref start _ <- ask
     offset <- lift getOffset
     c <- column
     when (c <= ref && offset /= start) (fail ("this line is at column " <> show (unPos c) <> ", not right of " <> show (unPos ref)))
     lift (p <* sc)
+
+-- An infix operator's token: as any token, or at its item's own column, F#'s exception, so a
+-- line may begin with the operator that continues the line above, a pipeline's steps under its
+-- subject. There it is followed by a space, |> f, which a key beginning with an operator's
+-- character, @graph, never is; so a line beginning with an operator begins no item, and none is
+-- read two ways.
+infixToken' :: Parsec Layout Text a -> Parser a
+infixToken' p = do
+    Offside ref start _ <- ask
+    offset <- lift getOffset
+    c <- column
+    when (c < ref && offset /= start) (fail ("this line is at column " <> show (unPos c) <> ", left of " <> show (unPos ref)))
+    case c == ref && offset /= start of
+        True  -> lift (p <* lookAhead spaceChar <* sc)
+        False -> lift (p <* sc)
+
+infixSym :: Text -> Parser ()
+infixSym s = void (infixToken' (try (string s <* notFollowedBy (oneOf operatorChars))))
+
+infixKeyword :: Text -> Parser ()
+infixKeyword w = void (infixToken' (try (string w <* notFollowedBy (satisfy identChar))))
 
 -- A block: items aligned at the column of the first, each item's tokens right of it
 block :: Parser a -> Parser [a]
@@ -237,7 +260,7 @@ block item = do
     guard (c0 > ref)
     let one = do
             offset <- lift getOffset
-            local (const (Offside c0 offset)) item
+            local (\o -> o { refCol = c0, itemStart = offset }) item
     first <- one
     -- The column is read without consuming, so an error inside an item is never taken back
     rest  <- many (column >>= guard . (== c0) >> one)
@@ -335,7 +358,7 @@ number = token' . try $ do
 -- A module
 
 topLevel :: Parser [Written]
-topLevel = lift sc *> many (do offset <- lift getOffset; local (const (Offside (mkPos 1) offset)) top) <* lift eof
+topLevel = lift sc *> many (do offset <- lift getOffset; local (const (Offside (mkPos 1) offset True)) top) <* lift eof
 
 top :: Parser Written
 top = choice [importDecl, exportDecl, infixDecl, letDecl, refinementDecl]
@@ -399,7 +422,8 @@ letDecl = do
     -- a value's name, or an operator's in parentheses, let (<>) (xs : Array a) (ys : Array a)
     (_, name) <- operatorRef <|> valueName
     params    <- many parameter
-    result    <- optional (sym ":" *> typeExpr)
+    -- The result's type runs to the body's =: Array a =, a its argument and never a pair's key
+    result    <- optional (sym ":" *> local (\o -> o { pairsAhead = False }) typeExpr)
     WrittenLet pos name params result <$> definitionBody
 
 -- refinement Name params = body: its doc, if it has one, then a set-builder or a type, on the
@@ -420,7 +444,7 @@ refinementDecl = do
                  c <- column
                  guard (c > ref)
                  offset <- lift getOffset
-                 local (const (Offside c offset)) $ do
+                 local (\o -> o { refCol = c, itemStart = offset }) $ do
                      doc <- optional (keyword "doc" *> (stringLiteral <|> prose))
                      -- The body on the doc's column, its first token there
                      bodyOffset <- lift getOffset
@@ -455,16 +479,16 @@ parameter = choice
           pure (WrittenParam name (Just written))
     , (\(_, name) -> WrittenParam name Nothing) <$> valueName ]
 
--- '=' and what a definition gives: an expression on its line, or a block below it, deeper: a
--- doc first, then a record's lines, or one expression
+-- '=' and what a definition gives, a block: a doc first, then a record's lines, or one
+-- expression. The block begins where its first line does, on the = line or below it, F*'s layout among them,
+-- the result's type on a line of its own and the body after the =, its lines under its first:
+--
+--   let search (sought : Text) (sources : Array)
+--     : Record
+--     = type   = "Activity"
+--       _label = "Search for " ++ sought
 definitionBody :: Parser [S.Expr]
-definitionBody = do
-    eqLine <- line
-    sym "="
-    after <- line
-    case after == eqLine of
-        True  -> pure <$> lineExpression
-        False -> blockLines
+definitionBody = sym "=" *> blockLines
 
 -- A block's lines: a doc, includes and pairs, which make a record, or an expression, the result
 blockLines :: Parser [S.Expr]
@@ -472,9 +496,12 @@ blockLines = do
     pos <- here
     items <- block blockLine
     let (docs, rest) = (filter isDoc items, filter (not . isDoc) items)
-    pure $ case all isRecordLine rest of
-        True  | not (null rest) -> docs <> [S.Form pos rest]
-        _otherwise              -> docs <> rest
+    case all isRecordLine rest of
+        -- A record's lines, and a where at their column after them, which scopes over them all
+        True | not (null rest) -> do
+                                  record <- whereClause (S.Form pos rest)
+                                  pure (docs <> [record])
+        _otherwise             -> pure (docs <> rest)
 
 isRecordLine :: S.Expr -> Bool
 isRecordLine = \case
@@ -509,15 +536,23 @@ pair = do
     value <- valueOf
     pure (S.Form pos [S.Symbol pos "%attr", S.Literal pos (S.Str k), value])
 
--- After a key: '=' and an expression on its line, or a record's lines below it
+-- After a key: '=' and an expression on its line, or a record's lines below it. A where at the
+-- pair's own column is the record's, so the value takes only one right of it.
 valueOf :: Parser S.Expr
 valueOf = do
     eqLine <- line
     sym "="
     after <- line
     case after == eqLine of
-        True  -> lineExpression
+        True  -> caseOrExpression >>= whereRightOf
         False -> recordBelow
+    where
+    whereRightOf e = do
+        ref <- asks refCol
+        c   <- column
+        case c > ref of
+            True  -> whereClause e
+            False -> pure e
 
 recordBelow :: Parser S.Expr
 recordBelow = do
@@ -676,11 +711,11 @@ piped = do
         _mixed             -> S.Form pos (S.Symbol pos "->" : first : map stepForm steps)
     where
     step = choice
-        [ do sym "|>"; Left <$> application
+        [ do infixSym "|>"; Left <$> application
         -- with, then a key: a with followed by = is itself a key, the next pair's, so the step is
         -- taken back
         , do pos <- here
-             (kPos, k) <- try (keyword "with" *> key)
+             (kPos, k) <- try (infixKeyword "with" *> key)
              sym "="
              v <- operation
              pure (Right (pos, S.Form kPos [S.Symbol kPos "%attr", S.Literal kPos (S.Str k), v])) ]
@@ -717,10 +752,10 @@ operation = do
 -- operator characters that is no structural sign; the comparisons spelt eq, neq, lt, leq, gt, geq
 operatorName :: Parser Text
 operatorName = choice
-    [ "or"  <$ keyword "or"
-    , "and" <$ keyword "and"
-    , "in"  <$ (sym "∈" <|> keyword "in")
-    , internalOperator <$> token' (try operatorToken) ]
+    [ "or"  <$ infixKeyword "or"
+    , "and" <$ infixKeyword "and"
+    , "in"  <$ (infixSym "∈" <|> infixKeyword "in")
+    , internalOperator <$> infixToken' (try operatorToken) ]
 
 -- A run of operator characters, but the signs the grammar keeps for itself
 operatorToken :: Parsec Layout Text Text
@@ -841,13 +876,21 @@ prose = do
 -- [ a | b ], or elements down the page between ---: the Lisp's (make array a b). An element of
 -- pairs is one record.
 array :: Parser S.Expr
-array = do
+array = range <|> do
     pos <- here
     sym "["
     elements <- concat <$> (element `sepBy` (sym "---" <|> sym "|"))
     sym "]"
     pure (S.Form pos (S.Symbol pos "make" : S.Symbol pos "array" : elements))
     where
+    -- [1 .. n], Haskell's range, the whole numbers from one to the other: the Lisp's (1..n)
+    range = do
+        pos   <- here
+        start <- try (sym "[" *> expression <* sym "..")
+        end   <- expression
+        sym "]"
+        pure (S.Form pos [S.Symbol pos "%range", start, end])
+
     element = literalRun <|> (pure <$> recordElement) <|> (pure <$> expression)
 
     -- Literals side by side, and nothing else up to the next separator: each an element, a
@@ -897,8 +940,12 @@ appliedType = do
         [] -> f
         _  -> S.Form pos (f : args)
     where
-    -- 'key ->' begins a record type's next maplet, and 'key =' a record's next pair, never an argument
-    typeArgument = notFollowedBy (try (key >> (sym "->" <|> sym "="))) *> choice
+    -- 'key ->' begins a record type's next maplet, and 'key =' a record's next pair, never an
+    -- argument; in a definition's header no pair follows, its = the body's
+    typeArgument = do
+      pairs <- asks pairsAhead
+      notFollowedBy (try (key >> (sym "->" <|> (guard pairs *> sym "="))))
+      choice
         [ uncurry S.Symbol <$> typeName
         , do p <- here; S.Literal p . S.Str <$> stringLiteral
         , do p <- here; S.Literal p . S.Num <$> number
