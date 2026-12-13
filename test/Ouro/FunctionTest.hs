@@ -135,19 +135,19 @@ signatures = Group "Functions: signatures are properties in the header"
                                                                  "{\"r\": {\"a\": 1}, \"s\": [1, 2]}")
 
     -- Mismatches, checked by message and by where they are reported
-    , ("an argument of the wrong type",           failsWith "expectedRefinement = \"number\", actualRefinement = \"text\""
+    , ("an argument of the wrong type",           failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
                                                             "(define/procedure double (#number n) (* n 2)) (document g (:r (double \"x\")))")
     , ("it is reported at the argument",          failsWith "line 1, col 71"
                                                             "(define/procedure double (#number n) (* n 2)) (document g (:r (double \"x\")))")
-    , ("an unused argument is still checked",     failsWith "expectedRefinement = \"number\""
+    , ("an unused argument is still checked",     failsWith "expectedRefinement = \"Number\""
                                                             "(define/procedure second (#number a b) b) (document g (:r (second \"x\" 2)))")
-    , ("a result of the wrong type",              failsWith "expectedRefinement = \"number\", actualRefinement = \"text\""
+    , ("a result of the wrong type",              failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
                                                             "(define/procedure label #number (who) (+ who \"!\")) (document g (:r (label \"a\")))")
     , ("it is reported at the body",              failsWith "line 1, col 39"
                                                             "(define/procedure label #number (who) (+ who \"!\")) (document g (:r (label \"a\")))")
-    , ("a fn result of the wrong type",           failsWith "expectedRefinement = \"text\""
+    , ("a fn result of the wrong type",           failsWith "expectedRefinement = \"Text\""
                                                             "(document g (let ($f (fn #string (n) n)) (:r (f 1))))")
-    , ("a value that is not a function",          failsWith "expectedRefinement = \"function\""
+    , ("a value that is not a function",          failsWith "expectedRefinement = \"Function\""
                                                             "(define/procedure apply (#function f x) (f x)) (document g (:r (apply 1 2)))")
     , ("a type needs a parameter after it",       failsWith "written in a binder"
                                                             "(define/procedure f (#number) 1) (document g (:r (f)))")
@@ -169,13 +169,13 @@ signatures = Group "Functions: signatures are properties in the header"
                                                                  "{\"r\": \"a\"}")
     , ("old and new together",                    compilesToJSON "(define/procedure pair (#number a <b ⊢ text>) (array a b)) (document g (:r (pair 1 \"two\")))"
                                                                  "{\"r\": [1, \"two\"]}")
-    , ("a binder's argument is checked",          failsWith "expectedRefinement = \"number\", actualRefinement = \"text\""
+    , ("a binder's argument is checked",          failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
                                                             "(define/procedure double (<n ⊢ number>) (* n 2)) (document g (:r (double \"x\")))")
     , ("at the argument",                         failsWith "line 1, col 74"
                                                             "(define/procedure double (<n ⊢ number>) (* n 2)) (document g (:r (double \"x\")))")
-    , ("and ⊢'s result",                          failsWith "expectedRefinement = \"number\", actualRefinement = \"text\""
+    , ("and ⊢'s result",                          failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
                                                             "(define/procedure label ⊢ number (who) (+ who \"!\")) (document g (:r (label \"a\")))")
-    , ("a fn's ⊢ result",                         failsWith "expectedRefinement = \"text\""
+    , ("a fn's ⊢ result",                         failsWith "expectedRefinement = \"Text\""
                                                             "(document g (let ($f (fn ⊢ text (n) n)) (:r (f 1))))")
     , ("a binder asserts, so ∈ is no binder",     failsWith "A parameter's binder is a name or a pattern, then"
                                                             "(define/procedure f (<n ∈ number>) n) (document g (:r (f 1)))")
@@ -266,11 +266,11 @@ mapping = Group "Functions: map calls a function on each element"
                                                                  "{\"map\": 5, \"r\": 5}")
 
     -- Each element is checked by the function's signature, and reported at the Array
-    , ("a typed parameter checks each element",   failsWith "expectedRefinement = \"number\", actualRefinement = \"text\""
+    , ("a typed parameter checks each element",   failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
                                                             "(define/procedure double (#number n) (* n 2)) (document g (:r (map (1 \"x\" 3) double)))")
     , ("it is reported at the array",             failsWith "line 1, col 68"
                                                             "(define/procedure double (#number n) (* n 2)) (document g (:r (map (1 \"x\" 3) double)))")
-    , ("a result is checked by the return type",  failsWith "expectedRefinement = \"number\""
+    , ("a result is checked by the return type",  failsWith "expectedRefinement = \"Number\""
                                                             "(document g (:r (map (\"a\") (fn #number (n) (+ n \"!\")))))")
 
     -- Errors
@@ -351,7 +351,7 @@ destructuring = Group "Functions: a parameter can be a pattern"
                                                             "(define/procedure first-of ((?a ?b)) a) (document g (:r (first-of (make array 1 2 3))))")
     , ("a value written in the pattern, and where", failsWith "which needs \\\"Person\\\" at 0."
                                                             "(define/procedure person-label ((\"Person\" ?l)) l) (document g (:r (person-label (make array \"Group\" \"x\"))))")
-    , ("the refinement is checked before the pattern", failsWith "expectedRefinement = \"record\""
+    , ("the refinement is checked before the pattern", failsWith "expectedRefinement = \"Record\""
                                                             "(document g (let ($f (fn (#record (?a ?b)) a)) (:r (f (1 2)))))")
 
     -- Errors, reported where the function is defined
@@ -531,7 +531,7 @@ constants = Group "Functions: a function of no parameters, named, is its value"
                                                                  "{\"a\": {\"n\": 1}, \"b\": {\"n\": 1}}")
     , ("with a return type and a doc",            compilesToJSON "(define/constant c #string (doc \"A name.\") \"a\") (document g (:r c))"
                                                                  "{\"r\": \"a\"}")
-    , ("whose return type is checked",            failsWith "expectedRefinement = \"text\""
+    , ("whose return type is checked",            failsWith "expectedRefinement = \"Text\""
                                                             "(define/constant c #string 1) (document g (:r c))")
     , ("a define/procedure of no parameters warns", warnsWith "The procedure 'c' takes no parameters, so it is a constant"
                                                             "(define/procedure c () 1) (document g (:r c))")
@@ -570,7 +570,7 @@ constants = Group "Functions: a function of no parameters, named, is its value"
                                                                      "(document g (:r (case 1 (otherwise (fn () 3)))))")
 
       -- It is called as (c) is
-    , ("its return type is checked",              failsWith "expectedRefinement = \"text\""
+    , ("its return type is checked",              failsWith "expectedRefinement = \"Text\""
                                                             "(define/procedure c #string () 1) (document g (:r c))")
     , ("an error in its body is reported there",  importsFailAt "TYP0000" ("inline-test", 1, 24) ["a Number + a String"] []
                                                                  "(define/procedure c () (+ 1 \"a\")) (document g (:r c))")
@@ -646,7 +646,7 @@ properties = Group "Properties: define/refinement"
                                                       === Right (Just "property", Just "procedure"))
 
       -- Its result is #boolean, never written
-    , ("its body must be Boolean",                failsWith "expectedRefinement = \"boolean\", actualRefinement = \"number\""
+    , ("its body must be Boolean",                failsWith "expectedRefinement = \"Boolean\", actualRefinement = \"Number\""
                                                             "(define/refinement p (#number n) n) (document g (:r (p 1)))")
     , ("it is reported at the body",              failsWith "line 1, col 34"
                                                             "(define/refinement p (#number n) n) (document g (:r (p 1)))")
@@ -742,7 +742,7 @@ properties = Group "Properties: define/refinement"
                                                             (vector <> "(define/procedure f (<rgb ⊢ (vector number)>) rgb) (document g (:r 1))"))
     , ("a data slot takes a value",               failsWith "The argument 'n' of the refinement 'vector' is a value written"
                                                             (vector <> "(define/procedure f (<rgb ⊢ (vector number text)>) rgb) (document g (:r 1))"))
-    , ("a refinement slot's names are resolved",  failsWith "Unknown refinement: colour"
+    , ("a refinement slot's names are resolved",  failsWith "Unknown refinement: Colour"
                                                             (vector <> "(define/procedure f (<rgb ⊢ (vector colour 3)>) rgb) (document g (:r 1))"))
     , ("arguments are passed through",            compilesToJSON (vector <> "(define/refinement same <xs ⊢ (vector q m)> (<q ⊢ refinement> <m ⊢ number>) (doc \"d\")) (document g (:r 1))")
                                                                  "{\"r\": 1}")
@@ -761,15 +761,15 @@ properties = Group "Properties: define/refinement"
                                                                  "{\"a\": true, \"b\": false, \"c\": false}")
     , ("outside it, its doc is the rule",         failsWith "A sequence of n elements, each in p."
                                                             (vector <> "(define/procedure f (<rgb ⊢ (vector number 3)>) rgb) (document g (:r (f (make array 1 2))))"))
-    , ("named as applied",                        failsWith "expectedRefinement = \"(vector number 3)\""
+    , ("named as applied",                        failsWith "expectedRefinement = \"Vector Number 3\""
                                                             (vector <> "(define/procedure f (<rgb ⊢ (vector number 3)>) rgb) (document g (:r (f (make array 1 2))))"))
     , ("an argument outside its slot is an error", failsWith "stepPart = Given \"vector\" 3"
                                                              (vector <> "(define/constant two ⊢ text \"two\") (document g (:a <(make array 1 2) ∈ (vector number two)>))"))
-    , ("refused before, where a value is written", failsWith "The argument 'n' of the refinement 'vector' is given \\\"three\\\", which is never in its type, number."
+    , ("refused before, where a value is written", failsWith "The argument 'n' of the refinement 'vector' is given \\\"three\\\", which is never in its type, Number."
                                                              (vector <> "(define/procedure f (<x ⊢ (vector number \"three\")>) x) (document g (:r 1))"))
-    , ("through a refinement its slot names",     failsWith "is given 9, which is never in its type, short."
+    , ("through a refinement its slot names",     failsWith "is given 9, which is never in its type, Short."
                                                             "(define/refinement short <n ⊢ (lt 5)> (doc \"d\")) (define/refinement r <xs ⊢ array> (<n ⊢ short>) (doc \"d\")) (define/procedure f (<x ⊢ (r 9)>) x) (document g (:r 1))")
-    , ("the lattice reads it, its arguments in place", warnsWith "The type (∩ (vector number 3) text) holds no value"
+    , ("the lattice reads it, its arguments in place", warnsWith "The type Vector Number 3 ∩ Text holds no value"
                                                                  (vector <> "(define/procedure f (<x ⊢ (∩ (vector number 3) text)>) x) (document g (:r 1))"))
     , ("a constant is a value given",             compilesToJSON (vector <> "(define/constant width ⊢ number 2) (document g (:a <(make array 1 2) ∈ (vector number width)> :b <3 ∈ (gt width)> :c <1 ∈ (gt width)>))")
                                                                  "{\"a\": true, \"b\": true, \"c\": false}")
@@ -836,21 +836,21 @@ properties = Group "Properties: define/refinement"
       -- none of them: each is checked where the call is written, its type where it is declared
     , ("an argument's type sees the one before it", compilesToJSON (later <> "(document g (:a (later 1 5)))")
                                                                    "{\"a\": 5}")
-    , ("and is refused by it, its value shown",   failsWith "expectedRefinement = \"(gt 9)\""
+    , ("and is refused by it, its value shown",   failsWith "expectedRefinement = \"Gt 9\""
                                                             (later <> "(document g (:a (later 9 5)))"))
     , ("never by a caller's name for it",         compilesToJSON (later <> "(document g (let ($n 100) (:a (later 1 5))))")
                                                                  "{\"a\": 5}")
-    , ("nor taken by one",                        failsWith "expectedRefinement = \"(gt 9)\""
+    , ("nor taken by one",                        failsWith "expectedRefinement = \"Gt 9\""
                                                             (later <> "(document g (let ($n 0) (:a (later 9 5))))"))
-    , ("a caller's own assertion reads its own names", failsWith "expectedRefinement = \"(gt 10)\""
+    , ("a caller's own assertion reads its own names", failsWith "expectedRefinement = \"Gt 10\""
                                                             (later <> "(document g (let ($n 10) (:a (later 1 <5 ⊢ (gt n)>))))"))
     , ("a refinement given as an argument types the next", compilesToJSON (small <> each <> "(document g (:a (each small (make array 1 2))))")
                                                                           "{\"a\": [1, 2]}")
-    , ("and refuses what is not in it",           failsWith "expectedRefinement = \"(array p)\""
+    , ("and refuses what is not in it",           failsWith "expectedRefinement = \"Array P\""
                                                             (small <> each <> "(document g (:a (each small (make array 1 7))))"))
     , ("a refinement's arguments in order, called", compilesToJSON (ordered <> "(document g (let ($k 5) (:a <1 ∈ (r 1 k)>)))")
                                                                    "{\"a\": true}")
-    , ("and refused in order",                    failsWith "expectedRefinement = \"(gt 9)\""
+    , ("and refused in order",                    failsWith "expectedRefinement = \"Gt 9\""
                                                             (ordered <> "(document g (let ($k 5) (:a <1 ∈ (r 9 k)>)))"))
 
       -- A value named in a type is its singleton, a parameter's, a binding's or a constant's; and
@@ -867,7 +867,7 @@ properties = Group "Properties: define/refinement"
                                                             "(define/procedure f ⊢ number (<r ⊢ record> <m ⊢ r>) (doc \"d\") 1) (document g (:a (f (make record :a 1) 1)))")
     , ("a later type sees an earlier one's binder", compilesToJSON (labelled <> "(document g (:a (f (make record :_label 2) (make array 1 2))))")
                                                                    "{\"a\": 1}")
-    , ("and is refused by it",                    failsWith "expectedRefinement = \"(size 3)\""
+    , ("and is refused by it",                    failsWith "expectedRefinement = \"Size 3\""
                                                             (labelled <> "(document g (:a (f (make record :_label 3) (make array 1 2))))"))
     , ("an earlier argument refused is refused",  failsWith "actualRefinement = \"a record without _label\""
                                                             (labelled <> "(document g (:a (f (make record :x 2) (make array 1 2))))"))
@@ -879,7 +879,7 @@ properties = Group "Properties: define/refinement"
                                                                           (later <> "(document g (:a (later \"x\" 5)))"))
 
       -- A failure shows the type as it was checked, its values put in place, and the value given
-    , ("a result's type with its values",         failsWith "expectedRefinement = \"(gt 3)\""
+    , ("a result's type with its values",         failsWith "expectedRefinement = \"Gt 3\""
                                                             "(define/procedure above ⊢ (gt n) (<n ⊢ number>) (doc \"d\") (- n 1)) (document g (:a (above 3)))")
     , ("the value given, as itself",              failsWith "givenValue = Just \"5\""
                                                             (later <> "(document g (:a (later 9 5)))"))
@@ -919,7 +919,7 @@ assertions :: Group
 assertions = Group "Properties: assertions, #titled x"
     [ ("a value with it passes on",               compilesToJSON (titled <> "(document g (:r #titled (:_label \"A\")))")
                                                                  "{\"r\": {\"_label\": \"A\"}}")
-    , ("a value without it fails",                failsWith "expectedRefinement = \"titled\", actualRefinement = \"a record\""
+    , ("a value without it fails",                failsWith "expectedRefinement = \"Titled\", actualRefinement = \"a record\""
                                                             (titled <> "(document g (:r #titled (:x 1)))"))
     , ("at the value",                            failsWith "line 1, col 79"
                                                             (titled <> "(document g (:r #titled (:x 1)))"))
@@ -927,7 +927,7 @@ assertions = Group "Properties: assertions, #titled x"
                                                             "(define/refinement titled (#record r) (doc \"Has a label.\") (has r _label)) (document g (:r #titled (:x 1)))")
     , ("or saying it has none",                   failsWith "titled has no doc, so the rule it asserts cannot be shown."
                                                             (titled <> "(document g (:r #titled (:x 1)))"))
-    , ("an error inside it stays that error",     failsWith "expectedRefinement = \"record\", actualRefinement = \"text\""
+    , ("an error inside it stays that error",     failsWith "expectedRefinement = \"Record\", actualRefinement = \"Text\""
                                                             (titled <> "(document g (:r #titled \"a\"))"))
     , ("outside its domain, at the value",         failsWith "line 1, col 79"
                                                             (titled <> "(document g (:r #titled \"a\"))"))
@@ -949,15 +949,15 @@ assertions = Group "Properties: assertions, #titled x"
       -- Every tag is resolved as written, before anything is evaluated
     , ("an unknown one is reported at the tag",   failsWith "line 1, col 71"
                                                             (titled <> "(document g (:r #titeld (:_label \"A\")))"))
-    , ("with the nearest property",               failsWith "Perhaps you meant: 'titled'?"
+    , ("with the nearest property",               failsWith "Perhaps you meant: 'Titled'?"
                                                             (titled <> "(document g (:r #titeld (:_label \"A\")))"))
-    , ("or built-in name",                        failsWith "Perhaps you meant: 'date'?"
+    , ("or built-in name",                        failsWith "Perhaps you meant: 'Date'?"
                                                             "(document g (:r #str \"a\"))")
-    , ("every built-in name in the tree",         failsWith "Perhaps you meant: 'duration'?"
+    , ("every built-in name in the tree",         failsWith "Perhaps you meant: 'Duration'?"
                                                             "(document g (:r <\"P1D\" ⊢ duraton>))")
-    , ("in a function no graph calls",            failsWith "Unknown refinement: titeld"
+    , ("in a function no graph calls",            failsWith "Unknown refinement: Titeld"
                                                             (titled <> "(define/procedure unused (r) #titeld r) (document g (:r 1))"))
-    , ("and in a parameter's contract",           failsWith "Unknown refinement: titeld"
+    , ("and in a parameter's contract",           failsWith "Unknown refinement: Titeld"
                                                             "(define/procedure f (#titeld r) r) (document g (:r 1))")
     , ("a function is not a refinement",          failsWith "'f' is a function, not a refinement, so it cannot be asserted."
                                                             "(define/procedure f (x) x) (document g (:r #f 1))")

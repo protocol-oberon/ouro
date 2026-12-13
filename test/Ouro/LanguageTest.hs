@@ -201,7 +201,7 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"r\": [2, 5]}")
     , ("whose arguments are checked as a call's",   failsWith "role = ArgumentOf (Primitive \"max\") 1"
                                                               "(document g (:r (map (make array 1) max)))")
-    , ("#string asserts a string",                  failsWith "expectedRefinement = \"text\", actualRefinement = \"number\""
+    , ("#string asserts a string",                  failsWith "expectedRefinement = \"Text\", actualRefinement = \"Number\""
                                                               "(document g (:a #string 1))")
     , ("recursion is an error",                     failsWith "a recursive function call"
                                                               "(define/procedure f (n) (f n)) (document g (:r (f 1)))")
@@ -254,9 +254,9 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"r\": false}")
     , ("an Array given another way is read whole",  compilesToJSON "(document g (let ($conds (true false)) (:a (all conds) :b (any conds) :c (any (map (1 2) (gt ? 1))))))"
                                                                    "{\"a\": false, \"b\": true, \"c\": true}")
-    , ("its elements must be Booleans",             failsWith "expectedRefinement = \"boolean\", actualRefinement = \"number\""
+    , ("its elements must be Booleans",             failsWith "expectedRefinement = \"Boolean\", actualRefinement = \"Number\""
                                                               "(document g (let ($conds (true 1)) (:r (all conds))))")
-    , ("and so must a written element",             failsWith "expectedRefinement = \"boolean\", actualRefinement = \"number\""
+    , ("and so must a written element",             failsWith "expectedRefinement = \"Boolean\", actualRefinement = \"Number\""
                                                               "(document g (:r (all (1))))")
     , ("all takes one Array",                       failsWith "all is written (all array): one Array of Booleans."
                                                               "(document g (:r (all true false)))")
@@ -266,9 +266,9 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"r\": false, \"s\": false}")
     , ("or stops at the first true",                compilesToJSON "(document g (:r (or true (get () 5))))"
                                                                    "{\"r\": true}")
-    , ("an operand must be a #boolean",             failsWith "expectedRefinement = \"boolean\", actualRefinement = \"number\""
+    , ("an operand must be a #boolean",             failsWith "expectedRefinement = \"Boolean\", actualRefinement = \"Number\""
                                                               "(document g (:r (and true 1)))")
-    , ("or checks its operands too",                failsWith "expectedRefinement = \"boolean\", actualRefinement = \"number\""
+    , ("or checks its operands too",                failsWith "expectedRefinement = \"Boolean\", actualRefinement = \"Number\""
                                                               "(document g (:r (or 1 true)))")
     , ("and and or combine comparisons",            compilesToJSON "(document g (:r (and (gt 2 1) (or (eq \"a\" \"b\") (eq \"a\" \"a\")))))"
                                                                    "{\"r\": true}")
@@ -402,12 +402,12 @@ types = Group "Types: the rules as they are"
     [ -- The built-in properties, by their full names
       ("every built-in property, by its full name", compilesToJSON "(define/procedure twice #number (#function f #number n) (f (f n))) (document g (:s #string \"a\" :n (twice (fn (#number x) (* x 2)) 1) :b #boolean true :r #record (:a 1) :a #array (1) :e #array-empty :o #record-empty))"
                                                                    "{\"s\": \"a\", \"n\": 4, \"b\": true, \"r\": {\"a\": 1}, \"a\": [1], \"e\": [], \"o\": {}}")
-    , ("#str is not a refinement: #string is",      failsWith "Unknown refinement: str"       "(document g (:r #str \"a\"))")
-    , ("#num is not a refinement: #number is",      failsWith "Unknown refinement: num"       "(document g (:r #num 1))")
-    , ("#bool is not a refinement: #boolean is",    failsWith "Unknown refinement: bool"      "(document g (:r #bool true))")
-    , ("#rec is not a refinement: #record is",      failsWith "Unknown refinement: rec"       "(document g (:r #rec (:a 1)))")
-    , ("#arr is not a refinement: #array is",       failsWith "Unknown refinement: arr"       "(document g (:r #arr (1)))")
-    , ("#fn is not a refinement: #function is",     failsWith "Unknown refinement: fn"        "(document g (:r #fn 1))")
+    , ("#str is not a refinement: #string is",      failsWith "Unknown refinement: Str"       "(document g (:r #str \"a\"))")
+    , ("#num is not a refinement: #number is",      failsWith "Unknown refinement: Num"       "(document g (:r #num 1))")
+    , ("#bool is not a refinement: #boolean is",    failsWith "Unknown refinement: Bool"      "(document g (:r #bool true))")
+    , ("#rec is not a refinement: #record is",      failsWith "Unknown refinement: Rec"       "(document g (:r #rec (:a 1)))")
+    , ("#arr is not a refinement: #array is",       failsWith "Unknown refinement: Arr"       "(document g (:r #arr (1)))")
+    , ("#fn is not a refinement: #function is",     failsWith "Unknown refinement: Fn"        "(document g (:r #fn 1))")
       -- Ouro has no null: absence is a key left out, or a statement of why
     , ("Ouro has no null",                          failsWith "Ouro has no null: leave the attribute out, or state why the value is absent"
                                                               "(document g (:r null))")
@@ -417,12 +417,12 @@ types = Group "Types: the rules as they are"
                                                               "(document g (:r (1 null)))")
     , ("and null is no name",                       failsWith "Ouro has no null"
                                                               "(define/procedure null (x) x) (document g (:r 1))")
-    , ("#rec-empty is not a value: #record-empty is", failsWith "Unknown refinement: rec-empty" "(document g (:r #rec-empty))")
-    , ("#arr-empty is not a value: #array-empty is", failsWith "Unknown refinement: arr-empty" "(document g (:r #arr-empty))")
+    , ("#rec-empty is not a value: #record-empty is", failsWith "Unknown refinement: Rec-empty" "(document g (:r #rec-empty))")
+    , ("#arr-empty is not a value: #array-empty is", failsWith "Unknown refinement: Arr-empty" "(document g (:r #arr-empty))")
       -- A property defined in Ouro is read by its whole name, qualified or not; one the module does not define is unknown, at its tag
-    , ("a refinement the module does not define is unknown", importsFailAt "SYN0000" ("inline-test", 1, 17) ["Unknown refinement: titled"] []
+    , ("a refinement the module does not define is unknown", importsFailAt "SYN0000" ("inline-test", 1, 17) ["Unknown refinement: Titled"] []
                                                                      "(document g (:r #titled (:_label \"A\")))")
-    , ("as is an imported one, not yet read", importsFailAt "SYN0000" ("inline-test", 1, 17) ["Unknown refinement: people/titled"] []
+    , ("as is an imported one, not yet read", importsFailAt "SYN0000" ("inline-test", 1, 17) ["Unknown refinement: people/Titled"] []
                                                                      "(document g (:r #people/titled (:_label \"A\")))")
     , ("a name that does not begin with a letter is no refinement", failsWith "Unknown refinement: #1st" "(document g (:r #1st 1))")
       -- Arrays
@@ -434,9 +434,9 @@ types = Group "Types: the rules as they are"
                                                                    "{\"r\": [1], \"s\": [], \"t\": [1]}")
     , ("insert takes any value into an array",      compilesToJSON "(document g (:r (insert (1 2) 0 \"x\") :s (insert #array-empty 0 1)))"
                                                                    "{\"r\": [\"x\", 1, 2], \"s\": [1]}")
-    , ("insert's index is an integer",              importsFailAt "TYP0002" ("inline-test", 1, 31) ["expectedRefinement = \"integer\"", "1.5"] []
+    , ("insert's index is an integer",              importsFailAt "TYP0002" ("inline-test", 1, 31) ["expectedRefinement = \"Integer\"", "1.5"] []
                                                                    "(document g (:r (insert (1 2) 1.5 \"x\")))")
-    , ("and so is replace-at's",                    failsWith "expectedRefinement = \"integer\""
+    , ("and so is replace-at's",                    failsWith "expectedRefinement = \"Integer\""
                                                                    "(document g (:r (replace-at (1 2) 0.5 \"x\")))")
     , ("a whole number written with a point is one", compilesToJSON "(document g (:r (insert (1 2) 1.0 \"x\")))"
                                                                    "{\"r\": [1, \"x\", 2]}")
@@ -472,9 +472,9 @@ types = Group "Types: the rules as they are"
                                                                    "{\"r\": \"P1DP2D\"}")
 
       -- Assertions check, and only #uri and #date convert a String
-    , ("#number does not convert a string",         failsWith "expectedRefinement = \"number\", actualRefinement = \"text\""
+    , ("#number does not convert a string",         failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
                                                               "(document g (:r #number \"5\"))")
-    , ("#uri does not accept a date",               failsWith "expectedRefinement = \"uri\", actualRefinement = \"a text"
+    , ("#uri does not accept a date",               failsWith "expectedRefinement = \"Uri\", actualRefinement = \"a text"
                                                               ("(document g (:r #uri " <> date <> "))"))
 
       -- A failed property names both properties, and says why when the value's own is not enough
@@ -490,13 +490,13 @@ types = Group "Types: the rules as they are"
     , ("string is text",                            compilesToJSON "(document g (:a <\"Spring\" ⊢ string> :b <1 ∈ string>))"
                                                                    "{\"a\": \"Spring\", \"b\": false}")
     , ("warned of, by text's name",                 warnsWith "'string' is now written 'text'" "(document g (:a <\"Spring\" ⊢ string>))")
-    , ("and named text in its errors",              failsWith "expectedRefinement = \"text\"" "(document g (:a <1 ⊢ string>))")
+    , ("and named text in its errors",              failsWith "expectedRefinement = \"Text\"" "(document g (:a <1 ⊢ string>))")
     , ("a line has no line break",                  compilesToJSON "(document g (:a <\"Spring\" ⊢ line> :b <\"\" ∈ line> :c <\"a\\nb\" ∈ line>))"
                                                                    "{\"a\": \"Spring\", \"b\": true, \"c\": false}")
     , ("none of Unicode's",                         compilesToJSON "(document g (:a <\"a\\rb\" ∈ line> :b <\"a\x2028\&b\" ∈ line> :c <\"a\x0085\&b\" ∈ line> :d <\"a\\tb\" ∈ line>))"
                                                                    "{\"a\": false, \"b\": false, \"c\": false, \"d\": true}")
     , ("a text with one is refused",                failsWith "actualRefinement = \"a text with a line break\"" "(document g (:a <\"a\\nb\" ⊢ line>))")
-    , ("a number is no line",                       failsWith "expectedRefinement = \"line\", actualRefinement = \"number\"" "(document g (:a <1 ⊢ line>))")
+    , ("a number is no line",                       failsWith "expectedRefinement = \"Line\", actualRefinement = \"Number\"" "(document g (:a <1 ⊢ line>))")
     , ("a uri, a date and a duration are lines",    compilesToJSON ("(document g (:a <\"https://a.org/x\" ∈ line> :b <" <> date <> " ∈ line> :c <\"P19D\" ∈ line>))")
                                                                    "{\"a\": true, \"b\": true, \"c\": true}")
 
@@ -557,13 +557,13 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": 1}")
     , ("|- infix, and in a signature",              compilesToJSON "(define/procedure twice |- number (<x |- number>) (+ x x)) (document g (:a <1 |- number> :b (twice 2)))"
                                                                    "{\"a\": 1, \"b\": 4}")
-    , ("a value without it is a type error",        failsWith "expectedRefinement = \"number\", actualRefinement = \"text\""
+    , ("a value without it is a type error",        failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
                                                               "(document g (:r <\"a\" ⊢ number>))")
     , ("∈ asks",                                    compilesToJSON "(document g (:r (∈ 1 number) :s <\"a\" ∈ number>))"
                                                                    "{\"r\": true, \"s\": false}")
     , ("a refinement of the module",                compilesToJSON (titled <> "(document g (:r <(:_label \"A\") ⊢ titled> :s <(:x 1) ∈ titled>))")
                                                                    "{\"r\": {\"_label\": \"A\"}, \"s\": false}")
-    , ("which a value without it fails",            failsWith "expectedRefinement = \"titled\""
+    , ("which a value without it fails",            failsWith "expectedRefinement = \"Titled\""
                                                               (titled <> "(document g (:r <(:x 1) ⊢ titled>))"))
     , ("∈ heads a case branch",                     compilesToJSON "(document g (:r (case 1 ((∈ text) \"text\") (otherwise \"other\"))))"
                                                                    "{\"r\": \"other\"}")
@@ -585,7 +585,7 @@ operators = Group "Operators: operands and desugaring"
       -- ∪ ∩ ∖ of types, prefix or infix, wherever a type is written; the value never changes
     , ("⊢ a union, through either side",            compilesToJSON "(document g (:a <1 ⊢ (∪ text number)> :b <\"x\" ⊢ <text ∪ number>>))"
                                                                    "{\"a\": 1, \"b\": \"x\"}")
-    , ("outside both is a type error",              failsWith "expectedRefinement = \"(\\8746 text number)\""
+    , ("outside both is a type error",              failsWith "expectedRefinement = \"Text \\8746 Number\""
                                                               "(document g (:r <true ⊢ (∪ text number)>))")
     , ("an intersection holds both",                compilesToJSON "(document g (:r <\"https://a.org\" ⊢ (∩ text uri)>))"
                                                                    "{\"r\": \"https://a.org\"}")
@@ -605,7 +605,7 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"a\": true, \"b\": false}")
     , ("infix alike, one operator repeated",        compilesToJSON "(document g (:a <\"GBP\" ∈ <\"EUR\" ∪ \"GBP\" ∪ \"FRF\">>))"
                                                                    "{\"a\": true}")
-    , ("a chain is written as one set",             failsWith "expectedRefinement = \"(\\8746 \\\"EUR\\\" \\\"GBP\\\" \\\"FRF\\\")\""
+    , ("a chain is written as one set",             failsWith "expectedRefinement = \"\\\"EUR\\\" \\8746 \\\"GBP\\\" \\8746 \\\"FRF\\\"\""
                                                               "(define/procedure f (<c ⊢ (∪ \"EUR\" \"GBP\" \"FRF\")>) c) (document g (:a (f \"USD\")))")
     , ("a union of one is refused",                 failsWith "A type is a refinement's name"
                                                               "(define/procedure f (<x ⊢ (∪ text)>) x) (document g (:r 1))")
@@ -619,17 +619,17 @@ operators = Group "Operators: operands and desugaring"
                                                               "(document g (:a <1 ∈ <value ∖ text ∖ number>>))")
     , ("each of them a type",                       failsWith "A type is a refinement's name"
                                                               "(define/procedure f (<x ⊢ (∪ text (make array))>) x) (document g (:r 1))")
-    , ("an unknown refinement inside is reported",  failsWith "Unknown refinement: titeld"
+    , ("an unknown refinement inside is reported",  failsWith "Unknown refinement: Titeld"
                                                               "(document g (:r <1 ⊢ (∪ number titeld)>))")
-    , ("an error inside a side stays that error",   failsWith "expectedRefinement = \"text\""
+    , ("an error inside a side stays that error",   failsWith "expectedRefinement = \"Text\""
                                                               (titled <> "(define/refinement broken (<x ⊢ number>) (eq <x ⊢ text> \"s\")) (document g (:r <1 ⊢ (∪ broken number)>))"))
 
       -- (array p): an array whose every element is in p
     , ("every element in p",                        compilesToJSON "(document g (:a <(1 2 3) ⊢ (array number)> :b <(make array) ⊢ (array text)>))"
                                                                    "{\"a\": [1, 2, 3], \"b\": []}")
-    , ("a value that is no array is refused",       failsWith "expectedRefinement = \"(array number)\""
+    , ("a value that is no array is refused",       failsWith "expectedRefinement = \"Array Number\""
                                                               "(document g (:r <\"x\" ⊢ (array number)>))")
-    , ("an element outside is named",               failsWith "an array whose element 3 is text"
+    , ("an element outside is named",               failsWith "an array whose element 3 is Text"
                                                               "(document g (:r <(1 2 \"x\") ⊢ (array number)>))")
     , ("nested, and over a union",                  compilesToJSON "(document g (:a <((1) (2 3)) ⊢ (array (array number))> :b <(1 \"a\") ∈ (array (∪ text number))>))"
                                                                    "{\"a\": [[1], [2, 3]], \"b\": true}")
@@ -641,7 +641,7 @@ operators = Group "Operators: operands and desugaring"
                                                               "(define/procedure f (<x ⊢ (array)>) x) (document g (:r 1))")
     , ("nor is (array a b)",                        failsWith "A type is a refinement's name"
                                                               "(define/procedure f (<x ⊢ (array text number)>) x) (document g (:r 1))")
-    , ("an error inside an element's check stays",  failsWith "expectedRefinement = \"text\""
+    , ("an error inside an element's check stays",  failsWith "expectedRefinement = \"Text\""
                                                               (titled <> "(define/refinement broken (<x ⊢ number>) (eq <x ⊢ text> \"s\")) (document g (:r <(1) ⊢ (array broken)>))"))
     , ("a refinement over its own parts descends",  compilesToJSON "(define/refinement tree (<n ⊢ record>) (doc \"Its parts are trees.\") <(get-or n () part) ∈ (array tree)>) (document g (:r <(:part ((:part ()))) ∈ tree>))"
                                                                    "{\"r\": true}")
@@ -651,11 +651,11 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": {\"label\": \"a\", \"part\": []}}")
     , ("other keys are left alone",                 compilesToJSON "(document g (:r <(:label \"a\" :note 1) ⊢ (record :label text)>))"
                                                                    "{\"r\": {\"label\": \"a\", \"note\": 1}}")
-    , ("a value that is no record is refused",      failsWith "expectedRefinement = \"(record <label \\8614 text>)\""
+    , ("a value that is no record is refused",      failsWith "expectedRefinement = \"Record label -> Text\""
                                                               "(document g (:r <\"x\" ⊢ (record :label text)>))")
     , ("a missing key is named",                    failsWith "a record without label"
                                                               "(document g (:r <(:note 1) ⊢ (record :label text)>))")
-    , ("a value outside its key's type is named",   failsWith "a record whose label is number"
+    , ("a value outside its key's type is named",   failsWith "a record whose label is Number"
                                                               "(document g (:r <(:label 1) ⊢ (record :label text)>))")
     , ("the keys are asked in the order written",   failsWith "a record without label"
                                                               "(document g (:r <(:part 1) ⊢ (record :label text :part array)>))")
@@ -666,7 +666,7 @@ operators = Group "Operators: operands and desugaring"
       -- its key, or the element at its position; |-> spells ↦, and both read as at
     , ("a record type of maplet types",             compilesToJSON "(document g (:r <(:label \"a\" :part ()) ⊢ (record <label ↦ text> <part ↦ array>)>))"
                                                                    "{\"r\": {\"label\": \"a\", \"part\": []}}")
-    , ("and so is written in messages",             failsWith "expectedRefinement = \"(record <label \\8614 text>)\""
+    , ("and so is written in messages",             failsWith "expectedRefinement = \"Record label -> Text\""
                                                               "(document g (:r <(:label 1) ⊢ (record <label |-> text>)>))")
     , ("alone, the value at a key",                 compilesToJSON "(document g (:a <(:x 1) ∈ <x ↦ number>> :b <(:x 1) ∈ <x |-> text>> :c <(:y 1) ∈ <x ↦ number>> :d <1 ∈ <x ↦ number>>))"
                                                                    "{\"a\": true, \"b\": false, \"c\": false, \"d\": false}")
@@ -686,7 +686,7 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"a\": true, \"b\": false}")
     , ("and a union of them is told apart by the data", compilesToJSON "(document g (:r <(:type \"Group\") ∈ (∪ (record <type ↦ \"Person\">) (record <type ↦ \"Group\">))>))"
                                                                    "{\"r\": true}")
-    , ("a singleton is written as the value",       failsWith "expectedRefinement = \"(record <type \\8614 \\\"Person\\\">)\""
+    , ("a singleton is written as the value",       failsWith "expectedRefinement = \"Record type -> \\\"Person\\\"\""
                                                               "(document g (:r <(:type \"Group\") ⊢ (record <type ↦ \"Person\">)>))")
 
       -- Binders, ?x: a part named where the refinement holds, in a parameter's type or a case
@@ -719,7 +719,7 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": \"a\"}")
     , ("as a case head",                            compilesToJSON "(document g (:r (case (:part ()) ((∈ (record :part array)) \"node\") (otherwise \"leaf\"))))"
                                                                    "{\"r\": \"node\"}")
-    , ("an error inside a key's check stays",       failsWith "expectedRefinement = \"text\""
+    , ("an error inside a key's check stays",       failsWith "expectedRefinement = \"Text\""
                                                               (titled <> "(define/refinement broken (<x ⊢ number>) (eq <x ⊢ text> \"s\")) (document g (:r <(:k 1) ⊢ (record :k broken)>))"))
     , ("a refinement through its own keys descends", compilesToJSON "(define/refinement tree (<n ⊢ record>) (doc \"A leaf, or parts that are trees.\") <n ∈ (∪ (record :leaf text) (record :part (array tree)))>) (document g (:r <(:part ((:leaf \"a\"))) ∈ tree>))"
                                                                    "{\"r\": true}")
@@ -1019,7 +1019,7 @@ dates = Group "Dates: calendar arithmetic"
                                                               "(document g (:a (shift \"0001-01-01T00:00:00Z\" (years -2))))")
     , ("a string that is no date",                  failsWith "actualRefinement = \"a text that is not a date\""
                                                               "(document g (:a (shift/forward \"tomorrow\" (days 1))))")
-    , ("and a value that is no duration",           failsWith "expectedRefinement = \"duration\", actualRefinement = \"number\""
+    , ("and a value that is no duration",           failsWith "expectedRefinement = \"Duration\", actualRefinement = \"Number\""
                                                               "(document g (:a (shift/forward \"2020-01-31T00:00:00Z\" 1)))")
     , ("date/before and date/after compare instants", compilesToJSON "(document g (:a (date/before \"2020-01-01T00:00:00Z\" \"2020-01-02T00:00:00Z\") :b (date/after \"2020-01-01T00:00:00Z\" \"2020-01-02T00:00:00Z\") :c (date/before \"2020-01-01T00:00:00Z\" \"2020-01-01T00:00:00Z\")))"
                                                                    "{\"a\": true, \"b\": false, \"c\": false}")
@@ -1065,9 +1065,9 @@ durations :: Group
 durations = Group "Durations: strings in xsd:duration form"
     [ ("a unit writes its duration",                compilesToJSON "(document g (:a (days 19) :b (hours 3) :c (seconds 1.5) :d (months 0) :e (years 2) :f (minutes 5)))"
                                                                    "{\"a\": \"P19D\", \"b\": \"PT3H\", \"c\": \"PT1.5S\", \"d\": \"P0M\", \"e\": \"P2Y\", \"f\": \"PT5M\"}")
-    , ("a fraction of a day is refused",            failsWith "expectedRefinement = \"integer\", actualRefinement = \"a number with a fraction\""
+    , ("a fraction of a day is refused",            failsWith "expectedRefinement = \"Integer\", actualRefinement = \"a number with a fraction\""
                                                               "(document g (:a (days 1.5)))")
-    , ("as is an amount that is not finite",        failsWith "expectedRefinement = \"integer\", actualRefinement = \"a number that is not finite\""
+    , ("as is an amount that is not finite",        failsWith "expectedRefinement = \"Integer\", actualRefinement = \"a number that is not finite\""
                                                               "(document g (:a (days (* 1e308 10))))")
     , ("duration holds the magnitudes written as xsd:duration", compilesToJSON "(document g (:a <\"P19D\" ∈ duration> :b <\"P1Y2M3DT4H5M6.5S\" ∈ duration> :c <\"PT1.5S\" ∈ duration> :d <\"P0M\" ∈ duration>))"
                                                                    "{\"a\": true, \"b\": true, \"c\": true, \"d\": true}")
@@ -1271,7 +1271,7 @@ stringBuiltins = Group "Strings: built-ins, each taking the string first"
                                                               "(document g (:r (slice \"C-0042\" 2 9)))")
     , ("as is an end before the start",             failsWith "the start first"
                                                               "(document g (:r (slice \"C-0042\" 4 2)))")
-    , ("an index is a whole number",                failsWith "expectedRefinement = \"integer\", actualRefinement = \"a number with a fraction\""
+    , ("an index is a whole number",                failsWith "expectedRefinement = \"Integer\", actualRefinement = \"a number with a fraction\""
                                                               "(document g (:r (slice \"abc\" 0.5 1)))")
 
       -- pad-start
@@ -1340,7 +1340,7 @@ logicAndCollections :: Group
 logicAndCollections = Group "Built-ins: logic, arrays and records"
     [ ("not negates",                            compilesToJSON "(document g (:a (not true) :b (not false)))"
                                                                 "{\"a\": false, \"b\": true}")
-    , ("not needs a Boolean",                    failsWith "expectedRefinement = \"boolean\""
+    , ("not needs a Boolean",                    failsWith "expectedRefinement = \"Boolean\""
                                                            "(document g (:r (not 1)))")
     , ("not takes one operand",                  failsWith "nameOfFunc = \"not\""
                                                            "(document g (:r (not true false)))")
@@ -1378,7 +1378,7 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                 "{\"r\": [{\"name\": \"a\"}]}")
     , ("a hole for the array",                   compilesToJSON "(document g (let ($big (exists ? (gt ? 2))) (:r (big (1 5)))))"
                                                                 "{\"r\": true}")
-    , ("the answer must be a Boolean",           failsWith "expectedRefinement = \"boolean\""
+    , ("the answer must be a Boolean",           failsWith "expectedRefinement = \"Boolean\""
                                                            "(document g (:r (exists (1 2) (+ ? 1))))")
     , ("exists needs a function",                failsWith "a function for exists to call"
                                                            "(document g (:r (exists (1 2) 1)))")
@@ -1522,14 +1522,14 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                 "{\"r\": [[1], [3]]}")
     , ("a set must be an Array",                 failsWith "role = ArgumentOf (Primitive \"union\") 2"
                                                            "(document g (:r (union (1) 2)))")
-    , ("a set cannot hold a function",           failsWith "expectedRefinement = \"(array data)\""
+    , ("a set cannot hold a function",           failsWith "expectedRefinement = \"Array Data\""
                                                            "(document g (:r (union (array (fn (x) x)) ())))")
 
       -- distinct, the set operations, min and max conserve their elements' refinements, a, which
       -- is value where it is checked and never a name of the program
     , ("a built-in's variable is never the program's", compilesToJSON "(document g (let ($a 5) (:m (min (make array 3 1 2)) :d (distinct (make array 1 1 2)))))"
                                                                       "{\"m\": 1, \"d\": [1, 2]}")
-    , ("erased where it is checked",              failsWith "expectedRefinement = \"(array number)\""
+    , ("erased where it is checked",              failsWith "expectedRefinement = \"Array Number\""
                                                             "(document g (:m (min (make array 1 \"x\"))))")
     , ("its signature conserving",                withTests 1 . property $
                                                   fmap signatureResult (Map.lookup "min" builtinSignatures) === Just (R.Named (R.RDefined "a")))
@@ -1568,7 +1568,7 @@ conditions = Group "Case: conditions"
                                                                 "{\"r\": \"in\"}")
     , ("when sits beside patterns and literals", compilesToJSON "(document g (:r (case (:k 1) (2 \"two\") ((when false) \"no\") ((:k ?v) v) (otherwise \"other\"))))"
                                                                 "{\"r\": 1}")
-    , ("a condition must be a Boolean",          failsWith "expectedRefinement = \"boolean\""
+    , ("a condition must be a Boolean",          failsWith "expectedRefinement = \"Boolean\""
                                                            "(document g (:r (case 5 ((when 1) \"a\") (otherwise \"b\"))))")
     , ("when outside a case is an error",        failsWith "when is written as the head of a case branch"
                                                            "(document g (:r (when true)))")
@@ -1853,7 +1853,7 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "{\"r\": \"-P2D\"}")
     , ("gap 65 (fixed): arrays holding a function are never equal", fixedGap $ compilesToJSON "(document g (let ($xs (map (make array 1) (fn (x) not))) (:r (eq xs xs))))"
                                                                    "{\"r\": false}")
-    , ("gap 65 (fixed): eq takes data, so an array holding a function is outside its domain", failsWith "expectedRefinement = \"data\""
+    , ("gap 65 (fixed): eq takes data, so an array holding a function is outside its domain", failsWith "expectedRefinement = \"Data\""
                                                                    "(document g (let ($xs (map (make array 1) (fn (x) not))) (:r (eq xs xs))))")
     , ("gap 66 (fixed): a date shifted before the year 0 is no date", fixedGap $ compilesToJSON "(document g (:r (shift/backward \"0001-01-01T00:00:00Z\" (years 2))))"
                                                                    "{\"r\": \"-0001-01-01T00:00:00Z\"}")
@@ -1879,7 +1879,7 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    (later <> "(document g (let ($n 100) (:a (later 1 5))))"))
     , ("gap 73 (fixed): and taking what does not",                  fixedGap $ compilesToJSON
                                                                    (later <> "(document g (let ($n 0) (:a (later 9 5))))") "{\"a\": 5}")
-    , ("gap 74 (fixed): an earlier argument refused is refused",    failsWith "expectedRefinement = \"number\""
+    , ("gap 74 (fixed): an earlier argument refused is refused",    failsWith "expectedRefinement = \"Number\""
                                                                    (later <> "(document g (:a (later \"x\" 5)))"))
     , ("gap 76 (fixed): a constant in a signature's type reads the caller's name in its place", fixedGap $ failsWith "expectedRefinement = \"(gt 100)\""
                                                                    (cutoff <> "(document g (let ($cutoff 100) (:a (f 50))))"))

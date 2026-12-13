@@ -88,7 +88,7 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
     , ("and an array's for an element",            compilesToJSON "(import ouro/prim/array) (document g (:a (array/contains (make array 1 2) 2) :b (array/length (make array 1 2 3))))"
                                                                   "{\"a\": true, \"b\": 3}")
     , ("array's contains takes an array only",     failsWith "role = ArgumentOf (Primitive \"array/contains\") 1" "(import ouro/prim/array) (document g (:a (array/contains \"Amsterdam\" \"dam\")))")
-    , ("an array of data, comparing as eq does",    failsWith "expectedRefinement = \"(array data)\"" "(import ouro/prim/array) (document g (:a (array/contains (make array 1 not) 1)))")
+    , ("an array of data, comparing as eq does",    failsWith "expectedRefinement = \"Array Data\"" "(import ouro/prim/array) (document g (:a (array/contains (make array 1 not) 1)))")
     , ("array's join, of two arrays",              compilesToJSON "(import ouro/prim/array) (document g (:a (array/join (make array 1) (make array \"a\"))))"
                                                                   "{\"a\": [1, \"a\"]}")
     , ("and arrays only",                          failsWith "role = ArgumentOf (Primitive \"array/join\") 2" "(import ouro/prim/array) (document g (:a (array/join (make array 1) \"b\")))")
@@ -109,7 +109,7 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                                   "{\"a\": true, \"b\": false, \"c\": true, \"d\": false}")
     , ("record/adjoin adds each value to its key's, as adjoin does", compilesToJSON "(import std/record) (document g (:a (record/adjoin (:k 1 :l 2) (:k 3 :m 4)) :b (eq (record/adjoin (:k 1) (:k 2)) (adjoin (:k 1) :k 2))))"
                                                                   "{\"a\": {\"k\": [1, 3], \"l\": 2, \"m\": [4]}, \"b\": true}")
-    , ("record/adjoin takes records alone",        failsWith "expectedRefinement = \"(\\8745 data record)\", actualRefinement = \"array\""
+    , ("record/adjoin takes records alone",        failsWith "expectedRefinement = \"Data \\8745 Record\", actualRefinement = \"Array\""
                                                              "(import std/record) (document g (:a (record/adjoin (make array 1) (:k 2))))")
     , ("record/distinct drops a record whose pairs differ only in order", compilesToJSON "(import std/record) (document g (:a (record/distinct (make array (:a 1 :b 2) (:c 3) (:b 2 :a 1)))))"
                                                                   "{\"a\": [{\"a\": 1, \"b\": 2}, {\"c\": 3}]}")
@@ -206,7 +206,7 @@ stdModules = Group "Modules: std, each kind's operations"
                                                                   "{\"a\": \"\"}")
     , ("an empty text is joined as any",           compilesToJSON "(import std/text) (document g (:a (text/join-with (make array \"\" \"b\") \"-\")))"
                                                                   "{\"a\": \"-b\"}")
-    , ("join-with takes texts",                    failsWith "actualRefinement = \"an array whose element 2 is number\"" "(import std/text) (document g (:a (text/join-with (make array \"a\" 1) \", \")))")
+    , ("join-with takes texts",                    failsWith "actualRefinement = \"an array whose element 2 is Number\"" "(import std/text) (document g (:a (text/join-with (make array \"a\" 1) \", \")))")
     , ("and a text to join with",                  failsWith "role = ArgumentOf (Defined \"join-with\") 2" "(import std/text) (document g (:a (text/join-with (make array \"a\") 1)))")
     , ("join-with is called with both",            failsWith "It is called (join-with texts sep)." "(import std/text) (document g (:a (text/join-with (make array \"a\"))))")
     , ("a kind's name suggests std's module",      failsWith "perhaps add (import std/text) at the top of the file" "(document g (:a (text/length \"a\")))")
@@ -467,7 +467,7 @@ importedModules = Group "Modules: imported modules, in memory"
                                                                  "{\"r\": \"big\"}")
     , ("a wrong number of arguments",              failsWith "nameOfFunc = \"aat\""
                                                              "(import linked-art/base) (document g (base/aat 1 2 3))")
-    , ("a bad argument is blamed at the call",     importsFailIn "inline-test" ["expectedRefinement = \"text\""] []
+    , ("a bad argument is blamed at the call",     importsFailIn "inline-test" ["expectedRefinement = \"Text\""] []
                                                                    "(import linked-art/base) (document g (base/aat 5 \"A\"))")
     , ("an error in its body is in its module",    importsFailIn "broken-body.ouro" ["Index"] [("broken-body", "(export bad)\n(define/procedure bad () (get () 5))")]
                                                                    "(import broken-body) (document g (:r (broken-body/bad)))")

@@ -39,7 +39,7 @@ heads = Group "Case: heads are types, asked of the subject"
                                                                     "{\"r\": \"three\"}")
     , ("a value named as a head is its singleton",   compilesToJSON "(document g (:r (let ($limit 3) (case 3 (limit \"same\") (otherwise \"o\")))))"
                                                                     "{\"r\": \"same\"}")
-    , ("a name nothing binds is an unknown refinement", failsWith "Unknown refinement: limit"
+    , ("a name nothing binds is an unknown refinement", failsWith "Unknown refinement: Limit"
                                                                  "(document g (:r (case 3 (limit \"same\") (otherwise \"o\"))))")
 
       -- Written another way, retired until 0.10.0.0
@@ -66,9 +66,9 @@ heads = Group "Case: heads are types, asked of the subject"
                                                                     "{\"r\": \"n\"}")
     , ("a branch outside it fails as it returns",    failsWith "role = CaseResult"
                                                               "(define/procedure k (x) x) (document g (:r (case ⊢ text 2 (number (k 5)) (otherwise \"o\"))))")
-    , ("and is reported where written, if known",    warnsWith "This branch gives 5, outside text"
+    , ("and is reported where written, if known",    warnsWith "This branch gives 5, outside Text"
                                                               "(define/procedure k (x) (case ⊢ text x (number 5) (otherwise \"o\"))) (document g (:r (k \"a\")))")
-    , ("as against a function's result",             warnsWith "This branch gives 2, outside text"
+    , ("as against a function's result",             warnsWith "This branch gives 2, outside Text"
                                                               "(define/procedure f ⊢ text (x) (case x (1 \"one\") (otherwise 2))) (document g (:r (f 1)))")
     , ("a result of kinds stated nowhere",           warnsWith "This case gives a text or a number, stated nowhere"
                                                               "(define/procedure f (x) (case x (1 \"one\") (otherwise 2))) (document g (:r (f 1)))")
@@ -129,7 +129,7 @@ relations = Group "Refinements: the built-in relations"
                                                                     "{\"a\": \"big\", \"b\": \"other\"}")
     , ("a value computed is still a call",           compilesToJSON "(document g (:r (let ($limit 3) (case 5 ((gt (+ limit 1)) \"big\") (otherwise \"small\")))))"
                                                                     "{\"r\": \"big\"}")
-    , ("which a text subject is refused by",         failsWith "actualRefinement = \"text\""
+    , ("which a text subject is refused by",         failsWith "actualRefinement = \"Text\""
                                                                "(document g (:r (let ($limit 3) (case \"x\" ((gt (+ limit 1)) \"big\") (otherwise \"small\")))))")
     , ("a fn named is no value",                     failsWith "is a value written"
                                                                "(document g (let ($f (fn (x) x)) (:a (case 5 ((gt f) \"big\") (otherwise \"small\")))))")
@@ -139,7 +139,7 @@ relations = Group "Refinements: the built-in relations"
                                                                "(define/procedure half (<x ⊢ number>) (doc \"d\") x) (define/procedure f (<n ⊢ (gt half)>) (doc \"d\") n) (document g (:a 1))")
 
       -- What is written, checked where it is
-    , ("an unknown relation, with the nearest",      failsWith "Unknown refinement: gtt"
+    , ("an unknown relation, with the nearest",      failsWith "Unknown refinement: Gtt"
                                                               "(document g (:r <1 ⊢ (gtt 3)>))")
     , ("a refinement takes its subject alone",       failsWith "IncorrectArity"
                                                               "(define/refinement titled <r ⊢ record> (doc \"t\")) (document g (:r <1 ⊢ (titled 3)>))")
@@ -151,7 +151,7 @@ relations = Group "Refinements: the built-in relations"
                                                               "(document g (:r <1 ⊢ (gt 1 2)>))")
     , ("a boolean is a value there like any other",  compilesToJSON "(document g (:a <true ∈ (eq true)> :b <false ∈ (eq true)>))"
                                                                     "{\"a\": true, \"b\": false}")
-    , ("as the whole of a signature's type, warned", warnsWith "A boolean, (eq true), is the whole of a type"
+    , ("as the whole of a signature's type, warned", warnsWith "A boolean, Eq true, is the whole of a type"
                                                               "(define/procedure f (<x ⊢ (eq true)>) x) (document g (:r (f true)))")
     , ("as is a boolean written",                    warnsWith "A boolean, true, is the whole of a type"
                                                               "(define/procedure f (<flag ⊢ true>) flag) (document g (:r (f true)))")
@@ -201,11 +201,11 @@ bodyless = Group "Refinements: body-less, true by their signature"
       -- A body that adds nothing to the signature
     , ("a body of true is warned of",                warnsWith "The body of the refinement 'short' adds nothing to its signature"
                                                               "(define/refinement short (<x ⊢ text>) (doc \"Short.\") true) (document g (:ok 1))")
-    , ("a body that is a type is too, as its binder", warnsWith "(define/refinement painting <w ⊢ (record <classified_as ↦ value> <type ↦ \"HumanMadeObject\">)> (doc \"...\"))"
+    , ("a body that is a type is too, as its binder", warnsWith "refinement Painting = Record classified_as -> Value type -> \"HumanMadeObject\""
                                                               "(define/refinement painting (<w ⊢ record>) (doc \"A painting.\") (and <w ∈ (has classified_as)> <w ∈ <type ↦ \"HumanMadeObject\">>)) (document g (:ok 1))")
-    , ("has, eq, or and not read as their types",    warnsWith "<x ⊢ (∖ record (∪ (has a) <type ↦ \"Group\">))>"
+    , ("has, eq, or and not read as their types",    warnsWith "Record ∖ (Has a ∪ Record type -> \"Group\")"
                                                               "(define/refinement other (<x ⊢ record>) (doc \"Other.\") (not (or (has x a) (∈ x <type ↦ \"Group\">)))) (document g (:ok 1))")
-    , ("a text compared is its singleton",           warnsWith "<x ⊢ (∪ \"print\" \"painting\")>"
+    , ("a text compared is its singleton",           warnsWith "\"print\" ∪ \"painting\""
                                                               "(define/refinement kind (<x ⊢ text>) (doc \"A kind.\") (or (eq x \"print\") (eq x \"painting\"))) (document g (:ok 1))")
     , ("a body computing anything else is not",      warnsWithout "The body of the refinement"
                                                               "(import std/text) (define/refinement short (<x ⊢ text>) (doc \"Short.\") (lt (text/length x) 10)) (document g (:ok 1))")
@@ -232,7 +232,7 @@ requirements = Group "Refinements: a failure, its role and its trail"
                                                               "(define/procedure label ⊢ number (who) who) (document g (:r (label \"a\")))")
     , ("an assertion's role is itself",               failsWith "role = Assertion"
                                                               "(document g (:a <1 ⊢ text>))")
-    , ("the value given is kept with its kind",       failsWith "given = \"text\", givenKind = Just RText"
+    , ("the value given is kept with its kind",       failsWith "given = \"Text\", givenKind = Just RText"
                                                               "(define/procedure double (<n ⊢ number>) (* n 2)) (document g (:r (double \"x\")))")
 
       -- Blame follows from the role, Findler and Felleisen's negative and positive positions
@@ -259,7 +259,7 @@ requirements = Group "Refinements: a failure, its role and its trail"
       -- through it; the trail's end says what was found there
     , ("a refinement that asks a type, through it",   failsWith "stepPart = Asks \"labelled\""
                                                               (labelled <> "(document g (:a <(:label 1) ⊢ labelled>))"))
-    , ("down to the part that failed",                failsWith "stepPart = Key \"label\", stepType = Named RText}], found = Just \"number\""
+    , ("down to the part that failed",                failsWith "stepPart = Key \"label\", stepType = Named RText}], found = Just \"Number\""
                                                               (labelled <> "(document g (:a <(:label 1) ⊢ labelled>))"))
     , ("its doc still the rule",                      failsWith "rule = Just \"has a string label\""
                                                               (labelled <> "(document g (:a <(:label 1) ⊢ labelled>))"))
@@ -267,7 +267,7 @@ requirements = Group "Refinements: a failure, its role and its trail"
                                                                    "{\"a\": false, \"b\": true}")
     , ("and a broken refinement inside it, an error", failsWith "stepPart = Body \"broken\""
                                                               "(define/refinement broken (<x ⊢ text>) (doc \"b\") (eq <x ⊢ number> 1)) (define/refinement holds-broken (<r ⊢ record>) (doc \"h\") <r ∈ (record :k broken)>) (document g (:a <(:k \"s\") ∈ holds-broken>))")
-    , ("a failure deep in an array says what it found", failsWith "found = Just \"text\""
+    , ("a failure deep in an array says what it found", failsWith "found = Just \"Text\""
                                                               "(define/procedure f (<xs ⊢ (array number)>) xs) (document g (:r (f (1 \"x\"))))")
     , ("and none without a trail",                    failsWith "trail = [], found = Nothing"
                                                               "(document g (:a <1 ⊢ text>))")
@@ -316,7 +316,7 @@ kinds = Group "Refinements: every level of the tree is written"
                                                                    "{\"a1\": true, \"a2\": false, \"a3\": true}")
     , ("data is what can be written, value everything", compilesToJSON (functions <> "(document g (:a1 <1 ∈ data> :a2 <1 ∈ value> :a3 <double ∈ data> :a4 <double ∈ value> :a5 <\"s\" ∈ function>))")
                                                                    "{\"a1\": true, \"a2\": true, \"a3\": false, \"a4\": true, \"a5\": false}")
-    , ("a function outside data fails",               failsWith "expectedRefinement = \"data\""
+    , ("a function outside data fails",               failsWith "expectedRefinement = \"Data\""
                                                               (functions <> "(document g (:a <double ⊢ data>))"))
 
       -- The kinds are shapes; data is a region, checked through what a sequence holds
@@ -332,11 +332,11 @@ kinds = Group "Refinements: every level of the tree is written"
       -- A refinement is a set, asked and never called; asks gives its question as a procedure
     , ("asks gives a refinement's question",          compilesToJSON (small <> "(document g (:a (forall (make array 1 2) (asks small)) :b (filter (make array 1 5 2) (asks small))))")
                                                                      "{\"a\": true, \"b\": [1, 2]}")
-    , ("a refinement called is warned of",            warnsWith "'a refinement called' is now written '<1 ∈ small>'"
+    , ("a refinement called is warned of",            warnsWith "'a refinement called' is now written '1 ∈ Small'"
                                                                 (small <> "(document g (:a (small 1)))"))
     , ("and one given to be called",                  warnsWith "'a refinement given to be called' is now written '(asks small)'"
                                                                 (small <> "(document g (:a (forall (make array 1 2) small)))"))
-    , ("a refinement parameter called too",           warnsWith "'a refinement called' is now written '<x ∈ p>'"
+    , ("a refinement parameter called too",           warnsWith "'a refinement called' is now written 'x ∈ P'"
                                                                 "(define/procedure f (<p ⊢ refinement> <x ⊢ number>) (doc \"d\") (p x)) (document g (:a 1))")
       -- The number tower: natural ⊂ integer ⊂ number, the whole numbers, finite, and those from 0
     , ("integer and natural, the whole numbers",      compilesToJSON "(document g (:a <3 ∈ integer> :b <2.5 ∈ integer> :c <-1 ∈ natural> :d <0 ∈ natural> :e <\"3\" ∈ integer>))"
@@ -357,7 +357,7 @@ kinds = Group "Refinements: every level of the tree is written"
                                                                      "{\"one\": true}")
     , ("a single-letter value bound there is that value", failsWith "RefinementFailed"
                                                                     "(define/procedure f ⊢ number (<n ⊢ number> <m ⊢ n>) (doc \"d\") m) (document g (:one (f 3 4)))")
-    , ("a typo of a refinement stays one",            failsWith "Unknown refinement: titeld"
+    , ("a typo of a refinement stays one",            failsWith "Unknown refinement: Titeld"
                                                                 "(define/procedure f (<x ⊢ titeld>) (doc \"d\") x) (document g (:one 1))")
     , ("a refinement named as a variable is warned of", warnsWith "The refinement 'p' takes a type variable's name"
                                                                   "(define/refinement p <x ⊢ number> (doc \"d\")) (document g (:one <1 ∈ p>))")
@@ -382,9 +382,9 @@ kinds = Group "Refinements: every level of the tree is written"
                                                           === Nothing)
     , ("nor does a type nowhere read",                withTests 1 . property $
                                                       readOff (R.ArrayOf (var "a")) (named "year") === Nothing)
-    , ("an argument outside is the argument's fault", failsWith "conservation = Just \"min keeps what its arguments share, and an element of its argument 'xs' is not year\""
+    , ("an argument outside is the argument's fault", failsWith "conservation = Just \"min keeps what its arguments share, and an element of its argument 'xs' is not Year\""
                                                                 (year <> "(document g (:a <(min (make array 2210 3000)) ⊢ year>))"))
-    , ("none outside, the body's",                    failsWith "conservation = Just \"first keeps what its arguments share; they are year, so its result should be too\""
+    , ("none outside, the body's",                    failsWith "conservation = Just \"first keeps what its arguments share; they are Year, so its result should be too\""
                                                                 (year <> "(define/procedure first ⊢ a (<xs ⊢ (array a)>) (doc \"d\") 3000) (document g (:a <(first (make array 1990)) ⊢ year>))"))
     , ("through a let's binding",                     failsWith "conservation = Just \"min keeps"
                                                                 (year <> "(document g (let ($m (min (make array 2210))) (:a <m ⊢ year>)))"))
@@ -401,19 +401,19 @@ kinds = Group "Refinements: every level of the tree is written"
     , ("the tree opens only the branches to a mark",  withTests 1 . property $
                                                       fmap (length . filter (not . T.null) . drop 1 . T.lines) (tree R.RProcedure number) === Just 8)
     , ("folding a branch with no mark below it",      withTests 1 . property $
-                                                      fmap (any (T.isInfixOf "text …") . T.lines) (tree R.RProcedure number) === Just True)
+                                                      fmap (any (T.isInfixOf "Text …") . T.lines) (tree R.RProcedure number) === Just True)
     , ("a marked one too, when nothing below is",     withTests 1 . property $
-                                                      fmap (any (T.isInfixOf "sequence …") . T.lines) (tree R.RSequence number) === Just True)
+                                                      fmap (any (T.isInfixOf "Sequence …") . T.lines) (tree R.RSequence number) === Just True)
     , ("data drawn below the tree, a region",         withTests 1 . property $
-                                                      fmap (any (\l -> T.isInfixOf "data" l && T.isInfixOf "◀ required" l) . T.lines) (tree R.RData number) === Just True)
+                                                      fmap (any (\l -> T.isInfixOf "Data" l && T.isInfixOf "◀ required" l) . T.lines) (tree R.RData number) === Just True)
     , ("every built-in refinement is in the tree",    withTests 1 . property $
                                                       length R.builtInRefinements === 16)
     , ("marking the refinement required",             withTests 1 . property $
-                                                      markedRow "◀ required" R.RProcedure number === Just "procedure")
+                                                      markedRow "◀ required" R.RProcedure number === Just "Procedure")
     , ("and the kind given",                          withTests 1 . property $
-                                                      markedRow "◀ given" R.RProcedure number === Just "number")
+                                                      markedRow "◀ given" R.RProcedure number === Just "Number")
     , ("when the two are far apart",                  withTests 1 . property $
-                                                      markedRow "◀ given" R.RUri number === Just "number")
+                                                      markedRow "◀ given" R.RUri number === Just "Number")
     , ("but not when they are kinds of data side by side", withTests 1 . property $
                                                       tree R.RText number === Nothing)
 

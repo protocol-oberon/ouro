@@ -85,9 +85,9 @@ soundness = Group "The lattice: sound, never claiming what is not so"
 -- taken, a refinement's body always or never true; and nothing said where it is not known
 checks :: Group
 checks = Group "The lattice: empty types, branches never taken, bodies that add nothing"
-    [ ("a type of kinds that share no value",        warnsWith "The type (∩ number text) holds no value"
+    [ ("a type of kinds that share no value",        warnsWith "The type Number ∩ Text holds no value"
                                                               "(define/procedure f (<x ⊢ (∩ number text)>) x) (document g (:ok 1))")
-    , ("as is one of two values",                    warnsWith "The type (∩ \"a\" \"b\") holds no value"
+    , ("as is one of two values",                    warnsWith "The type \"a\" ∩ \"b\" holds no value"
                                                               "(document g (:r <\"a\" ∈ (∩ \"a\" \"b\")>))")
     , ("and a key no record can have",               warnsWith "holds no value"
                                                               "(define/procedure f (<r ⊢ (record <k ↦ (∩ number boolean)>)>) r) (document g (:ok 1))")
@@ -100,17 +100,17 @@ checks = Group "The lattice: empty types, branches never taken, bodies that add 
                                                               "(document g (:r <(make array) ⊢ (array (∩ number text))>))")
 
       -- Branches
-    , ("a branch within an earlier one",             warnsWith "an earlier branch, asking record, takes every value it would"
+    , ("a branch within an earlier one",             warnsWith "an earlier branch, asking Record, takes every value it would"
                                                               (person <> "(define/procedure k ⊢ text (<r ⊢ record>) (case r ((∈ record) \"r\") ((∈ person) \"p\") (otherwise \"o\"))) (document g (:r (k (:x 1))))"))
     , ("a value written twice",                      warnsWith "an earlier branch, asking 3, takes every value it would"
                                                               "(document g (:r (case 3 (3 \"a\") (3 \"b\") (otherwise \"c\"))))")
-    , ("a branch the subject's type never meets",    warnsWith "the subject is in number, which shares no value with text"
+    , ("a branch the subject's type never meets",    warnsWith "the subject is in Number, which shares no value with Text"
                                                               "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((∈ text) \"t\") (otherwise \"n\"))) (document g (:r (k 1)))")
-    , ("a call's declared result is the subject's",  warnsWith "the subject is in (∪ \"painting\" \"print\"), which shares no value with \"drawing\""
+    , ("a call's declared result is the subject's",  warnsWith "the subject is in \"painting\" ∪ \"print\", which shares no value with \"drawing\""
                                                               "(define/procedure kind-of ⊢ (∪ \"painting\" \"print\") (<w ⊢ record>) \"print\") (document g (:r (case (kind-of (:x 1)) (\"painting\" \"p\") (\"drawing\" \"d\") (otherwise \"o\"))))")
-    , ("as is a built-in's",                         warnsWith "the subject is in text, which shares no value with number"
+    , ("as is a built-in's",                         warnsWith "the subject is in Text, which shares no value with Number"
                                                               "(document g (:r (case (to-string 1) (number \"n\") (otherwise \"o\"))))")
-    , ("and an assertion's",                         warnsWith "the subject is in number, which shares no value with text"
+    , ("and an assertion's",                         warnsWith "the subject is in Number, which shares no value with Text"
                                                               "(define/procedure k (x) (case <x ⊢ number> (text \"t\") (otherwise \"o\"))) (document g (:r (k 1)))")
     , ("an untyped call says nothing",               warnsWithout "the subject is in"
                                                               "(define/procedure k (x) x) (document g (:r (case (k 1) (text \"t\") (otherwise \"o\"))))")
@@ -122,47 +122,47 @@ checks = Group "The lattice: empty types, branches never taken, bodies that add 
       -- Bodies
     , ("a body its domain lies within adds nothing", warnsWith "The body of the refinement 'always' adds nothing to its signature"
                                                               (person <> "(define/refinement always (<r ⊢ person>) (doc \"Always.\") (has r _label)) (document g (:ok 1))"))
-    , ("a body meeting its domain in nothing",       warnsWith "The type (∩ number text) holds no value"
+    , ("a body meeting its domain in nothing",       warnsWith "The type Number ∩ Text holds no value"
                                                               "(define/refinement nothing (<x ⊢ number>) (doc \"Never.\") <x ∈ text>) (document g (:ok 1))")
 
       -- Bounds: comparisons with a number written are intervals
-    , ("bounds that leave no number",                warnsWith "The type (∩ (gt 5) (lt 3)) holds no value"
+    , ("bounds that leave no number",                warnsWith "The type Gt 5 ∩ Lt 3 holds no value"
                                                               "(define/procedure f (<x ⊢ (∩ (gt 5) (lt 3))>) x) (document g (:ok 1))")
     , ("as does a value outside its bound",          warnsWith "holds no value"
                                                               "(define/procedure f (<x ⊢ (∩ 2 (gt 3))>) x) (document g (:ok 1))")
     , ("bounds that leave one are kept",             warnsWithout "holds no value"
                                                               "(define/procedure f (<x ⊢ (∩ (geq 3) (leq 3))>) x) (document g (:ok 1))")
-    , ("a branch within an earlier bound",           warnsWith "an earlier branch, asking (gt 1), takes every value it would"
+    , ("a branch within an earlier bound",           warnsWith "an earlier branch, asking Gt 1, takes every value it would"
                                                               "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((∈ (gt 1)) \"a\") ((∈ (gt 3)) \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
-    , ("a comparison heading a branch, too",         warnsWith "an earlier branch, asking (gt 3), takes every value it would"
+    , ("a comparison heading a branch, too",         warnsWith "an earlier branch, asking Gt 3, takes every value it would"
                                                               "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((gt 3) \"a\") (5 \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
-    , ("and against the subject's type",             warnsWith "the subject is in text, which shares no value with (gt 3)"
+    , ("and against the subject's type",             warnsWith "the subject is in Text, which shares no value with Gt 3"
                                                               "(define/procedure k ⊢ text (<s ⊢ text>) (case s ((gt 3) \"a\") (otherwise \"c\"))) (document g (:r (k \"x\")))")
-    , ("a body that is a comparison is a type",      warnsWith "<x ⊢ (gt 1600)>"
+    , ("a body that is a comparison is a type",      warnsWith "Gt 1600"
                                                               "(define/refinement late (<x ⊢ number>) (doc \"Late.\") (gt x 1600)) (document g (:ok 1))")
-    , ("written infix too",                          warnsWith "<x ⊢ (∩ (gt 1600) (lt 1900))>"
+    , ("written infix too",                          warnsWith "Gt 1600 ∩ Lt 1900"
                                                               "(define/refinement period (<x ⊢ number>) (doc \"A period.\") (and <x gt 1600> <x lt 1900>)) (document g (:ok 1))")
     , ("covered by several earlier branches",        warnsWith "the earlier branches, asking \"painting\", \"print\", take every value it would between them"
                                                               "(define/procedure k (x) (case x (\"painting\" \"a\") (\"print\" \"b\") ((∪ \"painting\" \"print\") \"c\") (otherwise \"d\"))) (document g (:r (k \"x\")))")
     , ("NaN alone still reaches a branch",           warnsWithout "never taken"
                                                               "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((> 3) \"a\") ((≤ 3) \"b\") (number \"c\") (otherwise \"d\"))) (document g (:r (k 1)))")
-    , ("heads that cross are warned of",             warnsWith "This head crosses an earlier one, (gt 1)"
+    , ("heads that cross are warned of",             warnsWith "This head crosses an earlier one, Gt 1"
                                                               "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((> 1) \"a\") ((< 5) \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
-    , ("with what they share",                       warnsWith "a value in (∩ (gt 1) (lt 5)) takes the earlier branch"
+    , ("with what they share",                       warnsWith "a value in Gt 1 ∩ Lt 5 takes the earlier branch"
                                                               "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((> 1) \"a\") ((< 5) \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
     , ("heads nested narrower first are not",        warnsWithout "crosses"
                                                               "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((> 3) \"a\") ((> 1) \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
     , ("nor heads the lattice cannot relate",        warnsWithout "crosses"
                                                               "(define/refinement titled <r ⊢ (has _label)> (doc \"t\")) (define/refinement dated <r ⊢ (has timespan)> (doc \"d\")) (define/procedure k ⊢ text (<r ⊢ record>) (case r (titled \"t\") (dated \"d\") (otherwise \"o\"))) (document g (:r (k (:x 1))))")
-    , ("a bound within a union of bounds",           warnsWith "an earlier branch, asking (∪ (gt 3) (leq 3)), takes every value it would"
+    , ("a bound within a union of bounds",           warnsWith "an earlier branch, asking Gt 3 ∪ Leq 3, takes every value it would"
                                                               "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((∪ (> 3) (≤ 3)) \"a\") ((≥ 0) \"b\") (otherwise \"c\"))) (document g (:r (k 1)))")
-    , ("a type within a union of its kinds",         warnsWith "an earlier branch, asking (∪ number text), takes every value it would"
+    , ("a type within a union of its kinds",         warnsWith "an earlier branch, asking Number ∪ Text, takes every value it would"
                                                               "(define/procedure k ⊢ text (x) (case x ((∪ number text) \"a\") ((> 3) \"b\") (otherwise \"c\"))) (document g (:r (k 1)))")
     , ("a bound its domain lies within adds nothing", warnsWith "adds nothing to its signature"
                                                               "(define/refinement big (<x ⊢ (gt 10)>) (doc \"Big.\") (gt x 5)) (document g (:ok 1))")
 
       -- Messages write types as simply as the built-ins allow
-    , ("a key asked alone is written has",           warnsWith "<r ⊢ (has _label)>"
+    , ("a key asked alone is written has",           warnsWith "Has _label"
                                                               "(define/refinement labelled (<r ⊢ record>) (doc \"Labelled.\") (has r _label)) (document g (:ok 1))")
     ]
     where
