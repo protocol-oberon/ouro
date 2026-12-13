@@ -251,7 +251,7 @@ modulesOnDisk = Group "Modules: imported from files on disk"
     , ("a module in a folder",                     onDiskToJSON "folder" [("catalogue/people.ouro", "(export person)\n(define/procedure person (n) (+ \"Person: \" n))"), main' "(import catalogue/people)\n(document g (:r (people/person \"A\")))"]
                                                                 "{\"r\": \"Person: A\"}")
     , ("but not one under a bundled root",         onDiskFails "reserved" [("linked-art/people.ouro", "(export person)\n(define/procedure person (n) n)"), main' "(import linked-art/people)\n(document g (:r (people/person \"A\")))"]
-                                                               (\dir -> ("SCP0006", dir </> "main.ouro", 1, 1, ["linked-art/people"])))
+                                                               (\dir -> ("SCP0006", dir </> "main.ouro", 1, 1, ["linked_art/people"])))
     , ("a module importing another",               onDiskToJSON "chain" [("lower.ouro", "(export shout)\n(define/procedure shout (s) (+ s \"!\"))"), ("middle.ouro", "(import lower)\n(export call)\n(define/procedure call (s) (lower/shout s))"), main' "(import middle)\n(document g (:r (middle/call \"hi\")))"]
                                                                 "{\"r\": \"hi!\"}")
     , ("a module with CRLF lines and a BOM",       onDiskToJSON "crlf" [("helpers.ouro", "\xEF\xBB\xBF(export greet)\r\n(define/procedure greet (n) (+ \"Hello, \" n))\r\n"), main' "(import helpers)\n(document g (:r (helpers/greet \"Ann\")))"]
@@ -319,7 +319,7 @@ projectPreludes = Group "Builds: a project's prelude"
                                                                                       , ("main.ouro", "(document g (:r 1))") ]
                                                                     [("dist" </> "main" </> "g.json", "{\"r\":1}")])
     , ("a name it does not pass on is unbound",     projectFailsWith "prelude-unbound" [ package, house, aaa, ("main.ouro", "(document g (:r (* 2 3)))") ]
-                                                                     "SCP0000" ["variableName = \"*\""])
+                                                                     "SCP0000" ["variableName = \"( * )\""])
     , ("a prelude that does not exist",             projectFailsWith "prelude-missing" [ ("package.ouro", "(define/constant package (:prelude \"nope\"))"), ("main.ouro", "(document g (:r 1))") ]
                                                                      "SCP0006" ["missingModule = \"nope\""])
     ]

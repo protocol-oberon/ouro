@@ -1891,7 +1891,7 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "{\"a\": 1, \"b\": \"s\"}")
     , ("gap 75 (fixed): a function named where a relation takes a value is no value written", failsWith "is a value written"
                                                                    (half <> "(define/procedure f (<n ⊢ (gt half)>) (doc \"d\") n) (document g (:a 1))"))
-    , ("gap 75 (fixed): and again, as no refinement",               fixedGap $ failsWith "'half' is a function, not a refinement"
+    , ("gap 75 (fixed): and again, as no refinement",               fixedGap $ failsWith "'Half' is a function, not a refinement"
                                                                    (half <> "(define/procedure f (<n ⊢ (gt half)>) (doc \"d\") n) (document g (:a 1))"))
     , ("gap 74 (fixed): and again, as no value, in the type that names it", fixedGap $ failsWith "is a value written"
                                                                    (later <> "(document g (:a (later \"x\" 5)))"))

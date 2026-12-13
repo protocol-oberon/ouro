@@ -143,7 +143,7 @@ relations = Group "Refinements: the built-in relations"
                                                               "(document g (:r <1 ⊢ (gtt 3)>))")
     , ("a refinement takes its subject alone",       failsWith "IncorrectArity"
                                                               "(define/refinement titled <r ⊢ record> (doc \"t\")) (document g (:r <1 ⊢ (titled 3)>))")
-    , ("a procedure is no relation",                 failsWith "'double' is a function, not a refinement"
+    , ("a procedure is no relation",                 failsWith "'Double' is a function, not a refinement"
                                                               "(define/procedure double (x) (* x 2)) (document g (:r <1 ⊢ (double 3)>))")
     , ("a relation's argument is a value written",   failsWith "A relation's argument in a type is a value written"
                                                               "(document g (:r <1 ⊢ (gt number)>))")
@@ -199,7 +199,7 @@ bodyless = Group "Refinements: body-less, true by their signature"
     , ("a body-less refinement is not warned of",    compilesWithoutWarnings (person <> "(document g (:r <(make record :type \"Person\") ⊢ person>))"))
 
       -- A body that adds nothing to the signature
-    , ("a body of true is warned of",                warnsWith "The body of the refinement 'short' adds nothing to its signature"
+    , ("a body of true is warned of",                warnsWith "The body of the refinement 'Short' adds nothing to its signature"
                                                               "(define/refinement short (<x ⊢ text>) (doc \"Short.\") true) (document g (:ok 1))")
     , ("a body that is a type is too, as its binder", warnsWith "refinement Painting = Record classified_as -> Value type -> \"HumanMadeObject\""
                                                               "(define/refinement painting (<w ⊢ record>) (doc \"A painting.\") (and <w ∈ (has classified_as)> <w ∈ <type ↦ \"HumanMadeObject\">>)) (document g (:ok 1))")
@@ -359,7 +359,7 @@ kinds = Group "Refinements: every level of the tree is written"
                                                                     "(define/procedure f ⊢ number (<n ⊢ number> <m ⊢ n>) (doc \"d\") m) (document g (:one (f 3 4)))")
     , ("a typo of a refinement stays one",            failsWith "Unknown refinement: Titeld"
                                                                 "(define/procedure f (<x ⊢ titeld>) (doc \"d\") x) (document g (:one 1))")
-    , ("a refinement named as a variable is warned of", warnsWith "The refinement 'p' takes a type variable's name"
+    , ("a refinement named as a variable is warned of", warnsWith "The refinement 'P' takes a type variable's name"
                                                                   "(define/refinement p <x ⊢ number> (doc \"d\")) (document g (:one <1 ∈ p>))")
     , ("a variable in no parameter is refused",       failsWith "names the type variable 'a', which no parameter's type names"
                                                                 "(define/procedure f ⊢ a (<x ⊢ number>) (doc \"d\") x) (document g (:one (f 1)))")
@@ -418,7 +418,7 @@ kinds = Group "Refinements: every level of the tree is written"
                                                       tree R.RText number === Nothing)
 
       -- A refinement over value says nothing about its subject
-    , ("a refinement over value is warned of",        warnsWith "The refinement 'anything' is declared over value"
+    , ("a refinement over value is warned of",        warnsWith "The refinement 'Anything' is declared over value"
                                                               "(define/refinement anything (<x ⊢ value>) (doc \"a\") true) (document g (:a <1 ∈ anything>))")
     , ("but not one over data",                       warnsWithout "declared over value"
                                                               "(define/refinement anything (<x ⊢ data>) (doc \"a\") true) (document g (:a <1 ∈ anything>))")

@@ -98,7 +98,7 @@ plainNames = Group "Functions: names are plain symbols, in one namespace"
     , ("it replaces calls",                        compilesToJSON "(define/procedure eq (a b) true) (document g (:r (eq 1 2)))"
                                                                   "{\"r\": true}")
       -- A comparison heading a branch asks it, as a relation, which a procedure is not
-    , ("and a branch asking it is refused",        failsWith "'eq' is a function, not a refinement"
+    , ("and a branch asking it is refused",        failsWith "'Eq' is a function, not a refinement"
                                                               "(define/procedure eq (a b) true) (document g (:s (case 1 ((eq 2) \"guard\") (otherwise \"no\"))))")
     , ("other names do not warn",                  compilesWithoutWarnings "(define/procedure mine (a b) true) (document g (:r (mine 1 2)))")
 
@@ -656,9 +656,9 @@ properties = Group "Properties: define/refinement"
                                                             "(define/refinement p #boolean (#number n) true) (document g (:r 1))")
 
       -- One parameter, with a contract that is not function
-    , ("a parameter has a type",                  failsWith "The parameter 'n' of the refinement 'p' has no type."
+    , ("a parameter has a type",                  failsWith "The parameter 'n' of the refinement 'P' has no type."
                                                             "(define/refinement p (n) true) (document g (:r 1))")
-    , ("a pattern parameter too",                 failsWith "The pattern parameter of the refinement 'p' has no type."
+    , ("a pattern parameter too",                 failsWith "The pattern parameter of the refinement 'P' has no type."
                                                             "(define/refinement p ((?a ?b)) true) (document g (:r 1))")
     , ("which can be written before it",          compilesToJSON "(define/refinement same (#array (?a ?b)) (eq a b)) (document g (:a (same (1 1)) :b (same (1 2))))"
                                                                  "{\"a\": true, \"b\": false}")
@@ -679,9 +679,9 @@ properties = Group "Properties: define/refinement"
     , ("it keeps a doc",                          documented "(define/refinement titled (#record r) (doc \"Has a label.\") (has r _label))" "titled" (Just "Has a label."))
     , ("a warning names it a refinement",         warnsWith "The refinement 'Titled' is not named in kebab-case"
                                                             "(define/refinement Titled (#record r) true) (document g (:r (Titled (:a 1))))")
-    , ("as when it replaces a built-in",          warnsWith "The refinement 'len' replaces ouro/prelude's 'len'"
+    , ("as when it replaces a built-in",          warnsWith "The refinement 'Len' replaces ouro/prelude's 'Len'"
                                                             "(define/refinement len (#array xs) true) (document g (:r 1))")
-    , ("one without a doc is a warning",          warnsWith "The refinement 'titled' has no doc"
+    , ("one without a doc is a warning",          warnsWith "The refinement 'Titled' has no doc"
                                                             "(define/refinement titled (#record r) (has r _label)) (document g (:r 1))")
     , ("one with a doc is not",                   compilesWithoutWarnings "(define/refinement titled <r ⊢ (record <_label ↦ value>)> (doc \"Has a label.\")) (document g (:r 1))")
 
@@ -700,13 +700,13 @@ properties = Group "Properties: define/refinement"
                                                                  "{\"a\": true, \"b\": false}")
     , ("a refinement of none writes no list",     failsWith "A refinement of no arguments writes none: the subject alone"
                                                             "(define/refinement p <n ⊢ number> () true) (document g (:r 1))")
-    , ("an argument is never a procedure",        failsWith "An argument of the refinement 'p' is data or a refinement, never procedure."
+    , ("an argument is never a procedure",        failsWith "An argument of the refinement 'P' is data or a refinement, never procedure."
                                                             "(define/refinement p <n ⊢ number> (<f ⊢ procedure>) true) (document g (:r 1))")
     , ("which is reported at its type",           failsWith "line 1, col 41"
                                                             "(define/refinement p <n ⊢ number> (<f ⊢ procedure>) true) (document g (:r 1))")
-    , ("nor a function",                          failsWith "An argument of the refinement 'p' is data or a refinement, never function."
+    , ("nor a function",                          failsWith "An argument of the refinement 'P' is data or a refinement, never function."
                                                             "(define/refinement p <n ⊢ number> (<f ⊢ function>) true) (document g (:r 1))")
-    , ("nor a pattern",                           failsWith "An argument of the refinement 'p' is named, never a pattern."
+    , ("nor a pattern",                           failsWith "An argument of the refinement 'P' is named, never a pattern."
                                                             "(define/refinement p <n ⊢ number> (<(?a ?b) ⊢ array>) true) (document g (:r 1))")
     , ("arguments without types are explained",   failsWith "If (kind source) are its arguments, each needs a type"
                                                             "(define/refinement p <r ⊢ record> (kind source) (doc \"d\") true) (document g (:r 1))")
@@ -740,7 +740,7 @@ properties = Group "Properties: define/refinement"
                                                                  "{\"r\": 1}")
     , ("it is given all its arguments",           failsWith "IncorrectArity {nameOfFunc = \"vector\", expectNoArgs = 3, actualNoArgs = 2}"
                                                             (vector <> "(define/procedure f (<rgb ⊢ (vector number)>) rgb) (document g (:r 1))"))
-    , ("a data slot takes a value",               failsWith "The argument 'n' of the refinement 'vector' is a value written"
+    , ("a data slot takes a value",               failsWith "The argument 'n' of the refinement 'Vector' is a value written"
                                                             (vector <> "(define/procedure f (<rgb ⊢ (vector number text)>) rgb) (document g (:r 1))"))
     , ("a refinement slot's names are resolved",  failsWith "Unknown refinement: Colour"
                                                             (vector <> "(define/procedure f (<rgb ⊢ (vector colour 3)>) rgb) (document g (:r 1))"))
@@ -765,7 +765,7 @@ properties = Group "Properties: define/refinement"
                                                             (vector <> "(define/procedure f (<rgb ⊢ (vector number 3)>) rgb) (document g (:r (f (make array 1 2))))"))
     , ("an argument outside its slot is an error", failsWith "stepPart = Given \"vector\" 3"
                                                              (vector <> "(define/constant two ⊢ text \"two\") (document g (:a <(make array 1 2) ∈ (vector number two)>))"))
-    , ("refused before, where a value is written", failsWith "The argument 'n' of the refinement 'vector' is given \\\"three\\\", which is never in its type, Number."
+    , ("refused before, where a value is written", failsWith "The argument 'n' of the refinement 'Vector' is given \\\"three\\\", which is never in its type, Number."
                                                              (vector <> "(define/procedure f (<x ⊢ (vector number \"three\")>) x) (document g (:r 1))"))
     , ("through a refinement its slot names",     failsWith "is given 9, which is never in its type, Short."
                                                             "(define/refinement short <n ⊢ (lt 5)> (doc \"d\")) (define/refinement r <xs ⊢ array> (<n ⊢ short>) (doc \"d\")) (define/procedure f (<x ⊢ (r 9)>) x) (document g (:r 1))")
@@ -802,15 +802,15 @@ properties = Group "Properties: define/refinement"
                                                               "(define/refinement self <r ⊢ refinement> (doc \"d\") <r ∈ r>) (document g (:a <self ∈ self>))")
     , ("which, asked of another, is run",         compilesToJSON (small <> "(define/refinement self <r ⊢ refinement> (doc \"d\") <r ∈ r>) (document g (:a <small ∈ self>))")
                                                                  "{\"a\": false}")
-    , ("a subject's type never names it",         failsWith "The subject 'r' of the refinement 'r' is named in its own signature."
+    , ("a subject's type never names it",         failsWith "The subject 'r' of the refinement 'R' is named in its own signature."
                                                             "(define/refinement r <r ⊢ (∖ refinement r)> (doc \"d\")) (document g (:r 1))")
-    , ("nor a data subject's",                    failsWith "The subject 'x' of the refinement 'r' is named in its own signature."
+    , ("nor a data subject's",                    failsWith "The subject 'x' of the refinement 'R' is named in its own signature."
                                                             "(define/refinement r <x ⊢ (∩ number x)> (doc \"d\")) (document g (:r 1))")
     , ("however deep",                            failsWith "is named in its own signature."
                                                             "(define/refinement r <r ⊢ (record <k ↦ (array r)>)> (doc \"d\")) (document g (:r 1))")
     , ("nor an argument's type",                  failsWith "is named in its own signature."
                                                             "(define/refinement r <r ⊢ refinement> (<x ⊢ r>) (doc \"d\")) (document g (:r 1))")
-    , ("a body still a type still warns",         warnsWith "The body of the refinement 'r' is a type"
+    , ("a body still a type still warns",         warnsWith "The body of the refinement 'R' is a type"
                                                             (small <> "(define/refinement r <x ⊢ number> (doc \"d\") <x ∈ small>) (document g (:r 1))"))
 
       -- Dependent signatures: a parameter's type names the parameters before it, as values, or as
@@ -959,7 +959,7 @@ assertions = Group "Properties: assertions, #titled x"
                                                             (titled <> "(define/procedure unused (r) #titeld r) (document g (:r 1))"))
     , ("and in a parameter's contract",           failsWith "Unknown refinement: Titeld"
                                                             "(define/procedure f (#titeld r) r) (document g (:r 1))")
-    , ("a function is not a refinement",          failsWith "'f' is a function, not a refinement, so it cannot be asserted."
+    , ("a function is not a refinement",          failsWith "'F' is a function, not a refinement, so it cannot be asserted."
                                                             "(define/procedure f (x) x) (document g (:r #f 1))")
 
       -- A tag is a call of its property, so recursion through it must go down

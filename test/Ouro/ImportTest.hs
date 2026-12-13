@@ -66,7 +66,7 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                                   "(import ouro/prim/number) (document g (:a (number/gt 1)))")
     , ("and its signature, the built-in named",    failsWith "role = ArgumentOf (Primitive \"gt\") 1"
                                                                   "(import ouro/prim/number as n) (document g (:a (n/gt \"a\" 1)))")
-    , ("a module exports only its primitives",     importsFailWith ["NotExported", "exports: *, -, /, geq, gt, leq, lt, max, min."] []
+    , ("a module exports only its primitives",     importsFailWith ["NotExported", "exports: ( * ), (-), (/), geq, gt, leq, lt, max, min."] []
                                                                   "(import ouro/prim/number) (document g (:a (number/+ 1 2)))")
     , ("what takes more than one kind is legacy's", withTests 1 . property $
                                                    [ path | (path, names) <- Map.toList primModules, any (`elem` ["+", "len", "contains"]) (Map.elems names) ] === ["ouro/prim/legacy"])
@@ -158,17 +158,17 @@ reexports = Group "Modules: re-exports"
                                                                   "{\"a\": \"Hello, Ann\"}")
     , ("a re-export, re-exported",                 importsToJSON [helpers, numbers, top] "(import top) (document g (:a (top/- 10 1) :b (top/greet \"Bo\")))"
                                                                   "{\"a\": 9, \"b\": \"Hello, Bo\"}")
-    , ("its arguments are its function's",         importsFailWith ["IncorrectArity", "nameOfFunc = \"numbers/-\"", "expectNoArgs = 2"] [helpers, numbers]
+    , ("its arguments are its function's",         importsFailWith ["IncorrectArity", "nameOfFunc = \"numbers/(-)\"", "expectNoArgs = 2"] [helpers, numbers]
                                                                   "(import numbers) (document g (:a (numbers/- 1)))")
     , ("and a function's, through re-exports",     importsFailWith ["IncorrectArity", "nameOfFunc = \"greet\"", "expectNoArgs = 1", "It is called (greet who)."] [helpers, numbers, top]
                                                                   "(import top) (document g (:a (top/greet)))")
-    , ("the module's exports list it",             importsFailWith ["NotExported", "exports: -, double, greet, max."] [helpers, numbers]
+    , ("the module's exports list it",             importsFailWith ["NotExported", "exports: (-), double, greet, max."] [helpers, numbers]
                                                                   "(import numbers) (document g (:a (numbers/nope 1)))")
-    , ("an import's name it does not re-export is not its own", importsFailWith ["NotExported", "unexportedName = \"*\""] [helpers, numbers]
+    , ("an import's name it does not re-export is not its own", importsFailWith ["NotExported", "unexportedName = \"( * )\""] [helpers, numbers]
                                                                   "(import numbers) (document g (:a (numbers/* 1 2)))")
     , ("a qualifier naming no import",             importsFailAt "SCP0007" ("bad.ouro", 1, 9) ["qualifierName = \"nope\""] [("bad", "(export nope/x)")]
                                                                   "(import bad) (document g (:r 1))")
-    , ("a name the import does not export",        importsFailAt "SCP0008" ("bad.ouro", 2, 9) ["unexportedName = \"plus\"", "exports: *, -, /, geq, gt, leq, lt, max, min."]
+    , ("a name the import does not export",        importsFailAt "SCP0008" ("bad.ouro", 2, 9) ["unexportedName = \"plus\"", "exports: ( * ), (-), (/), geq, gt, leq, lt, max, min."]
                                                                   [("bad", "(import ouro/prim/number)\n(export number/plus)")]
                                                                   "(import bad) (document g (:r 1))")
     , ("two exports offering one name",            importsFailAt "SYN0000" ("bad.ouro", 2, 18) ["'number/-' and '-' are both exported as '-'.", "perhaps wrap one"]
@@ -192,9 +192,9 @@ stdModules = Group "Modules: std, each kind's operations"
                                                                   "{\"a\": 5, \"b\": \"A\", \"c\": true}")
     , ("std/array re-exports array's",             compilesToJSON "(import std/array) (document g (:a (array/length (make array 1 2)) :b (array/join (make array 1) (make array 2))))"
                                                                   "{\"a\": 2, \"b\": [1, 2]}")
-    , ("std/text exports these",                   failsWith "exports: contains, ends-with, join-with, length, lower-case, pad-start, replace-all, slice, split, starts-with, trim, upper-case."
+    , ("std/text exports these",                   failsWith "exports: contains, ends_with, join_with, length, lower_case, pad_start, replace_all, slice, split, starts_with, trim, upper_case."
                                                              "(import std/text) (document g (:a (text/nope \"a\")))")
-    , ("but not ++, always in scope",              failsWith "unexportedName = \"++\"" "(import std/text) (document g (:a (text/++ \"a\" \"b\")))")
+    , ("but not ++, always in scope",              failsWith "unexportedName = \"(++)\"" "(import std/text) (document g (:a (text/++ \"a\" \"b\")))")
     , ("std/array exports these",                  failsWith "exports: contains, distinct, intersect, intersections, join, length, setminus, size, subset, union, unions, zip."
                                                              "(import std/array) (document g (:a (array/nope 1)))")
     , ("a re-export takes its primitive's arguments", failsWith "expectNoArgs = 1" "(import std/text) (document g (:a (text/length \"a\" \"b\")))")
@@ -243,8 +243,8 @@ housePreludes = Group "Modules: a project's own prelude"
     , ("and the names it passes on",               housedToJSON "(document g (:a (- 3 1) :b (eq 1 1)))"
                                                                 "{\"a\": 2, \"b\": true}")
     , ("its arity, checked as written",            housedFails ["IncorrectArity", "It is called (greet who)."] "(document g (:a (greet)))")
-    , ("a name it does not pass on is unbound",    housedFails ["ScopeError", "variableName = \"*\""] "(document g (:a (* 2 3)))")
-    , ("and named as ouro/prelude's",              housedFails ["it is ouro/prelude's, and this project's prelude, house, does not pass it on", "Perhaps add prelude/* to house's exports"]
+    , ("a name it does not pass on is unbound",    housedFails ["ScopeError", "variableName = \"( * )\""] "(document g (:a (* 2 3)))")
+    , ("and named as ouro/prelude's",              housedFails ["it is ouro/prelude's, and this project's prelude, house, does not pass it on", "Perhaps add prelude/( * ) to house's exports"]
                                                                "(document g (:a (* 2 3)))")
     , ("a name of neither is unbound as ever",     housedFails ["'nope' is not bound here: no attribute pair"] "(document g (:a (nope 1)))")
     , ("a function named after its name warns",    housedWarns "The procedure 'greet' replaces house's 'greet'" "(define/procedure greet (x) x) (document g (:a (greet 1)))")
@@ -261,7 +261,7 @@ housePreludes = Group "Modules: a project's own prelude"
                                                                 "{\"a\": 6}")
     , ("and a bundled module, joining with ++",    housedToJSON "(import linked-art/base) (document g (:a (base/aat \"1\" \"A\")))"
                                                                 "{\"a\": {\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}}")
-    , ("which the prelude does not pass on",       housedFails ["ScopeError", "variableName = \"++\""] "(document g (:a (++ \"a\" \"b\")))")
+    , ("which the prelude does not pass on",       housedFails ["ScopeError", "variableName = \"(++)\""] "(document g (:a (++ \"a\" \"b\")))")
     , ("a prelude that does not exist",            withTests 1 . property $
                                                    case housedWith "nope" "(document g (:a 1))" of
                                                        CompilationFailure _ errs -> annotate (show errs) >> assert (any (\err -> sourceName (errPos err) == "package.ouro" && all (`T.isInfixOf` T.pack (show err)) ["ModuleNotFound", "missingModule = \"nope\""]) errs)
@@ -326,7 +326,7 @@ imports = Group "Modules: import, export and the bundled libraries"
     , ("the module must exist",                    failsWith "missingModule = \"nope\""
                                                              "(import nope) (document g (:r 1))")
     , ("every missing module is reported",         everyMissingModule)
-    , ("a qualifier must be imported",             failsWith "perhaps add (import linked-art/base)"
+    , ("a qualifier must be imported",             failsWith "perhaps add (import linked_art/base)"
                                                              "(document g (base/name \"A\"))")
     , ("an unknown qualifier suggests one",        failsWith "Perhaps you meant 'base'"
                                                              "(import linked-art/base) (document g (basee/name \"A\"))")
@@ -511,7 +511,7 @@ importedModules = Group "Modules: imported modules, in memory"
                                                                   "{\"r\": 1}")
 
       -- The bundled std
-    , ("linked-art/base exports exactly its patterns",    failsWith "exports: aat, core, description, identifier, language, name, nationality, occupation, shape, statement, statement-kind, style, tgn, ulan, work-type."
+    , ("linked-art/base exports exactly its patterns",    failsWith "exports: aat, core, description, identifier, language, name, nationality, occupation, shape, statement, statement_kind, style, tgn, ulan, work_type."
                                                              "(import linked-art/base) (document g (base/nope 1))")
     , ("every bundled function is documented",     stdIsDocumented)
     , ("bundled modules are named with /",        bundledNamesUseSlash)
@@ -666,9 +666,9 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
       -- Finding a module
     , ("a module that does not exist",             importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"nope\"", "The bundled modules are in the folders aat, linked-art, ouro and std, and importing a folder, as (import aat), lists its modules."] []
                                                                  "(import nope) (document g (:r 1))")
-    , ("a module near a bundled one",              importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"linked-art/bsae\"", "Perhaps you meant 'linked-art/base'"] []
+    , ("a module near a bundled one",              importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"linked_art/bsae\"", "Perhaps you meant 'linked_art/base'"] []
                                                                  "(import linked-art/bsae) (document g (:r 1))")
-    , ("a folder of bundled modules is not one",   importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"linked-art\"", "'linked-art' is a folder of modules, not a module: perhaps (import linked-art/base)", "Its modules are: linked-art/actor, linked-art/base, linked-art/digital, linked-art/exhibition, linked-art/object, linked-art/provenance, linked-art/time, linked-art/vocab."] []
+    , ("a folder of bundled modules is not one",   importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"linked_art\"", "'linked_art' is a folder of modules, not a module: perhaps (import linked_art/base)", "Its modules are: linked_art/actor, linked_art/base, linked_art/digital, linked_art/exhibition, linked_art/object, linked_art/provenance, linked_art/time, linked_art/vocab."] []
                                                                  "(import linked-art) (document g (:r 1))")
     , ("std is reserved beyond its modules",       importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"std/nope\""] [("std/nope", "(export f)\n(define/procedure f () 1)")]
                                                                  "(import std/nope) (document g (:r 1))")
@@ -697,7 +697,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "(import broken-body) (document g (:r (broken-body/bad)))")
 
       -- Qualified names
-    , ("a bundled module that is not imported",    importsFailAt "SCP0007" ("inline-test", 1, 14) ["qualifierName = \"base\"", "perhaps add (import linked-art/base) at the top of the file"] []
+    , ("a bundled module that is not imported",    importsFailAt "SCP0007" ("inline-test", 1, 14) ["qualifierName = \"base\"", "perhaps add (import linked_art/base) at the top of the file"] []
                                                                  "(document g (base/name \"A\"))")
     , ("a qualifier near an import",               importsFailAt "SCP0007" ("inline-test", 1, 39) ["qualifierName = \"basee\"", "Perhaps you meant 'base'"] []
                                                                  "(import linked-art/base) (document g (basee/name \"A\"))")
@@ -709,7 +709,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "(import linked-art/base) (document g (base/nam \"A\"))")
     , ("a name not exported, inside a module",     importsFailAt "SCP0008" ("uses.ouro", 3, 25) ["unexportedName = \"nope\""] [("uses", "(import linked-art/base)\n(export f)\n(define/procedure f () (base/nope))")]
                                                                  "(import uses) (document g (:r (uses/f)))")
-    , ("a qualifier unknown inside a module",      importsFailAt "SCP0007" ("uses.ouro", 2, 25) ["qualifierName = \"base\"", "perhaps add (import linked-art/base)"] [("uses", "(export f)\n(define/procedure f () (base/name \"A\"))")]
+    , ("a qualifier unknown inside a module",      importsFailAt "SCP0007" ("uses.ouro", 2, 25) ["qualifierName = \"base\"", "perhaps add (import linked_art/base)"] [("uses", "(export f)\n(define/procedure f () (base/name \"A\"))")]
                                                                  "(import uses) (document g (:r (uses/f)))")
 
       -- A failed import stops the compile: nothing after it is evaluated, so nothing echoes it
