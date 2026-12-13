@@ -874,7 +874,8 @@ warningBlurb = \case
     Lint (UnstatedResult kinds)
         -> "This case gives " <> kinds <> ", and nothing states what it gives: the model has not said what the "
         <> "value holds, and nothing after it can rely on it.\n\n"
-        <> "Perhaps state it as the function's result type, : T, a union if more than one kind is meant."
+        <> "Perhaps state it as the function's result type, : T, or assert it around the case, (x | … ) :: T; "
+        <> "a union if more than one kind is meant."
 
     Lint (RefinementNamedAsVariable name)
         -> "A single letter, a or α, or a word between tildes, ~element~, is a type variable where nothing of its "

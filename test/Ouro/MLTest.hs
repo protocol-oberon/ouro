@@ -119,6 +119,13 @@ twins = Group "ML Ouro: each program the tree of its Lisp twin"
                                                                , "        | Text      = \"text\""
                                                                , "        | otherwise = \"other\"" ])
                                                            "(define/procedure kind ⊢ text (<x ⊢ value>) (case x (text \"text\") (otherwise \"other\")))")
+    , ("a case in parentheses, asserted",         sameTree "let name (x : Number) = (x | 1 = \"one\" | otherwise = \"other\") :: Line"
+                                                           "(define/procedure name (<x ⊢ number>) <(case x (1 \"one\") (otherwise \"other\")) ⊢ line>)")
+    , ("its branches on lines of their own",      sameTree (ml [ "let name (x : Number) ="
+                                                               , "    (x | 1 = \"one\""
+                                                               , "       | 2 = \"two\""
+                                                               , "       | otherwise = \"other\") :: Line" ])
+                                                           "(define/procedure name (<x ⊢ number>) <(case x (1 \"one\") (2 \"two\") (otherwise \"other\")) ⊢ line>)")
     , ("where, its bindings in a let",            sameTree (ml [ "let total ="
                                                                , "    a + b"
                                                                , "    where a = 1"

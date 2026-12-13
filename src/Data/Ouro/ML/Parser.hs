@@ -532,14 +532,19 @@ recordLine = choice
 -- An expression on a line of its own: it may go on as a case, its branches below it, or end
 -- in a where
 lineExpression :: Parser S.Expr
-lineExpression = do
+lineExpression = caseOrExpression >>= whereClause
+
+-- An expression, and if branches follow it, a case on it: x | 1 = "one" | otherwise = "other".
+-- A case states no type of its own; the written type around it does, a function's result or an
+-- assertion, (x | … ) :: Line.
+caseOrExpression :: Parser S.Expr
+caseOrExpression = do
     pos <- here
     subject  <- expression
     branches <- many branch
-    let e = case branches of
-                [] -> subject
-                bs -> S.Form pos (S.Symbol pos "case" : subject : bs)
-    whereClause e
+    pure $ case branches of
+        [] -> subject
+        bs -> S.Form pos (S.Symbol pos "case" : subject : bs)
 
 -- e where a = 1 …: the bindings, then e, as the Lisp's let
 whereClause :: S.Expr -> Parser S.Expr
@@ -794,8 +799,9 @@ atom = choice
     , array
     , uncurry S.Symbol <$> operatorRef
     , inlineRecord
-    -- ( e ), or ( e where a = 1  b = 2 ): a where after any expression
-    , try (sym "(" *> (expression >>= whereClause) <* sym ")")
+    -- ( e ), ( e where a = 1  b = 2 ): a where after any expression; or a case, ( x | 1 = "one" … ),
+    -- which an assertion around it states the type of
+    , try (sym "(" *> (caseOrExpression >>= whereClause) <* sym ")")
     , uncurry S.Symbol <$> valueName ]
 
 -- ( k = v  l = w ): a record on one line, its pairs ended where the next key = begins, an include

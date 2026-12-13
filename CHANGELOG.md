@@ -50,6 +50,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   function, its additions one record, `(record/adjoin r (:k v))`, each value added to its key's
   values as `adjoin` adds them. ML Ouro writes `adjoin` so, `record/adjoin r (k = v)`.
   <!-- nprpmtly -->
+- In ML Ouro a case may stand in parentheses, `(x | 1 = "one" | otherwise = "other") :: Line`,
+  so an assertion around it states what it gives. A case states no type of its own: the written
+  type around it does, the function's result, a constant's type or an assertion. <!-- pnzppplm -->
 
 ### Changed
 - Messages write types as ML Ouro writes them, the printer and the messages sharing one
