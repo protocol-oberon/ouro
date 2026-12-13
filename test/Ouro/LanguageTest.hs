@@ -651,7 +651,7 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": {\"label\": \"a\", \"part\": []}}")
     , ("other keys are left alone",                 compilesToJSON "(document g (:r <(:label \"a\" :note 1) ⊢ (record :label text)>))"
                                                                    "{\"r\": {\"label\": \"a\", \"note\": 1}}")
-    , ("a value that is no record is refused",      failsWith "expectedRefinement = \"Record label -> Text\""
+    , ("a value that is no record is refused",      failsWith "expectedRefinement = \"Record label -> Text ..\""
                                                               "(document g (:r <\"x\" ⊢ (record :label text)>))")
     , ("a missing key is named",                    failsWith "a record without label"
                                                               "(document g (:r <(:note 1) ⊢ (record :label text)>))")
@@ -666,7 +666,7 @@ operators = Group "Operators: operands and desugaring"
       -- its key, or the element at its position; |-> spells ↦, and both read as at
     , ("a record type of maplet types",             compilesToJSON "(document g (:r <(:label \"a\" :part ()) ⊢ (record <label ↦ text> <part ↦ array>)>))"
                                                                    "{\"r\": {\"label\": \"a\", \"part\": []}}")
-    , ("and so is written in messages",             failsWith "expectedRefinement = \"Record label -> Text\""
+    , ("and so is written in messages",             failsWith "expectedRefinement = \"Record label -> Text ..\""
                                                               "(document g (:r <(:label 1) ⊢ (record <label |-> text>)>))")
     , ("alone, the value at a key",                 compilesToJSON "(document g (:a <(:x 1) ∈ <x ↦ number>> :b <(:x 1) ∈ <x |-> text>> :c <(:y 1) ∈ <x ↦ number>> :d <1 ∈ <x ↦ number>>))"
                                                                    "{\"a\": true, \"b\": false, \"c\": false, \"d\": false}")
@@ -686,7 +686,7 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"a\": true, \"b\": false}")
     , ("and a union of them is told apart by the data", compilesToJSON "(document g (:r <(:type \"Group\") ∈ (∪ (record <type ↦ \"Person\">) (record <type ↦ \"Group\">))>))"
                                                                    "{\"r\": true}")
-    , ("a singleton is written as the value",       failsWith "expectedRefinement = \"Record type -> \\\"Person\\\"\""
+    , ("a singleton is written as the value",       failsWith "expectedRefinement = \"Record type -> \\\"Person\\\" ..\""
                                                               "(document g (:r <(:type \"Group\") ⊢ (record <type ↦ \"Person\">)>))")
 
       -- Binders, ?x: a part named where the refinement holds, in a parameter's type or a case
