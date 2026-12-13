@@ -3660,6 +3660,16 @@ A signature's type, =(define/procedure f (<x ⊢ (gt cutoff)>) …)= with =cutof
 
 /Fixed/ (2026-12-13): a stated type reaches only the values it states, a body, a =let='s body and a branch's result; an argument, an operand, an element or a binding is stated by nothing. An assertion states the type of what it asserts, so a case in parentheses is stated by one around it, =(x | … ) :: Line= (=Linter.lintCases=).
 
+** OPEN A value named in a relation's argument is written as a type's name
+:PROPERTIES:
+:ID:       78
+:FOUND:    2026-12-13
+:PINNED:   =gap 78= in =knownGaps=
+:END:
+~<x ⊢ (∩ (gt limit) text)>~, =limit= a constant, is warned of as "The type Gt Limit ∩ Text holds no value", where ML writes =Gt limit ∩ Text=: a built-in relation's arguments are values, =size='s aside, but the type renderer writes every name in a type as a refinement's, capitalised (=Refinement.Type.renderType=). Only the message's spelling is wrong; until names are kept as written, the ML parser reads =Limit= and =limit= alike. Found checking the renderer after the messages were written in ML (2026-12-13).
+
+/Left for the cleanup/ (2026-12-13): a lowercase name in a type is never a refinement's, but a type variable's or a value's, so a refinement's own parameters render lowercase too, =Vector a Natural=, not =Vector P N=. A list of the built-in relations would patch the one case and leave the rest; names kept as written at the cleanup render every one as it was written, with no rule.
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE
