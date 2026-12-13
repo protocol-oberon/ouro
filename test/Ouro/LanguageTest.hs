@@ -1865,7 +1865,7 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "(define/refinement p <m ⊢ (∪ 1)> (doc \"d\")) (document g (:r 1))")
     , ("gap 70 (fixed): and so does an assertion's",               fixedGap $ failsWith "x string), or"
                                                                    "(document g (:r <1 ⊢ (∪ 1)>))")
-    , ("gap 69 (fixed): a body asking its subject of itself is offered as a type naming the subject", fixedGap $ warnsWith "<r ⊢ (∖ refinement r)>"
+    , ("gap 69 (fixed): a body asking its subject of itself is offered as a type naming the subject", fixedGap $ warnsWith "Refinement ∖ R"
                                                                    "(define/refinement russell <r ⊢ refinement> (doc \"The refinements not in themselves.\") (not <r ∈ r>)) (document g (:r 1))")
     , ("gap 72: a record holding a function is asked as a record and as data", fixedGap $ compilesToJSON "(define/procedure ops (<n ⊢ number>) (make record :inc (fn (x) (+ x n)))) (document g (:a <(ops 2) ∈ record> :b <(ops 2) ∈ data>))"
                                                                    "{\"a\": true, \"b\": true}")
@@ -1875,13 +1875,13 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "(define/procedure ops (<n ⊢ number>) (make record :inc (fn (x) (+ x n)))) (define/procedure f (<r ⊢ record>) 1) (document g (:a (f (ops 2))))")
     , ("gap 73 (fixed): a parameter's type, named nothing by its caller, finds no parameter before it", fixedGap $ failsWith "is a value written"
                                                                    (later <> "(document g (:a (later 1 5)))"))
-    , ("gap 73 (fixed): it reads the caller's name in its place, refusing what holds", fixedGap $ failsWith "expectedRefinement = \"(gt n)\""
+    , ("gap 73 (fixed): it reads the caller's name in its place, refusing what holds", fixedGap $ failsWith "expectedRefinement = \"Gt "
                                                                    (later <> "(document g (let ($n 100) (:a (later 1 5))))"))
     , ("gap 73 (fixed): and taking what does not",                  fixedGap $ compilesToJSON
                                                                    (later <> "(document g (let ($n 0) (:a (later 9 5))))") "{\"a\": 5}")
     , ("gap 74 (fixed): an earlier argument refused is refused",    failsWith "expectedRefinement = \"Number\""
                                                                    (later <> "(document g (:a (later \"x\" 5)))"))
-    , ("gap 76 (fixed): a constant in a signature's type reads the caller's name in its place", fixedGap $ failsWith "expectedRefinement = \"(gt 100)\""
+    , ("gap 76 (fixed): a constant in a signature's type reads the caller's name in its place", fixedGap $ failsWith "expectedRefinement = \"Gt 100\""
                                                                    (cutoff <> "(document g (let ($cutoff 100) (:a (f 50))))"))
     , ("gap 76 (fixed): and a type variable the caller's value of its name", fixedGap $ failsWith "expectedRefinement = \"1\""
                                                                    "(define/procedure f ⊢ a (<x ⊢ a>) (doc \"d\") x) (document g (:a (f 1) :b (f \"s\")))")
@@ -1895,6 +1895,8 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    (half <> "(define/procedure f (<n ⊢ (gt half)>) (doc \"d\") n) (document g (:a 1))"))
     , ("gap 74 (fixed): and again, as no value, in the type that names it", fixedGap $ failsWith "is a value written"
                                                                    (later <> "(document g (:a (later \"x\" 5)))"))
+    , ("gap 77: a case given as an argument is judged against the function's result", warnsWith "This branch gives 2, outside Text"
+                                                                   "(define/procedure label ⊢ text (<x ⊢ number>) (to-string (case x (1 2) (otherwise 3)))) (document g (:a (label 1)))")
     ]
     where
     later = "(define/procedure later ⊢ number (<n ⊢ number> <m ⊢ (gt n)>) (doc \"d\") m) "
