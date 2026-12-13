@@ -25,6 +25,7 @@ module Data.Ouro.ML.Parser
 import           Control.Monad               (guard, void, when)
 import           Control.Monad.Reader        (ReaderT, ask, asks, lift, local, runReaderT)
 import           Data.Char                   (isAlphaNum, isDigit, isLower, isUpper, toLower)
+import           Data.Foldable               (traverse_)
 import           Data.List.NonEmpty          (NonEmpty (..))
 import           Data.Ouro.Error.Diagnostics (lexicalError)
 import           Data.Ouro.Error.Types       (OuroError (..))
@@ -60,6 +61,7 @@ data Layout
     = Misaligned Pos Pos
     | Unrelated Text Text
     | LiteralApplied
+    | EmptyTagUnread
     deriving (Eq, Ord, Show)
 
 instance ShowErrorComponent Layout where
@@ -74,6 +76,9 @@ instance ShowErrorComponent Layout where
         LiteralApplied
             -> "A literal is never applied, so this is no call. Perhaps separate the elements with |, [ 1 | x | 2 ], "
                    <> "or group a call with ( ), [ 1 | (x 2) ]; a run of literals alone needs neither, [ 1 2 3 ]."
+        EmptyTagUnread
+            -> "empty takes its kind from a record or array type written beside it: empty :: Record, empty :: Array. "
+                   <> "A refinement as its type, whose kind the lattice says, is not read yet."
 
 
 -- A definition as written, before the compiler's checks of it: a let's name, parameters,
@@ -132,11 +137,15 @@ declared = \case
     WrittenDecl decl
         -> Right decl
 
-    WrittenLet pos name written result lines'
+    WrittenLet pos name written result writtenLines
         -> do
            params     <- traverse parameterOf written
            resultType <- traverse requirementOf result
            checkParams pos params
+           -- let r : Record = empty: the definition's written type gives empty its kind; an empty
+           -- given none is refused where it stands
+           lines' <- traverse (typedEmpty result) writtenLines
+           traverse_ untypedEmpty lines'
            case (params, result) of
                -- A constant of type Document: a document, built. Its doc goes with the
                -- definition, as the Lisp's (document …) has none.
@@ -174,6 +183,25 @@ declared = \case
            pure (PFunction (SomeFunction (Function RefinementKind pos name doc params resultType (S.Form pos body))))
     where
     parameterOf (WrittenParam name ty) = (\t -> S.Param name t Nothing) <$> traverse requirementOf ty
+
+    typedEmpty result = \case
+        S.Symbol at' mark
+            | mark == emptyMark
+            , Just t <- result
+            -> maybe (Left (OuroError at' (lexicalError (T.pack (showErrorComponent EmptyTagUnread))))) Right (emptyOf t)
+        other
+            -> Right other
+
+    untypedEmpty = \case
+        S.Symbol at' mark
+            | mark == emptyMark
+            -> Left (OuroError at' (lexicalError "empty takes its kind from a type written beside it. Perhaps empty :: Record, or empty :: Array, or the definition's type: let r : Record = empty."))
+        S.Form _ xs
+            -> traverse_ untypedEmpty xs
+        S.Asserted _ _ x
+            -> untypedEmpty x
+        _other
+            -> Right ()
 
 -- A type as a signature reads it
 requirementOf :: S.Expr -> Either OuroError (SourcePos, R.Type)
@@ -246,7 +274,7 @@ sym s = void (token' (try (string s <* notFollowedBy (oneOf operatorChars))))
 
 keywords :: [Text]
 keywords = [ "let", "refinement", "import", "export", "include", "doc", "prose", "fn", "where", "with"
-           , "and", "or", "otherwise", "in", "true", "false" ]
+           , "and", "or", "otherwise", "in", "true", "false", "empty" ]
 
 keyword :: Text -> Parser ()
 keyword w = void (token' (try (string w <* notFollowedBy (satisfy identChar))))
@@ -294,9 +322,7 @@ key = do
     k <- token' . try $ do
         c  <- satisfy (\x -> isLower x || x == '_' || x == '@')
         cs <- takeWhileP Nothing (\x -> identChar x || x == ':')
-        let written = T.cons c cs
-        guard (written `notElem` keywords)
-        pure written
+        pure (T.cons c cs)
     pure (pos, k)
 
 stringLiteral :: Parser Text
@@ -435,14 +461,16 @@ included = do
     e <- expression
     pure (S.Form pos [S.Symbol pos "%inlay", e])
 
+-- A pair first: a key may be any word, a keyword among them, so doc = … and where = … are
+-- pairs, and doc "…" and include r, with no =, the keywords' forms
 blockLine :: Parser S.Expr
 blockLine = choice
-    [ do pos <- here
+    [ pair
+    , do pos <- here
          keyword "doc"
          text <- stringLiteral <|> prose
          pure (S.Form pos [S.Symbol pos "doc", S.Literal pos (S.Str text)])
     , included
-    , pair
     , lineExpression ]
 
 -- key = value, its value on the line or a block below it, a record
@@ -469,8 +497,8 @@ recordBelow = do
 
 recordLine :: Parser S.Expr
 recordLine = choice
-    [ included
-    , pair ]
+    [ pair
+    , included ]
 
 
 -- An expression on a line of its own: it may go on as a case, its branches below it, or end
@@ -567,10 +595,39 @@ asserted :: Parser S.Expr
 asserted = do
     pos <- here
     e <- piped
+    offset <- lift getOffset
     written <- optional (sym "::" *> typeExpr)
-    case written of
-        Nothing -> pure e
-        Just t  -> pure (S.Form pos [S.Symbol pos "%infix", e, S.Symbol pos "assert", t])
+    case (written, e) of
+        (Nothing, _) -> pure e
+        -- empty :: T: the empty value of T's kind, made so, and T asserted of it where T says more
+        -- than its kind, Record k -> P failing for the key it lacks
+        (Just t, S.Symbol _ mark) | mark == emptyMark
+            -> case emptyOf t of
+                   Nothing                       -> lift (refuseAt offset EmptyTagUnread)
+                   Just made | plainKind t       -> pure made
+                             | otherwise         -> pure (S.Form pos [S.Symbol pos "%infix", made, S.Symbol pos "assert", t])
+        (Just t, _)  -> pure (S.Form pos [S.Symbol pos "%infix", e, S.Symbol pos "assert", t])
+    where
+    plainKind = \case
+        S.Symbol _ kind -> kind `elem` ["record", "array"]
+        _more           -> False
+
+-- The mark empty is read as until a written type gives its kind; it cannot be written
+emptyMark :: Text
+emptyMark = "%empty"
+
+-- The empty value a written type makes: the empty record for a record type, the empty array for
+-- an array type, as the Lisp's (make record) and (make array); a type that is plainly neither,
+-- or a refinement, whose kind is the lattice's to say, is not read yet
+emptyOf :: S.Expr -> Maybe S.Expr
+emptyOf = \case
+    S.Symbol pos "record"                    -> Just (made pos "record")
+    S.Form pos (S.Symbol _ "record" : _ : _) -> Just (made pos "record")
+    S.Symbol pos "array"                     -> Just (made pos "array")
+    S.Form pos [S.Symbol _ "array", _]       -> Just (made pos "array")
+    _notPlainly                              -> Nothing
+    where
+    made pos kind = S.Form pos [S.Symbol pos "make", S.Symbol pos kind]
 
 -- e |> f a |> g, and e with k = v with l = w: each a step of one threading, as the Lisp's ->
 piped :: Parser S.Expr
@@ -586,9 +643,10 @@ piped = do
     where
     step = choice
         [ do sym "|>"; Left <$> application
+        -- with, then a key: a with followed by = is itself a key, the next pair's, so the step is
+        -- taken back
         , do pos <- here
-             keyword "with"
-             (kPos, k) <- key
+             (kPos, k) <- try (keyword "with" *> key)
              sym "="
              v <- operation
              pure (Right (pos, S.Form kPos [S.Symbol kPos "%attr", S.Literal kPos (S.Str k), v])) ]
@@ -748,7 +806,9 @@ application = do
 
 atom :: Parser S.Expr
 atom = choice
-    [ do pos <- here; S.Literal pos . S.Str <$> stringLiteral
+    -- empty, its kind not yet given: a written type gives it (see 'emptyOf'), or it is refused
+    [ do pos <- here; S.Symbol pos emptyMark <$ keyword "empty"
+    , do pos <- here; S.Literal pos . S.Str <$> stringLiteral
     , do pos <- here; S.Literal pos . S.Num <$> number
     , do pos <- here; S.Literal pos (S.Bool True)  <$ keyword "true"
     , do pos <- here; S.Literal pos (S.Bool False) <$ keyword "false"
@@ -764,8 +824,8 @@ atom = choice
 inlineRecord :: Parser S.Expr
 inlineRecord = do
     pos <- here
-    _ <- try (sym "(" <* lookAhead ((key >> sym "=") <|> keyword "include"))
-    items <- some (included <|> inlinePair)
+    _ <- try (sym "(" <* lookAhead (try (key >> sym "=") <|> keyword "include"))
+    items <- some (inlinePair <|> included)
     sym ")"
     pure (S.Form pos items)
     where
@@ -819,7 +879,7 @@ array = do
     -- A record's lines, begun by a pair or an include
     recordElement = do
         pos <- here
-        _ <- try (lookAhead ((key >> sym "=") <|> keyword "include"))
+        _ <- try (lookAhead (try (key >> sym "=") <|> keyword "include"))
         S.Form pos <$> block recordLine
 
 

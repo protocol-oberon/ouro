@@ -392,8 +392,9 @@ expr context e =
         S.Form _ [S.Symbol _ "assert", x, t] -> (1, expr 2 x <> " :: " <> typeOf t)
         S.Form _ [S.Symbol _ "in", x, t]     -> (5, expr 6 x <> " ∈ " <> typeOf t)
 
+        -- the empty record: empty, its kind written beside it
         S.Form _ [S.Symbol _ "make", S.Symbol _ "record"]
-            -> (10, "record/empty")
+            -> (1, "empty :: Record")
         x | Just elements <- arrayElements x
             -> (10, case elements of
                         [] -> "[ ]"
@@ -561,7 +562,7 @@ literalText = \case
     S.Bool True -> "true"
     S.Bool _    -> "false"
     S.EmptyArr  -> "[ ]"
-    S.EmptyRec  -> "record/empty"
+    S.EmptyRec  -> "(empty :: Record)"
 
 numberText :: Double -> Text
 numberText n
@@ -586,7 +587,9 @@ pad n = T.replicate n " "
 -- conversion, and listed
 unspelt :: ParsedDecl -> [(SourcePos, Text)]
 unspelt = \case
-    PFunction (SomeFunction (Function _ pos _ _ params _ body)) -> concatMap (paramUnspelt pos) params <> exprUnspelt body
+    PFunction (SomeFunction (Function _ pos name _ params _ body))
+        -> [ (pos, "the definition " <> name <> ", an ML keyword") | mlName name `elem` mlKeywords ]
+           <> concatMap (paramUnspelt pos) params <> exprUnspelt body
     PGraph (Graph _ _ body)                                     -> exprUnspelt body
     PImport imp | isJust (importAlias imp)                      -> [(importPos imp, "an import with as")]
     PExport _ names                                             -> [ (p, "the operator " <> n <> " re-exported") | (n, p) <- names, operatorName n ]
@@ -604,7 +607,7 @@ unspelt = \case
         Nothing -> False
 
     mlKeywords = [ "let", "refinement", "import", "export", "include", "doc", "prose", "fn", "where", "with"
-                 , "and", "or", "otherwise", "in", "true", "false" ]
+                 , "and", "or", "otherwise", "in", "true", "false", "empty" ]
     exprUnspelt = \case
         S.Form pos (S.Symbol _ "%range" : _) -> [(pos, "a range")]
         x@(S.Form pos _) | looseAdjoin x     -> [(pos, "adjoin with its additions written loose")]

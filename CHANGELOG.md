@@ -36,6 +36,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   them, `a ++ b + c` or `1 < x < 3`, ask for parentheses where a table would have chosen. The
   printer writes Lisp Ouro as ML Ouro, the conversion of a file keeping its order and the
   comments above its definitions. <!-- oomonykt -->
+- In ML Ouro a key may be any word, a keyword among them, `where = "Amsterdam"`, keys being
+  data; a value's name never one. The empty values are written `empty` with their kind beside
+  them, `let r : Record = empty` or `empty :: Array`, the empty array also `[ ]`; an `empty` with
+  no type written is an error saying where one goes. <!-- ktzylttx -->
 
 ### Changed
 - **Breaking**: two records are `eq` only when they hold the same attribute pairs in the same

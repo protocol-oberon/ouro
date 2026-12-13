@@ -214,6 +214,29 @@ noGuessing = Group "ML Ouro: a space is application, and the parser never guesse
                                                               "let t (a : Number) = a + b ++ c")
     , ("comparisons do not chain",                refusedWith "line 1, col 28" "< and < have no order between them"
                                                               "let b (x : Number) = 1 < x < 3")
+
+    -- A key may be any word, a keyword among them; a value's name never one
+    , ("keywords as keys",                        sameTree (ml [ "let r : Record ="
+                                                               , "    where   = \"Amsterdam\""
+                                                               , "    doc     = 1"
+                                                               , "    include = 2" ])
+                                                           "(define/constant r ⊢ record (:where \"Amsterdam\" :doc 1 :include 2))")
+    , ("a keyword as a key on one line",          sameTree "let r = f (where = 1 with = 2)"
+                                                           "(define/constant r (f (:where 1 :with 2)))")
+
+    -- empty, its kind written beside it
+    , ("empty, a definition's type its kind",     sameTree "let r : Record = empty"
+                                                           "(define/constant r ⊢ record (make record))")
+    , ("empty :: Array, the empty array",         sameTree "let r = (xs = empty :: Array)"
+                                                           "(define/constant r (:xs (make array)))")
+    , ("empty :: Record, the empty record",       sameTree "let r = [ empty :: Record ]"
+                                                           "(define/constant r (make array (make record)))")
+    , ("empty under a record type, asserted",     sameTree "let r = empty :: Record a -> Text"
+                                                           "(define/constant r <(make record) ⊢ (record <a ↦ text>)>)")
+    , ("empty with no type: stop",                refusedWith "line 1, col 9" "empty takes its kind from a type written beside it"
+                                                              "let r = empty")
+    , ("empty under a refinement: not yet",       refusedWith "line 1, col 15" "A refinement as its type"
+                                                              "let r = empty :: Titled")
     ]
 
 
@@ -249,11 +272,10 @@ unspeltToday =
     , ("base",                           ["adjoin with its additions written loose", "adjoin with its additions written loose"])
     , ("object",                         ["adjoin with its additions written loose"])
     , ("prelude",                        ["the operator number/- re-exported", "the operator number/* re-exported", "the operator text/++ re-exported", "the operator legacy/+ re-exported"])
+    -- std/array's and std/record's empty, which ML writes empty with its kind beside it, a keyword
+    , ("array",                          ["the definition empty, an ML keyword"])
+    , ("record",                         ["the definition empty, an ML keyword"])
     ]
-
--- The files a module's empty record names itself: std/record's empty is written record/empty
-selfNamed :: [String]
-selfNamed = ["record"]
 
 roundTrip :: FilePath -> Property
 roundTrip file = withTests 1 . property $ do
@@ -269,9 +291,7 @@ roundTrip file = withTests 1 . property $ do
                    -- Pinned: exactly the forms listed, and nothing else
                    (Just expected, _) -> map snd unconverted === expected
                    (Nothing, _ : _)   -> annotateShow unconverted >> failure
-                   (Nothing, [])
-                       | name `elem` selfNamed -> success
-                       | otherwise             -> sameAfterConversion file name source converted
+                   (Nothing, [])      -> sameAfterConversion file name source converted
 
 -- The same tree after Canon, or, failing that, the same JSON for the document named after the file
 sameAfterConversion :: FilePath -> String -> Text -> Text -> PropertyT IO ()
