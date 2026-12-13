@@ -19,6 +19,7 @@ import qualified Data.Ouro.Lisp.Eval.Types        as L
 import qualified Data.Ouro.Lisp.Module.Types      as M
 import qualified Data.Ouro.Refinement.Requirement as Q
 import qualified Data.Ouro.Refinement.Type        as R
+import           Data.Ouro.ML.Spelling            (typeName)
 import           Data.Ouro.Refinement.Value       (aValue, hasKind, kindOf, refinementOf, refinementTree)
 import           Data.Text                        (Text)
 import qualified Data.Text                        as T
@@ -370,7 +371,7 @@ checkApplied ev role _ typePos pos name written v = do
     -- Outside, the relation as it was given its values, (gt 9) for (gt n): the type checked
     outside args rule =
         refinementFailure pos (failureOf role (R.Applied name args) typePos v (aValue v) (Just rule))
-                          (name <> ": " <> rule)
+                          (typeName name <> ": " <> rule)
 
 
 -- A type given as an argument with each name it writes put in place by what the name is bound to

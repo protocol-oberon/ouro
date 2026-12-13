@@ -52,6 +52,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   <!-- nprpmtly -->
 
 ### Changed
+- Messages write types as ML Ouro writes them, the printer and the messages sharing one
+  renderer: `Gt 3`, `Array Number`, `Data ∩ Record`, `Record label -> Text`, where they wrote
+  `(gt 3)`, `(array number)`, `(∩ data record)` and `(record <label ↦ text>)`; a refinement's
+  name in Kebab-case, `Year asks`, `Unknown refinement: Titled`, and a value's kind too, `given
+  Text`. A refinement whose body only asks types is suggested as its type,
+  `refinement Painting = Record type -> "HumanMadeObject"`. <!-- rzpsnuyr -->
 - **Breaking**: two records are `eq` only when they hold the same attribute pairs in the same
   order, as two arrays are: `(eq (:a 1 :b 2) (:b 2 :a 1))` is `false`. A record is an ordered
   sequence of its pairs. `distinct` and the set operations over arrays compare as `eq` does, so

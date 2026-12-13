@@ -582,7 +582,7 @@ data LinterWarning
     -- * Remediation: Issue warning. Suggest the binder with the type.
     | BodyIsAType
       { typedBodyOf :: Text -- The refinement's name
-      , typedBinder :: Text -- The subject's binder with the body's type, <x ⊢ (∩ D T)>
+      , typedBinder :: Text -- The body's type met with the domain, which the refinement is: Record ∩ Titled
       }
 
     -- LINT WARNING: AN EMPTY TYPE

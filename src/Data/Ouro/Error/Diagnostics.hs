@@ -18,6 +18,7 @@ import           Data.Ouro.Internal.Utils         (rankBySimilarity)
 import qualified Data.Ouro.Lisp.Eval.Types        as L
 import           Data.Ouro.Refinement.Lattice     (builtInsOnly, simplify)
 import           Data.Ouro.Refinement.Requirement (Failure (..))
+import           Data.Ouro.ML.Spelling            (typeName)
 import           Data.Ouro.Refinement.Type        (renderType)
 import qualified Data.Ouro.Refinement.Type        as R
 import           Data.Ouro.Refinement.Value       (builtInRefinements, refinementOf,
@@ -109,9 +110,13 @@ typeMismatch expected actual = Typing $ TypeMismatch
     }
 
 -- A value without the built-in refinement a built-in needs of its operand
+-- The expected kind a word, boolean, is a type's name, and written as ML writes it, Boolean; a
+-- description, a whole number of days, is prose and kept
 refinementMismatch :: Text -> Text -> ErrorContext
 refinementMismatch expected actual = Typing $ RefinementMismatch
-    { expectedRefinement = expected
+    { expectedRefinement = case T.any (== ' ') expected of
+                               True  -> expected
+                               False -> typeName expected
     , actualRefinement   = actual
     }
 
@@ -172,16 +177,17 @@ unboundName name inScope =
 -- the built-in names, if one is near. An imported refinement, people/titled, is not yet read.
 unknownRefinement :: Text -> [Text] -> ErrorContext
 unknownRefinement name refinements =
-    withBlurb ( "No refinement of this module, and no built-in refinement, is named '" <> name <> "'. "
+    withBlurb ( "No refinement of this module, and no built-in refinement, is named '" <> typeName name <> "'. "
              <> "A refinement is defined with (define/refinement " <> name <> " (<r ⊢ record>) ...); an imported one, people/titled, is not yet checked."
              <> suggestion
               )
-              (lexicalError ("Unknown refinement: " <> name))
+              (lexicalError ("Unknown refinement: " <> typeName name))
     where
     -- The built-in names, longest first: on a tie the earlier name is suggested, so the short
-    -- names come last, and str is string, not data or uri
+    -- names come last, and str is string, not data or uri. Ranked as the compiler keeps them,
+    -- shown as ML writes them.
     suggestion = case rankBySimilarity name (refinements <> sortOn (negate . T.length) builtInNames) of
-                     (bestMatch, score) : _ | score <= 3 -> "\n\nPerhaps you meant: '" <> bestMatch <> "'?"
+                     (bestMatch, score) : _ | score <= 3 -> "\n\nPerhaps you meant: '" <> typeName bestMatch <> "'?"
                      _noneNear                           -> ""
 
 
@@ -572,7 +578,7 @@ typeMismatchHint :: L.Expr -> Text
 typeMismatchHint value =
     case refinementOf value of
            refinement
-               | refinement `elem` builtInNames -> ""
+               | refinement `elem` map typeName builtInNames -> ""
                | otherwise                     -> " This value is " <> refinement <> ", which has no built-in refinement."
     <> maybe "" (\call -> " This value is a function: perhaps call it, " <> call <> ".") (L.callOf value)
 
@@ -592,13 +598,13 @@ binaryOpMismatchBlurb op a b = case op of
     _   -> op <> " takes two numbers."
     where
     numberAndText = case (refinementOf a, refinementOf b) of
-        ("number", _) -> " Perhaps make the number a text first, (to-string n)."
-        (_, "number") -> " Perhaps make the number a text first, (to-string n)."
+        ("Number", _) -> " Perhaps make the number a text first, (to-string n)."
+        (_, "Number") -> " Perhaps make the number a text first, (to-string n)."
         _otherKinds   -> ""
 
     numberWithText = case (refinementOf a, refinementOf b) of
-        ("number", "text") -> " Perhaps make the number a text first, (to-string n)."
-        ("text", "number") -> " Perhaps make the number a text first, (to-string n)."
+        ("Number", "Text") -> " Perhaps make the number a text first, (to-string n)."
+        ("Text", "Number") -> " Perhaps make the number a text first, (to-string n)."
         _otherKinds        -> ""
 
 
@@ -854,7 +860,7 @@ warningBlurb = \case
     Lint (RefinementNamedAsVariable name)
         -> "A single letter, a or α, or a word between tildes, ~element~, is a type variable where nothing of its "
         <> "name is bound. A refinement comes first where a type names it, so in this module '" <> name <> "' is "
-        <> "never a variable: a signature written ⊢ " <> name <> " (<x ⊢ " <> name <> ">) asks the refinement.\n\n"
+        <> "never a variable: a parameter written (x : " <> name <> ") asks the refinement.\n\n"
         <> "Perhaps name the refinement with a word."
 
     Lint (ConservesNothing variable function)
@@ -863,12 +869,11 @@ warningBlurb = \case
         <> "than value would. A refinement's result is never written, so a variable in its signature is always one.\n\n"
         <> "Perhaps write value, or the type meant; or name '" <> variable <> "' in the result, if it keeps it."
 
-    Lint (BodyIsAType name binder)
+    Lint (BodyIsAType name written)
         -> "A body that only asks types of its subject, joined by and, or and not, is itself a type, which the "
-        <> "subject's binder can say: a refinement with no body is its domain, and a failure is then reported "
+        <> "refinement can be: a refinement written as a type alone is that type, and a failure is then reported "
         <> "with the trail down to the part that failed.\n\n"
-        <> "Perhaps write it as its type, the body left out: "
-        <> "(define/refinement " <> name <> " " <> binder <> " (doc \"...\"))."
+        <> "Perhaps write it as its type, the body left out: refinement " <> typeName name <> " = " <> written <> "."
 
     Semantic (ElidedPropertyAssign key construct)
         -> "The expression assigned to the property attribute '" <> key <> "' evaluates exclusively to a compile-time '"

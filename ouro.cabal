@@ -114,6 +114,7 @@ library
         Data.Ouro.ML.Fixity
         Data.Ouro.ML.Parser
         Data.Ouro.ML.Printer
+        Data.Ouro.ML.Spelling
         Data.Ouro.Refinement
         Data.Ouro.Refinement.Check
         Data.Ouro.Refinement.Lattice

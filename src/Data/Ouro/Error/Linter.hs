@@ -26,6 +26,7 @@ import           Data.Ouro.Lisp.Function     (specialForms)
 import qualified Data.Ouro.Lisp.Module.Types as M
 import qualified Data.Ouro.Lisp.Surface      as S
 import qualified Data.Ouro.Lisp.Tokens       as Tkn
+import           Data.Ouro.ML.Spelling       (typeName, valueName)
 import           Control.Monad.Reader        (runReader)
 import qualified Data.Ouro.Internal.Expr     as I
 import           Data.Ouro.Lisp.Canon.Guards (guardOperators)
@@ -268,13 +269,19 @@ lintCalls refinements = \case
     where
     typeSigns = ["in", "assert", "∈", "⊢", "satisfies"]
 
-    -- <x ∈ titled>, or <x ∈ (vector number 3)> for one given arguments
-    asked subject name given = case given of
-        [] -> "<" <> writtenOf subject <> " ∈ " <> name <> ">"
-        _  -> "<" <> writtenOf subject <> " ∈ (" <> T.unwords (name : map writtenOf given) <> ")>"
+    -- x ∈ Titled, or x ∈ Vector Number 3 for one given arguments, as ML writes the question
+    asked subject name given =
+        valueOf subject <> " ∈ " <> typeName name <> foldMap ((" " <>) . argumentOf) given
 
-    writtenOf = \case
-        S.Symbol _ n          -> n
+    -- An argument: a built-in refinement or one of this module's by its type's name, another
+    -- name as a value's
+    argumentOf = \case
+        S.Symbol _ n
+            | n `Set.member` refinements || R.refinementNamed n /= R.RDefined n -> typeName n
+        other                                                                 -> valueOf other
+
+    valueOf = \case
+        S.Symbol _ n          -> valueName n
         S.Literal _ (S.Str s) -> R.renderType (R.Is (R.IsText s))
         S.Literal _ (S.Num n) -> R.renderType (R.Is (R.IsNumber n))
         _computed             -> "x"
@@ -463,13 +470,12 @@ lintBody known name subject domain body = case (body, bodyType body) of
         | Lat.holdsNothing known (within asked)
         -> [OuroWarning (S.exprPos body) (emptyType (R.renderType (within asked)))]
         | otherwise
-        -> [OuroWarning (S.exprPos body) (bodyIsAType name (binder asked))]
+        -> [OuroWarning (S.exprPos body) (bodyIsAType name (R.renderType (Lat.simplify known (within asked))))]
 
     _theRefinementsOwn
         -> []
 
     where
-    binder asked = "<" <> subject <> " ⊢ " <> R.renderType (Lat.simplify known (within asked)) <> ">"
 
     bodyType = \case
         S.Form _ [S.Symbol _ "and", a, b] -> R.Inter <$> bodyType a <*> bodyType b

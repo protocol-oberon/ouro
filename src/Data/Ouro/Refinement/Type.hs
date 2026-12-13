@@ -2,6 +2,7 @@ module Data.Ouro.Refinement.Type where
 
 import           Data.Char       (isAlpha)
 import qualified Data.Map.Strict as Map
+import           Data.Ouro.ML.Spelling (numberText, quoted, typeName, valueName)
 import           Data.Text       (Text)
 import qualified Data.Text       as T
 import           GHC.Generics    (Generic)
@@ -156,35 +157,40 @@ refinementNamed = \case
     name         -> RDefined name
 
 
--- A type as a message writes it, as it is written in Ouro: a chain of ∪, or of ∩, as one, as it
--- is one set however it is grouped
+-- A type as ML Ouro writes it, for the printer and every message, on one line: ∪ loosest, then ∩
+-- and ∖, then application, Array Number, Gt 3; a chain of ∪, or of ∩, written as one, as it is one
+-- set however it is grouped
 renderType :: Type -> Text
-renderType = \case
-    Named refinement -> renderRefinement refinement
-    Union    a b     -> "(∪ " <> T.unwords (map renderType (unions a <> unions b)) <> ")"
-    Inter    a b     -> "(∩ " <> T.unwords (map renderType (inters a <> inters b)) <> ")"
-    Minus    a b     -> "(∖ " <> renderType a <> " " <> renderType b <> ")"
-    ArrayOf  element -> "(array " <> renderType element <> ")"
-    RecordOf pairs   -> case pairs of
-                            [(key, Named RValue)] -> "(has " <> key <> ")"
-                            _keys                 -> "(record" <> foldMap maplet pairs <> ")"
-    At       place t -> case (place, t) of
-                            (KeyAt key, Named RValue) -> "(has " <> key <> ")"
-                            _atAPlace                 -> "<" <> renderPlace place <> " ↦ " <> renderType t <> ">"
-    Bind     name t  -> case t of
-                            Named RValue -> "?" <> name
-                            _narrower    -> "<?" <> name <> " ⊢ " <> renderType t <> ">"
-    Is       value   -> case value of
-                            IsText    s -> "\"" <> s <> "\""
-                            IsNumber  n -> case n == fromInteger (round n) of
-                                               True  -> T.pack (show (round n :: Integer))
-                                               False -> T.pack (show n)
-                            IsBoolean b -> case b of
-                                               True  -> "true"
-                                               False -> "false"
-    Applied  name args -> "(" <> T.unwords (name : map renderType args) <> ")"
+renderType = typeAt 0
     where
-    maplet (key, t) = " <" <> key <> " ↦ " <> renderType t <> ">"
+    typeAt :: Int -> Type -> Text
+    typeAt context t =
+        let (level, text) = shown t
+        in case level < context of
+               True  -> "(" <> text <> ")"
+               False -> text
+
+    shown = \case
+        Named refinement               -> (3, typeName (renderRefinement refinement))
+        Union a b                      -> (0, T.intercalate " ∪ " (map (typeAt 1) (unions a <> unions b)))
+        Inter a b                      -> (1, T.intercalate " ∩ " (map (typeAt 2) (inters a <> inters b)))
+        Minus a b                      -> (1, typeAt 2 a <> " ∖ " <> typeAt 2 b)
+        ArrayOf element                -> (2, "Array " <> typeAt 3 element)
+        Applied name args              -> (2, typeName name <> foldMap ((" " <>) . typeAt 3) args)
+        Is (IsText s)                  -> (3, quoted s)
+        Is (IsNumber n)                -> (3, numberText n)
+        Is (IsBoolean b)               -> (3, case b of
+                                                  True  -> "true"
+                                                  False -> "false")
+        Bind name (Named RValue)       -> (3, "?" <> valueName name)
+        Bind name narrower             -> (3, "(?" <> valueName name <> " : " <> typeAt 0 narrower <> ")")
+        RecordOf []                    -> (3, "Record")
+        RecordOf [(key, Named RValue)] -> (2, "Has " <> key)
+        RecordOf maplets               -> (2, "Record " <> T.unwords [ key <> " -> " <> typeAt 3 x | (key, x) <- maplets ])
+        At (KeyAt key) (Named RValue)  -> (2, "Has " <> key)
+        At (KeyAt key) x               -> (2, "Record " <> key <> " -> " <> typeAt 3 x)
+        -- a position has no spelling of its own until tuples
+        At (PositionAt i) x            -> (3, "(* at position " <> T.pack (show i) <> ": " <> typeAt 0 x <> " *)")
 
     unions = \case
         Union a b -> unions a <> unions b

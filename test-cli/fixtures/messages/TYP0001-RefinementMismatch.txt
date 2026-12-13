@@ -3,7 +3,7 @@ Error [TYP0001]: Refinement Mismatch
   │
 1 │ (document g (:a (filter (make array 1 2) (fn (x) x))))
   │                         ^
-  │                         Expected data to have the refinement boolean, got number instead.
+  │                         Expected data to have the refinement Boolean, got Number instead.
   │ 
 
 filter's function must answer true or false for each element.

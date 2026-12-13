@@ -8,15 +8,22 @@ import           Data.Ouro.Lisp.Eval.Types   (Expr (..))
 import           Data.Ouro.Lisp.Eval.Signatures (relationRule)
 import qualified Data.Ouro.Lisp.Eval.Types   as L
 import qualified Data.Ouro.Lisp.Module.Types as M
+import           Data.Ouro.ML.Spelling       (typeName)
 import qualified Data.Ouro.Refinement.Type   as R
 import           Data.Text                   (Text)
 import qualified Data.Text                   as T
 
 
--- The built-in refinement a value has, written as in Ouro, for messages: "text", "record". A
--- value with no built-in refinement, such as null or a Duration, is described instead.
+-- The built-in refinement a value has, written as ML Ouro writes the type, for messages: "Text",
+-- "Record". A value with no built-in refinement, such as null or a Duration, is described instead.
 refinementOf :: Expr -> Text
-refinementOf =
+refinementOf value = case kindWord value of
+    described | any (`T.isPrefixOf` described) ["a ", "an "] || described == "null" -> described
+    kind                                                                         -> typeName kind
+
+-- The kind a value is of in a word, lowercase, as prose names it: text, record, a blank node
+kindWord :: Expr -> Text
+kindWord =
     \case
      Primitive p
          -> case p of
@@ -45,7 +52,7 @@ refinementOf =
 -- A value as a reader would name it, with its article: "an array", "a record", "a uri". A
 -- description that has its own article already, "a blank node", is kept as it is.
 aValue :: Expr -> Text
-aValue value = case refinementOf value of
+aValue value = case kindWord value of
     described | any (`T.isPrefixOf` described) ["a ", "an "] -> described
     vowel     | T.take 1 vowel `elem` ["a", "e", "i", "o"]   -> "an " <> vowel
     kind                                                       -> "a " <> kind
@@ -140,14 +147,14 @@ refinementTree required value = case (required `elem` sideBySide, (`elem` sideBy
     sideBySide = [R.RText, R.RNumber, R.RBoolean, R.RRecord, R.RArray]
 
     -- A region's row, below the tree
-    region (refinement, what) = row (R.renderRefinement refinement) what refinement
+    region (refinement, what) = row (typeName (R.renderRefinement refinement)) what refinement
 
     -- A node's row, then, if a mark lies below it, its children's, each under the branch that
     -- leads to it; otherwise the node alone, … saying it holds more
     draw here below (Node refinement what children) = case any leadsToMark children of
-        True  -> row (here <> R.renderRefinement refinement) what refinement
+        True  -> row (here <> typeName (R.renderRefinement refinement)) what refinement
                  : concat (zipWith (child below (length children)) [1 :: Int ..] children)
-        False -> [row (here <> R.renderRefinement refinement <> folded children) what refinement]
+        False -> [row (here <> typeName (R.renderRefinement refinement) <> folded children) what refinement]
 
     folded = \case
         []     -> ""

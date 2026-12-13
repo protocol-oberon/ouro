@@ -3,10 +3,10 @@ Warning [WRN0014]: This branch is never taken
   │
 5 │     (person    "a person")
   │      ^
-  │      Because: an earlier branch, asking record, takes every value it would
+  │      Because: an earlier branch, asking Record, takes every value it would
   │ 
 
 A case takes the first branch whose question its subject answers, so this branch is never taken: an
-earlier branch, asking record, takes every value it would.
+earlier branch, asking Record, takes every value it would.
 
 Perhaps remove it, or move it before the branch that takes its values.

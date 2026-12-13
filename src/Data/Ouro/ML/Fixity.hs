@@ -17,7 +17,6 @@ module Data.Ouro.ML.Fixity
 , step
 , tighterIn
 , alike
-, mlSign
 , groupModule
 , coherent
 ) where
@@ -31,6 +30,7 @@ import           Data.Ouro.Lisp.Module.Types (Associativity (..), Declaration (.
                                               HigherExpression (..), Module,
                                               SomeFunction (..), fixities, functionRegistry, graphRegistry)
 import qualified Data.Ouro.Lisp.Surface      as S
+import           Data.Ouro.ML.Spelling       (operatorSign)
 import           Data.Text                   (Text)
 import qualified Data.Text                   as T
 import           Data.Function               ((&))
@@ -89,19 +89,6 @@ alike lines' a b = case (lineOf lines' a, lineOf lines' b) of
 
 lineOf :: [Fixity] -> Text -> Maybe Fixity
 lineOf lines' op = find (\l -> op `elem` fixityOperators l) lines'
-
-
--- An operator as ML writes it: the comparisons by their signs, any other as it is
-mlSign :: Text -> Text
-mlSign = \case
-    "eq"  -> "=="
-    "neq" -> "!="
-    "lt"  -> "<"
-    "leq" -> "<="
-    "gt"  -> ">"
-    "geq" -> ">="
-    "in"  -> "∈"
-    other -> other
 
 
 -- Every chain of a module grouped, by the lines in scope: the built-ins', its imports' and its own
@@ -168,14 +155,14 @@ applied (S.Operator pos name) a b
 
 unordered :: SourcePos -> Text -> Text -> OuroError
 unordered pos first second =
-    let (a, b) = (mlSign first, mlSign second)
+    let (a, b) = (operatorSign first, operatorSign second)
     in lexicalError (a <> " and " <> b <> " have no order between them, so which applies first is not guessed.")
        & withBlurb ("Perhaps group one with ( ): (x " <> a <> " y) " <> b <> " z, or x " <> a <> " (y " <> b <> " z).")
        & OuroError pos
 
 unchained :: SourcePos -> Text -> OuroError
 unchained pos name =
-    let sign = mlSign name
+    let sign = operatorSign name
     in lexicalError (sign <> " does not chain.")
        & withBlurb ("Perhaps write each pair, (x " <> sign <> " y) and (y " <> sign <> " z), or group one with ( ).")
        & OuroError pos
@@ -193,20 +180,20 @@ coherent inScope m = do
     allLines = inScope <> m ^. fixities
 
     declaredOnce l = case [ (op, other) | op <- fixityOperators l, other <- allLines, other /= l, op `elem` fixityOperators other ] of
-        (op, other) : _ -> Left (lexicalError ("The operator " <> mlSign op <> " is declared twice: an operator has one infix line in a program.")
+        (op, other) : _ -> Left (lexicalError ("The operator " <> operatorSign op <> " is declared twice: an operator has one infix line in a program.")
                                  & withBlurb ("The other line is at " <> T.pack (show (fixityPos other)) <> ".")
                                  & OuroError (fixityPos l))
         []              -> Right ()
 
     ownOperator l = case filter (`Map.notMember` (m ^. functionRegistry)) (fixityOperators l) of
-        op : _ -> Left (lexicalError ("The infix line declares " <> mlSign op <> ", which this module does not define.")
+        op : _ -> Left (lexicalError ("The infix line declares " <> operatorSign op <> ", which this module does not define.")
                         & withBlurb "A module declares the order of its own operators only; its edges may name any operator in scope."
                         & OuroError (fixityPos l))
         []     -> Right ()
 
     oneWay (a, b)
         | tighterIn allLines a b && tighterIn allLines b a
-            = Left (lexicalError (mlSign a <> " and " <> mlSign b <> " are each declared tighter than the other.")
+            = Left (lexicalError (operatorSign a <> " and " <> operatorSign b <> " are each declared tighter than the other.")
                     & withBlurb "Two infix lines order this pair both ways; one of them must give way."
                     & OuroError (maybe (initialPos "") fixityPos (lineOf allLines a)))
         | otherwise

@@ -16,7 +16,6 @@ module Data.Ouro.ML.Printer
 ) where
 
 import           Control.Monad.State.Strict  (runStateT)
-import           Data.Char                   (isUpper, toUpper)
 import           Data.List                   (intersperse)
 import           Data.Maybe                  (isJust)
 import           Data.Ouro.Error.Types       (OuroError)
@@ -27,13 +26,14 @@ import           Data.Ouro.Lisp.Module.Types (Associativity (..), Fixity (..), H
 import qualified Data.Ouro.Lisp.Module.Types as M
 import           Data.Ouro.Lisp.Parser       (ParseState (..), ParsedDecl (..), collectHigherExpressions, foldProse)
 import           Data.Ouro.Lisp.Canon.Traverse (bottomUp)
-import           Data.Ouro.ML.Fixity         (alike, builtinFixities, mlSign, tighterIn)
+import           Data.Ouro.ML.Fixity         (alike, builtinFixities, tighterIn)
+import           Data.Ouro.ML.Spelling       (isOperatorName, numberText, operatorValue, quoted,
+                                              typeName, valueName)
 import qualified Data.Ouro.Lisp.Surface      as S
 import qualified Data.Ouro.Lisp.Tokens       as Tkn
 import qualified Data.Ouro.Refinement.Type   as R
 import           Data.Text                   (Text)
 import qualified Data.Text                   as T
-import           Numeric                     (showFFloat)
 import           Text.Megaparsec             (SourcePos, sourceLine, unPos)
 import qualified Text.Megaparsec.Pos         as MP
 
@@ -199,7 +199,7 @@ printDecl = \case
     refinement name doc params body =
         case params of
             S.Param subject (Just (_, domain)) Nothing : arguments
-                -> let header = "refinement " <> typeNameOf name <> foldMap ((" " <>) . param) arguments <> " ="
+                -> let header = "refinement " <> typeName name <> foldMap ((" " <>) . param) arguments <> " ="
                        shown  = case body of
                                     []  -> typeText domain
                                     [c] -> "<" <> mlName subject <> " ∈ " <> typeText domain <> " : " <> expr 0 c <> ">"
@@ -215,7 +215,7 @@ printDecl = \case
 
     -- A type given as an argument is named as a type, Kebab-case
     paramName name = \case
-        R.Named R.RRefinement -> typeNameOf name
+        R.Named R.RRefinement -> typeName name
         _otherType            -> mlName name
 
 
@@ -573,86 +573,19 @@ caseHead = \case
 
 -- Types
 
--- A type on one line, at its precedence: ∪ loosest, then ∩ and ∖, then application
+-- A type on one line, as messages write it too (see 'R.renderType')
 typeText :: R.Type -> Text
-typeText = typeAt 0
-
-typeAt :: Int -> R.Type -> Text
-typeAt context t =
-    let (level, text) = shown t
-    in case level < context of
-           True  -> "(" <> text <> ")"
-           False -> text
-    where
-    shown = \case
-        R.Named r                     -> (3, refinementText r)
-        R.Union a b                   -> (0, typeAt 0 a <> " ∪ " <> typeAt 1 b)
-        R.Inter a b                   -> (1, typeAt 1 a <> " ∩ " <> typeAt 2 b)
-        R.Minus a b                   -> (1, typeAt 2 a <> " ∖ " <> typeAt 2 b)
-        R.ArrayOf x                   -> (2, "Array " <> typeAt 3 x)
-        R.Applied name args           -> (2, typeNameOf name <> foldMap ((" " <>) . typeAt 3) args)
-        R.Is (R.IsText s)             -> (3, quoted s)
-        R.Is (R.IsNumber n)           -> (3, numberText n)
-        R.Is (R.IsBoolean b)          -> (3, if b then "true" else "false")
-        R.Bind name (R.Named R.RValue) -> (3, "?" <> mlName name)
-        R.Bind name x                 -> (3, "(?" <> mlName name <> " : " <> typeAt 0 x <> ")")
-        R.RecordOf []                 -> (3, "Record")
-        R.RecordOf maplets            -> (2, "Record " <> T.intercalate " " [ k <> " -> " <> typeAt 3 x | (k, x) <- maplets ])
-        R.At (R.KeyAt k) x            -> (2, "Record " <> k <> " -> " <> typeAt 3 x)
-        R.At (R.PositionAt i) x       -> (3, "(* the type at position " <> T.pack (show i) <> ": " <> typeAt 0 x <> " *)")
-
--- A refinement's name, capitalised: text is Text, aat-term Aat-term
-refinementText :: R.Refinement -> Text
-refinementText = typeNameOf . R.renderRefinement
-
-typeNameOf :: Text -> Text
-typeNameOf name =
-    let (qualifier, written) = T.breakOnEnd "/" name
-    in mlPath (T.dropEnd 1 qualifier) <> (if T.null qualifier then "" else "/") <> capitalised written
-    where
-    capitalised w = case T.uncons w of
-        Just (c, cs) | not (isUpper c) -> T.cons (toUpper c) cs
-        _                              -> w
+typeText = R.renderType
 
 
 -- Names, literals and layout
 
--- A name that is an operator: no letter in what follows its qualifier, + or number//, which ML
--- writes (+) and number/(/) as values
-isOperatorName :: Text -> Bool
-isOperatorName name =
-    let (_, rest) = qualified name
-    in not (T.null rest) && not (T.any (\c -> isWordChar c && c /= '-') rest)
-
--- A name's qualifier, its words each followed by /, and the rest: number//, number/ and /
-qualified :: Text -> (Text, Text)
-qualified name = case T.span isWordChar name of
-    (word, after)
-        | not (T.null word), Just rest <- T.stripPrefix "/" after, not (T.null rest)
-            -> let (qualifier, op) = qualified rest in (word <> "/" <> qualifier, op)
-    _unqualified
-        -> ("", name)
-
-isWordChar :: Char -> Bool
-isWordChar c = c `elem` ['a' .. 'z'] || c `elem` ['A' .. 'Z'] || c `elem` ['0' .. '9'] || c `elem` ("_-" :: String)
-
--- An operator as a value: its sign in parentheses, after its qualifier, number/(-); spaced inside
--- where it begins with *, ( * ), (* opening a comment
-operatorValue :: Text -> Text
-operatorValue name =
-    let (qualifier, op) = qualified name
-        sign            = mlSign op
-        inner           = case T.isPrefixOf "*" sign of
-                              True  -> " " <> sign <> " "
-                              False -> sign
-    in mlName qualifier <> "(" <> inner <> ")"
-
--- A value's name in ML's spelling: kebab-case as snake_case, its qualifier too
+-- A value's name, or a path's, in ML's spelling (see 'valueName')
 mlName :: Text -> Text
-mlName = T.map (\c -> case c of '-' -> '_'; other -> other)
+mlName = valueName
 
 mlPath :: Text -> Text
-mlPath = mlName
+mlPath = valueName
 
 mlHole :: Text -> Text
 mlHole hole = case T.stripPrefix "?.." hole of
@@ -667,21 +600,6 @@ literalText = \case
     S.Bool _    -> "false"
     S.EmptyArr  -> "[ ]"
     S.EmptyRec  -> "(empty :: Record)"
-
-numberText :: Double -> Text
-numberText n
-    | n == fromInteger (round n), abs n < 1e15 = T.pack (show (round n :: Integer))
-    | otherwise                                = T.pack (showFFloat Nothing n "")
-
-quoted :: Text -> Text
-quoted s = "\"" <> T.concatMap escape s <> "\""
-    where
-    escape = \case
-        '"'  -> "\\\""
-        '\\' -> "\\\\"
-        '\n' -> "\\n"
-        '\t' -> "\\t"
-        c    -> T.singleton c
 
 pad :: Int -> Text
 pad n = T.replicate n " "

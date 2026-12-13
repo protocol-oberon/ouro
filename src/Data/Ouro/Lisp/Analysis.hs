@@ -565,7 +565,7 @@ resultOnlyVariable variable =
     lexicalError ( "The result's type names the type variable '" <> variable <> "', which no parameter's type names, "
                 <> "so it would put the result in every refinement." )
     & withBlurb ( "A variable says the result keeps what the arguments share: name it in a parameter's type too, "
-               <> "(<x ⊢ " <> variable <> ">), or write the type the result has." )
+               <> "(x : " <> variable <> "), or write the type the result has." )
 
 
 -- A parameter's type naming the parameter, or one after it or a part one binds, which it cannot
