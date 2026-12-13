@@ -27,7 +27,7 @@ import           Data.Ouro                     (BuildError (..),
                                                 smartWarningCode, sourceFrame,
                                                 warningBlurb,
                                                 warningSummary)
-import           Data.Ouro.ML.Spelling         (typeName)
+import           Data.Ouro.ML.Spelling         (typeName, valueName)
 import qualified Data.Ouro.Refinement          as Ref
 import           Data.Text                     (Text)
 import qualified Data.Text                     as T
@@ -598,11 +598,11 @@ blameText role = case (role, Ref.blame role) of
     (_, Ref.Itself)        -> "the assertion"
 
 
--- A function as a message names it
+-- A function as a message names it, as ML writes a value's name
 calleeText :: Ref.Callee -> Text
 calleeText = \case
-    Ref.Defined name   -> name
-    Ref.Primitive name -> name
+    Ref.Defined name   -> valueName name
+    Ref.Primitive name -> valueName name
     Ref.Lambda         -> "a fn"
 
 

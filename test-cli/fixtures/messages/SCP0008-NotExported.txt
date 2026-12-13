@@ -7,4 +7,4 @@ Error [SCP0008]: Not Exported
   │ 
 
 The module imported as 'base' exports: aat, core, description, identifier, language, name, nationality, occupation,
-shape, statement, statement-kind, style, tgn, ulan, work-type. Perhaps you meant 'name'.
+shape, statement, statement_kind, style, tgn, ulan, work_type. Perhaps you meant 'name'.

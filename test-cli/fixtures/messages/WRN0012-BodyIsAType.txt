@@ -1,4 +1,4 @@
-Warning [WRN0012]: The body of the refinement 'painting' is a type
+Warning [WRN0012]: The body of the refinement 'Painting' is a type
   ┌── │WRN0012-BodyIsAType.ouro:3:3│
   │
 3 │   (and <w ∈ (has classified_as)> <w ∈ <type ↦ "HumanMadeObject">>))

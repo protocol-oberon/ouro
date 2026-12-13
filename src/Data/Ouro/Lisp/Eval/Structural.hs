@@ -28,6 +28,7 @@ import           Data.Ouro.Lisp.Function     (callee, functionBody,
                                               removedLocalDefn, requiredArgument,
                                               requiredResult)
 import qualified Data.Ouro.Lisp.Surface      as S
+import           Data.Ouro.ML.Spelling       (valueName)
 import           Data.Ouro.Refinement.Check  (bindersOf)
 import qualified Data.Ouro.Refinement.Type   as R
 import qualified Data.Set                    as Set
@@ -361,7 +362,7 @@ evalFunction evaluator closureEnv pos site fnId@(name, _) params resultType body
             -> typeMismatch
                    "a terminating function call"
                    "a recursive function call"
-               & withBlurb ( "The function '" <> name <> "' called itself through a value, such as a parameter or a function a call returned. "
+               & withBlurb ( "The function '" <> valueName name <> "' called itself through a value, such as a parameter or a function a call returned. "
                           <> "Recursion is checked to go down into a value only where a function calls itself by its name."
                            )
                & OuroError pos

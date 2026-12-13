@@ -53,6 +53,7 @@ import           Data.Ouro.Lisp.Function        (checkParams, isFunctionKeyword,
 import           Data.Ouro.Lisp.Module.Types    (Module)
 import qualified Data.Ouro.Lisp.Module.Types    as M
 import qualified Data.Ouro.Lisp.Surface         as S
+import           Data.Ouro.ML.Spelling          (typeName, valueName)
 import           Data.Ouro.Refinement           (Evaluator (..), Role (..),
                                                  checkRefinement, isOutside,
                                                  refinementOf)
@@ -762,8 +763,8 @@ conserving payload asserted checked = case checked of
                    faults <- sequence [ fault readings erase parameter arg | (parameter, arg) <- zip params args ]
                    let reading = T.intercalate ", " (map R.renderType (Map.elems readings))
                    pure $ Just $ case [ what | Just what <- faults ] of
-                       what : _ -> callee <> " keeps what its arguments share, and " <> what <> " is not " <> reading
-                       []       -> callee <> " keeps what its arguments share; they are " <> reading
+                       what : _ -> valueName callee <> " keeps what its arguments share, and " <> what <> " is not " <> reading
+                       []       -> valueName callee <> " keeps what its arguments share; they are " <> reading
                                 <> ", so its result should be too"
             _unexplained
                 -> pure Nothing
@@ -786,8 +787,8 @@ conserving payload asserted checked = case checked of
         _notAnArray  -> ""
 
     writtenAs name = \case
-        S.Symbol _ written -> written
-        _computed          -> "its argument '" <> name <> "'"
+        S.Symbol _ written -> valueName written
+        _computed          -> "its argument '" <> valueName name <> "'"
 
 -- The call a checked expression is, or the one the let binding it names is, with the
 -- environment its arguments are evaluated in
@@ -1053,7 +1054,7 @@ givenItself fnId = \case
 askedOfItself :: Text -> ErrorContext
 askedOfItself name =
     typeMismatch "a terminating function call" "a refinement asked of itself"
-    & withBlurb ( "Whether '" <> name <> "' holds of '" <> name <> "' is asked again by its own body, so the answer "
+    & withBlurb ( "Whether '" <> typeName name <> "' holds of '" <> typeName name <> "' is asked again by its own body, so the answer "
                <> "depends on itself. Where the body denies it, as Russell's refinement does, neither answer is "
                <> "consistent. A refinement asking its subject of itself answers for every refinement but itself." )
 

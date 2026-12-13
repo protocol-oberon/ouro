@@ -18,7 +18,7 @@ import           Data.Ouro.Internal.Utils         (rankBySimilarity)
 import qualified Data.Ouro.Lisp.Eval.Types        as L
 import           Data.Ouro.Refinement.Lattice     (builtInsOnly, simplify)
 import           Data.Ouro.Refinement.Requirement (Failure (..))
-import           Data.Ouro.ML.Spelling            (typeName)
+import           Data.Ouro.ML.Spelling            (typeName, valueName)
 import           Data.Ouro.Refinement.Type        (renderType)
 import qualified Data.Ouro.Refinement.Type        as R
 import           Data.Ouro.Refinement.Value       (builtInRefinements, refinementOf,
@@ -138,9 +138,9 @@ missingPathKey key keys = Path $ MissingPathKey
     }
 
 
--- Scope Violations
+-- Scope Violations. A name in a scope error is a value's, and written as ML writes one.
 unboundIdentifier :: Text -> ErrorContext
-unboundIdentifier var = Scope $ ScopeError { variableName = var }
+unboundIdentifier var = Scope $ ScopeError { variableName = valueName var }
 
 
 -- A name nothing binds where it is written, with the nearest of the names that are in scope
@@ -150,22 +150,23 @@ unboundIdentifier var = Scope $ ScopeError { variableName = var }
 -- A name ouro/prelude puts in scope that the project's own prelude does not pass on
 notInPrelude :: Text -> Text -> ErrorContext
 notInPrelude name prelude =
-    withBlurb ( "'" <> name <> "' is not bound here: it is ouro/prelude's, and this project's prelude, " <> prelude
-             <> ", does not pass it on.\n\nPerhaps add prelude/" <> name <> " to " <> prelude <> "'s exports, if it is meant to."
+    withBlurb ( "'" <> valueName name <> "' is not bound here: it is ouro/prelude's, and this project's prelude, "
+             <> valueName prelude <> ", does not pass it on.\n\nPerhaps add prelude/" <> valueName name <> " to "
+             <> valueName prelude <> "'s exports, if it is meant to."
               )
               (unboundIdentifier name)
 
 
 unboundName :: Text -> [Text] -> ErrorContext
 unboundName name inScope =
-    withBlurb ( "'" <> name <> "' is not bound here: no attribute pair, let binding or parameter around it, "
+    withBlurb ( "'" <> valueName name <> "' is not bound here: no attribute pair, let binding or parameter around it, "
              <> "function of this module or built-in has that name." <> suggestion
               )
               (unboundIdentifier name)
     where
     suggestion = case (lookup name renamed, rankBySimilarity name inScope) of
                      (Just example, _)                        -> "\n\n'" <> name <> "' is now " <> example <> "."
-                     (_, (bestMatch, score) : _) | score <= 3 -> "\n\nPerhaps you meant: '" <> bestMatch <> "'?"
+                     (_, (bestMatch, score) : _) | score <= 3 -> "\n\nPerhaps you meant: '" <> valueName bestMatch <> "'?"
                      _noneNear                                -> ""
 
     renamed = [ ("list", "'array': (array 1 2 3)")
@@ -195,16 +196,16 @@ unknownRefinement name refinements =
 notARefinement :: Text -> ErrorContext
 notARefinement name =
     withBlurb ("Perhaps call it, (" <> name <> " x), or define it with define/refinement.")
-              (lexicalError ("'" <> name <> "' is a function, not a refinement, so it cannot be asserted."))
+              (lexicalError ("'" <> typeName name <> "' is a function, not a refinement, so it cannot be asserted."))
 
 
 cyclicDependency :: Text -> ErrorContext
-cyclicDependency var = Scope $ CyclicDependencyError { variableName = var }
+cyclicDependency var = Scope $ CyclicDependencyError { variableName = valueName var }
 
 
 incorrectArity :: Text -> Int -> Int -> ErrorContext
 incorrectArity name argNo actNo = Scope $ IncorrectArity
-    { nameOfFunc   = name
+    { nameOfFunc   = valueName name
     , expectNoArgs = argNo
     , actualNoArgs = actNo
     }
@@ -213,7 +214,7 @@ incorrectArity name argNo actNo = Scope $ IncorrectArity
 -- A function that reaches itself by its name without going down into a value each time round:
 -- the circle of functions, from the one called back to it
 recursiveCall :: [Text] -> ErrorContext
-recursiveCall circle =
+recursiveCall written =
     withBlurb ( "'" <> T.concat (take 1 circle) <> "' calls itself" <> through <> ", and might never finish. "
              <> "Recursion must go down into a value: each time round, some call passes on a part of one of its "
              <> "parameters, such as a path into it, (get x part), a hole of its pattern, or an element of it, through map. "
@@ -221,6 +222,7 @@ recursiveCall circle =
               )
               (typeMismatch "a terminating function call" "a recursive function call")
     where
+    circle  = map valueName written
     through = case circle of
                   [_, _]  -> ""
                   _longer -> ", through " <> T.intercalate " → " circle
@@ -237,7 +239,7 @@ nonExistentGraph = \trgt sug -> Scope $ NonExistentGraph trgt sug
 -- bundled modules' names
 moduleNotFound :: Text -> [FilePath] -> [Text] -> ErrorContext
 moduleNotFound path searched bundledNames =
-    withBlurb (looked <> hint) (Scope (ModuleNotFound { missingModule = path }))
+    withBlurb (looked <> hint) (Scope (ModuleNotFound { missingModule = valueName path }))
     where
     looked = case searched of
                  []    -> ""
@@ -246,10 +248,12 @@ moduleNotFound path searched bundledNames =
     -- A folder of bundled modules, such as linked-art, is not a module itself: name its modules,
     -- suggesting its base module, which the others build on, when it has one
     hint = case folder of
-               first : _ -> "'" <> path <> "' is a folder of modules, not a module: perhaps (import " <> suggested first <> "). "
-                         <> "Its modules are: " <> T.intercalate ", " folder <> "."
-               []        -> "The bundled modules are in the folders " <> andList roots <> ", and importing a folder, as (import "
-                         <> T.concat (take 1 roots) <> "), lists its modules." <> closest path bundledNames
+               first : _ -> "'" <> valueName path <> "' is a folder of modules, not a module: perhaps (import "
+                         <> valueName (suggested first) <> "). " <> "Its modules are: "
+                         <> T.intercalate ", " (map valueName folder) <> "."
+               []        -> "The bundled modules are in the folders " <> andList roots
+                         <> ", and importing a folder, as (import " <> T.concat (take 1 (map valueName roots))
+                         <> "), lists its modules." <> closest path bundledNames
 
     folder = filter ((path <> "/") `T.isPrefixOf`) bundledNames
 
@@ -277,17 +281,18 @@ moduleUnreadable path file reason =
 -- bundled modules' names
 unknownQualifier :: Text -> [Text] -> [Text] -> ErrorContext
 unknownQualifier qualifier known bundledNames =
-    withBlurb blurb (Scope (UnknownQualifier { qualifierName = qualifier }))
+    withBlurb blurb (Scope (UnknownQualifier { qualifierName = valueName qualifier }))
     where
     blurb
         | not (T.null (closest qualifier known))
             = "A qualified name, module/function, names a function of an imported module." <> closest qualifier known
         | Just path <- bundledWith qualifier
-            = "A qualified name needs its module imported: perhaps add (import " <> path <> ") at the top of the file."
+            = "A qualified name needs its module imported: perhaps add (import " <> valueName path <> ") at the top of the file."
         | null known
             = "A qualified name, module/function, names a function of a module imported at the top of the file with (import ...). This file imports nothing."
         | otherwise
-            = "A qualified name, module/function, names a function of an imported module. This file imports: " <> T.intercalate ", " known <> "."
+            = "A qualified name, module/function, names a function of an imported module. This file imports: "
+              <> T.intercalate ", " (map valueName known) <> "."
 
     -- The bundled module this qualifier would name, std/base for base
     bundledWith q = case filter ((== q) . T.takeWhileEnd (/= '/')) bundledNames of
@@ -298,26 +303,29 @@ unknownQualifier qualifier known bundledNames =
 -- A qualified name the module does not export, given what it does export
 notExported :: Text -> Text -> [Text] -> ErrorContext
 notExported qualifier name exportNames =
-    withBlurb ("The module imported as '" <> qualifier <> "' exports: " <> T.intercalate ", " exportNames <> "." <> closest name exportNames)
-              (Scope (NotExported { fromQualifier = qualifier, unexportedName = name, exportedNames = exportNames }))
+    withBlurb ( "The module imported as '" <> valueName qualifier <> "' exports: "
+             <> T.intercalate ", " (map valueName exportNames) <> "." <> closest name exportNames )
+              (Scope (NotExported { fromQualifier  = valueName qualifier
+                                  , unexportedName = valueName name
+                                  , exportedNames  = map valueName exportNames }))
 
 
 -- Modules that import each other in a circle: the path of imports, ending where it began
 importCycle :: [Text] -> ErrorContext
 importCycle path =
-    withBlurb ( "Modules cannot import each other in a circle: " <> T.intercalate " → " path <> ". Imports go one way, "
+    withBlurb ( "Modules cannot import each other in a circle: " <> T.intercalate " → " (map valueName path) <> ". Imports go one way, "
              <> "so a module is checked before the modules that import it. Perhaps move what they share into a module of its own, which each imports."
               )
-              (Scope (ImportCycle { cyclePath = path }))
+              (Scope (ImportCycle { cyclePath = map valueName path }))
 
 
--- A module found in more than one source root
+-- A module found in more than one source root: its name as ML writes it, its files as they are
 ambiguousModule :: Text -> [Text] -> ErrorContext
 ambiguousModule path files =
-    withBlurb ( "The module '" <> path <> "' is in more than one source root: " <> T.intercalate " and " files <> ". "
+    withBlurb ( "The module '" <> valueName path <> "' is in more than one source root: " <> T.intercalate " and " files <> ". "
              <> "A module's name must name one file: perhaps rename or move one of them."
               )
-              (Scope (AmbiguousModule { ambiguousPath = path, ambiguousFiles = files }))
+              (Scope (AmbiguousModule { ambiguousPath = valueName path, ambiguousFiles = files }))
 
 
 -- Build errors: package.ouro and the modules under its :sources
@@ -377,9 +385,11 @@ noPackageFunction :: Maybe Text -> ErrorContext
 noPackageFunction found =
     withBlurb ( "package.ouro holds one function, named package, as in (define/constant package (:sources \"src\"))."
              <> maybe " An empty package.ouro is an error: perhaps delete it, since a project needs none."
-                      (\name -> " Its function is named '" <> name <> "': perhaps rename it to package.") found
+                      (\name -> " Its function is named '" <> name <> "': perhaps rename it to package.") shown
               )
-              (Build (NoPackageFunction { foundFunction = found }))
+              (Build (NoPackageFunction { foundFunction = shown }))
+    where
+    shown = valueName <$> found
 
 
 -- A package function that takes parameters, how many
@@ -393,10 +403,11 @@ packageParameters count =
 reservedModule :: Text -> ErrorContext
 reservedModule name =
     withBlurb ( "The module '" <> name <> "' is under :sources, but " <> root <> " is the folder of the modules bundled with Ouro, "
-             <> "so (import " <> name <> ") always means the bundled one. Perhaps rename the " <> renamed
+             <> "so (import " <> valueName name <> ") always means the bundled one. Perhaps rename the " <> renamed
               )
               (Build (ReservedModule { reservedPath = name }))
     where
+    -- Its path and folder as they are on disk; the import as ML writes it
     root    = T.takeWhile (/= '/') name
     renamed = case root == name of
                   True  -> "file."
@@ -469,7 +480,7 @@ invalidVersion written =
 -- modules to suggest the closest of
 unknownModule :: Text -> Text -> [Text] -> ErrorContext
 unknownModule selection name modules =
-    withBlurb ( "The project has no module " <> name <> ", so it has no document " <> selection <> "."
+    withBlurb ( "The project has no module " <> valueName name <> ", so it has no document " <> valueName selection <> "."
              <> closest name modules
               )
               (Build (UnknownModule { unknownSelection = selection }))
@@ -505,7 +516,7 @@ graphNameCase name other =
 closest :: Text -> [Text] -> Text
 closest target candidates =
     case rankBySimilarity target candidates of
-        (candidate, score) : _ | score <= 2 -> " Perhaps you meant '" <> candidate <> "'."
+        (candidate, score) : _ | score <= 2 -> " Perhaps you meant '" <> valueName candidate <> "'."
         _noneClose                          -> ""
 
 
@@ -646,13 +657,20 @@ deprecatedSyntax feature newName = Lint $ DeprecatedSyntax
 -- Create a lint warning for a function result that is one value in parentheses
 parenthesisedResult :: Text -> Text -> WarningContext
 parenthesisedResult owner val = Lint $ ParenthesisedResult
-    { resultOwner = owner
+    { resultOwner = valueName owner
     , resultValue = val
     }
 
--- Create a warning for a function that replaces a built-in
+-- Create a warning for a function that replaces a built-in: a refinement's name as a type's, any
+-- other as a value's
 shadowedBuiltin :: Text -> Text -> Maybe Text -> WarningContext
-shadowedBuiltin kind name prelude = Lint $ ShadowedBuiltin { shadowingKind = kind, shadowedName = name, shadowedFrom = prelude }
+shadowedBuiltin kind name prelude = Lint $ ShadowedBuiltin
+    { shadowingKind = kind
+    , shadowedName  = case kind of
+                          "refinement" -> typeName name
+                          _otherKind   -> valueName name
+    , shadowedFrom  = valueName <$> prelude
+    }
 
 -- Create a warning for a function or graph name that is not kebab-case
 notKebabCase :: Text -> Text -> Text -> WarningContext
@@ -664,11 +682,11 @@ notKebabCase kind name kebab = Lint $ NotKebabCase
 
 -- Create a warning for a define/procedure of no parameters, which is a constant
 procedureOfNoParameters :: Text -> WarningContext
-procedureOfNoParameters name = Lint $ ProcedureOfNoParameters { constantName = name }
+procedureOfNoParameters name = Lint $ ProcedureOfNoParameters { constantName = valueName name }
 
 -- Create a warning for a refinement without a doc, the rule its failures show
 undocumentedRefinement :: Text -> WarningContext
-undocumentedRefinement name = Lint $ UndocumentedRefinement { undocumentedName = name }
+undocumentedRefinement name = Lint $ UndocumentedRefinement { undocumentedName = typeName name }
 
 -- Create a warning for (record), a record type with no keys, which is the type record
 emptyRecordType :: WarningContext
@@ -680,15 +698,15 @@ tripleQuotedString = Lint TripleQuotedString
 
 -- Create a warning for a refinement whose subject is declared over value, which says nothing
 refinementOverValue :: Text -> WarningContext
-refinementOverValue = Lint . RefinementOverValue
+refinementOverValue = Lint . RefinementOverValue . typeName
 
 -- Create a warning for a refinement whose body is true, which adds nothing to its signature
 bodyOfTrue :: Text -> WarningContext
-bodyOfTrue = Lint . BodyOfTrue
+bodyOfTrue = Lint . BodyOfTrue . typeName
 
--- Create a warning for a refinement whose body is a type, which its subject's binder can say
+-- Create a warning for a refinement whose body is a type, which it can be written as
 bodyIsAType :: Text -> Text -> WarningContext
-bodyIsAType name binder = Lint (BodyIsAType name binder)
+bodyIsAType name written = Lint (BodyIsAType (typeName name) written)
 
 -- Create a warning for a type that holds no value
 emptyType :: Text -> WarningContext
@@ -716,11 +734,11 @@ unstatedResult = Lint . UnstatedResult
 
 -- Create a warning for a refinement named as a type variable is, a or ~element~
 refinementNamedAsVariable :: Text -> WarningContext
-refinementNamedAsVariable = Lint . RefinementNamedAsVariable
+refinementNamedAsVariable = Lint . RefinementNamedAsVariable . typeName
 
 -- Create a warning for a type variable in a function's parameters and not in its result
 conservesNothing :: Text -> Text -> WarningContext
-conservesNothing variable function = Lint (ConservesNothing variable function)
+conservesNothing variable function = Lint (ConservesNothing variable (valueName function))
 
 -- Create a compile-time elided property assignment semantic warning
 elidedPropertyAssign :: Text -> Text -> WarningContext
@@ -789,7 +807,7 @@ warningBlurb = \case
         <> "Perhaps rename it '" <> kebab <> "'."
 
     Lint (ShadowedBundledModule name file)
-        -> "A module of the project with the name of a bundled module is imported in its place: " <> file <> " replaces the bundled '" <> name <> "'.\n\n"
+        -> "A module of the project with the name of a bundled module is imported in its place: " <> file <> " replaces the bundled '" <> valueName name <> "'.\n\n"
         <> "Perhaps rename the file, unless replacing the bundled module is intended."
 
     Lint (ProcedureOfNoParameters name)
@@ -873,7 +891,7 @@ warningBlurb = \case
         -> "A body that only asks types of its subject, joined by and, or and not, is itself a type, which the "
         <> "refinement can be: a refinement written as a type alone is that type, and a failure is then reported "
         <> "with the trail down to the part that failed.\n\n"
-        <> "Perhaps write it as its type, the body left out: refinement " <> typeName name <> " = " <> written <> "."
+        <> "Perhaps write it as its type, the body left out: refinement " <> name <> " = " <> written <> "."
 
     Semantic (ElidedPropertyAssign key construct)
         -> "The expression assigned to the property attribute '" <> key <> "' evaluates exclusively to a compile-time '"
@@ -895,7 +913,7 @@ warningSummary = \case
     Lint (ShadowedBuiltin kind name Nothing)  -> "The " <> kind <> " '" <> name <> "' replaces the built-in '" <> name <> "'"
     Lint (ShadowedBuiltin kind name (Just p)) -> "The " <> kind <> " '" <> name <> "' replaces " <> p <> "'s '" <> name <> "'"
     Lint (NotKebabCase kind name _)     -> "The " <> kind <> " '" <> name <> "' is not named in kebab-case"
-    Lint (ShadowedBundledModule name _) -> "The project's module '" <> name <> "' replaces the bundled '" <> name <> "'"
+    Lint (ShadowedBundledModule name _) -> "The project's module '" <> valueName name <> "' replaces the bundled '" <> valueName name <> "'"
     Lint (ProcedureOfNoParameters name) -> "The procedure '" <> name <> "' takes no parameters, so it is a constant"
     Lint (UndocumentedRefinement name)  -> "The refinement '" <> name <> "' has no doc"
     Lint EmptyRecordType                -> "(record) is the type record"

@@ -1,4 +1,4 @@
-Warning [WRN0020]: The type variable 'a' of 'same-kind' is in no result
+Warning [WRN0020]: The type variable 'a' of 'same_kind' is in no result
   ┌── │WRN0020-ConservesNothing.ouro:1:1│
   │
 1 │ (define/procedure same-kind ⊢ boolean (<x ⊢ a> <y ⊢ a>)
@@ -6,7 +6,7 @@ Warning [WRN0020]: The type variable 'a' of 'same-kind' is in no result
   │ Variable: a
   │ 
 
-A type variable says a result keeps what the arguments share. 'a' is in no result of 'same-kind', so
+A type variable says a result keeps what the arguments share. 'a' is in no result of 'same_kind', so
 it is conserved into nothing and reads as value where it is checked: it says no more than value
 would. A refinement's result is never written, so a variable in its signature is always one.
 

@@ -58,6 +58,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   name in Kebab-case, `Year asks`, `Unknown refinement: Titled`, and a value's kind too, `given
   Text`. A refinement whose body only asks types is suggested as its type,
   `refinement Painting = Record type -> "HumanMadeObject"`. <!-- rzpsnuyr -->
+- Messages name values as ML Ouro writes them: a function, a parameter or an export in
+  snake_case, `'same_kind'`, `the 1st argument of marker_note`; an operator as a value,
+  `'( * )' is not bound`, `numbers/(-)`; a module as an import writes it, `linked_art/base`, its
+  folders and files on disk as they are. <!-- zpkvyuuo -->
 - **Breaking**: two records are `eq` only when they hold the same attribute pairs in the same
   order, as two arrays are: `(eq (:a 1 :b 2) (:b 2 :a 1))` is `false`. A record is an ordered
   sequence of its pairs. `distinct` and the set operations over arrays compare as `eq` does, so

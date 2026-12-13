@@ -20,6 +20,7 @@ import qualified Data.Ouro.Lisp.Eval.Types    as L
 import           Data.Ouro.Lisp.Module.Bundled (bundledPaths)
 import qualified Data.Ouro.Lisp.Module.Types  as M
 import qualified Data.Ouro.Lisp.Surface       as S
+import           Data.Ouro.ML.Spelling        (valueName)
 import qualified Data.Set                     as Set
 import           Data.Text                    (Text)
 import           Lens.Micro                   ((%~), (.~), (^.))
@@ -92,7 +93,7 @@ force evaluator refPos addr = do
 cyclicLookup :: SourcePos -> Text -> L.Expr
 cyclicLookup pos name =
     cyclicDependency name
-    & withBlurb ( "An infinite lookup loop was detected. The identifier '" <> name
+    & withBlurb ( "An infinite lookup loop was detected. The identifier '" <> valueName name
                <> "' directly or indirectly references itself during evaluation." )
     & OuroError pos
     & L.EvalError

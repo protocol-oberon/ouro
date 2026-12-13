@@ -50,6 +50,7 @@ import           Data.Ouro.Lisp.Module.Types   (Declaration (..),
                                                 functionRegistry, graphRegistry,
                                                 splitQualified)
 import qualified Data.Ouro.Lisp.Surface        as S
+import           Data.Ouro.ML.Spelling         (typeName, valueName)
 import           Data.Ouro.Refinement.Check    (singletonInBuiltIn)
 import qualified Data.Ouro.Refinement.Lattice  as Lat
 import qualified Data.Ouro.Refinement.Type     as R
@@ -571,7 +572,7 @@ resultOnlyVariable variable =
 -- A parameter's type naming the parameter, or one after it or a part one binds, which it cannot
 -- see: the arguments are checked in order, each type knowing only the arguments before it
 unseenParameter :: Text -> Text -> Bool -> ErrorContext
-unseenParameter parameter other isParameter =
+unseenParameter writtenParameter writtenOther isParameter =
     case (parameter == other, isParameter) of
         (True, _)
             -> lexicalError ("The type of the parameter '" <> parameter <> "' names it.")
@@ -590,6 +591,8 @@ unseenParameter parameter other isParameter =
                & withBlurb ( "A type names only the parameters before it, and the parts their types bind, as the "
                           <> "arguments are checked in order: write the parameter binding '" <> other <> "' before '"
                           <> parameter <> "'." )
+    where
+    (parameter, other) = (valueName writtenParameter, valueName writtenOther)
 
 
 -- What a refinement's argument is, by its declared type: a refinement slot, <p ⊢ refinement>, or a
@@ -699,11 +702,11 @@ relationIn pos name args sizes scope =
                        , Lat.member (latticeOf scope) value slot == Just False ]
 
     outsideSlotFor argument value slot =
-        "The argument '" <> S.paramName argument <> "' of the refinement '" <> name <> "' is given "
+        "The argument '" <> valueName (S.paramName argument) <> "' of the refinement '" <> typeName name <> "' is given "
         <> R.renderType (R.Is value) <> ", which is never in its type, " <> R.renderType slot <> "."
 
     notAValueFor argument =
-        "The argument '" <> S.paramName argument <> "' of the refinement '" <> name <> "' is a value written: "
+        "The argument '" <> valueName (S.paramName argument) <> "' of the refinement '" <> typeName name <> "' is a value written: "
         <> "a literal, a constant, or one the refinement around it is given."
 
     -- A name that is none of the refinement's arguments: perhaps one of its values, misspelt

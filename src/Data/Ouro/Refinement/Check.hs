@@ -19,7 +19,7 @@ import qualified Data.Ouro.Lisp.Eval.Types        as L
 import qualified Data.Ouro.Lisp.Module.Types      as M
 import qualified Data.Ouro.Refinement.Requirement as Q
 import qualified Data.Ouro.Refinement.Type        as R
-import           Data.Ouro.ML.Spelling            (typeName)
+import           Data.Ouro.ML.Spelling            (typeName, valueName)
 import           Data.Ouro.Refinement.Value       (aValue, hasKind, kindOf, refinementOf, refinementTree)
 import           Data.Text                        (Text)
 import qualified Data.Text                        as T
@@ -186,7 +186,7 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
     where
     -- A value named as a type that is no singleton: only a text, a number or a boolean is one
     noSingleton name value =
-        lexicalError ("'" <> name <> "' is " <> aValue value <> ", which is no singleton type.")
+        lexicalError ("'" <> valueName name <> "' is " <> aValue value <> ", which is no singleton type.")
         & withBlurb "A value is a type of one value only when it is a text, a number or a boolean."
         & OuroError typePos
         & EvalError

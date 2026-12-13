@@ -33,6 +33,7 @@ import           Data.Ouro.Error.Diagnostics      (invalidFunctionName, lexicalE
 import           Data.Ouro.Error.Types            (OuroError (..))
 import           Data.Ouro.Lisp.Module.Types      (splitQualified)
 import qualified Data.Ouro.Lisp.Surface           as S
+import           Data.Ouro.ML.Spelling            (typeName, valueName)
 import           Data.Ouro.Refinement.Requirement (Callee (..), Role (..))
 import qualified Data.Ouro.Refinement.Type        as R
 import           Data.Text                        (Text)
@@ -94,13 +95,13 @@ checkParams :: SourcePos -> [S.Param] -> Either OuroError ()
 checkParams pos params = do
     traverse_ checkPattern [ pattern | Just pattern <- map S.paramPattern params ]
     case filter (isJust . splitQualified) (concatMap bound params) of
-        name : _ -> lexicalError ("The parameter '" <> name <> "' has a '/' in it.")
+        name : _ -> lexicalError ("The parameter '" <> valueName name <> "' has a '/' in it.")
                     & withBlurb "A '/' qualifies an imported name, as in base/core, so a parameter cannot have one. Perhaps use '-' instead."
                     & OuroError pos
                     & Left
         []       -> Right ()
     case repeated (concatMap bound params) of
-        Just name -> lexicalError ("The parameter '" <> name <> "' is bound more than once.")
+        Just name -> lexicalError ("The parameter '" <> valueName name <> "' is bound more than once.")
                      & withBlurb "Each parameter, and each hole in a parameter's pattern, names a different value. Perhaps rename one of them."
                      & OuroError pos
                      & Left
@@ -179,13 +180,13 @@ functionBody name pos body
                   -> Right result
 
               []
-                  -> lexicalError ("The function '" <> name <> "' has no result expression.")
+                  -> lexicalError ("The function '" <> valueName name <> "' has no result expression.")
                      & withBlurb "A function's body is exactly one expression: its result."
                      & OuroError pos
                      & Left
 
               _result : extra : _
-                  -> lexicalError ("The function '" <> name <> "' has more than one result expression.")
+                  -> lexicalError ("The function '" <> valueName name <> "' has more than one result expression.")
                      & withBlurb "A function returns one value. Perhaps wrap the values in parentheses to return an Array: (1 2) instead of 1 2."
                      & OuroError (S.exprPos extra)
                      & Left
@@ -226,13 +227,13 @@ functionDoc name body = do
                    -> Right (Just text)
 
                [malformed]
-                   -> lexicalError ("The documentation of '" <> name <> "' is not a single string.")
+                   -> lexicalError ("The documentation of '" <> valueName name <> "' is not a single string.")
                       & withBlurb "A function is documented with one string: (doc \"what the function does\")."
                       & OuroError (S.exprPos malformed)
                       & Left
 
                _first : extra : _
-                   -> lexicalError ("The function '" <> name <> "' is documented more than once.")
+                   -> lexicalError ("The function '" <> valueName name <> "' is documented more than once.")
                       & withBlurb "A function has one (doc \"...\"). Perhaps join the texts into one string."
                       & OuroError (S.exprPos extra)
                       & Left
@@ -267,14 +268,14 @@ graphBody name pos = \case
         | otherwise
         -> Right result
     []
-        -> lexicalError ("The document '" <> name <> "' has no expression.")
+        -> lexicalError ("The document '" <> valueName name <> "' has no expression.")
            & withBlurb "A document is one expression, usually a Record: (document name (:key value ...))."
            & OuroError pos
            & Left
     _spliced
         -> spliced
     where
-    spliced = lexicalError ("The document '" <> name <> "' must be one expression.")
+    spliced = lexicalError ("The document '" <> valueName name <> "' must be one expression.")
               & withBlurb ( "Perhaps wrap its attribute pairs in parentheses: (document " <> name <> " (:key value ...)). "
                          <> "Private values are bound around it with let: (document " <> name <> " (let ($name value) (:key value ...)))."
                           )
@@ -419,7 +420,7 @@ readBySyntax = ["define/procedure", "define/refinement", "define/constant", "doc
 -- A function can be defined once in each scope
 duplicateFunction :: Text -> SourcePos -> OuroError
 duplicateFunction name pos =
-    lexicalError ("The function '" <> name <> "' is defined more than once in the same scope.")
+    lexicalError ("The function '" <> valueName name <> "' is defined more than once in the same scope.")
     & withBlurb "Perhaps rename one of the definitions, or remove the one you no longer need."
     & OuroError pos
 
@@ -453,7 +454,7 @@ refinementResult pos = \case
 -- written without the types every argument has, so the parser read them as its body
 untypedArguments :: Text -> SourcePos -> [Text] -> Either OuroError a
 untypedArguments name pos written =
-    lexicalError ("The refinement '" <> name <> "' has more than one result expression.")
+    lexicalError ("The refinement '" <> typeName name <> "' has more than one result expression.")
     & withBlurb ( "If (" <> T.unwords written <> ") are its arguments, each needs a type, written after the "
                <> "subject: (" <> T.unwords [ "<" <> a <> " ⊢ text>" | a <- written ] <> ")." )
     & OuroError pos
@@ -478,7 +479,7 @@ refinementParams name pos = \case
     namesNoSubject subject = \case
         S.Param _ (Just (typePos, ty)) _
             | subject `elem` R.definedNames ty
-            -> lexicalError ( "The subject '" <> subject <> "' of the refinement '" <> name
+            -> lexicalError ( "The subject '" <> valueName subject <> "' of the refinement '" <> typeName name
                            <> "' is named in its own signature." )
                & withBlurb ( "A signature says what the subject is before it is given, so its types never name it. "
                           <> "A refinement given a refinement may ask it of itself in its body: <"
@@ -500,12 +501,12 @@ refinementParams name pos = \case
 
         -- A pattern's name cannot be written in Ouro, so it is not named
         S.Param _ Nothing (Just _)
-            -> lexicalError ("The pattern parameter of the refinement '" <> name <> "' has no type.")
+            -> lexicalError ("The pattern parameter of the refinement '" <> typeName name <> "' has no type.")
                & withBlurb "Type the pattern in its binder: (define/refinement pair (<(?a ?b) ⊢ array>) ...)."
                & OuroError pos
                & Left
         S.Param param Nothing Nothing
-            -> lexicalError ("The parameter '" <> param <> "' of the refinement '" <> name <> "' has no type.")
+            -> lexicalError ("The parameter '" <> valueName param <> "' of the refinement '" <> typeName name <> "' has no type.")
                & withBlurb ( "Every parameter of a refinement has one, so the refinement is checked on data: "
                           <> "a binder such as <" <> param <> " ⊢ record>." )
                & OuroError pos
@@ -516,18 +517,18 @@ refinementParams name pos = \case
     argumentOf = \case
         S.Param _ (Just (typePos, R.Named kind)) _
             | kind `elem` [R.RFunction, R.RProcedure]
-            -> lexicalError ( "An argument of the refinement '" <> name <> "' is data or a refinement, never "
+            -> lexicalError ( "An argument of the refinement '" <> typeName name <> "' is data or a refinement, never "
                            <> R.renderRefinement kind <> "." )
                & withBlurb "A refinement stays first-order: give it a value, or a refinement as <p ⊢ refinement>."
                & OuroError typePos
                & Left
         S.Param _ _ (Just _)
-            -> lexicalError ("An argument of the refinement '" <> name <> "' is named, never a pattern.")
+            -> lexicalError ("An argument of the refinement '" <> typeName name <> "' is named, never a pattern.")
                & withBlurb "Name it, and read its parts in the refinement's body."
                & OuroError pos
                & Left
         S.Param param Nothing Nothing
-            -> lexicalError ("The argument '" <> param <> "' of the refinement '" <> name <> "' has no type.")
+            -> lexicalError ("The argument '" <> valueName param <> "' of the refinement '" <> typeName name <> "' has no type.")
                & withBlurb ("Every argument of a refinement has one: a binder such as <" <> param <> " ⊢ text>.")
                & OuroError pos
                & Left
