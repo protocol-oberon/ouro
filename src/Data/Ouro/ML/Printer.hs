@@ -586,6 +586,20 @@ caseHead = \case
         S.Hole _ _ -> True
         _other     -> False
 
+-- Whether ML spells a case's head: otherwise, an array's holes, a hole, a literal, or a type; a
+-- value pattern, ((:found ()) ?..rest), is none of them
+headSpelt :: S.Expr -> Bool
+headSpelt = \case
+    S.Symbol _ "otherwise"                  -> True
+    S.Form _ holes@(_ : _) | all isHole holes -> True
+    S.Hole _ _                              -> True
+    S.Literal _ _                           -> True
+    written                                 -> either (const False) (const True) (S.readType written)
+    where
+    isHole = \case
+        S.Hole _ _ -> True
+        _other     -> False
+
 
 -- Types
 
@@ -646,6 +660,16 @@ unspelt = \case
                  , "and", "or", "otherwise", "in", "true", "false", "empty" ]
     exprUnspelt = \case
         x@(S.Form pos _) | looseAdjoin x     -> [(pos, "adjoin with its additions written loose")]
+        S.Form _ xs@(S.Symbol _ "case" : rest)
+            -> [ (S.exprPos h, "a value pattern heading a case branch")
+               | S.Form _ [h, _] <- branchesOf rest, not (headSpelt h) ]
+               <> concatMap exprUnspelt xs
         S.Form _ xs                          -> concatMap exprUnspelt xs
         S.Asserted _ _ x                     -> exprUnspelt x
         _leaf                                -> []
+
+    -- A case's branches, after its subject, and its stated type if it states one
+    branchesOf = \case
+        S.Symbol _ "assert" : _written : _subject : branches -> branches
+        _subject : branches                                  -> branches
+        []                                                   -> []

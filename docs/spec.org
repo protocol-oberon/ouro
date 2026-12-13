@@ -3680,13 +3680,18 @@ A signature's type, =(define/procedure f (<x ⊢ (gt cutoff)>) …)= with =cutof
 
 The cleanup, names kept as ML writes them, removes the translation and the gap with it; before it, =Has='s argument can be read as a key, and =image='s path cannot be told from a call's arguments.
 
-** OPEN In ML, a key with a hyphen has no spelling
+/Fixed in part/ (2026-12-13): =Has= reads its argument as a key, as a record type's keys are read, so =Has classified_as= names =classified_as= (=ML.Parser.appliedType=; pinned =gap 79 (fixed, Has)=). =image='s path stays open until the cleanup.
+
+** FIXED In ML, a key with a hyphen has no spelling
 :PROPERTIES:
 :ID:       80
 :FOUND:    2026-12-13
-:PINNED:   =gap 80= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 80 (fixed)= in =knownMLGaps=
 :END:
 ~sitter-null = true~ is read as =sitter - null=, refused: a key is a word, so a JSON key with a hyphen cannot be written, though =@graph= can. The conversion writes such a key as it is, without listing it as unspelt. Found writing =scratch/test.ouro= in ML (2026-12-13).
+
+/Fixed/ (2026-12-13): a key holds hyphenated parts, =sitter-null=, a key being data and never an expression, so its =-= never subtracts; in an expression =x-1= still subtracts, value names being snake_case (=ML.Parser.key=).
 
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE

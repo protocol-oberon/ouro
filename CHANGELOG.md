@@ -66,6 +66,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   line of its own, `: Record`, then `= ` and the body, its lines under its first; the printer
   writes a function's body of more than one line so, and indents by two. A range is Haskell's,
   `[1 .. n]`, the Lisp's `(1..n)`. <!-- zkplzows -->
+- In ML Ouro a key may hold hyphens, `sitter-null = true`, a key being data and never an
+  expression, so its `-` never subtracts; `x-1` in an expression still does. `Has` reads its
+  argument as a key, so `Has classified_as` names `classified_as`. The conversion lists a value
+  pattern heading a case branch as a form ML cannot yet spell. <!-- morrnlwm -->
 
 ### Changed
 - Messages write types as ML Ouro writes them, the printer and the messages sharing one

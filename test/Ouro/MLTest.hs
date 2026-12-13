@@ -6,6 +6,7 @@ module Ouro.MLTest
 , operators
 , closedRecords
 , knownMLGaps
+, keysAsData
 , roundTrips
 ) where
 
@@ -19,7 +20,7 @@ import           Data.Ouro.Lisp.Module.Types (Import (..), Module (..))
 import qualified Data.Ouro.Lisp.Parser       as LP
 import           Data.Ouro.Error.Types       (OuroError, OuroWarning)
 import qualified Data.Text.Lazy              as TL
-import           Utils                       (squash)
+import           Utils                       (fixedGap, squash)
 import           Data.Ouro.ML.Fixity         (builtinFixities, coherent, groupModule)
 import qualified Data.Ouro.ML.Parser         as ML
 import           Data.Ouro.ML.Printer        (Conversion (..), convertLisp)
@@ -328,13 +329,34 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "let out : Document ="
           , "    direct = image r part classified_as"
           , "    asked  = r ∈ Has part" ]) "{\"direct\": [], \"asked\": true}")
-    , ("gap 79: so Has names a key no record has", mlCompiles (ml
+    , ("gap 79 (fixed, Has): so Has names a key no record has", fixedGap $ mlCompiles (ml
           [ "let r = (classified_as = 1)"
           , "let out : Document ="
           , "    asked = r ∈ Has classified_as" ]) "{\"asked\": false}")
-    , ("gap 80: a key with a hyphen has no spelling, read as a subtraction", mlFailsToParse (ml
+    , ("gap 80 (fixed): a key with a hyphen has no spelling, read as a subtraction", fixedGap $ mlFailsToParse (ml
           [ "let out : Document ="
           , "    sitter-null = true" ]))
+    ]
+
+-- Keys are data: a key holds hyphens, sitter-null, and Has takes a key, never a value's name
+keysAsData :: Group
+keysAsData = Group "ML Ouro: keys as data"
+    [ ("a key with a hyphen, one key",            mlCompiles (ml
+          [ "let out : Document ="
+          , "  sitter-null = true"
+          , "  dealer-null = false" ]) "{\"sitter-null\": true, \"dealer-null\": false}")
+    , ("inline too, and as a maplet's key",       sameTree "let f (r : Record sitter-null -> Boolean ..) = (sitter-null = true)"
+                                                           "(define/procedure f (<r ⊢ (record <sitter-null ↦ boolean>)>) (:sitter-null true))")
+    , ("a value's name still subtracts",          sameTree "let f (x : Number) = x-1"
+                                                           "(define/procedure f (<x ⊢ number>) (- x 1))")
+    , ("Has takes a key as written",              mlCompiles (ml
+          [ "let r = (classified_as = 1)"
+          , "let out : Document ="
+          , "  asked = r ∈ Has classified_as" ]) "{\"asked\": true}")
+    , ("a value pattern heading a branch, listed unspelt", withTests 1 . property $
+          case convertLisp "p.ouro" "(define/procedure f (s) (case s ((:found () ?..rest) true) (otherwise false)))" of
+              Right (Conversion _ unspelt) -> map snd unspelt === ["a value pattern heading a case branch"]
+              Left err                     -> annotateShow err >> failure)
     ]
 
 mlFailsToParse :: Text -> Property

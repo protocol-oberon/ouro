@@ -332,13 +332,16 @@ typeName = do
     pure (pos, name)
 
 -- A key, as written: keys are data
+-- A key, data and never translated: a word, and its hyphenated parts, sitter-null, as a key is
+-- never an expression, so its - never subtracts; the - of a maplet's -> begins no part
 key :: Parser (SourcePos, Text)
 key = do
     pos <- here
     k <- token' . try $ do
-        c  <- satisfy (\x -> isLower x || x == '_' || x == '@')
-        cs <- takeWhileP Nothing (\x -> identChar x || x == ':')
-        pure (T.cons c cs)
+        c     <- satisfy (\x -> isLower x || x == '_' || x == '@')
+        cs    <- takeWhileP Nothing (\x -> identChar x || x == ':')
+        parts <- many (try (char '-' *> takeWhile1P Nothing identChar))
+        pure (T.intercalate "-" (T.cons c cs : parts))
     pure (pos, k)
 
 stringLiteral :: Parser Text
@@ -930,12 +933,15 @@ meet = do
         , do rest <- many (sym "∩" *> appliedType)
              pure (foldl (\a b -> S.Form pos [S.Symbol pos "intersect", a, b]) first rest) ]
 
--- Array P, Gt 1600, Vector P n: a type applied to its arguments
+-- Array P, Gt 1600, Vector P n: a type applied to its arguments. Has takes a key, data, read as
+-- a record type's keys are, Has classified_as, never as a value's name
 appliedType :: Parser S.Expr
 appliedType = do
     pos <- here
     f <- typeAtom
-    args <- many typeArgument
+    args <- case f of
+        S.Symbol _ "has" -> pure . uncurry S.Symbol <$> key
+        _other           -> many typeArgument
     pure $ case args of
         [] -> f
         _  -> S.Form pos (f : args)

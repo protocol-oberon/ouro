@@ -123,6 +123,7 @@ main = withUtf8Console $ do
         , ML.operators
         , ML.closedRecords
         , ML.knownMLGaps
+        , ML.keysAsData
         , mlFixtures
         ] <> roundTrips <>
         -- Known gaps: pinned as they are today; a fixed gap keeps its pin, run negated
