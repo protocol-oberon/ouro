@@ -180,7 +180,7 @@ unknownRefinement :: Text -> [Text] -> ErrorContext
 unknownRefinement name refinements =
     withBlurb ( "No refinement of this module, and no built-in refinement, is named '" <> typeName name <> "'. "
              <> "A refinement is defined with refinement " <> typeName name <> " = …, its type or a set-builder, "
-             <> "<r ∈ Record : …>; an imported one, people/Titled, is not yet checked."
+             <> "<r ∈ Record : …>; an imported one is named with its module's qualifier, people/Titled."
              <> suggestion
               )
               (lexicalError ("Unknown refinement: " <> typeName name))

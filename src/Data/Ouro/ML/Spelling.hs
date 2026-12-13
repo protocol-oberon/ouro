@@ -25,12 +25,12 @@ valueName name = case isOperatorName name of
     True  -> operatorValue name
     False -> snake name
 
--- A type's name, capitalised after its qualifier: text is Text, aat-term Aat-term, base/aat-term
--- base/Aat-term
+-- A type's name in Big-Kebab-case after its qualifier, each part capitalised: text is Text,
+-- aat-term Aat-Term, base/aat-term base/Aat-Term
 typeName :: Text -> Text
 typeName name =
     let (qualifier, written) = T.breakOnEnd "/" name
-    in snake qualifier <> capitalised written
+    in snake qualifier <> T.intercalate "-" (map capitalised (T.splitOn "-" written))
     where
     capitalised w = case T.uncons w of
         Just (c, cs) | not (isUpper c) -> T.cons (toUpper c) cs

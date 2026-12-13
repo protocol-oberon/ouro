@@ -409,8 +409,18 @@ importedModules = Group "Modules: imported modules, in memory"
                                                                           "{\"r\": \"Hello, Ann\"}")
     , ("not the importer's of the same name",      importsToJSON [helpers] "(import helpers) (define/procedure salutation () \"Bye, \") (document g (:a (helpers/greet \"Ann\") :b (salutation)))"
                                                                           "{\"a\": \"Hello, Ann\", \"b\": \"Bye, \"}")
-    , ("an exported property is called with its qualifier", importsToJSON [people] "(import people) (document g (:a (people/titled (:_label \"A\")) :b (people/titled (:x 1))))"
+    , ("an exported property is asked with its qualifier", importsToJSON [people] "(import people) (document g (:a <(:_label \"A\") ∈ people/titled> :b <(:x 1) ∈ people/titled>))"
                                                                           "{\"a\": true, \"b\": false}")
+    , ("and never called, imported or not",        importsFailWith ["'people/Titled' is a refinement, a set of values, and never called."] [people]
+                                                                          "(import people) (document g (:a (people/titled (:_label \"A\"))))")
+    , ("it types a parameter, checked at the call", importsFailWith ["expectedRefinement = \"Titled\""] [people]
+                                                                          "(import people) (define/procedure f (<r ⊢ people/titled>) (doc \"d\") r) (document g (:a (f (:x 1))))")
+    , ("and passes a value in it",                 importsToJSON [people] "(import people) (define/procedure f (<r ⊢ people/titled>) (doc \"d\") r) (document g (:a (f (:_label \"A\"))))"
+                                                                          "{\"a\": {\"_label\": \"A\"}}")
+    , ("asserted too",                             importsFailWith ["expectedRefinement = \"Titled\""] [people]
+                                                                          "(import people) (document g (:a <(:x 1) ⊢ people/titled>))")
+    , ("an import's procedure is no refinement",   importsFailWith ["is a function, not a refinement"] [people, helpers]
+                                                                          "(import people) (import helpers) (document g (:a <1 ∈ helpers/greet>))")
     , ("a module's own imports resolve in it",     importsToJSON [lower, middle] "(import middle) (document g (:r (middle/call \"hi\")))"
                                                                                 "{\"r\": \"hi!\"}")
     , ("imports are not passed on to importers",   importsFailWith ["qualifierName = \"lower\""] [lower, middle]

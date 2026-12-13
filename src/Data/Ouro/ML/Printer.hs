@@ -221,14 +221,9 @@ printDecl = \case
                 -> "\n(* " <> name <> ": a refinement without a typed subject *)\n"
 
     param = \case
-        S.Param name (Just (_, t)) Nothing -> "(" <> paramName name t <> " : " <> typeText t <> ")"
+        S.Param name (Just (_, t)) Nothing -> "(" <> mlName name <> " : " <> typeText t <> ")"
         S.Param name Nothing Nothing       -> mlName name
         S.Param name _ (Just _)            -> "(* the pattern parameter " <> name <> " *)"
-
-    -- A type given as an argument is named as a type, Kebab-case
-    paramName name = \case
-        R.Named R.RRefinement -> typeName name
-        _otherType            -> mlName name
 
 
 -- A body's lines at an indentation: its doc first, then a record's lines, or its expression

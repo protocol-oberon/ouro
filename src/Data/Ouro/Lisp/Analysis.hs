@@ -746,12 +746,21 @@ refinementName pos refinement args = case refinement of
                (_, True)
                    -> mempty
                _notBound
-                   -> case Map.lookup name (scopeFunctions here) of
-                          Just (SomeFunction (Function RefinementKind _ _ _ _ _ _))
+                   -> case (Map.lookup name (scopeFunctions here), importedFunction here name) of
+                          (Just (SomeFunction (Function RefinementKind _ _ _ _ _ _)), _)
                               -> naming (Defn name) pos args
-                          Just (SomeFunction (Function ProcedureKind _ _ _ _ _ _))
+                          (Just (SomeFunction (Function ProcedureKind _ _ _ _ _ _)), _)
                               -> report (OuroError pos (notARefinement name))
-                          Nothing
+                          -- An import's, people/titled: a refinement it exports, asked where it
+                          -- is defined; a procedure is none, and a name it does not give is the
+                          -- qualified name's error, as a value's would be
+                          (Nothing, Just (SomeFunction (Function RefinementKind _ _ _ _ _ _)))
+                              -> mempty
+                          (Nothing, Just (SomeFunction (Function ProcedureKind _ _ _ _ _ _)))
+                              -> report (OuroError pos (notARefinement name))
+                          (Nothing, Nothing)
+                              | Just _ <- splitQualified name
+                              -> resolve pos name
                               | R.isTypeVariable name
                               -> mempty
                               | otherwise
@@ -868,14 +877,14 @@ form pos items = withScope $ \here -> case items of
     S.Symbol _ "make" : S.Symbol _ "record" : rItems -> record rItems
     S.Symbol _ "make" : S.Symbol _ "array" : aItems  -> array aItems
     S.Symbol _ "make" : _                            -> mempty
-    [S.Symbol _ "map", xs, f]                        -> names xs <> applied [elementSize here xs] f
+    [S.Symbol _ "map", xs, f]                        -> refinementCalled pos items <> names xs <> applied [elementSize here xs] f
     S.Symbol _ "map" : _                             -> mempty
     [S.Symbol _ quantifier, xs, f]
-        | quantifier `elem` quantifiers              -> names xs <> applied [elementSize here xs] f
+        | quantifier `elem` quantifiers              -> refinementCalled pos items <> names xs <> applied [elementSize here xs] f
     S.Symbol _ quantifier : _
         | quantifier `elem` quantifiers              -> mempty
     -- The running value is of no size known here; each element is a part of the Array
-    [S.Symbol _ "fold", xs, start, f]                -> names xs <> names start
+    [S.Symbol _ "fold", xs, start, f]                -> refinementCalled pos items <> names xs <> names start
                                                      <> applied [Map.empty, elementSize here xs] f
     S.Symbol _ "fold" : _                            -> mempty
     [S.Symbol _ connective, xs]
@@ -926,7 +935,7 @@ form pos items = withScope $ \here -> case items of
     _otherForm -> case determineBlockTarget items of
                       TargetRecord      -> record items
                       TargetList        -> array items
-                      TargetFunctionApp -> arity pos items <> callForm items
+                      TargetFunctionApp -> refinementCalled pos items <> arity pos items <> callForm items
 
     where
     quantifiers = ["exists", "forall", "omits", "filter"]
@@ -1007,6 +1016,72 @@ known scope name =
 parametersOf :: L.FunctionRegistry -> Text -> Maybe [S.Param]
 parametersOf registry called = Map.lookup called registry >>= \case
     SomeFunction (Function _ _ _ _ params _ _) -> Just params
+
+-- The function a qualified name names, people/titled, as its import gives it
+importedFunction :: Scope -> Text -> Maybe SomeFunction
+importedFunction scope name = do
+    (qualifier, unqualified) <- splitQualified name
+    (home, original)         <- Map.lookup qualifier (scopeImports scope) >>= (`L.definedIn` unqualified)
+    Map.lookup original (L.importedRoot home ^. L.functionRegistry)
+
+-- Whether a name names a refinement: an argument typed refinement, (p : Refinement), or, no
+-- binding around it of the name, the module's or an import's, as 'known' finds a function
+namesRefinement :: Scope -> Text -> Bool
+namesRefinement scope name =
+    case splitQualified name of
+        Just _
+            -> isRefinement (importedFunction scope name)
+        Nothing
+            | Just TypeArg <- Map.lookup name (scopeArguments scope) -> True
+            | otherwise -> not (Map.member name (scopeLocals scope)) && isRefinement (Map.lookup name (scopeFunctions scope))
+    where
+    isRefinement = \case
+        Just (SomeFunction (Function RefinementKind _ _ _ _ _ _)) -> True
+        _otherwise                                              -> False
+
+-- A refinement is a set, never called: (titled x) is refused, asked instead, x ∈ Titled; and so
+-- is one given where a function is called, forall xs titled, asked by a fn or asks instead
+refinementCalled :: SourcePos -> [S.Expr] -> Walk
+refinementCalled pos items = withScope $ \here -> case items of
+    S.Symbol _ name : subject : given
+        | namesRefinement here name
+        -> report (OuroError pos (refinementCalledError (namesRefinement here) name subject given))
+    S.Symbol _ op : arguments
+        | Just (S.Symbol fPos f) <- calledArgument op arguments, namesRefinement here f
+        -> report (OuroError fPos (refinementGivenError f))
+    _otherCall
+        -> mempty
+    where
+    calledArgument op arguments = case (op, arguments) of
+        (_, _ : f : _) | op `elem` ["forall", "exists", "filter", "map", "omits"] -> Just f
+        ("fold", _ : _ : f : _)                                                     -> Just f
+        _noFunction                                                                 -> Nothing
+
+-- (titled x) refused, with the question it means as ML writes it, x ∈ Titled, or with arguments
+-- x ∈ Vector Number 3; a value computed is written x. An argument naming a refinement, which
+-- the scope says, is written as a type is
+refinementCalledError :: (Text -> Bool) -> Text -> S.Expr -> [S.Expr] -> ErrorContext
+refinementCalledError isRefinement name subject given =
+    lexicalError ("'" <> typeName name <> "' is a refinement, a set of values, and never called.")
+    & withBlurb ( "A refinement is asked of a value, never called on it. Perhaps ask it: "
+               <> valueText subject <> " ∈ " <> typeName name <> foldMap ((" " <>) . argumentText) given <> "." )
+    where
+    valueText = \case
+        S.Symbol _ n          -> valueName n
+        S.Literal _ (S.Str s) -> R.renderType (R.Is (R.IsText s))
+        S.Literal _ (S.Num n) -> R.renderType (R.Is (R.IsNumber n))
+        _computed             -> "x"
+
+    -- A type's name for a refinement, built-in or the scope's, a value's for any other name
+    argumentText = \case
+        S.Symbol _ n | R.refinementNamed n /= R.RDefined n || isRefinement n -> typeName n
+        other                                                                -> valueText other
+
+-- (forall xs titled) refused: the refinement is no function to give where one is called
+refinementGivenError :: Text -> ErrorContext
+refinementGivenError name =
+    lexicalError ("'" <> typeName name <> "' is a refinement, a set of values, and never called, so it is no function to give here.")
+    & withBlurb ("Perhaps give the question it asks of each value: fn x => x ∈ " <> typeName name <> ".")
 
 
 -- A case branch: its condition, or its pattern's values, and its result, around which the

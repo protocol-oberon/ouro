@@ -199,7 +199,7 @@ bodyless = Group "Refinements: body-less, true by their signature"
                                                                     "{\"a\": true, \"b\": false, \"c\": false}")
     , ("a case branch asks it",                      compilesToJSON (person <> "(document g (:r (case (make record :type \"Person\") ((∈ person) \"a person\") (otherwise \"other\"))))")
                                                                     "{\"r\": \"a person\"}")
-    , ("called, it is true in its domain",           compilesToJSON (person <> "(document g (:r (person (make record :type \"Person\"))))")
+    , ("asked, it is true in its domain",            compilesToJSON (person <> "(document g (:r <(make record :type \"Person\") ∈ person>))")
                                                                     "{\"r\": true}")
     , ("it may recurse through its domain",          compilesToJSON (nameTree <> "(document g (:r <(make record :type \"Name\" :part (make array (make record :type \"Name\" :content \"Manet\"))) ⊢ name-tree>))")
                                                                     "{\"r\": {\"type\": \"Name\", \"part\": [{\"type\": \"Name\", \"content\": \"Manet\"}]}}")
@@ -345,12 +345,16 @@ kinds = Group "Refinements: every level of the tree is written"
       -- A refinement is a set, asked and never called; asks gives its question as a procedure
     , ("asks gives a refinement's question",          compilesToJSON (small <> "(document g (:a (forall (make array 1 2) (asks small)) :b (filter (make array 1 5 2) (asks small))))")
                                                                      "{\"a\": true, \"b\": [1, 2]}")
-    , ("a refinement called is warned of",            warnsWith "'a refinement called' is now written '1 ∈ Small'"
+    , ("a refinement called is refused",              failsWith "'Small' is a refinement, a set of values, and never called."
                                                                 (small <> "(document g (:a (small 1)))"))
-    , ("and one given to be called",                  warnsWith "'a refinement given to be called' is now written 'fn x => x ∈ Small'"
+    , ("asked instead",                               failsWith "Perhaps ask it: 1 \\8712 Small."
+                                                                (small <> "(document g (:a (small 1)))"))
+    , ("and one given to be called",                  failsWith "Perhaps give the question it asks of each value: fn x => x \\8712 Small."
                                                                 (small <> "(document g (:a (forall (make array 1 2) small)))"))
-    , ("a refinement parameter called too",           warnsWith "'a refinement called' is now written 'x ∈ P'"
+    , ("a refinement parameter called too",           failsWith "Perhaps ask it: x \\8712 P."
                                                                 "(define/procedure f (<p ⊢ refinement> <x ⊢ number>) (doc \"d\") (p x)) (document g (:a 1))")
+    , ("asks still takes one",                        compilesToJSON (small <> "(document g (:a (forall (make array 1 2) (asks small))))")
+                                                                     "{\"a\": true}")
       -- The number tower: natural ⊂ integer ⊂ number, the whole numbers, finite, and those from 0
     , ("integer and natural, the whole numbers",      compilesToJSON "(document g (:a <3 ∈ integer> :b <2.5 ∈ integer> :c <-1 ∈ natural> :d <0 ∈ natural> :e <\"3\" ∈ integer>))"
                                                                      "{\"a\": true, \"b\": false, \"c\": false, \"d\": true, \"e\": false}")

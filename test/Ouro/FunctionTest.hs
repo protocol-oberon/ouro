@@ -639,7 +639,7 @@ documentation = Group "Functions: a body can hold one (doc ...)"
 -- about one value given with a contract, never a function, whose result is #boolean
 properties :: Group
 properties = Group "Properties: define/refinement"
-    [ ("a property is defined and called",        compilesToJSON "(define/refinement titled (#record r) (has r _label)) (document g (:a (titled (:_label \"A\")) :b (titled (:x 1))))"
+    [ ("a property is defined and asked",         compilesToJSON "(define/refinement titled (#record r) (has r _label)) (document g (:a <(:_label \"A\") ∈ titled> :b <(:x 1) ∈ titled>))"
                                                                  "{\"a\": true, \"b\": false}")
     , ("it is a function of the property kind",   withTests 1 . property $
                                                       fmap kindOf (tokenize "t.ouro" "(define/refinement titled (#record r) (has r _label)) (define/procedure f (x) x)" >>= parseModule)
@@ -647,9 +647,9 @@ properties = Group "Properties: define/refinement"
 
       -- Its result is #boolean, never written
     , ("its body must be Boolean",                failsWith "expectedRefinement = \"Boolean\", actualRefinement = \"Number\""
-                                                            "(define/refinement p (#number n) n) (document g (:r (p 1)))")
+                                                            "(define/refinement p (#number n) n) (document g (:r <1 ∈ p>))")
     , ("it is reported at the body",              failsWith "line 1, col 34"
-                                                            "(define/refinement p (#number n) n) (document g (:r (p 1)))")
+                                                            "(define/refinement p (#number n) n) (document g (:r <1 ∈ p>))")
     , ("it has no return type",                   failsWith "A refinement always answers true or false, so it has no return type."
                                                             "(define/refinement p #boolean (#number n) true) (document g (:r 1))")
     , ("which is reported at the type",           failsWith "line 1, col 22"
@@ -660,7 +660,7 @@ properties = Group "Properties: define/refinement"
                                                             "(define/refinement p (n) true) (document g (:r 1))")
     , ("a pattern parameter too",                 failsWith "The pattern parameter of the refinement 'P' has no type."
                                                             "(define/refinement p ((?a ?b)) true) (document g (:r 1))")
-    , ("which can be written before it",          compilesToJSON "(define/refinement same (#array (?a ?b)) (eq a b)) (document g (:a (same (1 1)) :b (same (1 2))))"
+    , ("which can be written before it",          compilesToJSON "(define/refinement same (#array (?a ?b)) (eq a b)) (document g (:a <(1 1) ∈ same> :b <(1 2) ∈ same>))"
                                                                  "{\"a\": true, \"b\": false}")
     , ("the contract is never #function",         failsWith "A refinement's subject cannot be function, which names procedures and refinements together."
                                                             "(define/refinement p (#function f) true) (document g (:r 1))")
@@ -672,13 +672,13 @@ properties = Group "Properties: define/refinement"
                                                             "(define/refinement p () true) (document g (:r 1))")
 
       -- Otherwise it is a function as any other
-    , ("it can call itself, going down",          compilesToJSON "(define/refinement labelled (#record r) (and (has r _label) (forall (get-or r () part) labelled))) (document g (:a (labelled (:_label \"A\" :part ((:_label \"B\")))) :b (labelled (:_label \"A\" :part ((:x 1))))))"
+    , ("it can ask itself, going down",           compilesToJSON "(define/refinement labelled (#record r) (and (has r _label) (forall (get-or r () part) (fn (p) <p ∈ labelled>)))) (document g (:a <(:_label \"A\" :part ((:_label \"B\"))) ∈ labelled> :b <(:_label \"A\" :part ((:x 1))) ∈ labelled>))"
                                                                  "{\"a\": true, \"b\": false}")
     , ("it shares the defn's namespace",          failsWith "defined more than once"
                                                             "(define/procedure titled (x) 1) (define/refinement titled (#record r) true) (document g (:r 1))")
     , ("it keeps a doc",                          documented "(define/refinement titled (#record r) (doc \"Has a label.\") (has r _label))" "titled" (Just "Has a label."))
     , ("a warning names it a refinement",         warnsWith "The refinement 'Titled' is not named in kebab-case"
-                                                            "(define/refinement Titled (#record r) true) (document g (:r (Titled (:a 1))))")
+                                                            "(define/refinement Titled (#record r) true) (document g (:r <(:a 1) ∈ Titled>))")
     , ("as when it replaces a built-in",          warnsWith "The refinement 'Len' replaces ouro/prelude's 'Len'"
                                                             "(define/refinement len (#array xs) true) (document g (:r 1))")
     , ("one without a doc is a warning",          warnsWith "The refinement 'Titled' has no doc"
@@ -686,17 +686,17 @@ properties = Group "Properties: define/refinement"
     , ("one with a doc is not",                   compilesWithoutWarnings "(define/refinement titled <r ⊢ (record <_label ↦ value>)> (doc \"Has a label.\")) (document g (:r 1))")
 
       -- Written with a binder, a refinement keeps every rule
-    , ("a binder gives it its contract",          compilesToJSON "(define/refinement titled (<r ⊢ record>) (has r _label)) (document g (:a (titled (:_label \"A\")) :b (titled (:x 1))))"
+    , ("a binder gives it its contract",          compilesToJSON "(define/refinement titled (<r ⊢ record>) (has r _label)) (document g (:a <(:_label \"A\") ∈ titled> :b <(:x 1) ∈ titled>))"
                                                                  "{\"a\": true, \"b\": false}")
-    , ("a pattern binder too",                    compilesToJSON "(define/refinement same (<(?a ?b) ⊢ array>) (eq a b)) (document g (:a (same (1 1)) :b (same (1 2))))"
+    , ("a pattern binder too",                    compilesToJSON "(define/refinement same (<(?a ?b) ⊢ array>) (eq a b)) (document g (:a <(1 1) ∈ same> :b <(1 2) ∈ same>))"
                                                                  "{\"a\": true, \"b\": false}")
     , ("⊢ gives it no return type",               failsWith "A refinement always answers true or false, so it has no return type."
                                                             "(define/refinement p ⊢ boolean (<n ⊢ number>) true) (document g (:r 1))")
     , ("and a binder of function is refused",     failsWith "A refinement's subject cannot be function, which names procedures and refinements together."
                                                             "(define/refinement p (<f ⊢ function>) true) (document g (:r 1))")
 
-      -- Its arguments, written in a list after its subject, are given where it is called
-    , ("a refinement takes arguments",            compilesToJSON "(define/refinement above <x ⊢ number> (<n ⊢ number>) (doc \"d\") (gt x n)) (document g (:a (above 3 1) :b (above 1 3)))"
+      -- Its arguments, written in a list after its subject, are given where it is asked
+    , ("a refinement takes arguments",            compilesToJSON "(define/refinement above <x ⊢ number> (<n ⊢ number>) (doc \"d\") (gt x n)) (document g (:a <3 ∈ (above 1)> :b <1 ∈ (above 3)>))"
                                                                  "{\"a\": true, \"b\": false}")
     , ("a refinement of none writes no list",     failsWith "A refinement of no arguments writes none: the subject alone"
                                                             "(define/refinement p <n ⊢ number> () true) (document g (:r 1))")
@@ -781,8 +781,10 @@ properties = Group "Properties: define/refinement"
                                                                  "{\"a\": true, \"b\": false}")
     , ("by an argument of its name",              compilesToJSON (small <> "(define/refinement in-it <x ⊢ number> (<small ⊢ refinement>) (doc \"d\") <x ∈ small>) (document g (:a <2 ∈ (in-it small)> :b <5 ∈ (in-it small)>))")
                                                                  "{\"a\": true, \"b\": false}")
-    , ("and called with it as a value",           compilesToJSON (small <> inIt <> "(document g (:a (in-it 2 small) :b (in-it 5 small)))")
-                                                                 "{\"a\": true, \"b\": false}")
+    , ("and never called with it as a value",     failsWith "'In-It' is a refinement, a set of values, and never called."
+                                                            (small <> inIt <> "(document g (:a (in-it 2 small)))"))
+    , ("the error asking it instead, its argument a type", failsWith "Perhaps ask it: 2 \\8712 In-It Small."
+                                                            (small <> inIt <> "(document g (:a (in-it 2 small)))"))
 
       -- Russell's refinement: a subject typed refinement is a type in its body, asked of itself,
       -- never in its signature; a refinement asked of itself goes down into nothing, and is refused
@@ -796,7 +798,7 @@ properties = Group "Properties: define/refinement"
                                                                  "{\"a\": true}")
     , ("and is refused asked of itself",          failsWith "a refinement asked of itself"
                                                             (russell <> "(document g (:a <russell ∈ russell>))"))
-    , ("called on itself too",                    failsWith "a refinement asked of itself"
+    , ("called on itself, refused as any call",   failsWith "'Russell' is a refinement, a set of values, and never called."
                                                             (russell <> "(document g (:a (russell russell)))"))
     , ("as is one affirming it, though no paradox", failsWith "a refinement asked of itself"
                                                               "(define/refinement self <r ⊢ refinement> (doc \"d\") <r ∈ r>) (document g (:a <self ∈ self>))")
@@ -963,7 +965,7 @@ assertions = Group "Properties: assertions, #titled x"
                                                             "(define/procedure f (x) x) (document g (:r #f 1))")
 
       -- A tag is a call of its property, so recursion through it must go down
-    , ("asserting itself on a part goes down",    compilesToJSON "(define/refinement labelled (#record r) (and (has r _label) (forall (get-or r () part) (fn (#record p) (satisfies p #labelled))))) (document g (:a (labelled (:_label \"A\" :part ((:_label \"B\")))) :b (labelled (:_label \"A\" :part ((:x 1))))))"
+    , ("asserting itself on a part goes down",    compilesToJSON "(define/refinement labelled (#record r) (and (has r _label) (forall (get-or r () part) (fn (#record p) (satisfies p #labelled))))) (document g (:a <(:_label \"A\" :part ((:_label \"B\"))) ∈ labelled> :b <(:_label \"A\" :part ((:x 1))) ∈ labelled>))"
                                                                  "{\"a\": true, \"b\": false}")
     , ("on the whole value it is recursion",      failsWith "'p' calls itself"
                                                             "(define/refinement p (#record r) (satisfies r #p)) (document g (:r (p (:a 1))))")

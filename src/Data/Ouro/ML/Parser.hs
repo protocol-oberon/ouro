@@ -10,7 +10,7 @@
 -- layout tokens are made.
 --
 -- Names are read into the compiler's own spelling: a value's snake_case into kebab-case,
--- to_string as to-string, and a type's Kebab-case into lower case, Aat-term as aat-term. Both
+-- to_string as to-string, and a type's Big-Kebab-case into lower case, Aat-Term as aat-term. Both
 -- are one to one, so an ML program is the very tree of its Lisp twin. Keys are data, kept as
 -- they are written.
 module Data.Ouro.ML.Parser
@@ -320,7 +320,7 @@ valueName = do
 internal :: Text -> Text
 internal = T.map (\c -> case c of '_' -> '-'; other -> other)
 
--- A type's name, Kebab-case, maybe qualified, in the compiler's spelling: Aat-term is aat-term
+-- A type's name, Big-Kebab-case, maybe qualified, in the compiler's spelling: Aat-Term is aat-term
 typeName :: Parser (SourcePos, Text)
 typeName = do
     pos <- here
@@ -328,10 +328,16 @@ typeName = do
         qualifiers <- many (try (lowerPart <* char '/'))
         c  <- satisfy isUpper
         cs <- takeWhileP Nothing (\x -> isAlphaNum x || x == '-')
-        pure (T.intercalate "/" (map internal qualifiers <> [T.cons (toLower c) cs]))
+        pure (T.intercalate "/" (map internal qualifiers <> [kebab (T.cons c cs)]))
     pure (pos, name)
+    where
+    -- Big-Kebab-case, each part capitalised, as the compiler's lowercase kebab-case: Aat-Term is
+    -- aat-term
+    kebab = T.intercalate "-" . map lowerFirst . T.splitOn "-"
+    lowerFirst w = case T.uncons w of
+        Just (h, rest) -> T.cons (toLower h) rest
+        Nothing        -> w
 
--- A key, as written: keys are data
 -- A key, data and never translated: a word, and its hyphenated parts, sitter-null, as a key is
 -- never an expression, so its - never subtracts; the - of a maplet's -> begins no part
 key :: Parser (SourcePos, Text)

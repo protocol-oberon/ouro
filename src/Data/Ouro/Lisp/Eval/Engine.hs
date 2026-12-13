@@ -931,8 +931,12 @@ nameBound pos name = do
             -> Just <$> force evalExpr pos addr
 
         Nothing
-            -> case findFunction name env of
-                   Just (_, M.SomeFunction (M.Function M.ProcedureKind _ _ _ [] _ _))
+            -> case (findFunction name env, M.splitQualified name) of
+                   (Just (_, M.SomeFunction (M.Function M.ProcedureKind _ _ _ [] _ _)), _)
+                       -> Just <$> evalExpr (S.Symbol pos name)
+                   -- A name an import gives, people/titled: its value as the import gives it, a
+                   -- refinement asked where it is defined
+                   (Nothing, Just _)
                        -> Just <$> evalExpr (S.Symbol pos name)
                    _notAConstant
                        -> pure Nothing

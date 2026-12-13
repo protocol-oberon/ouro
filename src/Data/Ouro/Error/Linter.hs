@@ -26,7 +26,6 @@ import           Data.Ouro.Lisp.Function     (specialForms)
 import qualified Data.Ouro.Lisp.Module.Types as M
 import qualified Data.Ouro.Lisp.Surface      as S
 import qualified Data.Ouro.Lisp.Tokens       as Tkn
-import           Data.Ouro.ML.Spelling       (typeName, valueName)
 import           Control.Monad.Reader        (runReader)
 import qualified Data.Ouro.Internal.Expr     as I
 import           Data.Ouro.Lisp.Canon.Guards (guardOperators)
@@ -228,68 +227,7 @@ lintGraph known refinements results (M.Graph pos name expr) =
 -- types of the parameters around it, if there are any.
 lintExpression :: Lat.Known -> Declared -> S.Expr -> [OuroWarning]
 lintExpression known declared expr =
-    concatMap ($ expr) [ lintFns, lintShifts, lintKinds, lintPaths, lintPatterns, lintHeads, lintCases known declared
-                       , lintCalls (declaredRefinements declared) ]
-
-
--- A refinement called, retired until 0.10.0.0: a refinement is a set, asked and asserted,
--- never called, so (titled x) is <x ∈ titled>; and one given where a procedure is called, the
--- function forall, exists, filter and map take second and fold third, is its question as a
--- procedure, (asks titled). Read before Canon.
-lintCalls :: Set.Set Text -> S.Expr -> [OuroWarning]
-lintCalls refinements = \case
-    -- A case's branch heads are types, a refinement's name among them, so only its subject and
-    -- each branch's result are looked into
-    S.Form _ (S.Symbol _ "case" : (caseOf -> Just (_, subject, branches)))
-        -> lintCalls refinements subject
-           <> concat [ lintCalls refinements result | S.Form _ [_head, result] <- branches ]
-
-    -- An assertion or a question, <x ⊢ T> or <x ∈ T>: its type is no call, only its value is looked into
-    S.Form _ [S.Symbol _ op, value, _type]
-        | op `elem` typeSigns
-        -> lintCalls refinements value
-    S.Form _ [S.Symbol _ "%infix", value, S.Symbol _ op, _type]
-        | op `elem` typeSigns
-        -> lintCalls refinements value
-
-    S.Form pos items@(S.Symbol _ name : subject : given)
-        | name `Set.member` refinements
-        -> OuroWarning pos (deprecatedSyntax "a refinement called" (asked subject name given))
-           : concatMap (lintCalls refinements) items
-    S.Form _ items@(S.Symbol _ op : arguments)
-        | Just (S.Symbol fPos f) <- calledArgument op arguments, f `Set.member` refinements
-        -> OuroWarning fPos (deprecatedSyntax "a refinement given to be called" ("fn x => x ∈ " <> typeName f))
-           : concatMap (lintCalls refinements) items
-    S.Form _ items
-        -> concatMap (lintCalls refinements) items
-    S.Asserted _ _ inner
-        -> lintCalls refinements inner
-    _leaf
-        -> []
-    where
-    typeSigns = ["in", "assert", "∈", "⊢", "satisfies"]
-
-    -- x ∈ Titled, or x ∈ Vector Number 3 for one given arguments, as ML writes the question
-    asked subject name given =
-        valueOf subject <> " ∈ " <> typeName name <> foldMap ((" " <>) . argumentOf) given
-
-    -- An argument: a built-in refinement or one of this module's by its type's name, another
-    -- name as a value's
-    argumentOf = \case
-        S.Symbol _ n
-            | n `Set.member` refinements || R.refinementNamed n /= R.RDefined n -> typeName n
-        other                                                                 -> valueOf other
-
-    valueOf = \case
-        S.Symbol _ n          -> valueName n
-        S.Literal _ (S.Str s) -> R.renderType (R.Is (R.IsText s))
-        S.Literal _ (S.Num n) -> R.renderType (R.Is (R.IsNumber n))
-        _computed             -> "x"
-
-    calledArgument op arguments = case (op, arguments) of
-        (_, _ : f : _) | op `elem` ["forall", "exists", "filter", "map"] -> Just f
-        ("fold", _ : _ : f : _)                                           -> Just f
-        _noFunction                                                       -> Nothing
+    concatMap ($ expr) [ lintFns, lintShifts, lintKinds, lintPaths, lintPatterns, lintHeads, lintCases known declared ]
 
 
 -- A function's or a document's name, not in kebab-case

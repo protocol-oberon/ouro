@@ -417,12 +417,12 @@ types = Group "Types: the rules as they are"
                                                               "(document g (:r (1 null)))")
     , ("and null is no name",                       failsWith "Ouro has no null"
                                                               "(define/procedure null (x) x) (document g (:r 1))")
-    , ("#rec-empty is not a value: #record-empty is", failsWith "Unknown refinement: Rec-empty" "(document g (:r #rec-empty))")
-    , ("#arr-empty is not a value: #array-empty is", failsWith "Unknown refinement: Arr-empty" "(document g (:r #arr-empty))")
+    , ("#rec-empty is not a value: #record-empty is", failsWith "Unknown refinement: Rec-Empty" "(document g (:r #rec-empty))")
+    , ("#arr-empty is not a value: #array-empty is", failsWith "Unknown refinement: Arr-Empty" "(document g (:r #arr-empty))")
       -- A property defined in Ouro is read by its whole name, qualified or not; one the module does not define is unknown, at its tag
     , ("a refinement the module does not define is unknown", importsFailAt "SYN0000" ("inline-test", 1, 17) ["Unknown refinement: Titled"] []
                                                                      "(document g (:r #titled (:_label \"A\")))")
-    , ("as is an imported one, not yet read", importsFailAt "SYN0000" ("inline-test", 1, 17) ["Unknown refinement: people/Titled"] []
+    , ("an imported one is read through its import", importsFailAt "SCP0007" ("inline-test", 1, 17) ["This file imports nothing"] []
                                                                      "(document g (:r #people/titled (:_label \"A\")))")
     , ("a name that does not begin with a letter is no refinement", failsWith "Unknown refinement: #1st" "(document g (:r #1st 1))")
       -- Arrays

@@ -70,8 +70,18 @@ version is 0.x, a new minor version may break programs, and each change that doe
   expression, so its `-` never subtracts; `x-1` in an expression still does. `Has` reads its
   argument as a key, so `Has classified_as` names `classified_as`. The conversion lists a value
   pattern heading a case branch as a form ML cannot yet spell. <!-- morrnlwm -->
+- A refinement an import exports is asked by its qualified name in a type,
+  `<x ∈ people/titled>`, `(<r ⊢ people/titled>)`, checked where it is defined, as a module's own
+  is; a procedure an import exports is refused there as no refinement. <!-- pnorpwwt -->
 
 ### Changed
+- **Breaking**: a refinement is never called. `(titled x)` is an error, asked instead,
+  `x ∈ Titled` in ML and `<x ∈ titled>` in the Lisp, as is one given where a function is called,
+  `(forall xs titled)`, given as `fn x => x ∈ Titled` or `(asks titled)`; the module's own, an
+  import's and a parameter typed refinement alike. It was a warning (`WRN0001`). <!-- pnorpwwt -->
+- ML Ouro writes a type's name in Big-Kebab-case, every part capitalised, `Aat-Term`,
+  `Non-Empty`, in programs and messages alike, and a parameter holding a type as a type
+  variable, `(a : Refinement)`. <!-- pnorpwwt -->
 - Messages write types as ML Ouro writes them, the printer and the messages sharing one
   renderer: `Gt 3`, `Array Number`, `Data ∩ Record`, `Record label -> Text`, where they wrote
   `(gt 3)`, `(array number)`, `(∩ data record)` and `(record <label ↦ text>)`; a refinement's

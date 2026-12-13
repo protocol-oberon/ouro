@@ -34,7 +34,7 @@ import           System.FilePath             (makeRelative, takeBaseName, takeEx
 
 -- ML Ouro is the Lisp's meaning in other clothes: each ML program here parses to the very tree
 -- its Lisp twin does, once Canon has run on both and their positions are set aside. Names are
--- read into the compiler's spelling, to_string as to-string and Aat-term as aat-term; keys are
+-- read into the compiler's spelling, to_string as to-string and Aat-Term as aat-term; keys are
 -- data, kept as written.
 twins :: Group
 twins = Group "ML Ouro: each program the tree of its Lisp twin"
@@ -216,9 +216,9 @@ twins = Group "ML Ouro: each program the tree of its Lisp twin"
                                                                        , "           content -> Line"
                                                                        , "           ..                 " ])
                                                                    "(define/refinement named <r ⊢ (record <type ↦ \"Name\"> <content ↦ line>)> (doc \"A name, in a language.\"))")
-    , ("a type given as an argument",             sameBodyless "s" "refinement Vector (P : Refinement) (n : Natural) = Array P ∩ Size n"
+    , ("a type given as an argument",             sameBodyless "s" "refinement Vector (p : Refinement) (n : Natural) = Array p ∩ Size n"
                                                                    "(define/refinement vector <s ⊢ (∩ (array p) (size n))> (<p ⊢ refinement> <n ⊢ natural>))")
-    , ("a binder in a record type",               sameTree (ml [ "refinement Aat-term ="
+    , ("a binder in a record type",               sameTree (ml [ "refinement Aat-Term ="
                                                                , "    <t ∈ Record id   -> (?i : Uri)"
                                                                , "                type -> \"Type\" .."
                                                                , "       : text/starts_with i \"http://vocab.getty.edu/aat/\">" ])
