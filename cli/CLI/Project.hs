@@ -59,17 +59,16 @@ import           Data.Ouro.Internal.Compiler  (CompilerM)
 import qualified Data.Ouro.Internal.Expr      as I
 import qualified Data.Ouro.Lisp.Canon         as Canon
 import qualified Data.Ouro.Lisp.Eval.Types    as L
-import qualified Data.Ouro.Lisp.Lexer         as LX
 import           Data.Ouro.Lisp.Module.Loader (LoadEnv (..), Lookup (..),
                                                Resolved (..), bundledOnly,
                                                bundledRoots, hostLoader, loadImports,
                                                loadPrelude, runLoader)
-import           Data.Ouro.Lisp.Module.Types  (HigherExpression (..), Module,
+import           Data.Ouro.Lisp.Module.Types  (Declaration (..), HigherExpression (..), Module,
                                                SomeFunction (..),
                                                exports, functionRegistry,
                                                graphRegistry)
-import qualified Data.Ouro.Lisp.Parser        as LP
-import qualified Data.Ouro.Lisp.Surface       as S
+import           Data.Ouro.ML.Fixity          (builtinFixities, coherent, groupModule)
+import qualified Data.Ouro.ML.Parser          as MLP
 import qualified Data.Set                     as Set
 import           Data.Text                    (Text)
 import qualified Data.Text                    as T
@@ -131,8 +130,8 @@ projectOut :: Project -> FilePath
 projectOut project = normalise (projectDir project </> packageOutputs (projectPackage project))
 
 
--- Reads a package.ouro: lexed, parsed and evaluated as a module is, but it holds one function,
--- (define/constant package ...), whose value is checked against the settings' schema. It can import
+-- Reads a package.ouro: parsed and evaluated as a module is, but it holds one document,
+-- let package : Document = …, whose value is checked against the settings' schema. It can import
 -- the bundled modules, and only them. Every error is reported, with the warnings found on the way.
 readPackage :: FilePath -> Text -> ([OuroWarning], Either (NonEmpty OuroError) Package)
 readPackage file source = swap (runIdentity (runWriterT (runValidateT readIt)))
@@ -141,48 +140,67 @@ readPackage file source = swap (runIdentity (runWriterT (runValidateT readIt)))
 
     readIt :: CompilerM Package
     readIt = do
-             tokens <- either (refute . pure) pure (LX.tokenize file source)
-             tell (LN.lintTokens tokens)
-             parsed <- either (refute . pure) pure (LP.parseModule tokens)
-             tell (LN.lintModule parsed)
-             let canonical = Canon.canonicalModule parsed
+             parsed              <- either (refute . pure) pure (MLP.parseModule file source)
+             -- Its imports loaded first, so its operator chains are grouped by the order in
+             -- scope, as a module's are
+             (prelude, imported) <- runLoader bundledOnly ((,) <$> loadPrelude <*> loadImports parsed)
+             let inScope = builtinFixities <> concatMap L.importedFixities (prelude : Map.elems imported)
+             either (refute . pure) pure (coherent inScope parsed)
+             grouped             <- either (refute . pure) pure (groupModule inScope parsed)
+             tell (LN.lintModule grouped)
+             let canonical = Canon.canonicalModule grouped
              tell (LN.lintTypes canonical)
-             pos                 <- either refute pure (packageFunction file canonical)
-             (prelude, imported) <- runLoader bundledOnly ((,) <$> loadPrelude <*> loadImports canonical)
-             -- Its value is a call of it, (package), evaluated as a graph is, with ouro/prelude:
-             -- the project's own prelude is one of the settings it holds
-             value               <- either refute pure (evaluateGraph (Just prelude) imported canonical (Graph pos "package" (S.Form pos [S.Symbol pos "package"])))
+             package             <- either refute pure (packageDocument file canonical)
+             let pos = case package of
+                           Graph at _ _ -> at
+             -- Its value is the document's, evaluated as any document is, with ouro/prelude: the
+             -- project's own prelude is one of the settings it holds
+             value               <- either refute pure (evaluateGraph (Just prelude) imported canonical package)
              -- :graphs, the old name of :documents, still chooses the documents, with a warning
              tell [ OuroWarning pos (deprecatedSyntax ":graphs" ":documents") | L.Record pairs <- [value], Just _ <- [lookup "graphs" pairs] ]
              either refute pure (settings pos value)
 
 
--- package.ouro's one function, package, of no parameters, and where it is: anything else it
--- declares is an error
-packageFunction :: FilePath -> Module -> Either (NonEmpty OuroError) SourcePos
-packageFunction file m =
-    case (NE.nonEmpty (sortOn errPos (others <> unnamed)), Map.lookup "package" functions) of
-        (Nothing, Just (SomeFunction (Function _ pos _ _ _ _ _))) -> Right pos
-        (Just errs, _)                                            -> Left errs
-        (Nothing, Nothing)                                        -> Left (pure (OuroError (initialPos file) (noPackageFunction Nothing)))
+-- package.ouro's one document, package: anything else it defines is an error
+packageDocument :: FilePath -> Module -> Either (NonEmpty OuroError) (HigherExpression 'GraphExpr)
+packageDocument file m =
+    case (NE.nonEmpty (sortOn errPos (others <> unnamed)), Map.lookup "package" documents) of
+        (Nothing, Just package) -> Right package
+        (Just errs, _)          -> Left errs
+        (Nothing, Nothing)      -> Left (pure (OuroError (initialPos file) (noPackageFunction Nothing)))
     where
     functions = m ^. functionRegistry
+    documents = m ^. graphRegistry
+
+    -- Every definition but the package document, by where it is: its name, and a function's
+    -- parameters
+    defined = sortOn (\(pos, _, _) -> pos)
+                     ( [ (pos, name, Nothing) | Graph pos name _ <- Map.elems documents, name /= "package" ]
+                    <> [ (pos, name, Just params) | SomeFunction (Function _ pos name _ params _ _) <- Map.elems functions ] )
 
     others = [ OuroError pos (notPackageData "an export") | (_, pos) <- m ^. exports ]
-          <> [ OuroError pos (notPackageData "a document") | Graph pos _ _ <- Map.elems (m ^. graphRegistry) ]
-          <> [ OuroError pos (reservedPackageName name) | SomeFunction (Function _ pos name _ _ _ _) <- Map.elems functions, name `elem` reservedPackageNames ]
-          <> [ OuroError pos (packageParameters (length params)) | Just (SomeFunction (Function _ pos _ _ params _ _)) <- [Map.lookup "package" functions], not (null params) ]
-          <> [ OuroError pos (notPackageData "a function") | SomeFunction (Function _ pos _ _ _ _ _) <- extra ]
+          <> [ OuroError pos (reservedPackageName name) | (pos, name, _) <- defined, name `elem` reservedPackageNames ]
+          <> [ OuroError pos (notPackageData (maybe "a document" (const "a function") params)) | (pos, _, params) <- extra ]
 
-    -- The functions that are neither package nor reserved. Without a function named package,
-    -- the first of them is reported as misnamed, and any others as other functions.
-    unreserved = sortOn (\(SomeFunction (Function _ pos _ _ _ _ _)) -> pos)
-                        [ f | f@(SomeFunction (Function _ _ name _ _ _ _)) <- Map.elems functions, name /= "package", name `notElem` reservedPackageNames ]
+    unreserved = [ d | d@(_, name, _) <- defined, name `notElem` reservedPackageNames ]
+    named (_, name, _) = name == "package"
 
-    (unnamed, extra) = case (Map.member "package" functions, unreserved) of
-                           (True, _)                                                  -> ([], unreserved)
-                           (False, SomeFunction (Function _ pos name _ _ _ _) : rest) -> ([OuroError pos (noPackageFunction (Just name))], rest)
-                           (False, [])                                                -> ([], [])
+    -- Without a document named package: package written as a function, a constant not typed
+    -- Document or one taking parameters, is said to be one; else the first definition is
+    -- reported as misnamed, and any others as other definitions
+    (unnamed, extra) = case (Map.member "package" documents, filter named unreserved) of
+                           (True, _)
+                               -> ([], unreserved)
+                           (False, (pos, _, Just params) : _)
+                               -> ([OuroError pos (notADocument params)], filter (not . named) unreserved)
+                           (False, _)
+                               -> case unreserved of
+                                      (pos, name, _) : rest -> ([OuroError pos (noPackageFunction (Just name))], rest)
+                                      []                    -> ([], [])
+
+    notADocument = \case
+        []     -> noPackageFunction (Just "package")
+        params -> packageParameters (length params)
 
 
 -- The package function's value against the settings' schema: a record of known settings,
@@ -193,7 +211,7 @@ settings pos = \case
     L.Record pairs        -> fromPairs pairs
     other
         -> Left (pure (mismatch "a Record" other
-                         "The package function's value is a record of settings, as in (define/constant package (:sources \"src\"))."))
+                         "The package's value is a record of settings, as in let package : Document = (sources = \"src\")."))
     where
     fromPairs pairs =
         let setting key = lookup key pairs

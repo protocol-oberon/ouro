@@ -375,28 +375,35 @@ missingSourceFolder folder looked =
 -- A declaration package.ouro cannot hold, such as "a document"
 notPackageData :: Text -> ErrorContext
 notPackageData declaration =
-    withBlurb ( "package.ouro holds one definition, let package = …, and nothing else, so it cannot have "
+    withBlurb ( "package.ouro holds one document, let package : Document = …, and nothing else, so it cannot have "
              <> declaration <> ". Perhaps move it into a module under sources."
               )
               (Build (NotPackageData { packageDeclaration = declaration }))
 
 
--- package.ouro without a function named package: the name of the function it has instead, if any
+-- package.ouro without a document named package: the name of what it defines instead, if any,
+-- package itself when it is written as no document
 noPackageFunction :: Maybe Text -> ErrorContext
 noPackageFunction found =
-    withBlurb ( "package.ouro holds one definition, named package, as in let package = (sources = \"src\")."
-             <> maybe " An empty package.ouro is an error: perhaps delete it, since a project needs none."
-                      (\name -> " Its function is named '" <> name <> "': perhaps rename it to package.") shown
+    withBlurb ( "package.ouro holds one document, named package, as in let package : Document = (sources = \"src\")."
+             <> instead
               )
               (Build (NoPackageFunction { foundFunction = shown }))
     where
-    shown = valueName <$> found
+    shown   = valueName <$> found
+    instead = case shown of
+                  Nothing
+                      -> " An empty package.ouro is an error: perhaps delete it, since a project needs none."
+                  Just "package"
+                      -> " Its package is not typed Document: perhaps write let package : Document = …."
+                  Just name
+                      -> " Its definition is named '" <> name <> "': perhaps rename it to package."
 
 
--- A package function that takes parameters, how many
+-- A package that takes parameters, how many
 packageParameters :: Int -> ErrorContext
 packageParameters count =
-    withBlurb "The package function takes no parameters: its settings are a value, as in let package = (sources = \"src\")."
+    withBlurb "The package is a document and takes no parameters: its settings are a value, as in let package : Document = (sources = \"src\")."
               (Build (PackageParameters { parameterCount = count }))
 
 
