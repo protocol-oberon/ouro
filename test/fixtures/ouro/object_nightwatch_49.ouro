@@ -1,0 +1,19 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/49 *)
+import linked_art/vocab
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+(* An item of a cultural heritage collection, as Linked Art requires one be classified *)
+
+let object_nightwatch_49 : Document =
+  include object "nightwatch/49" "Night Watch by Rembrandt"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  classified_as = [ vocab/collection_item ]

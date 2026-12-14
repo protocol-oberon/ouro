@@ -26,8 +26,6 @@ main :: IO ()
 main = withUtf8Console $ do
     -- The fixtures are found by listing their folder
     fixtures   <- Fixture.tests
-    mlFixtures <- Fixture.mlTests
-    roundTrips <- ML.roundTrips
 
     -- mapM runs checkParallel on each Group, in parts, and returns a list of Bools [True, True, True]
     results <- mapM checkParallel . concatMap inParts $ fixtures <>
@@ -125,8 +123,7 @@ main = withUtf8Console $ do
         , ML.knownMLGaps
         , ML.keysAsData
         , ML.typeNames
-        , mlFixtures
-        ] <> roundTrips <>
+        ] <>
         -- Known gaps: pinned as they are today; a fixed gap keeps its pin, run negated
         [ Language.knownGaps
         ]

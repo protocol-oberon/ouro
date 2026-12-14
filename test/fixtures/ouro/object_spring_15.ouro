@@ -1,0 +1,38 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/spring/15 *)
+import linked_art/time
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+
+let node (path : Text) (type : Text) (label : Text)
+  : Record
+  = id     = example path
+    type   = type
+    _label = label
+
+(* A change of ownership, seen from the object: from whom, to whom, when, and in which provenance event *)
+
+let owned (label : Text) (span : Record) (event : Text) (from : Record) (to : Record)
+  : Record
+  = type                   = "Acquisition"
+    _label                 = label
+    timespan               = span
+    part_of                = [ node ("event/" ++ event) "Activity" "Full Provenance Activity" ]
+    transferred_title_from = [ from ]
+    transferred_title_to   = [ to ]
+
+
+let object_spring_15 : Document =
+  include object "spring/15" "Jeanne (Spring) by Manet"
+  context                   = "https://linked.art/ns/v1/linked-art.json"
+  changed_ownership_through = [ owned "Ownership of Spring to Proust" (time/year_range "1881" "1883") "manet_proust" (node "person/manet" "Person" "Manet") (node "person/proust" "Person" "Proust")
+                                ---
+                                owned "Ownership of Spring to Payne" (time/year "1909") "durand_payne" (node "person/durand" "Person" "Durand-Ruel Gallery") (node "person/payne" "Person" "Oliver Payne") ]

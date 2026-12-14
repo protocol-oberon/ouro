@@ -1,0 +1,57 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/person/0 *)
+import linked_art/actor
+
+import linked_art/base
+
+import linked_art/time
+
+import aat/gender
+
+import aat/nationality
+
+import aat/statement_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let person (slug : Text) (label : Text)
+  : Record
+  = id     = example ("person/" ++ slug)
+    type   = "Person"
+    _label = label
+
+
+let place (label : Text)
+  : Record
+  = type   = "Place"
+    _label = label
+
+(* Born and died over a day, from midnight to midnight, at a place *)
+
+let life_event (type : Text) (label : Text) (day : Date) (at : Text)
+  : Record
+  = type          = type
+    _label        = label
+    timespan      = time/span day (day + days 1)
+    took_place_at = [ place at ]
+
+(* A person's life: gender and nationality, birth and death, working life, home and address *)
+
+let person_0 : Document =
+  include person "0" "Rembrandt"
+  context        = "https://linked.art/ns/v1/linked-art.json"
+  classified_as  = [ gender/male | nationality/dutch ]
+  identified_by  = [ type    = "Name"
+                     content = "Rembrandt Harmenszoon van Rijn" ]
+  referred_to_by = [ base/statement statement_type/biography_statement
+                       prose | Rembrandt was a Dutch draughtsman, painter and printmaker.
+                   ]
+  born           = life_event "Birth" "Birth of Rembrandt" ("1606-07-15T00:00:00Z" :: Date) "Leiden"
+  died           = life_event "Death" "Death of Rembrandt" ("1669-10-04T00:00:00Z" :: Date) "Amsterdam"
+  carried_out    = [ include actor/active (time/span ("1631-01-01T00:00:00Z" :: Date) ("1669-10-05T00:00:00Z" :: Date))
+                     _label        = "Active Dates"
+                     took_place_at = [ place "Amsterdam" ] ]
+  residence      = [ place "Nieuwe Doelenstraat" ]
+  contact_point  = [ actor/street_address "Jodenbreestraat 4, 1011NK Amsterdam" ]
+  equivalent     = [ base/ulan "500011051" "Person" "Rembrandt" ]

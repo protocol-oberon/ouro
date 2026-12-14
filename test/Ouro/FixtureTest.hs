@@ -1,9 +1,9 @@
-module Ouro.FixtureTest (tests, mlTests) where
+module Ouro.FixtureTest (tests) where
 
 import qualified Data.ByteString            as BS
 import           Data.Char                  (chr, digitToInt)
 import           Data.List                  (groupBy, sort, sortOn)
-import           Data.Ouro                  (CompilationResult (..), compile, compileML,
+import           Data.Ouro                  (CompilationResult (..), compileML,
                                              decodeSource, defaultOptions, toJSON)
 import           Data.String                (fromString)
 import           Data.Text                  (Text)
@@ -22,8 +22,9 @@ import qualified Text.Megaparsec.Char.Lexer as L
 
 -- The fixtures.
 --
--- Every fixture compiles to its JSON: each =test/fixtures/ouro/name.ouro= has a graph named
--- after its file, which compiles to =test/fixtures/json/name.json=. Most are Linked Art's
+-- Every fixture compiles to its JSON: each =test/fixtures/ouro/name.ouro=, written in ML and
+-- named in snake_case, object_spring_1, has a document named after its file, which compiles to
+-- =test/fixtures/json/name.json=, named as linked.art names it, object-spring-1. Most are Linked Art's
 -- examples, every one on linked.art's model pages compiling to the JSON linked.art publishes
 -- (see the README of test/fixtures/json). They are compared as JSON-LD reads them: an object's
 -- keys in any order, since JSON-LD gives them none, and an array's elements in theirs. Their
@@ -34,7 +35,7 @@ import qualified Text.Megaparsec.Char.Lexer as L
 tests :: IO [Group]
 tests = do
     files <- sort . filter ((== ".ouro") . takeExtension) <$> listDirectory ouroFolder
-    let names = takeBaseName <$> files
+    let names = map (\c -> case c of '_' -> '-'; other -> other) . takeBaseName <$> files
     pure $ Group "Fixtures: compared as JSON-LD reads them"
                [ ("an object's keys are compared in any order", sameJson "{\"a\": 1, \"b\": 2}" "{\"b\": 2, \"a\": 1}" True)
                , ("an array's elements are compared in order",  sameJson "[1, 2]" "[2, 1]" False)
@@ -43,29 +44,6 @@ tests = do
          : [ Group (fromString ("Fixtures: " <> kind first <> ", each compiles to its JSON"))
                    [ (fromString name, compilesToItsJson name) | name <- ofKind ]
            | ofKind@(first : _) <- groupBy (\a b -> kind a == kind b) names ]
-
--- The fixtures written in ML Ouro: each =test/fixtures/ml/name.ouro= compiles, through the ML
--- parser, to the JSON its Lisp twin does, =test/fixtures/json/name.json=, importing the bundled
--- modules by their ML names
-mlTests :: IO Group
-mlTests = do
-    files <- sort . filter ((== ".ouro") . takeExtension) <$> listDirectory mlFolder
-    pure $ Group "Fixtures in ML Ouro: each compiles to its JSON"
-               [ (fromString name, mlCompilesToItsJson name) | name <- takeBaseName <$> files ]
-
-mlFolder :: FilePath
-mlFolder = "test/fixtures/ml"
-
-mlCompilesToItsJson :: String -> Property
-mlCompilesToItsJson name = withTests 1 . property $ do
-    source   <- evalIO (readText (mlFolder </> name <> ".ouro"))
-    expected <- evalIO (readText (jsonFolder </> name <> ".json"))
-    case compileML (name <> ".ouro") name source of
-        CompilationSuccess _ ast -> json (TL.toStrict (toJSON defaultOptions ast)) === json expected
-        CompilationFailure _ err -> do
-                                    annotate (show err)
-                                    failure
-
 
 -- A fixture's kind: the word its name begins with, object of object-spring-1
 kind :: String -> String
@@ -81,9 +59,10 @@ jsonFolder = "test/fixtures/json"
 
 compilesToItsJson :: String -> Property
 compilesToItsJson name = withTests 1 . property $ do
-    source   <- evalIO (readText (ouroFolder </> name <> ".ouro"))
+    let file = map (\c -> case c of '-' -> '_'; other -> other) name <> ".ouro"
+    source   <- evalIO (readText (ouroFolder </> file))
     expected <- evalIO (readText (jsonFolder </> name <> ".json"))
-    case compile (name <> ".ouro") name source of
+    case compileML file name source of
         CompilationSuccess _ ast -> json (TL.toStrict (toJSON defaultOptions ast)) === json expected
         CompilationFailure _ err -> do
                                     annotate (show err)

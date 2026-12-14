@@ -1,0 +1,32 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/event/stowe/1 *)
+import linked_art/object
+
+import linked_art/time
+
+import aat/activity_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let activity (slug : Text) (label : Text)
+  : Record
+  = id     = example ("event/" ++ slug)
+    type   = "Activity"
+    _label = label
+
+(* Three days of auction, begun some day in the first twenty of August and ended some day in
+   the last three weeks of September *)
+
+let event_stowe_1 : Document =
+  include activity "stowe/1" "Auction of Stowe House"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  classified_as = [ activity_type/auction_event ]
+  timespan      =
+    include time/between (time/day_range "1848-08-01" "1848-08-20") (time/day_range "1848-09-09" "1848-09-30")
+    identified_by = [ type    = "Name"
+                      content = "40 days in August and September, 1848" ]
+    duration      =
+      type  = "Dimension"
+      value = 3
+      unit  = object/day_unit

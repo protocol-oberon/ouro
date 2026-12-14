@@ -1,0 +1,44 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/digital/operation_nw/1 *)
+import linked_art/object
+
+import linked_art/time
+
+import aat/digital_type
+
+import aat/dimension_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let digital (slug : Text) (label : Text)
+  : Record
+  = id     = example ("digital/" ++ slug)
+    type   = "DigitalObject"
+    _label = label
+
+(* A web page, published over two days, from midnight to midnight *)
+
+let digital_operation_nw_1 : Document =
+  include digital "operation_nw/1" "Operation Night Watch Publication"
+  context           = "https://linked.art/ns/v1/linked-art.json"
+  classified_as     = [ digital_type/web_page ]
+  identified_by     = [ type    = "Name"
+                        content = "Operation Night Watch" ]
+  dimension         = [ include object/dimension dimension_type/file_size 220 object/kilobytes
+                        _label = "220 kb" ]
+  access_point      = [ id   = "https://www.rijksmuseum.nl/en/stories/operation-night-watch" :: Uri
+                        type = "DigitalObject" ]
+  format            = "text/html"
+  conforms_to       = [ id   = "http://w3.org/TR/html" :: Uri
+                        type = "InformationObject" ]
+  created_by        =
+    type           = "Creation"
+    timespan       = time/span published (published + days 2)
+                     where published = "2019-07-19T00:00:00Z" :: Date
+    carried_out_by = [ id     = example "group/rijksmuseum"
+                       type   = "Group"
+                       _label = "Rijksmuseum" ]
+  digitally_carries = [ id     = example "text/operation_nw_en"
+                        type   = "LinguisticObject"
+                        _label = "Operation Night Watch in English" ]

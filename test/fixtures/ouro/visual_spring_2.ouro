@@ -1,0 +1,19 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/visual/spring/2 *)
+import linked_art/base
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let visual (slug : Text) (label : Text)
+  : Record
+  = id     = example ("visual/" ++ slug)
+    type   = "VisualItem"
+    _label = label
+
+(* What a painting is about, rather than what it shows: spring, the season *)
+
+let visual_spring_2 : Document =
+  include visual "spring/2" "Visual Content of Spring"
+  context = "https://linked.art/ns/v1/linked-art.json"
+  about   = [ base/aat "300133097" "Spring (season)" ]

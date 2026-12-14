@@ -1,0 +1,33 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/provenance/mona_lisa_theft/1 *)
+import linked_art/vocab
+
+import aat/provenance_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let provenance (slug : Text) (label : Text)
+  : Record
+  = id            = example ("provenance/" ++ slug)
+    type          = "Activity"
+    _label        = label
+    classified_as = [ vocab/provenance_activity ]
+
+
+let node (path : Text) (type : Text) (label : Text)
+  : Record
+  = id     = example path
+    type   = type
+    _label = label
+
+(* A theft moves custody, never title *)
+
+let provenance_mona_lisa_theft_1 : Document =
+  include provenance "mona_lisa_theft/1" "Theft of Mona Lisa"
+  context = "https://linked.art/ns/v1/linked-art.json"
+  part    = [ type                     = "TransferOfCustody"
+              classified_as            = [ provenance_type/theft ]
+              transferred_custody_of   = [ node "object/monalisa" "HumanMadeObject" "Mona Lisa" ]
+              transferred_custody_from = [ node "group/louvre" "Group" "Louvre" ]
+              transferred_custody_to   = [ node "person/peruggia" "Person" "Vincenzo Peruggia" ] ]

@@ -1,0 +1,30 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/provenance/transfer/1 *)
+import linked_art/vocab
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let provenance (slug : Text) (label : Text)
+  : Record
+  = id            = example ("provenance/" ++ slug)
+    type          = "Activity"
+    _label        = label
+    classified_as = [ vocab/provenance_activity ]
+
+
+let node (path : Text) (type : Text) (label : Text)
+  : Record
+  = id     = example path
+    type   = type
+    _label = label
+
+(* A transfer, when what passed, title or custody, is not known *)
+
+let provenance_transfer_1 : Document =
+  include provenance "transfer/1" "Transfer of Painting"
+  context = "https://linked.art/ns/v1/linked-art.json"
+  part    = [ type             = "Transfer"
+              transferred      = [ node "object/example" "HumanMadeObject" "Example Painting" ]
+              transferred_from = [ node "person/person1" "Person" "Person 1" ]
+              transferred_to   = [ node "person/person2" "Person" "Person 2" ] ]

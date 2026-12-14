@@ -1,0 +1,24 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/spring/7 *)
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+
+let place (slug : Text) (label : Text)
+  : Record
+  = id     = example ("place/" ++ slug)
+    type   = "Place"
+    _label = label
+
+(* Where the painting is now: one place, not a set of them *)
+
+let object_spring_7 : Document =
+  include object "spring/7" "Jeanne (Spring) by Manet"
+  context          = "https://linked.art/ns/v1/linked-art.json"
+  current_location = place "W204" "Gallery W204"

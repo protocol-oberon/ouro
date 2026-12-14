@@ -1,0 +1,46 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/provenance/sharp_sale/1 *)
+import linked_art/provenance
+
+import linked_art/vocab
+
+import aat/currency/iso
+
+import aat/provenance_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let provenance (slug : Text) (label : Text)
+  : Record
+  = id            = example ("provenance/" ++ slug)
+    type          = "Activity"
+    _label        = label
+    classified_as = [ vocab/provenance_activity ]
+
+
+let node (path : Text) (type : Text) (label : Text)
+  : Record
+  = id     = example path
+    type   = type
+    _label = label
+
+
+let thief = node "person/alter" "Person" "Jerry Alter"
+
+(* The sale of a stolen painting: custody passes, but no title does, and the thief is paid *)
+
+let provenance_sharp_sale_1 : Document =
+  include provenance "sharp_sale/1" "Purchase of Stolen Painting"
+  context = "https://linked.art/ns/v1/linked-art.json"
+  part    = [ type                     = "TransferOfCustody"
+              _label                   = "Sale of Painting"
+              classified_as            = [ provenance_type/sale_of_stolen_goods ]
+              transferred_custody_of   = [ node "object/cheyenne" "HumanMadeObject" "Cheyenne Oklahoma" ]
+              transferred_custody_from = [ thief ]
+              ---
+              type        = "Payment"
+              paid_amount =
+                include provenance/money 52650 iso/us_dollars
+                _label = "Payment to Thief"
+              paid_to     = [ thief ] ]

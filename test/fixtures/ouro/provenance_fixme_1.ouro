@@ -1,0 +1,39 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/provenance/fixme/1 *)
+import linked_art/provenance
+
+import linked_art/vocab
+
+import aat/currency
+
+import aat/currency/iso
+
+import aat/group_type
+
+import aat/provenance_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let provenance (slug : Text) (label : Text)
+  : Record
+  = id            = example ("provenance/" ++ slug)
+    type          = "Activity"
+    _label        = label
+    classified_as = [ vocab/provenance_activity ]
+
+
+let buyer =
+  type   = "Person"
+  _label = "Buyer"
+
+(* A purchase with a commission: one payment to the seller, another to the auction house.
+   linked.art gives the first amount's currency its notation and not the second's. *)
+
+let provenance_fixme_1 : Document =
+  include provenance "fixme/1" "Purchase of Sculpture with Commission"
+  context = "https://linked.art/ns/v1/linked-art.json"
+  part    = [ provenance/payment (provenance/money 900 iso/us_dollars) buyer (type = "Person" _label = "Seller")
+              ---
+              include provenance/payment (provenance/money 100 currency/us_dollars) buyer (type = "Group" _label = "Auction House" classified_as = [ group_type/auction_house ])
+              classified_as = [ provenance_type/commissioning ] ]

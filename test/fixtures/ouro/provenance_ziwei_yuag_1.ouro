@@ -1,0 +1,32 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/provenance/ziwei_yuag/1 *)
+import linked_art/provenance
+
+import linked_art/time
+
+import linked_art/vocab
+
+import aat/provenance_type
+import std/record
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let provenance (slug : Text) (label : Text)
+  : Record
+  = id            = example ("provenance/" ++ slug)
+    type          = "Activity"
+    _label        = label
+    classified_as = [ vocab/provenance_activity ]
+
+
+let node (path : Text) (type : Text) (label : Text)
+  : Record
+  = id     = example path
+    type   = type
+    _label = label
+
+(* A gift: title passes, and nothing is paid *)
+
+let provenance_ziwei_yuag_1 : Document =
+  provenance "ziwei_yuag/1" "Gift of Landscape to YUAG" with context = "https://linked.art/ns/v1/linked-art.json" |> record/adjoin (classified_as = provenance_type/gift) with timespan = time/year "1999" with part = [ provenance/acquisition (node "object/ziwei_landscape" "HumanMadeObject" "Landscape") (node "person/ziwei" "Person" "Xu Ziwei") (node "group/yuag" "Group" "Yale University Art Gallery") with _label = "Acquisition of Painting 1" ]

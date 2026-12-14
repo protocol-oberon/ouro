@@ -1,0 +1,35 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/activity/exhb/1 *)
+import linked_art/base
+
+import linked_art/exhibition
+
+import linked_art/time
+
+import linked_art/vocab
+
+import aat/group_type
+
+import aat/place_type
+import std/record
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+(* The exhibition's second venue, part of the exhibition as a whole *)
+
+let activity_exhb_1 : Document =
+  include exhibition/exhibiting (example "activity/exhb/1") "Manet and Modern Beauty (AIC)"
+  context              = "https://linked.art/ns/v1/linked-art.json"
+  identified_by        = [ base/name vocab/primary_name "Manet and Modern Beauty" ]
+  timespan             = time/day_range "2019-05-26" "2019-09-08"
+  took_place_at        = [ record/adjoin (base/tgn "7013596" "Chicago") (classified_as = place_type/city) ]
+  carried_out_by       = [ record/adjoin (base/ulan "500304669" "Group" "Art Institute") (classified_as = group_type/museum) ]
+  used_specific_object = [ id     = example "set/exhset"
+                           type   = "Set"
+                           _label = "Exhibition objects" ]
+  part_of              = [ id     = example "event/exhab"
+                           type   = "Activity"
+                           _label = "Manet and Modern Beauty" ]
+  influenced_by        = [ id     = example "concept/exhidea"
+                           type   = "PropositionalObject"
+                           _label = "Idea for Manet and Modern Beauty" ]

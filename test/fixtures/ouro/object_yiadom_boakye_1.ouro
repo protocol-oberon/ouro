@@ -1,0 +1,38 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/yiadom-boakye/1 *)
+import linked_art/base
+
+import aat/group_type
+
+import aat/identifier_type
+
+import aat/object_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+
+let accession (number : Text) (museum : Text) (label : Text)
+  : Record
+  = include base/identifier identifier_type/accession_number number
+    assigned_by = [ type           = "AttributeAssignment"
+                    carried_out_by = [ id            = example ("group/" ++ museum)
+                                       type          = "Group"
+                                       _label        = label
+                                       classified_as = [ group_type/museum ] ] ]
+
+(* A painting owned jointly by two museums, each giving it an accession number of its own *)
+
+let object_yiadom_boakye_1 : Document =
+  include object "yiadom-boakye/1" "Portrait of Lynette Yiadom-Boakye"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  classified_as = [ object_type/painting ]
+  identified_by = [ accession "2021.25.1" "yuag" "Yale University Art Gallery"
+                    ---
+                    accession "B2021.5" "ycba" "Yale Center for British Art" ]

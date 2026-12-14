@@ -1,0 +1,36 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/provenance/durand_payne/1 *)
+import linked_art/base
+
+import linked_art/provenance
+
+import linked_art/time
+
+import linked_art/vocab
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let provenance (slug : Text) (label : Text)
+  : Record
+  = id            = example ("provenance/" ++ slug)
+    type          = "Activity"
+    _label        = label
+    classified_as = [ vocab/provenance_activity ]
+
+
+let node (path : Text) (type : Text) (label : Text)
+  : Record
+  = id     = example path
+    type   = type
+    _label = label
+
+(* A purchase known only by its change of title, in a year *)
+
+let provenance_durand_payne_1 : Document =
+  include provenance "durand_payne/1" "Purchase of Spring by Payne"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  identified_by = [ base/name vocab/primary_name "Purchase of Spring by Payne from Durand-Ruel" ]
+  timespan      = time/year "1909"
+  part          = [ include provenance/acquisition (node "object/spring" "HumanMadeObject" "Spring") (node "person/durand" "Person" "Durand-Ruel Gallery") (node "person/payne" "Person" "Oliver Payne")
+                    _label = "Ownership of Spring to Payne" ]

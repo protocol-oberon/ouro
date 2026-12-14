@@ -1,0 +1,42 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/provenance/payneheirs_getty/2 *)
+import linked_art/provenance
+
+import linked_art/vocab
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let provenance (slug : Text) (label : Text)
+  : Record
+  = id            = example ("provenance/" ++ slug)
+    type          = "Activity"
+    _label        = label
+    classified_as = [ vocab/provenance_activity ]
+
+
+let node (path : Text) (type : Text) (label : Text)
+  : Record
+  = id     = example path
+    type   = type
+    _label = label
+
+
+let spring = node "object/spring" "HumanMadeObject" "Spring"
+
+
+let heirs = node "group/payne_heirs" "Group" "Family of Oliver Payne"
+
+(* Title goes to the museum, custody to one of its departments *)
+
+let provenance_payneheirs_getty_2 : Document =
+  include provenance "payneheirs_getty/2" "Purchase of Spring"
+  context = "https://linked.art/ns/v1/linked-art.json"
+  part    = [ include provenance/acquisition spring heirs (node "group/getty" "Group" "J. Paul Getty Museum")
+              _label = "Acquisition of Painting"
+              ---
+              type                     = "TransferOfCustody"
+              _label                   = "Custody by Department"
+              transferred_custody_of   = [ spring ]
+              transferred_custody_from = [ heirs ]
+              transferred_custody_to   = [ node "group/getty_ptgs" "Group" "Paintings Department" ] ]

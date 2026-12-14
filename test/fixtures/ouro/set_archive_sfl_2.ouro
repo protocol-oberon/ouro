@@ -1,0 +1,27 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/set/archive_sfl/2 *)
+import linked_art/base
+
+import linked_art/vocab
+
+import aat/set_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let set (slug : Text) (label : Text)
+  : Record
+  = id     = example ("set/" ++ slug)
+    type   = "Set"
+    _label = label
+
+(* The box an archival grouping's members are kept in *)
+
+let set_archive_sfl_2 : Document =
+  include set "archive_sfl/2" "Stieglitz Family Letters"
+  context              = "https://linked.art/ns/v1/linked-art.json"
+  classified_as        = [ set_type/archival_sub_grouping ]
+  identified_by        = [ base/name vocab/primary_name "Stieglitz Family Letters" ]
+  members_contained_by = [ id     = example "object/box55"
+                           type   = "HumanMadeObject"
+                           _label = "Archival Box 55" ]

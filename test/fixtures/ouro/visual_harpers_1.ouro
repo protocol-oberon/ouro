@@ -1,0 +1,19 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/visual/harpers/1 *)
+import linked_art/base
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let visual (slug : Text) (label : Text)
+  : Record
+  = id     = example ("visual/" ++ slug)
+    type   = "VisualItem"
+    _label = label
+
+
+let visual_harpers_1 : Document =
+  include visual "harpers/1" "Visual Content of Harpers"
+  context        = "https://linked.art/ns/v1/linked-art.json"
+  referred_to_by = [ base/description "The text and image are primarily red and black" ]
+  represents     = [ base/aat "300025943" "Woman" ]

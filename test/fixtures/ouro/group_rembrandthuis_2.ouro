@@ -1,0 +1,21 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/group/rembrandthuis/2 *)
+import linked_art/time
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let group (slug : Text) (label : Text)
+  : Record
+  = id     = example ("group/" ++ slug)
+    type   = "Group"
+    _label = label
+
+(* Formed on a day: linked-art/time's day runs from its first second to its last *)
+
+let group_rembrandthuis_2 : Document =
+  include group "rembrandthuis/2" "Rembrandt House Museum"
+  context   = "https://linked.art/ns/v1/linked-art.json"
+  formed_by =
+    type     = "Formation"
+    timespan = time/day "1911-06-10"

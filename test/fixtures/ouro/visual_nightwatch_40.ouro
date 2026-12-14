@@ -1,0 +1,18 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/visual/nightwatch/40 *)
+import aat/style
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let visual (slug : Text) (label : Text)
+  : Record
+  = id     = example ("visual/" ++ slug)
+    type   = "VisualItem"
+    _label = label
+
+
+let visual_nightwatch_40 : Document =
+  include visual "nightwatch/40" "Appearance of Night Watch"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  classified_as = [ style/baroque ]

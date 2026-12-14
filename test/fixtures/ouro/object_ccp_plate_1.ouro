@@ -1,0 +1,19 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/ccp-plate/1 *)
+import aat/material
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+(* The copper plate the print Chaucer's Canterbury Pilgrims was printed from *)
+
+let object_ccp_plate_1 : Document =
+  include object "ccp-plate/1" "Plate for CCP"
+  context = "https://linked.art/ns/v1/linked-art.json"
+  made_of = [ material/copper ]

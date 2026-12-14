@@ -1,0 +1,23 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/group/rembrandthuis/1 *)
+import linked_art/actor
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let group (slug : Text) (label : Text)
+  : Record
+  = id     = example ("group/" ++ slug)
+    type   = "Group"
+    _label = label
+
+(* A museum's contact points, each an Identifier linked-art/actor builds *)
+
+let group_rembrandthuis_1 : Document =
+  include group "rembrandthuis/1" "Rembrandt House Museum"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  contact_point = [ actor/street_address "Jodenbreestraat 4, 1011 NK Amsterdam"
+                    ---
+                    actor/telephone "+31-20-520-0400"
+                    ---
+                    actor/email "museum@rembrandthuis.nl" ]

@@ -1,0 +1,32 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/okeeffe-yuag/1 *)
+import linked_art/base
+
+import aat/identifier_type
+
+import aat/object_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+(* One of two prints of a photograph, made from the same negative and showing the same image;
+   okeeffe-gok/1 is the other *)
+
+let object_okeeffe_yuag_1 : Document =
+  include object "okeeffe-yuag/1" "GOK 1918, YUAG"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  classified_as = [ object_type/photograph ]
+  identified_by = [ base/identifier identifier_type/accession_number "2016.101.242" ]
+  shows         = [ id     = example "visual/okeeffe"
+                    type   = "VisualItem"
+                    _label = "Visual Content of GOK 1918" ]
+  produced_by   =
+    type                 = "Production"
+    _label               = "Printing of Photograph"
+    used_specific_object = [ object "okeeffe-negative" "Negative of GOK 1918" ]

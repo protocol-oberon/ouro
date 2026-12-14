@@ -1,0 +1,21 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/event/early_roman/1 *)
+import linked_art/base
+
+import linked_art/vocab
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let period (slug : Text) (label : Text)
+  : Record
+  = id     = example ("event/" ++ slug)
+    type   = "Period"
+    _label = label
+
+
+let event_early_roman_1 : Document =
+  include period "early_roman/1" "Early Roman Empire (31 BCE - 193 CE)"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  identified_by = [ base/name vocab/primary_name "Early Roman Empire" ]
+  part_of       = [ period "roman" "Roman Empire" ]

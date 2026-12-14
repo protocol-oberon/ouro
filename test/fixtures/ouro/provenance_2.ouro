@@ -1,0 +1,35 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/provenance/2 *)
+import linked_art/vocab
+
+import aat/right_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let painting =
+  type   = "HumanMadeObject"
+  _label = "Painting"
+
+
+let museum =
+  type   = "Group"
+  _label = "Museum"
+
+(* Title passes to a museum, and with it the right of ownership it establishes *)
+
+let provenance_2 : Document =
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  id            = example "provenance/2"
+  type          = "Activity"
+  classified_as = [ vocab/provenance_activity ]
+  part          = [ type                 = "Acquisition"
+                    transferred_title_of = [ painting ]
+                    transferred_title_to = [ museum ]
+                    ---
+                    type        = "RightAcquisition"
+                    establishes = [ type          = "Right"
+                                    _label        = "Right of Ownership for Painting"
+                                    classified_as = [ right_type/ownership_right ]
+                                    possessed_by  = [ museum ]
+                                    applies_to    = [ painting ] ] ]

@@ -1,0 +1,18 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/48 *)
+import aat/shape
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+
+let object_nightwatch_48 : Document =
+  include object "nightwatch/48" "Night Watch by Rembrandt"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  classified_as = [ shape/rectangular ]

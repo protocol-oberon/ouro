@@ -1,0 +1,22 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/52 *)
+import linked_art/base
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+(* Classified by a local concept, equivalent to the AAT's *)
+
+let object_nightwatch_52 : Document =
+  include object "nightwatch/52" "Night Watch by Rembrandt"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  classified_as = [ id         = example "concept/painting"
+                    type       = "Type"
+                    _label     = "Local Copy of Painting"
+                    equivalent = [ base/aat "300033618" "Painting" ] ]

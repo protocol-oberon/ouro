@@ -1,0 +1,26 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/pompeii_statue/1 *)
+import linked_art/base
+
+import linked_art/vocab
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+(* A statue whose making is dated only relatively: it happened before the eruption that buried it *)
+
+let object_pompeii_statue_1 : Document =
+  include object "pompeii_statue/1" "Statue in Pompeii"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  identified_by = [ base/name vocab/primary_name "Pompeii Statue" ]
+  produced_by   =
+    type   = "Production"
+    before = [ id     = example "event/vesuvius"
+               type   = "Event"
+               _label = "Eruption of Vesuvius" ]

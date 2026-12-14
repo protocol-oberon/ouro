@@ -1,0 +1,22 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/concept/historyFrance/1 *)
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let concept (slug : Text) (label : Text)
+  : Record
+  = id     = example ("concept/" ++ slug)
+    type   = "Type"
+    _label = label
+
+
+let concept_historyfrance_1 : Document =
+  include concept "historyFrance/1" "History of France"
+  context    = "https://linked.art/ns/v1/linked-art.json"
+  created_by =
+    type          = "Creation"
+    influenced_by = [ concept "history" "History"
+                      ---
+                      id     = example "place/france"
+                      type   = "Place"
+                      _label = "France" ]

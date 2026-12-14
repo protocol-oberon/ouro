@@ -1,0 +1,29 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/10 *)
+import linked_art/base
+
+import linked_art/vocab
+
+import aat/language
+
+import aat/language/iso
+
+import aat/name_type
+
+import aat/statement_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+(* A title in two languages, with its subtitle as a part; linked.art writes English without its
+   code in the subtitle, and gives the object no label *)
+
+let object_10 : Document =
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  id            = example "object/10"
+  type          = "HumanMadeObject"
+  identified_by = [ include base/name vocab/primary_name "Hacha (Ceremonial Axe)"
+                    identified_by  = [ base/name vocab/display_name "Assigned Title" ]
+                    referred_to_by = [ base/statement statement_type/note "Title was originally given as 'hacha'" ]
+                    language       = [ iso/spanish | iso/english ]
+                    part           = [ include base/name name_type/subtitle "Ceremonial Axe"
+                                       language = [ language/english ] ] ]

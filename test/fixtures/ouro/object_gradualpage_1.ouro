@@ -1,0 +1,21 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/gradualpage/1 *)
+import aat/object_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+(* A page cut from a gradual: its removal diminished the book it was part of *)
+
+let object_gradualpage_1 : Document =
+  include object "gradualpage/1" "Page from a Gradual"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  classified_as = [ object_type/page ]
+  removed_by    = [ type       = "PartRemoval"
+                    diminished = object "gradual" "Gradual" ]

@@ -1,0 +1,22 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/4 *)
+import linked_art/object
+
+import aat/language/iso
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+(* A materials statement, in English *)
+
+let object_nightwatch_4 : Document =
+  include object "nightwatch/4" "Night Watch by Rembrandt"
+  context        = "https://linked.art/ns/v1/linked-art.json"
+  referred_to_by = [ include object/material_statement "Oil on Canvas"
+                     language = [ iso/english ] ]

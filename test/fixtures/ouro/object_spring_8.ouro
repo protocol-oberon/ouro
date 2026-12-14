@@ -1,0 +1,20 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/spring/8 *)
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+
+let object_spring_8 : Document =
+  include object "spring/8" "Jeanne (Spring) by Manet"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  identified_by = [ type    = "Name"
+                    content = "Jeanne (Spring)" ]
+  shows         = [ id     = example "visual/spring"
+                    type   = "VisualItem"
+                    _label = "Visual Content of Spring" ]

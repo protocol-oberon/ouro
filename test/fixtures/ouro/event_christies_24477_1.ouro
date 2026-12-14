@@ -1,0 +1,41 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/event/christies_24477/1 *)
+import linked_art/base
+
+import linked_art/time
+
+import linked_art/vocab
+
+import aat/activity_type
+
+import aat/group_type
+
+import aat/place_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let activity (slug : Text) (label : Text)
+  : Record
+  = id     = example ("event/" ++ slug)
+    type   = "Activity"
+    _label = label
+
+(* An evening sale: it begins at five, so its span is written out *)
+
+let event_christies_24477_1 : Document =
+  include activity "christies_24477/1" "Impressionist Sale"
+  context        = "https://linked.art/ns/v1/linked-art.json"
+  classified_as  = [ activity_type/auction_event ]
+  identified_by  = [ base/name vocab/primary_name "Impressionist & Modern Evening Sale" ]
+  timespan       =
+    include time/span ("2014-11-05T17:00:00Z" :: Date) ("2014-11-05T23:59:59Z" :: Date)
+    _label = "Nov 5, 2014"
+  took_place_at  = [ id            = example "place/christies_nyc"
+                     type          = "Place"
+                     _label        = "Christie's, New York"
+                     classified_as = [ place_type/auction_house ] ]
+  carried_out_by = [ id            = example "group/christies"
+                     type          = "Group"
+                     _label        = "Christie's"
+                     classified_as = [ group_type/auction_house ] ]

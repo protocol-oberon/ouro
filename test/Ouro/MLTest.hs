@@ -8,16 +8,12 @@ module Ouro.MLTest
 , knownMLGaps
 , keysAsData
 , typeNames
-, roundTrips
 ) where
 
-import qualified Data.ByteString             as BS
-import           Data.List                   (sort)
-import           Data.Ouro                   (CompilationResult (..), compile, compileML, decodeSource,
-                                              defaultOptions, toJSON)
+import           Data.Ouro                   (CompilationResult (..), compileML, defaultOptions, toJSON)
 import           Data.Ouro.Lisp.Canon        (canonicalModule)
 import qualified Data.Ouro.Lisp.Lexer        as LX
-import           Data.Ouro.Lisp.Module.Types (Import (..), Module (..))
+import           Data.Ouro.Lisp.Module.Types (Module (..))
 import qualified Data.Ouro.Lisp.Parser       as LP
 import           Data.Ouro.Error.Types       (OuroError, OuroWarning)
 import qualified Data.Text.Lazy              as TL
@@ -25,12 +21,9 @@ import           Utils                       (fixedGap, squash)
 import           Data.Ouro.ML.Fixity         (builtinFixities, coherent, groupModule)
 import qualified Data.Ouro.ML.Parser         as ML
 import           Data.Ouro.ML.Printer        (Conversion (..), convertLisp)
-import           Data.String                 (fromString)
 import           Data.Text                   (Text)
 import qualified Data.Text                   as T
 import           Hedgehog
-import           System.Directory            (doesDirectoryExist, listDirectory)
-import           System.FilePath             (takeBaseName, takeExtension, (</>))
 
 
 -- ML Ouro is the Lisp's meaning in other clothes: each ML program here parses to the very tree
@@ -440,83 +433,9 @@ operators = Group "ML Ouro: operators, ordered by infix lines"
                        , line ]
 
 
--- The round trip, the proof of the switch: every Lisp file, converted to ML and read back by the
--- ML parser, is the very tree it was, after Canon; or, where the ML has one spelling for what the
--- Lisp writes two ways (a threading of withs written as one record), it compiles to the very JSON.
--- A file whose conversion lists forms the ML cannot yet spell is pinned with them, named, so a
--- form newly unspelt, or one newly spelt, fails here.
--- The bundled modules were converted by it once, read back the same, and are ML since.
-roundTrips :: IO [Group]
-roundTrips = do
-    fixtures <- ouroFiles "test/fixtures/ouro"
-    pure [ Group "ML Ouro: each fixture converted, and read back the same"
-                 [ (fromString (takeBaseName file), roundTrip file) | file <- fixtures ] ]
-
--- The forms each file's conversion leaves unspelt today, none: a form newly unspelt is pinned
--- here, named, with its file
-unspeltToday :: [(String, [Text])]
-unspeltToday = []
-
-roundTrip :: FilePath -> Property
-roundTrip file = withTests 1 . property $ do
-    source <- evalIO (BS.readFile file) >>= either (\e -> annotate (T.unpack e) >> failure) pure . decodeSource file
-    let name = takeBaseName file
-    case convertLisp file source of
-        Left err
-            -> annotate ("conversion: " <> show err) >> failure
-        Right (Conversion converted unconverted)
-            -> do
-               annotate (T.unpack converted)
-               case (lookup name unspeltToday, unconverted) of
-                   -- Pinned: exactly the forms listed, and nothing else
-                   (Just expected, _) -> map snd unconverted === expected
-                   (Nothing, _ : _)   -> annotateShow unconverted >> failure
-                   (Nothing, [])      -> sameAfterConversion file name source converted
-
--- The same tree after Canon, or, failing that, the same JSON for the document named after the file
-sameAfterConversion :: FilePath -> String -> Text -> Text -> PropertyT IO ()
-sameAfterConversion file name source converted =
-    case (readML file converted, LX.tokenize file source >>= LP.parseModule) of
-        (Left err, _)        -> annotate ("ML: " <> show err) >> failure
-        (_, Left err)        -> annotate ("Lisp: " <> show err) >> failure
-        (Right fromML, Right fromLisp)
-            | normalised (canonicalModule (addedImportsOff fromLisp fromML)) == normalised (canonicalModule fromLisp)
-            -> success
-            | otherwise
-            -> case (compile file name source, compileML file name converted) of
-                   (CompilationSuccess _ a, CompilationSuccess _ b) -> toJSON defaultOptions b === toJSON defaultOptions a
-                   (_, CompilationFailure _ err)                    -> annotate ("ML compile: " <> show err) >> failure
-                   _noDocument                                      -> do
-                                                                       annotate "the trees differ, and there is no document to compare"
-                                                                       erased (canonicalModule fromML) === erased (canonicalModule fromLisp)
-
--- A module without positions, the old value spelling (array …) as (make array …), which the
--- conversion writes [ … ] and reads back so; and record/adjoin as the call Canon makes adjoin,
--- %adjoin, with the same base and the same record of additions
-normalised :: Module -> Text
-normalised = T.replace "Symbol @ \"record/adjoin\"" "Symbol @ \"%adjoin\""
-           . T.replace "Form @ [Symbol @ \"array\"," "Form @ [Symbol @ \"make\",Symbol @ \"array\","
-           . T.replace "(@)" "@" . erased
-
--- The ML module without the import the conversion adds, std/record for record/adjoin, where the
--- Lisp has none
-addedImportsOff :: Module -> Module -> Module
-addedImportsOff fromLisp fromML =
-    let written = map importPath (_imports fromLisp)
-    in fromML { _imports = filter (\i -> importPath i `elem` written || importPath i /= "std/record") (_imports fromML) }
-
--- The .ouro files under a folder, at every depth, in order
-ouroFiles :: FilePath -> IO [FilePath]
-ouroFiles folder = do
-    entries <- sort <$> listDirectory folder
-    concat <$> traverse (\entry -> do
-                             let path = folder </> entry
-                             isFolder <- doesDirectoryExist path
-                             case (isFolder, takeExtension entry == ".ouro") of
-                                 (True, _)     -> ouroFiles path
-                                 (False, True) -> pure [path]
-                                 _otherFile    -> pure [])
-                        entries
+-- The round trip, the proof of the switch, ran over every fixture and bundled module: each,
+-- converted to ML and read back, was the very tree it was, after Canon, or compiled to the very
+-- JSON. They were converted by it, and are ML since; the round trip retired with them.
 
 
 -- An ML program refused at a place, with a message saying what is wrong

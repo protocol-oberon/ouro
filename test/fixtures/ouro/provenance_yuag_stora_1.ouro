@@ -1,0 +1,42 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/provenance/yuag_stora/1 *)
+import linked_art/vocab
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let provenance (slug : Text) (label : Text)
+  : Record
+  = id            = example ("provenance/" ++ slug)
+    type          = "Activity"
+    _label        = label
+    classified_as = [ vocab/provenance_activity ]
+
+
+let node (path : Text) (type : Text) (label : Text)
+  : Record
+  = id     = example path
+    type   = type
+    _label = label
+
+
+let feigen = node "group/feigen" "Group" "Richard Feigen Gallery"
+
+
+let yuag = node "group/yuag" "Group" "Yale University Art Gallery"
+
+(* An exchange: two objects, each passing between the same two owners *)
+
+let provenance_yuag_stora_1 : Document =
+  include provenance "yuag_stora/1" "Exchange of Objects"
+  context = "https://linked.art/ns/v1/linked-art.json"
+  part    = [ type                   = "Acquisition"
+              _label                 = "Acquisition of Personnages"
+              transferred_title_of   = [ node "object/masson_personnages" "HumanMadeObject" "Personnages dans un parc"
+                                         ---
+                                         node "object/beckmann_nude" "HumanMadeObject" "Nude Woman by Beckmann" ]
+              transferred_title_from = [ feigen | yuag ]
+              transferred_title_to   = [ yuag | feigen ]
+              ---
+              type   = "Acquisition"
+              _label = "Acquisition of Nude" ]

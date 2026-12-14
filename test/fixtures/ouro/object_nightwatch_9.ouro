@@ -1,0 +1,30 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/9 *)
+import linked_art/object
+
+import aat/object_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+(* A height, and who measured it, as part of what *)
+
+let object_nightwatch_9 : Document =
+  include object "nightwatch/9" "Night Watch by Rembrandt"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  classified_as = [ object_type/painting ]
+  dimension     = [ include object/height 379.5 object/centimeters
+                    assigned_by = [ type           = "AttributeAssignment"
+                                    _label         = "Measurement of the Night Watch"
+                                    carried_out_by = [ id     = example "group/nightwatchteam"
+                                                       type   = "Group"
+                                                       _label = "Operation Night Watch Team" ]
+                                    part_of        = [ id     = example "event/operationnightwatch"
+                                                       type   = "Activity"
+                                                       _label = "Operation Night Watch" ] ] ]

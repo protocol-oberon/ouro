@@ -1,0 +1,43 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/text/rembrandtjaccuse/1 *)
+import linked_art/time
+
+import aat/role_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let text (slug : Text) (label : Text)
+  : Record
+  = id     = example ("text/" ++ slug)
+    type   = "LinguisticObject"
+    _label = label
+
+
+let person (slug : Text) (label : Text)
+  : Record
+  = id     = example ("person/" ++ slug)
+    type   = "Person"
+    _label = label
+
+(* A part of a creation, by the role of who carried it out *)
+
+let role (kind : Record) (who : Record)
+  : Record
+  = type           = "Creation"
+    classified_as  = [ kind ]
+    carried_out_by = [ who ]
+
+(* A film's creation, in its parts: directed by one person, produced by another *)
+
+let text_rembrandtjaccuse_1 : Document =
+  include text "rembrandtjaccuse/1" "Rembrandt's J'accuse"
+  context    = "https://linked.art/ns/v1/linked-art.json"
+  created_by =
+    type     = "Creation"
+    timespan =
+      include time/year "2008"
+      _label = "2008"
+    part     = [ role role_type/director (person "greenaway" "Peter Greenaway")
+                 ---
+                 role role_type/producer (person "wolting" "Femke Wolting") ]

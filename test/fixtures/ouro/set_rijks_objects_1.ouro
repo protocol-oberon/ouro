@@ -1,0 +1,23 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/set/rijks_objects/1 *)
+import linked_art/base
+
+import linked_art/vocab
+
+import aat/set_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let set (slug : Text) (label : Text)
+  : Record
+  = id     = example ("set/" ++ slug)
+    type   = "Set"
+    _label = label
+
+
+let set_rijks_objects_1 : Document =
+  include set "rijks_objects/1" "Collection of the Rijksmuseum"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  classified_as = [ set_type/collection ]
+  identified_by = [ base/name vocab/primary_name "Collection of the Rijksmuseum" ]

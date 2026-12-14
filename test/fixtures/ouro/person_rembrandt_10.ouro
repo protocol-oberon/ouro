@@ -1,0 +1,22 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/person/rembrandt/10 *)
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let person (slug : Text) (label : Text)
+  : Record
+  = id     = example ("person/" ++ slug)
+    type   = "Person"
+    _label = label
+
+(* A name and where it comes from: assigned by a book that uses it *)
+
+let person_rembrandt_10 : Document =
+  include person "rembrandt/10" "Rembrandt"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  identified_by = [ type        = "Name"
+                    content     = "Rembrandt van Rijn"
+                    assigned_by = [ type                 = "AttributeAssignment"
+                                    used_specific_object = [ id     = example "text/gardner-art"
+                                                             type   = "LinguisticObject"
+                                                             _label = "Art through the Ages" ] ] ]

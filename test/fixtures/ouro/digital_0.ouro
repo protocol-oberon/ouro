@@ -1,0 +1,58 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/digital/0 *)
+import linked_art/base
+
+import linked_art/object
+
+import aat/digital_type
+
+import aat/identifier_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let digital (slug : Text) (label : Text)
+  : Record
+  = id     = example ("digital/" ++ slug)
+    type   = "DigitalObject"
+    _label = label
+
+(* Something the digital object points at, known by its URL alone *)
+
+let at (url : Uri)
+  : Record
+  = id   = url
+    type = "DigitalObject"
+
+
+let digital_0 : Document =
+  include digital "0" "Digital Image of Self-Portrait of Van Gogh"
+  context                 = "https://linked.art/ns/v1/linked-art.json"
+  classified_as           = [ digital_type/digital_image ]
+  identified_by           = [ type    = "Name"
+                              content = "Self-Portrait Dedicated to Paul Gauguin"
+                              ---
+                              base/identifier identifier_type/local_number "47174896" ]
+  dimension               = [ object/height 2550 object/pixels | object/width 2087 object/pixels ]
+  part_of                 = [ include at ("https://iiif.harvardartmuseums.org/manifests/object/299843" :: Uri)
+                              _label = "IIIF Manifest" ]
+  member_of               = [ id     = example "set/0"
+                              type   = "Set"
+                              _label = "Images of Self-Portraits of Van Gogh" ]
+  access_point            = [ at ("https://ids.lib.harvard.edu/ids/iiif/47174896/full/full/0/default.jpg" :: Uri) ]
+  digitally_shows         = [ type   = "VisualItem"
+                              _label = "Visual Content of Self-Portrait of Van Gogh" ]
+  format                  = "image/jpeg"
+  digitally_available_via = [ type         = "DigitalService"
+                              _label       = "IIIF Service"
+                              access_point = [ at ("https://ids.lib.harvard.edu/ids/iiif/47174896" :: Uri) ]
+                              conforms_to  = [ id   = "https://iiif.io/api/image/2/context.json" :: Uri
+                                               type = "InformationObject" ] ]
+  created_by              =
+    type                 = "Creation"
+    carried_out_by       = [ id     = example "group/harvardartmuseums.org"
+                             type   = "Group"
+                             _label = "Harvard Art Museums" ]
+    used_specific_object = [ id     = "https://harvardartmuseums.org/collections/object/299843" :: Uri
+                             type   = "HumanMadeObject"
+                             _label = "Self-Portrait of Van Gogh" ]

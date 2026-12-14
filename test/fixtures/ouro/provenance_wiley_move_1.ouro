@@ -1,0 +1,30 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/provenance/wiley_move/1 *)
+import linked_art/vocab
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let provenance (slug : Text) (label : Text)
+  : Record
+  = id            = example ("provenance/" ++ slug)
+    type          = "Activity"
+    _label        = label
+    classified_as = [ vocab/provenance_activity ]
+
+
+let node (path : Text) (type : Text) (label : Text)
+  : Record
+  = id     = example path
+    type   = type
+    _label = label
+
+(* A move from one gallery to another: no title or custody passes *)
+
+let provenance_wiley_move_1 : Document =
+  include provenance "wiley_move/1" "Movement of Wiley Painting"
+  context = "https://linked.art/ns/v1/linked-art.json"
+  part    = [ type       = "Move"
+              moved      = [ node "object/yiadom-boakye" "HumanMadeObject" "Portrait of Lynette Yiadom-Boakye" ]
+              moved_from = node "place/ycba_gallery" "Place" "YCBA Gallery"
+              moved_to   = node "place/yuag_gallery" "Place" "YUAG Gallery" ]

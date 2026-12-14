@@ -1,0 +1,60 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/group/0 *)
+import linked_art/actor
+
+import linked_art/base
+
+import linked_art/time
+
+import aat/group_type
+
+import aat/language
+
+import aat/nationality
+
+import aat/statement_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let group (slug : Text) (label : Text)
+  : Record
+  = id     = example ("group/" ++ slug)
+    type   = "Group"
+    _label = label
+
+(* Formed and dissolved in London, in a year each *)
+
+let event (type : Text) (label : Text) (year : Text)
+  : Record
+  = type          = type
+    _label        = label
+    timespan      =
+      include time/year year
+      _label = year
+    took_place_at = [ type   = "Place"
+                      _label = "London" ]
+
+
+let group_0 : Document =
+  include group "0" "Camden Town Group"
+  context        = "https://linked.art/ns/v1/linked-art.json"
+  classified_as  = [ group_type/society | nationality/british ]
+  identified_by  = [ type     = "Name"
+                     content  = "Camden Town Group"
+                     language = [ language/english ] ]
+  referred_to_by = [ base/statement statement_type/biography_statement
+                       prose | A group of British painters formed in 1911; although it only lasted two years, its name
+                             | is used in a broader sense to characterize a particular strain of British painting from
+                             | about 1905 to 1920.
+                   ]
+  carried_out    = [ include actor/active (time/year_range "1911" "1913")
+                     _label = "Active Dates" ]
+  formed_by      = event "Formation" "Formation of the Group" "1911"
+  dissolved_by   = event "Dissolution" "Dissolution of the Group" "1913"
+  residence      = [ type   = "Place"
+                     _label = "London" ]
+  equivalent     = [ base/ulan "500117318" "Group" "Camden Town Group" ]
+  attributed_by  = [ type     = "AttributeAssignment"
+                     _label   = "Related Group"
+                     assigned = [ base/ulan "500117319" "Group" "London Group" ] ]

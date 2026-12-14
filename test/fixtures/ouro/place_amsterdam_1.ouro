@@ -1,0 +1,27 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/place/amsterdam/1 *)
+import linked_art/base
+
+import aat/place_type
+
+(* A project's own URIs stay in the project: std builds Linked Art's nodes, not their ids *)
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let place (slug : Text) (label : Text)
+  : Record
+  = id     = example ("place/" ++ slug)
+    type   = "Place"
+    _label = label
+
+(* -> threads the place through its steps; with sets each property, a set written as an array *)
+
+let place_amsterdam_1 : Document =
+  include place "amsterdam/1" "Amsterdam"
+  context        = "https://linked.art/ns/v1/linked-art.json"
+  classified_as  = [ place_type/city ]
+  identified_by  = [ type    = "Name"
+                     content = "Amsterdam" ]
+  referred_to_by = [ base/description "Amsterdam is a city in the Netherlands" ]
+  part_of        = [ include place "netherlands" "Netherlands"
+                     classified_as = [ place_type/country ] ]

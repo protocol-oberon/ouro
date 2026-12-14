@@ -1,0 +1,27 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/spring/21 *)
+import linked_art/time
+
+import aat/object_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+(* A material, assigned in a year: which property was assigned, and its value. linked.art
+   gives the canvas no label. *)
+
+let object_spring_21 : Document =
+  include object "spring/21" "Spring"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  classified_as = [ object_type/painting ]
+  attributed_by = [ type              = "AttributeAssignment"
+                    timespan          = time/year "2015"
+                    assigned_property = "made_of"
+                    assigned          = [ id   = "http://vocab.getty.edu/aat/300014078" :: Uri
+                                          type = "Material" ] ]

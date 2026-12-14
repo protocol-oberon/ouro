@@ -1,0 +1,33 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/catalog/1 *)
+import aat/object_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+
+let visual (slug : Text) (label : Text)
+  : Record
+  = id     = example ("visual/" ++ slug)
+    type   = "VisualItem"
+    _label = label
+
+(* A copy of an exhibition catalogue: the object shows the images printed in it and carries
+   its text *)
+
+let object_catalog_1 : Document =
+  include object "catalog/1" "Copy of Exhibition Catalog"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  classified_as = [ object_type/exhibition_catalog ]
+  shows         = [ visual "spring" "Visual Content of Spring"
+                    ---
+                    visual "houses" "Visual Content of Houses in Provence" ]
+  carries       = [ id     = example "text/catalogtext"
+                    type   = "LinguisticObject"
+                    _label = "Exhibition Catalog Text" ]

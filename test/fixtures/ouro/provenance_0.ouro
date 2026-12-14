@@ -1,0 +1,19 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/provenance/0 *)
+import linked_art/vocab
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+(* An event of provenance: an Activity classified as one, whatever its parts *)
+
+let provenance (slug : Text) (label : Text)
+  : Record
+  = id            = example ("provenance/" ++ slug)
+    type          = "Activity"
+    _label        = label
+    classified_as = [ vocab/provenance_activity ]
+
+
+let provenance_0 : Document =
+  include provenance "0" "Provenance Activity"
+  context = "https://linked.art/ns/v1/linked-art.json"

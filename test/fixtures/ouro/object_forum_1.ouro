@@ -1,0 +1,34 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/forum/1 *)
+import linked_art/base
+
+import linked_art/vocab
+
+import aat/object_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+(* An uncertain attribution: the painting is possibly by Corrodi, so his part of its making is
+   assigned by an attribution classified Possibly By, not stated as fact *)
+
+let object_forum_1 : Document =
+  include object "forum/1" "Forum Romanum"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  classified_as = [ object_type/painting ]
+  identified_by = [ base/name vocab/primary_name "Forum Romanum" ]
+  produced_by   =
+    type          = "Production"
+    attributed_by = [ type              = "AttributeAssignment"
+                      classified_as     = [ base/aat "300404272" "Possibly By" ]
+                      assigned          = [ type           = "Production"
+                                            carried_out_by = [ id     = example "person/corrodi"
+                                                               type   = "Person"
+                                                               _label = "Salomon Corrodi" ] ]
+                      assigned_property = "part" ]

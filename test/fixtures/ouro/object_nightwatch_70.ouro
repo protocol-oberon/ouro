@@ -1,0 +1,23 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/70 *)
+import linked_art/base
+
+import linked_art/time
+import std/record
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+(* A generated description: classified as generated, made at one instant by a technique, and
+   licensed. linked.art gives the two AAT terms for that no labels. *)
+
+let object_nightwatch_70 : Document =
+  include object "nightwatch/70" "Night Watch"
+  context        = "https://linked.art/ns/v1/linked-art.json"
+  referred_to_by = [ base/description "Rembrandt's The Night Watch is a dynamic 17th-century group portrait of an Amsterdam militia company ..." |> record/adjoin (classified_as = (id = "http://vocab.getty.edu/aat/300456841" :: Uri type = "Type")) with created_by = (type = "Creation" technique = [ (id = "http://vocab.getty.edu/aat/300456842" :: Uri type = "Type") ] timespan = (time/span made made where made = "2024-11-07T20:50:00Z" :: Date)) with subject_to = [ (type = "Right" classified_as = [ (id = "https://creativecommons.org/licenses/by/4.0/" :: Uri type = "Type" _label = "CC-BY") ] identified_by = [ (type = "Name" content = "CC-BY 4.0") ]) ] ]

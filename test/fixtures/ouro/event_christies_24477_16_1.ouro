@@ -1,0 +1,29 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/event/christies_24477_16/1 *)
+import linked_art/base
+
+import linked_art/vocab
+
+import aat/activity_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let activity (slug : Text) (label : Text)
+  : Record
+  = id     = example ("event/" ++ slug)
+    type   = "Activity"
+    _label = label
+
+(* One lot of an auction, part of the auction as a whole *)
+
+let event_christies_24477_16_1 : Document =
+  include activity "christies_24477_16/1" "Auction of Lot 16"
+  context              = "https://linked.art/ns/v1/linked-art.json"
+  classified_as        = [ activity_type/auction_of_lot ]
+  identified_by        = [ base/name vocab/primary_name "Auction of Lot 16" ]
+  used_specific_object = [ id     = example "set/24477_16_objects"
+                           type   = "Set"
+                           _label = "Lot 16" ]
+  part_of              = [ id   = example "event/christies_24477"
+                           type = "Activity" ]

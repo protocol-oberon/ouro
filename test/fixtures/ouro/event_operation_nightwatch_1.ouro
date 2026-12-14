@@ -1,0 +1,38 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/event/operation_nightwatch/1 *)
+import linked_art/base
+
+import linked_art/time
+
+import linked_art/vocab
+
+import aat/activity_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let activity (slug : Text) (label : Text)
+  : Record
+  = id     = example ("event/" ++ slug)
+    type   = "Activity"
+    _label = label
+
+
+let group (slug : Text) (label : Text)
+  : Record
+  = id     = example ("group/" ++ slug)
+    type   = "Group"
+    _label = label
+
+
+let event_operation_nightwatch_1 : Document =
+  include activity "operation_nightwatch/1" "Conservation Project"
+  context        = "https://linked.art/ns/v1/linked-art.json"
+  classified_as  = [ activity_type/conservation_activity ]
+  identified_by  = [ base/name vocab/primary_name "Operation Night Watch" ]
+  referred_to_by = [ base/description
+                       prose | Operation Night Watch is the biggest and most wide-ranging ever study of Rembrandt’s most
+                             | famous painting.
+                   ]
+  timespan       = time/year_range "2019" "2023"
+  carried_out_by = [ group "rijksmuseum" "Rijksmuseum" | group "akzonobel" "AkzoNobel" ]

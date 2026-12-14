@@ -1,0 +1,50 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/provenance/manet_proust/1 *)
+import linked_art/base
+
+import linked_art/provenance
+
+import linked_art/time
+
+import linked_art/vocab
+
+import aat/currency
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let provenance (slug : Text) (label : Text)
+  : Record
+  = id            = example ("provenance/" ++ slug)
+    type          = "Activity"
+    _label        = label
+    classified_as = [ vocab/provenance_activity ]
+
+
+let node (path : Text) (type : Text) (label : Text)
+  : Record
+  = id     = example path
+    type   = type
+    _label = label
+
+
+let spring = node "object/spring" "HumanMadeObject" "Spring"
+
+
+let manet = node "person/manet" "Person" "Manet"
+
+
+let proust = node "person/proust" "Person" "Proust"
+
+(* Proust buys Spring from Manet: title one way, three thousand francs the other *)
+
+let provenance_manet_proust_1 : Document =
+  include provenance "manet_proust/1" "Purchase of Spring by Proust"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  identified_by = [ base/name vocab/primary_name "Purchase of Spring by Proust from Manet" ]
+  timespan      = time/year_range "1881" "1883"
+  part          = [ include provenance/acquisition spring manet proust
+                    _label = "Ownership of Spring to Proust"
+                    ---
+                    include provenance/payment (provenance/money 3000 currency/french_francs) proust manet
+                    _label = "3000 Francs to Manet" ]

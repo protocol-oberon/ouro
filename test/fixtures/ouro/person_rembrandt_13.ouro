@@ -1,0 +1,27 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/person/rembrandt/13 *)
+import linked_art/base
+
+import linked_art/time
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let person (slug : Text) (label : Text)
+  : Record
+  = id     = example ("person/" ++ slug)
+    type   = "Person"
+    _label = label
+
+(* Born on a day, and died on a day in a place *)
+
+let person_rembrandt_13 : Document =
+  include person "rembrandt/13" "Rembrandt"
+  context = "https://linked.art/ns/v1/linked-art.json"
+  born    =
+    type     = "Birth"
+    timespan = time/day "1606-07-15"
+  died    =
+    type          = "Death"
+    timespan      = time/day "1669-10-04"
+    took_place_at = [ base/tgn "7006952" "Amsterdam" ]

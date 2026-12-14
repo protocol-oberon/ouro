@@ -1,0 +1,26 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/coppa/1 *)
+import linked_art/base
+
+import linked_art/vocab
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+(* An object by an unknown maker, known only as a group: an unidentified Italian workshop *)
+
+let object_coppa_1 : Document =
+  include object "coppa/1" "Coppa Amatoria"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  identified_by = [ base/name vocab/primary_name "Coppa Amatoria" ]
+  produced_by   =
+    type           = "Production"
+    carried_out_by = [ id     = example "group/unknown_italian"
+                       type   = "Group"
+                       _label = "Unidentified Italian" ]

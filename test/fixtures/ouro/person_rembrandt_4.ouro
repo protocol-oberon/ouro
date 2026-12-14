@@ -1,0 +1,32 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/person/rembrandt/4 *)
+import linked_art/actor
+
+import linked_art/base
+
+import linked_art/vocab
+
+import aat/name_type
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let person (slug : Text) (label : Text)
+  : Record
+  = id     = example ("person/" ++ slug)
+    type   = "Person"
+    _label = label
+
+(* A name in its parts; the middle name is a record of its own, known by its id *)
+
+let person_rembrandt_4 : Document =
+  include person "rembrandt/4" "Rembrandt"
+  context       = "https://linked.art/ns/v1/linked-art.json"
+  identified_by = [ include base/name vocab/primary_name "Rembrandt Harmenzoon van Rijn"
+                    part = [ actor/given_name "Rembrandt"
+                             ---
+                             id            = example "Name/Harmenzoon"
+                             type          = "Name"
+                             classified_as = [ name_type/middle_name ]
+                             ---
+                             actor/family_name "van Rijn" ] ]

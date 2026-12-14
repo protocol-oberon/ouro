@@ -1,0 +1,24 @@
+(* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/47 *)
+import linked_art/object
+
+import linked_art/vocab
+
+import aat/unit
+
+
+let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+
+
+let object (slug : Text) (label : Text)
+  : Record
+  = id     = example ("object/" ++ slug)
+    type   = "HumanMadeObject"
+    _label = label
+
+(* A colour, as a dimension: its RGB value as a number *)
+
+let object_nightwatch_47 : Document =
+  include object "nightwatch/47" "Night Watch by Rembrandt"
+  context   = "https://linked.art/ns/v1/linked-art.json"
+  dimension = [ include object/dimension vocab/color 11754015 unit/rgb
+                _label = "brown" ]
