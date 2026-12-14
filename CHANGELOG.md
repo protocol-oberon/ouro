@@ -101,6 +101,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   Record =`, its body below; a longer one keeps F*'s layout, its result type and `=` on lines of
   their own. Imports are grouped by root, `linked_art/`, `aat/`, `std/`, with no blank line
   within a group and one between groups. <!-- yktwxtzk mzkqrvst -->
+- `scripts/aat/generate.pl` writes the `aat/` modules in ML Ouro, each term `let name =` with
+  its doc, a doc too long for its line as a prose, as the printer writes one, at its snake_case
+  path; the modules regenerated are the same but for each naming itself in snake_case,
+  `aat/statement_type`. It knows a file it wrote by its whole opening comment. <!-- rwpylwuw -->
 - **Breaking**: a code only the Lisp raises is never met building with `ouro`: `SYN0001`,
   `SYN0006`, `SYN0008`, `SYN0009`, `SYN0011`, `WRN0001`, `WRN0002`, `WRN0006`, `WRN0008`,
   `WRN0009`, and `BLD0020`, a document's name in ML having one case. They go with the Lisp. <!-- mywlzmyq -->
