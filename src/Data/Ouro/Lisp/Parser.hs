@@ -12,6 +12,7 @@ import qualified Data.Function               as F
 import           Data.List                   (groupBy)
 import qualified Data.Map                    as Map
 import           Data.Maybe                  (isNothing)
+import           Data.Ouro.ML.Spelling       (valueName)
 import           Data.Ouro.Error.Diagnostics (lexicalError, missingAttributeValue,
                                               unbalancedDelimiter, withBlurb)
 import           Data.Ouro.Error.Types       (ErrorContext (..), OuroError (..),
@@ -148,7 +149,7 @@ buildModuleRegistry = foldM insertDecl emptyModule
         case lookup (qualifierOf imp) reservedQualifiers of
             Just keywords
                 -> lexicalError ("The import " <> importPath imp <> " would be qualified '" <> qualifierOf imp <> "', which begins the keywords " <> keywords <> ".")
-                   F.& withBlurb ("Perhaps name it with as: (import " <> importPath imp <> " as another-name).")
+                   F.& withBlurb ("Perhaps name it with as: import " <> valueName (importPath imp) <> " as another_name.")
                    F.& OuroError (importPos imp)
                    F.& Left
             Nothing
@@ -160,7 +161,7 @@ buildModuleRegistry = foldM insertDecl emptyModule
     qualifierClash earlier imp =
         lexicalError ("Two imports are both qualified '" <> qualifierOf imp <> "': " <> importPath earlier <> " and " <> importPath imp <> ".")
         F.& withBlurb ( "Each import's functions are written qualifier/name, so two imports need two qualifiers. "
-                     <> "Perhaps name one with as: (import " <> importPath imp <> " as another-name)."
+                     <> "Perhaps name one with as: import " <> valueName (importPath imp) <> " as another_name."
                       )
         F.& OuroError (importPos imp)
 
