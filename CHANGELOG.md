@@ -179,6 +179,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- In ML, a refinement's body comparing its subject, `<x ∈ Text : x == "print" or x == "painting">`,
+  is offered as the type `Text ∩ ("print" ∪ "painting")`, the singletons, where it was offered
+  as `Eq "print" ∪ Eq "painting"` (gap 97). <!-- rnsswxvt -->
 - Two imports qualified alike, or one qualified by a reserved word, are hinted in ML: "Perhaps name
   one with as: import linked_art/base as another_name.", where the hint wrote the Lisp's import.
   <!-- towttsnv -->

@@ -219,11 +219,11 @@ bodyless = Group "Refinements: body-less, true by their signature"
                                                               "refinement Short =\n  doc \"Short.\"\n  <x ∈ Text : true>\nlet g : Document =\n  ok = 1\n")
     , ("a body that is a type is too, as its binder", warnsWith "refinement Painting = Record classified_as -> Value type -> \"HumanMadeObject\""
                                                               "refinement Painting =\n  doc \"A painting.\"\n  <w ∈ Record : w ∈ Has classified_as and w ∈ Record type -> \"HumanMadeObject\" ..>\nlet g : Document =\n  ok = 1\n")
-      -- In the Lisp until gaps 85 and 97: ML refuses not ( … ) in a set-builder, and reads == as Eq
+      -- In the Lisp until gap 85 is fixed: ML refuses not ( … ) in a set-builder
     , ("has, eq, or and not read as their types",    Lisp.warnsWith "Record ∖ (Has a ∪ Record type -> \"Group\")"
                                                               "(define/refinement other (<x ⊢ record>) (doc \"Other.\") (not (or (has x a) (∈ x <type ↦ \"Group\">)))) (document g (:ok 1))")
-    , ("a text compared is its singleton",           Lisp.warnsWith "\"print\" ∪ \"painting\""
-                                                              "(define/refinement kind (<x ⊢ text>) (doc \"A kind.\") (or (eq x \"print\") (eq x \"painting\"))) (document g (:ok 1))")
+    , ("a text compared is its singleton",           warnsWith "\"print\" ∪ \"painting\""
+                                                              "refinement Kind =\n  doc \"A kind.\"\n  <x ∈ Text : x == \"print\" or x == \"painting\">\nlet g : Document =\n  ok = 1\n")
     , ("a body computing anything else is not",      warnsWithout "The body of the refinement"
                                                               "import std/text\nrefinement Short =\n  doc \"Short.\"\n  <x ∈ Text : text/length x < 10>\nlet g : Document =\n  ok = 1\n")
     , ("nor one asking of another value",            warnsWithout "The body of the refinement"

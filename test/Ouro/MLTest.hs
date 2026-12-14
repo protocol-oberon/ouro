@@ -359,12 +359,18 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("an open record type ends a set-builder",   mlCompiles openBeforeClose "{\"r\": true}")
     , ("gap 96 (fixed): a qualified type after ∈ is refused", fixedGap $ mlFailsToParse qualifiedAsked)
     , ("a qualified type is asked",                mlCompiles qualifiedAsked "{\"r\": true}")
-    , ("gap 97: x == \"print\" in a body is read as Eq \"print\", not its singleton", mlWarns (ml
+    , ("gap 97 (fixed): x == \"print\" in a body is read as Eq \"print\", not its singleton", fixedGap $ mlWarns (ml
           [ "refinement Kind ="
           , "  doc \"A kind.\""
           , "  <x ∈ Text : x == \"print\" or x == \"painting\">"
           , "let out : Document ="
           , "  ok = 1" ]) "Eq \\\"print\\\"")
+    , ("a text compared is its singleton",         mlWarns (ml
+          [ "refinement Kind ="
+          , "  doc \"A kind.\""
+          , "  <x ∈ Text : x == \"print\" or x == \"painting\">"
+          , "let out : Document ="
+          , "  ok = 1" ]) "\\\"print\\\" \\8746 \\\"painting\\\"")
     , ("gap 94: a where after a nested record's own is refused", mlFailsToParse (ml
           [ "let out : Document ="
           , "  y     = x"

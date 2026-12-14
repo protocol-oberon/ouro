@@ -429,6 +429,9 @@ lintBody known name subject domain body = case (body, bodyType body) of
             | x == subject -> Just (R.At (R.KeyAt key) (R.Named R.RValue))
         S.Form _ [S.Symbol _ "eq", S.Symbol _ x, value@(S.Literal _ _)]
             | x == subject -> singleton value
+        -- and infix, ML's x == "a", its singleton too, never the relation Eq "a"
+        S.Form _ [S.Symbol _ "%infix", S.Symbol _ x, S.Symbol _ "eq", value@(S.Literal _ _)]
+            | x == subject -> singleton value
 
         -- A relation of the subject and values written, prefix or infix: (gt x 1600)
         S.Form _ (S.Symbol _ op : S.Symbol _ x : args@(_ : _))
