@@ -3793,6 +3793,14 @@ The Lisp's =(import aat/currency/iso as currency-iso)= has no ML spelling: ML's 
 :END:
 The Lisp's =(has r _label)= is converted to =has r _label=, which ML refuses at =_label=: a key that begins with =_= is no value's name. ML asks it as a type, =r ∈ Has _label=, which the body-less analysis reads as the Lisp's form was read, as =Has _label=. Found converting the lattice tests (2026-12-14); the conversion goes with the Lisp.
 
+** OPEN The conversion writes forms ML has no spelling for, and lists none of them
+:PROPERTIES:
+:ID:       92
+:FOUND:    2026-12-14
+:PINNED:   =gap 92= in =knownMLGaps=
+:END:
+A function of no parameters, =(fn () 1)=, is written =fn  => 1=, and a =let= of several bodies, =(let ($a 1) a a)=, as =let [ %binder "a" | 1 ] a a=: neither is ML, and neither is listed as unspelt, so a conversion seems whole that is not. ML has no function of no parameters, a value being written as itself. A program the Lisp refuses converts as quietly, what was wrong dropped or written raw: a key in a =let=, =(let (:a 1) a)=, as =a=; a =$= binding in a record, =(:a 1 $b 2)=, as =(%attr "a" 1) (%binder "b") 2=; a =$= name with no value, =(let ($a 1 $b) a)=, without it. Found converting the =let= tests (2026-12-14), whose tests of both are the Lisp's and go with it; the conversion goes with the Lisp.
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE
