@@ -3844,6 +3844,14 @@ A function of no parameters, =(fn () 1)=, is written =fn  => 1=, and a =let= of 
 :END:
 =<x ∈ Text : x == "print" or x == "painting">= is offered as the type =Text ∩ (Eq "print" ∪ Eq "painting")=, where the Lisp's =(eq x "print")= was read as the singleton, ="print" ∪ "painting"=. The two hold the same values; the suggestion is wordier. Found converting the refinement tests (2026-12-14).
 
+** OPEN In ML, a text has escapes for a line feed and a tab only
+:PROPERTIES:
+:ID:       98
+:FOUND:    2026-12-14
+:PINNED:   =gap 98= in =knownMLGaps=
+:END:
+An ML text reads =\n= and =\t=, and any other escaped character as itself: ="a\rb"= is =arb=, and a code point has no escape, where the Lisp read =\r=, =\1= and =\x2028=. Such a character can be written only as itself, raw in the file. The converter wrote the Lisp's escapes as the raw characters. Found converting the language tests (2026-12-14).
+
 ** OPEN In ML, a where after a nested record's own is refused
 :PROPERTIES:
 :ID:       94

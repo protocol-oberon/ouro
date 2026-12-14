@@ -46,9 +46,11 @@ import           System.FilePath              (normalise, takeDirectory, (</>))
 import           System.Info                  (os)
 import           Text.Megaparsec              (initialPos, sourceColumn, sourceLine,
                                                sourceName, unPos)
-import           Utils                        (compileG, describe, errorText, fixedGap,
+import           MLUtils                      (compileG)
+import           Utils                        (describe, errorText, fixedGap,
                                                fixture, outputsAre, squash,
                                                warningText)
+import qualified Utils                        as Lisp
 
 
 -- A package.ouro holds one document, let package : Document = …, whose value is checked against
@@ -340,18 +342,19 @@ releaseRemovals = Group "Releases: what a version removes"
                                                       [ name | name <- movedToStd, not (Map.member name defaultPrelude) ] === [])
       -- Gap 64: a unit of a negative amount is outside duration, kept for (shift d (days -1)); when
       -- it is refused, the signature property's exemption for it (SignatureTest.negativeUnit) goes
-    , ("0.10.0.0: a unit of a negative amount is refused", removedBy [0, 10] $ refused "let g : Document =\n  r = days -2")
+    , ("0.10.0.0: a unit of a negative amount is refused", removedBy [0, 10] $ refused "let g : Document =\n  r = days (0 - 2)\n")
       -- The reads retired with get-or: get and has read one key, a step at a time
-    , ("0.10.0.0: get is gone, binders in its place", removedBy [0, 10] $ refused "let g : Document =\n  r = get (make record (%attr \"x\" 1)) x")
-    , ("0.10.0.0: get-or is gone",                   removedBy [0, 10] $ refused "let g : Document =\n  r = get_or (make record (%attr \"x\" 1)) 0 x")
-    , ("0.10.0.0: and a path in get or has",         removedBy [0, 10] $ refused "let g : Document =\n  a = get (make record (%attr \"x\" (make record (%attr \"y\" 1)))) x y\n  b = has (make record (%attr \"x\" 1)) x y")
-    , ("0.10.0.0: and an index in get or has",       removedBy [0, 10] $ refused "let g : Document =\n  a = get [ 1 ] 0\n  b = has [ 1 ] 0")
-      -- Asking is matching: a record type is built from maplet types, and a record is asked
-    , ("0.10.0.0: (record :k p) is gone",            removedBy [0, 10] $ refused "let f (r : Record x -> Number ..) : Number = 1\nlet g : Document =\n  r = f (make record (%attr \"x\" 1))")
-    , ("0.10.0.0: and record patterns",              removedBy [0, 10] $ refused "(document g (:r (case (make record :x 1) ((:x ?v) v) (otherwise 0))))")
+    , ("0.10.0.0: get is gone, binders in its place", removedBy [0, 10] $ refused "let g : Document =\n  r = get (x = 1) x\n")
+    , ("0.10.0.0: get-or is gone",                   removedBy [0, 10] $ refused "let g : Document =\n  r = get_or (x = 1) 0 x\n")
+    , ("0.10.0.0: and a path in get or has",         removedBy [0, 10] $ refused "let g : Document =\n  a = get (x = (y = 1)) x y\n  b = has (x = 1) x y\n")
+    , ("0.10.0.0: and an index in get or has",       removedBy [0, 10] $ refused "let g : Document =\n  a = get [ 1 ] 0\n  b = has [ 1 ] 0\n")
+      -- Asking is matching, the Lisp's forms going with it: a record type is built from maplet
+      -- types, and a record is asked
+    , ("0.10.0.0: (record :k p) is gone",            removedBy [0, 10] $ refusedLisp "(define/procedure f ⊢ number (<r ⊢ (record :x number)>) 1) (document g (:r (f (make record :x 1))))")
+    , ("0.10.0.0: and record patterns",              removedBy [0, 10] $ refusedLisp "(document g (:r (case (make record :x 1) ((:x ?v) v) (otherwise 0))))")
       -- The lattice: a type that holds no value is an error where it is written, never reached
-    , ("0.10.0.0: an empty type is an error",        removedBy [0, 10] $ refused "let f (x : Number ∩ Text) = x\nlet g : Document =\n  ok = 1")
-    , ("0.10.0.0: and a branch outside its stated type", removedBy [0, 10] $ refused "let k x\n  = assert\n      (* a case branch the printer cannot read: Symbol (SourcePos {sourceName = \"literal\", sourceLine = Pos 1, sourceColumn = Pos 33}) \"text\" *)\n      (* a case branch the printer cannot read: Symbol (SourcePos {sourceName = \"literal\", sourceLine = Pos 1, sourceColumn = Pos 38}) \"x\" *)\n      | Number = 5\n      | otherwise = \"o\"\nlet g : Document =\n  r = k \"a\"")
+    , ("0.10.0.0: an empty type is an error",        removedBy [0, 10] $ refused "let f (x : Number ∩ Text) = x\nlet g : Document =\n  ok = 1\n")
+    , ("0.10.0.0: and a branch outside its stated type", removedBy [0, 10] $ refusedLisp "(define/procedure k (x) (case ⊢ text x (number 5) (otherwise \"o\"))) (document g (:r (k \"a\")))")
     ]
     where
     removedBy release removal = withTests 1 . property $
@@ -364,6 +367,10 @@ releaseRemovals = Group "Releases: what a version removes"
     refused program = case compileG program of
                           CompilationSuccess {} -> failure
                           _refused              -> success
+
+    refusedLisp program = case Lisp.compileG program of
+                              CompilationSuccess {} -> failure
+                              _refused              -> success
 
     -- The names ouro/prelude re-exports until 0.10.0.0: legacy's, and std/text's and std/array's.
     -- legacy's + is not among them: the prelude keeps +, number's, adding numbers only.

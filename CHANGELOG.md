@@ -106,6 +106,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   The fixtures, the CLI's tests and their message fixtures, and the benchmarks are ML,
   converted and every document's JSON the same; a message only the Lisp's syntax raises has no
   fixture now. <!-- uxqwkmxv nxymozxz mywlzmyq -->
+- The compiler's test suites write their programs in ML Ouro and compile them as ML, every
+  file's converted and the conversion's faults written by hand; a test of the Lisp's own syntax,
+  lints or forms ML has none of, and one the conversion could not write, stays the Lisp's until
+  it goes. <!-- kknmkntm vqmqrqyo rkwyouyy omomoopy zuvpwvxz qzuwokxt pwtsmsmp uswwtpsl tzoztptn
+  ssoulqot towttsnv znvorvoz rykztvms -->
 - **Breaking**: `linked_art`'s constructors take a `Line` where they took a `Text`, an id, a
   label, a name's or an identifier's content, a date: a text holding a line break is refused at
   the call, blamed there. A statement's content alone stays a `Text`, `base/description`,

@@ -354,6 +354,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  one = f (id = \"x\")" ]) ["names it"])
     , ("gap 89: a number has no exponent, 1e308",  mlFailsToParse "let g : Document =\n  big = 1e308\n")
     , ("gap 93: a number has no minus, -1",        mlFailsToParse "let g : Document =\n  a = -1\n")
+    , ("gap 98: a text has no \\r escape, read as r", mlCompiles "let out : Document =\n  r = \"a\\rb\"\n" "{\"r\": \"arb\"}")
     , ("gap 95 (fixed): .. right before a set-builder's > is refused", fixedGap $ mlFailsToParse openBeforeClose)
     , ("an open record type ends a set-builder",   mlCompiles openBeforeClose "{\"r\": true}")
     , ("gap 96 (fixed): a qualified type after ∈ is refused", fixedGap $ mlFailsToParse qualifiedAsked)
