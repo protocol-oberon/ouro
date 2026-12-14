@@ -1,2 +1,2 @@
-(define/constant package (:sources "."))
-(document g (:a 1))
+let package : Document = (sources = ".")
+let g : Document = (a = 1)

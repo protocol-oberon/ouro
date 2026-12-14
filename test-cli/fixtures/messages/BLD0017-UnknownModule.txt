@@ -1,7 +1,7 @@
 Error [BLD0017]: Unknown Module
   ┌── │test-cli/fixtures/messages/BLD0017-UnknownModule/package.ouro:1:1│
   │
-1 │ (define/constant package (:documents ("peopel/person")))
+1 │ let package : Document = (documents = [ "peopel/person" ])
   │ ^
   │ Document: peopel/person
   │ 

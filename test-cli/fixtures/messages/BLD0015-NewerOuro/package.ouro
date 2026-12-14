@@ -1,1 +1,1 @@
-(define/constant package (:ouro "99.0"))
+let package : Document = (ouro = "99.0")

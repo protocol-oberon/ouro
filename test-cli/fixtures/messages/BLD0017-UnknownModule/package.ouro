@@ -1,1 +1,1 @@
-(define/constant package (:documents ("peopel/person")))
+let package : Document = (documents = [ "peopel/person" ])

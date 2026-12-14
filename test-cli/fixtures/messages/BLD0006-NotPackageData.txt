@@ -1,10 +1,10 @@
 Error [BLD0006]: Not Package Data
   ┌── │test-cli/fixtures/messages/BLD0006-NotPackageData/package.ouro:2:1│
   │
-2 │ (document g (:a 1))
+2 │ let g : Document = (a = 1)
   │ ^
   │ Found: a document
   │ 
 
-package.ouro holds one definition, let package = …, and nothing else, so it cannot have a document.
-Perhaps move it into a module under sources.
+package.ouro holds one document, let package : Document = …, and nothing else, so it cannot have a
+document. Perhaps move it into a module under sources.

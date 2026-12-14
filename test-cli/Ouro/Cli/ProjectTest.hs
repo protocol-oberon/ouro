@@ -51,45 +51,46 @@ import           Utils                        (compileG, describe, errorText, fi
                                                warningText)
 
 
--- A package.ouro holds one function, (define/constant package ...), whose value is checked against
+-- A package.ouro holds one document, let package : Document = …, whose value is checked against
 -- the settings' schema, with every setting that is wrong reported
 packageFiles :: Group
 packageFiles = Group "Builds: package.ouro"
-    [ ("no setting is needed",                      readsAs "(define/constant package #record-empty)" (".", "out"))
-    , ("every setting it acts on",                  readsAs "(define/constant package (:sources \"src\" :outputs \"dist\"))" ("src", "dist"))
-    , ("settings are Ouro values",                  readsAs "(define/constant package (:outputs (+ \"di\" \"st\")))" (".", "dist"))
-    , ("it can import the bundled modules",         readsAs "(import linked-art/base)\n(define/constant package (:sources \"src\"))" ("src", "out"))
-    , ("and only them",                             packageFails "(import helpers)\n(define/constant package (:sources \"src\"))" "SCP0006" ["missingModule = \"helpers\""])
-    , ("an unknown setting suggests the nearest",   packageFails "(define/constant package (:sorces \"src\"))" "BLD0000" ["unknownSetting = \"sorces\"", "Perhaps you meant 'sources'"])
-    , (":prelude names the project's prelude",      readsPrelude "(define/constant package (:prelude \"rijks/prelude\"))" (Just "rijks/prelude"))
-    , ("without it, ouro/prelude",                  readsPrelude "(define/constant package (:sources \"src\"))" Nothing)
-    , (":prelude is a text",                        packageFails "(define/constant package (:prelude 1))" "TYP0000" ["The package setting :prelude is a String."])
-    , ("and is suggested",                          packageFails "(define/constant package (:prelud \"house\"))" "BLD0000" ["Perhaps you meant 'prelude'"])
-    , (":name is not a setting",                    packageFails "(define/constant package (:name \"p\"))" "BLD0000" ["unknownSetting = \"name\""])
-    , (":documents chooses the graphs built",          readsGraphs "(define/constant package (:documents (\"people/person\" \"places/tate\")))" (Just ["people/person", "places/tate"]))
-    , ("without it, every graph is",                readsGraphs "(define/constant package (:sources \"src\"))" Nothing)
-    , (":graphs, its old name, still chooses them", readsGraphs "(define/constant package (:graphs (\"people/person\")))" (Just ["people/person"]))
+    [ ("no setting is needed",                      readsAs "let package : Document = empty :: Record" (".", "out"))
+    , ("every setting it acts on",                  readsAs "let package : Document = (sources = \"src\" outputs = \"dist\")" ("src", "dist"))
+    , ("settings are Ouro values",                  readsAs "let package : Document = (outputs = (\"di\" ++ \"st\"))" (".", "dist"))
+    , ("it can import the bundled modules",         readsAs "import linked_art/base\nlet package : Document = (sources = \"src\")" ("src", "out"))
+    , ("and only them",                             packageFails "import helpers\nlet package : Document = (sources = \"src\")" "SCP0006" ["missingModule = \"helpers\""])
+    , ("an unknown setting suggests the nearest",   packageFails "let package : Document = (sorces = \"src\")" "BLD0000" ["unknownSetting = \"sorces\"", "Perhaps you meant 'sources'"])
+    , (":prelude names the project's prelude",      readsPrelude "let package : Document = (prelude = \"rijks/prelude\")" (Just "rijks/prelude"))
+    , ("without it, ouro/prelude",                  readsPrelude "let package : Document = (sources = \"src\")" Nothing)
+    , (":prelude is a text",                        packageFails "let package : Document = (prelude = 1)" "TYP0000" ["The package setting :prelude is a String."])
+    , ("and is suggested",                          packageFails "let package : Document = (prelud = \"house\")" "BLD0000" ["Perhaps you meant 'prelude'"])
+    , (":name is not a setting",                    packageFails "let package : Document = (name = \"p\")" "BLD0000" ["unknownSetting = \"name\""])
+    , (":documents chooses the graphs built",          readsGraphs "let package : Document = (documents = [ \"people/person\" | \"places/tate\" ])" (Just ["people/person", "places/tate"]))
+    , ("without it, every graph is",                readsGraphs "let package : Document = (sources = \"src\")" Nothing)
+    , (":graphs, its old name, still chooses them", readsGraphs "let package : Document = (graphs = [ \"people/person\" ])" (Just ["people/person"]))
     , ("with a warning that names :documents",     withTests 1 . property $
                                                     assert (any (T.isInfixOf "replacement = \":documents\"" . T.pack . show)
-                                                                (fst (readPackage "package.ouro" "(define/constant package (:graphs (\"people/person\")))"))))
-    , (":documents is read before :graphs",         readsGraphs "(define/constant package (:documents (\"a/x\") :graphs (\"a/y\")))" (Just ["a/x"]))
-    , (":documents is an Array, even of one",          packageFails "(define/constant package (:documents \"people/person\"))" "TYP0000" ["even when it names one"])
-    , (":ouro is the version needed",               readsAs "(define/constant package (:ouro \"0.5\"))" (".", "out"))
-    , ("no newer than this compiler",               packageFails "(define/constant package (:ouro \"99.0\"))" "BLD0015" ["neededOuro = \"99.0\"", "compilerOuro = \"" <> ouroVersion <> "\""])
-    , ("written as numbers apart by dots",          packageFails "(define/constant package (:ouro \"latest\"))" "BLD0016" ["writtenVersion = \"latest\""])
-    , ("a document is not package data",              packageFails "(define/constant package (:sources \"src\"))\n(document g (:a 1))" "BLD0006" ["a document"])
-    , ("an export is not package data",             packageFails "(export package)\n(define/constant package (:sources \"src\"))" "BLD0006" ["an export"])
-    , ("another function is not package data",      packageFails "(define/procedure f () 1)\n(define/constant package (:sources \"src\"))" "BLD0006" ["a function"])
-    , ("the function is named package",             packageFails "(define/procedure pakage () (:sources \"src\"))" "BLD0007" ["foundFunction = Just \"pakage\"", "perhaps rename it to package"])
+                                                                (fst (readPackage "package.ouro" "let package : Document = (graphs = [ \"people/person\" ])"))))
+    , (":documents is read before :graphs",         readsGraphs "let package : Document = (documents = [ \"a/x\" ] graphs = [ \"a/y\" ])" (Just ["a/x"]))
+    , (":documents is an Array, even of one",          packageFails "let package : Document = (documents = \"people/person\")" "TYP0000" ["even when it names one"])
+    , (":ouro is the version needed",               readsAs "let package : Document = (ouro = \"0.5\")" (".", "out"))
+    , ("no newer than this compiler",               packageFails "let package : Document = (ouro = \"99.0\")" "BLD0015" ["neededOuro = \"99.0\"", "compilerOuro = \"" <> ouroVersion <> "\""])
+    , ("written as numbers apart by dots",          packageFails "let package : Document = (ouro = \"latest\")" "BLD0016" ["writtenVersion = \"latest\""])
+    , ("a document is not package data",              packageFails "let package : Document = (sources = \"src\")\nlet g : Document = (a = 1)" "BLD0006" ["a document"])
+    , ("an export is not package data",             packageFails "export f\nlet f (x : Number) = x\nlet package : Document = (sources = \"src\")" "BLD0006" ["an export"])
+    , ("another function is not package data",      packageFails "let f = 1\nlet package : Document = (sources = \"src\")" "BLD0006" ["a function"])
+    , ("the document is named package",             packageFails "let pakage : Document = (sources = \"src\")" "BLD0007" ["foundFunction = Just \"pakage\"", "perhaps rename it to package"])
+    , ("and is typed Document",                     packageFails "let package = (sources = \"src\")" "BLD0007" ["foundFunction = Just \"package\"", "perhaps write let package : Document"])
     , ("an empty package.ouro is an error",         packageFails "" "BLD0007" ["foundFunction = Nothing", "perhaps delete it"])
-    , ("the package function takes no parameters",  packageFails "(define/procedure package (x) (:sources x))" "BLD0008" ["parameterCount = 1"])
-    , ("inputs is reserved",                        packageFails "(define/procedure inputs () 1)\n(define/constant package (:sources \"src\"))" "BLD0010" ["reservedName = \"inputs\""])
-    , ("so are build and exports",                  packageFailsTimes 2 "(define/procedure build () 1)\n(define/procedure exports () 1)\n(define/constant package (:sources \"src\"))")
-    , ("a setting of the wrong type",               packageFails "(define/constant package (:sources 1))" "TYP0000" ["The package setting :sources is a String", "a Number"])
-    , (":sources is one folder, not an Array",      packageFails "(define/constant package (:sources (\"src\" \"lib\")))" "TYP0000" ["The package setting :sources is a String", "Array"])
-    , ("the value is a record of settings",         packageFails "(define/constant package \"src\")" "TYP0000" ["a record of settings"])
-    , ("every wrong setting is reported",           packageFailsTimes 3 "(define/constant package (:sorces \"src\" :outputs 1 :ouro \"1.0\"))")
-    , ("every wrong declaration is reported",       packageFailsTimes 3 "(define/procedure f () 1)\n(document g (:a 1))\n(define/procedure build () 1)\n(define/constant package (:sources \"src\"))")
+    , ("the package takes no parameters",           packageFails "let package (x : Text) : Document = (sources = x)" "BLD0008" ["parameterCount = 1"])
+    , ("inputs is reserved",                        packageFails "let inputs = 1\nlet package : Document = (sources = \"src\")" "BLD0010" ["reservedName = \"inputs\""])
+    , ("so are build and exports",                  packageFailsTimes 2 "let build = 1\nlet exports = 1\nlet package : Document = (sources = \"src\")")
+    , ("a setting of the wrong type",               packageFails "let package : Document = (sources = 1)" "TYP0000" ["The package setting :sources is a String", "a Number"])
+    , (":sources is one folder, not an Array",      packageFails "let package : Document = (sources = [ \"src\" | \"lib\" ])" "TYP0000" ["The package setting :sources is a String", "Array"])
+    , ("the value is a record of settings",         packageFails "let package : Document = \"src\"" "TYP0000" ["a record of settings"])
+    , ("every wrong setting is reported",           packageFailsTimes 3 "let package : Document = (sorces = \"src\" outputs = 1 ouro = \"1.0\")")
+    , ("every wrong declaration is reported",       packageFailsTimes 3 "let f = 1\nlet g : Document = (a = 1)\nlet build = 1\nlet package : Document = (sources = \"src\")")
     ]
 
 
@@ -99,34 +100,34 @@ projectsOnDisk :: Group
 projectsOnDisk = Group "Builds: projects on disk"
     [ ("without package.ouro, the folder is the project", projectBuildsTo "no-package" [ ("main.ouro", "(document g (:r 1))") ]
                                                                     [("out" </> "main" </> "g.json", "{\"r\":1}")])
-    , ("a project with a source folder",            projectBuildsTo "source-folder" [ package "(:sources \"src\")", helpers "src"
+    , ("a project with a source folder",            projectBuildsTo "source-folder" [ package "(sources = \"src\")", helpers "src"
                                                                                     , ("src/main.ouro", "(import helpers)\n(document g (:r (helpers/greet \"Ann\")))") ]
                                                                     [("out" </> "main" </> "g.json", "{\"r\":\"Hello,Ann\"}")])
-    , (":outputs is where the graphs are written",  projectBuildsTo "outputs" [ package "(:outputs \"dist\")", ("main.ouro", "(document g (:r 1))") ]
+    , (":outputs is where the graphs are written",  projectBuildsTo "outputs" [ package "(outputs = \"dist\")", ("main.ouro", "(document g (:r 1))") ]
                                                                     [("dist" </> "main" </> "g.json", "{\"r\":1}")])
     , ("hidden folders and the outputs folder are not", projectBuildsTo "skipped" [ ("main.ouro", "(document g (:r 1))")
                                                                               , (".jj/broken.ouro", broken), ("out/broken.ouro", broken) ]
                                                                     [("out" </> "main" </> "g.json", "{\"r\":1}")])
-    , ("nor is a source folder through ..",         projectBuildsTo "dotdot" [ package "(:sources \"src/..\")", ("main.ouro", "(document g (:r 1))")
+    , ("nor is a source folder through ..",         projectBuildsTo "dotdot" [ package "(sources = \"src/..\")", ("main.ouro", "(document g (:r 1))")
                                                                             , ("src/keep.txt", "a folder to go through"), ("out/broken.ouro", broken) ]
                                                                     [("out" </> "main" </> "g.json", "{\"r\":1}")])
     , ("nor is package.ouro, as a module",          withTests 1 . property $ do
-                                                        dir   <- evalIO (writeProject "dotdot-modules" [ package "(:sources \"src/..\")", ("main.ouro", "(document g (:r 1))"), ("src/keep.txt", "a folder to go through") ])
+                                                        dir   <- evalIO (writeProject "dotdot-modules" [ package "(sources = \"src/..\")", ("main.ouro", "(document g (:r 1))"), ("src/keep.txt", "a folder to go through") ])
                                                         found <- evalIO (discoverModules (Project dir (Package "src/.." "out" Nothing Nothing (initialPos "package.ouro"))))
                                                         map fst found === ["main"])
-    , ("a source folder with a trailing slash is one folder", projectBuildsTo "slash" [ package "(:sources \"src/\")", ("src/main.ouro", "(document g (:r 1))") ]
+    , ("a source folder with a trailing slash is one folder", projectBuildsTo "slash" [ package "(sources = \"src/\")", ("src/main.ouro", "(document g (:r 1))") ]
                                                                     [("out" </> "main" </> "g.json", "{\"r\":1}")])
     , ("a folder with a package.ouro is a project of its own", projectBuildsTo "nested" [ ("main.ouro", "(document g (:r 1))")
-                                                                                       , ("sub/package.ouro", "(define/constant package (:sources \"src\"))"), ("sub/src/broken.ouro", broken) ]
+                                                                                       , ("sub/package.ouro", "let package : Document = (sources = \"src\")"), ("sub/src/broken.ouro", broken) ]
                                                                     [("out" </> "main" </> "g.json", "{\"r\":1}")])
-    , ("a source folder that does not exist",       projectFailsWith "missing-root" [ package "(:sources \"scr\")", ("src/main.ouro", "(document g (:r 1))") ]
+    , ("a source folder that does not exist",       projectFailsWith "missing-root" [ package "(sources = \"scr\")", ("src/main.ouro", "(document g (:r 1))") ]
                                                                      "BLD0005" ["sourceFolder = \"scr\""])
     , ("a module under std is reserved",            projectFailsWith "reserved-std" [ ("linked-art/base.ouro", "(document g (:r 1))"), ("main.ouro", "(document g (:r 1))") ]
                                                                      "BLD0009" ["reservedPath = \"linked-art/base\"", "rename the folder"])
     , ("so is a module named aat",                  projectFailsWith "reserved-aat" [ ("aat.ouro", "(document g (:r 1))"), ("main.ouro", "(document g (:r 1))") ]
                                                                      "BLD0009" ["reservedPath = \"aat\"", "rename the file"])
     , ("a folder that does not exist is not built from above", withTests 1 . property $ do
-                                                        dir <- evalIO (writeProject "no-folder" [ package "#record-empty", ("main.ouro", "(document g (:r 1))") ])
+                                                        dir <- evalIO (writeProject "no-folder" [ package "empty :: Record", ("main.ouro", "(document g (:r 1))") ])
                                                         evalIO (buildProject (dir </> "typo") []) >>= \case
                                                             Left message -> assert ("No folder " `T.isPrefixOf` message)
                                                             Right _      -> failure)
@@ -146,7 +147,7 @@ projectsOnDisk = Group "Builds: projects on disk"
                                                         written === False)
     ]
     where
-    package settings = ("package.ouro", "(define/constant package " <> settings <> ")")
+    package settings = ("package.ouro", "let package : Document = " <> settings)
     helpers root     = (root <> "/helpers.ouro", "(export greet)\n(define/procedure greet (n) (+ \"Hello, \" n))")
     broken           = "(document g (:r (get () 5)))"
 
@@ -162,7 +163,7 @@ vendoredLibraries = Group "Builds: vendored libraries"
                                                                                  , ("helpers.ouro", "(export who)\n(define/procedure who () \"project\")")
                                                                                  , ("main.ouro", "(import tate/people)\n(import helpers)\n(document g (:r (people/person) :s (helpers/who)))") ]
                                                                     [("out" </> "main" </> "g.json", "{\"r\":\"tate\",\"s\":\"project\"}")])
-    , ("its package.ouro gives its source folder",  projectBuildsTo "vendor-sources" [ ("vendor/tate/package.ouro", "(define/constant package (:sources \"src\"))"), person "vendor/tate/src/people.ouro"
+    , ("its package.ouro gives its source folder",  projectBuildsTo "vendor-sources" [ ("vendor/tate/package.ouro", "let package : Document = (sources = \"src\")"), person "vendor/tate/src/people.ouro"
                                                                                      , ("main.ouro", "(import tate/people)\n(document g (:r (people/person \"A\")))") ]
                                                                     [("out" </> "main" </> "g.json", "{\"r\":\"Person:A\"}")])
     , ("a library imports another collection",      projectBuildsTo "vendor-other" [ ("vendor/a/x.ouro", "(import b/y)\n(export f)\n(define/procedure f () (y/g))"), ("vendor/b/y.ouro", "(export g)\n(define/procedure g () \"from b\")")
@@ -192,9 +193,9 @@ vendoredLibraries = Group "Builds: vendored libraries"
                                                                      "BLD0013" ["overlapName = \"tate\""])
     , ("or of another library",                     projectFailsWith "vendor-overlap-library" [ person "vendor/a/b/people.ouro", person "vendor/b/people.ouro", ("main.ouro", "(document g (:r 1))") ]
                                                                      "BLD0013" ["overlapName = \"b\""])
-    , ("a library's package.ouro is checked",       projectFailsWith "vendor-package" [ ("vendor/tate/package.ouro", "(define/constant package (:sources 1))"), ("main.ouro", "(document g (:r 1))") ]
+    , ("a library's package.ouro is checked",       projectFailsWith "vendor-package" [ ("vendor/tate/package.ouro", "let package : Document = (sources = 1)"), ("main.ouro", "(document g (:r 1))") ]
                                                                      "TYP0000" ["The package setting :sources is a String"])
-    , ("and its source folder must exist",          projectFailsWith "vendor-no-sources" [ ("vendor/tate/package.ouro", "(define/constant package (:sources \"src\"))"), ("main.ouro", "(document g (:r 1))") ]
+    , ("and its source folder must exist",          projectFailsWith "vendor-no-sources" [ ("vendor/tate/package.ouro", "let package : Document = (sources = \"src\")"), ("main.ouro", "(document g (:r 1))") ]
                                                                      "BLD0005" ["sourceFolder = \"src\""])
     , ("an import spelt in another case",           importCase "vendor-case" [ person "people.ouro", ("main.ouro", "(import People)\n(document g (:r (People/person \"A\")))") ]
                                                                "fileImport = \"people\"" "missingModule = \"People\"")
@@ -216,18 +217,18 @@ vendoredLibraries = Group "Builds: vendored libraries"
 -- modules are compiled
 chosenGraphs :: Group
 chosenGraphs = Group "Builds: the graphs chosen"
-    [ (":documents builds only those graphs",         projectBuildsTo "chosen" [ package "(:documents (\"a/x\"))", two, broken ]
+    [ (":documents builds only those graphs",         projectBuildsTo "chosen" [ package "(documents = [ \"a/x\" ])", two, broken ]
                                                                     [("out" </> "a" </> "x.json", "{\"r\":1}")])
-    , ("-t replaces :documents",                       projectBuildsWith "chosen-g" ["a/y"] [ package "(:documents (\"a/x\"))", two, broken ]
+    , ("-t replaces :documents",                       projectBuildsWith "chosen-g" ["a/y"] [ package "(documents = [ \"a/x\" ])", two, broken ]
                                                                       [("out" </> "a" </> "y.json", "{\"r\":2}")])
     , ("-t may be given more than once",            projectBuildsWith "chosen-twice" ["a/y", "a/x"] [ two ]
                                                                       [("out" </> "a" </> "y.json", "{\"r\":2}"), ("out" </> "a" </> "x.json", "{\"r\":1}")])
-    , (":documents () builds nothing",                 projectBuildsTo "chosen-none" [ package "(:documents ())", two, broken ] [])
-    , ("a graph is written module/graph",          projectFailsWith "chosen-form" [ package "(:documents (\"x\"))", two ]
+    , (":documents () builds nothing",                 projectBuildsTo "chosen-none" [ package "(documents = [ ])", two, broken ] [])
+    , ("a graph is written module/graph",          projectFailsWith "chosen-form" [ package "(documents = [ \"x\" ])", two ]
                                                                      "BLD0018" ["writtenSelection = \"x\"", "people/person"])
-    , ("a module the project lacks suggests the closest", projectFailsWith "chosen-module" [ package "(:documents (\"peopel/person\"))", ("people.ouro", "(document person (:r 1))") ]
+    , ("a module the project lacks suggests the closest", projectFailsWith "chosen-module" [ package "(documents = [ \"peopel/person\" ])", ("people.ouro", "(document person (:r 1))") ]
                                                                      "BLD0017" ["unknownSelection = \"peopel/person\"", "Perhaps you meant 'people'"])
-    , ("a graph its module lacks suggests the closest", projectFailsWith "chosen-graph" [ package "(:documents (\"a/persn\"))", ("a.ouro", "(document person (:r 1))") ]
+    , ("a graph its module lacks suggests the closest", projectFailsWith "chosen-graph" [ package "(documents = [ \"a/persn\" ])", ("a.ouro", "(document person (:r 1))") ]
                                                                      "SCP0004" ["trgtGraph = \"persn\"", "suggestedGraph = \"person\""])
     , ("-g's error is shown at the argument",     withTests 1 . property $ do
                                                         dir <- evalIO (writeProject "chosen-at" [ two ])
@@ -237,8 +238,8 @@ chosenGraphs = Group "Builds: the graphs chosen"
                                                             Left message                -> annotate (T.unpack message) >> failure)
     ]
     where
-    package settings = ("package.ouro", "(define/constant package " <> settings <> ")")
-    two              = ("a.ouro", "(document x (:r 1))\n(document y (:r 2))")
+    package settings = ("package.ouro", "let package : Document = " <> settings)
+    two            = ("a.ouro", "(document x (:r 1))\n(document y (:r 2))")
     broken           = ("b.ouro", "(document g (:r (get () 5)))")
 
 
@@ -315,16 +316,16 @@ projectPreludes = Group "Builds: a project's prelude"
                                                                                      , ("vendor/tate/people.ouro", "(export twice)\n(define/procedure twice (n) (* n 2))")
                                                                                      , ("main.ouro", "(import tate/people)\n(document g (:r (people/twice 3)))") ]
                                                                     [("out" </> "main" </> "g.json", "{\"r\":6}")])
-    , ("and package.ouro itself",                   projectBuildsTo "prelude-package" [ ("package.ouro", "(define/constant package (:prelude \"house\" :outputs (++ \"di\" \"st\")))"), house, aaa
+    , ("and package.ouro itself",                   projectBuildsTo "prelude-package" [ ("package.ouro", "let package : Document = (prelude = \"house\" outputs = (\"di\" ++ \"st\"))"), house, aaa
                                                                                       , ("main.ouro", "(document g (:r 1))") ]
                                                                     [("dist" </> "main" </> "g.json", "{\"r\":1}")])
     , ("a name it does not pass on is unbound",     projectFailsWith "prelude-unbound" [ package, house, aaa, ("main.ouro", "(document g (:r (* 2 3)))") ]
                                                                      "SCP0000" ["variableName = \"( * )\""])
-    , ("a prelude that does not exist",             projectFailsWith "prelude-missing" [ ("package.ouro", "(define/constant package (:prelude \"nope\"))"), ("main.ouro", "(document g (:r 1))") ]
+    , ("a prelude that does not exist",             projectFailsWith "prelude-missing" [ ("package.ouro", "let package : Document = (prelude = \"nope\")"), ("main.ouro", "(document g (:r 1))") ]
                                                                      "SCP0006" ["missingModule = \"nope\""])
     ]
     where
-    package = ("package.ouro", "(define/constant package (:prelude \"house\"))")
+    package = ("package.ouro", "let package : Document = (prelude = \"house\")")
     house   = ("house.ouro", "(import ouro/prelude)\n(import aaa)\n(export prelude/eq\n        greet\n        aaa/double)\n"
                              <> "(define/procedure greet (who) (++ \"Hello, \" who))")
     -- Built first, before house, since modules are built in the order of their names
@@ -379,16 +380,16 @@ releaseRemovals = Group "Releases: what a version removes"
 -- The project's gaps: pinned as they are today, and fixed gaps' old pins, run negated
 knownGaps :: Group
 knownGaps = Group "Known gaps: the project, current and fixed"
-    [ ("gap 32 (fixed): overlapping source roots build a module twice", fixedGap $ projectBuildsTo "gap-32-overlap" [ ("package.ouro", "(define/constant package (:sources (\".\" \"src\")))"), ("src/main.ouro", "(document g (:r 1))") ]
+    [ ("gap 32 (fixed): overlapping source roots build a module twice", fixedGap $ projectBuildsTo "gap-32-overlap" [ ("package.ouro", "let package : Document = (sources = [ \".\" | \"src\" ])"), ("src/main.ouro", "(document g (:r 1))") ]
                                                                   [("out" </> "main" </> "g.json", "{\"r\":1}"), ("out" </> "src" </> "main" </> "g.json", "{\"r\":1}")])
-    , ("gap 32 (fixed): a root with a trailing slash is a second root", fixedGap $ projectFailsWith "gap-32-slash" [ ("package.ouro", "(define/constant package (:sources (\"src\" \"src/\")))"), ("src/main.ouro", "(document g (:r 1))") ]
+    , ("gap 32 (fixed): a root with a trailing slash is a second root", fixedGap $ projectFailsWith "gap-32-slash" [ ("package.ouro", "let package : Document = (sources = [ \"src\" | \"src/\" ])"), ("src/main.ouro", "(document g (:r 1))") ]
                                                                    "SCP0011" ["ambiguousPath = \"main\""])
     , ("gap 32 (fixed): a root through .. builds the project's file", fixedGap . withTests 1 . property $ do
-                                                    dir   <- evalIO (writeProject "gap-32-dotdot" [ ("package.ouro", "(define/constant package (:sources \"src/..\"))"), ("main.ouro", "(document g (:r 1))"), ("src/keep.txt", "a folder to go through") ])
+                                                    dir   <- evalIO (writeProject "gap-32-dotdot" [ ("package.ouro", "let package : Document = (sources = \"src/..\")"), ("main.ouro", "(document g (:r 1))"), ("src/keep.txt", "a folder to go through") ])
                                                     found <- evalIO (discoverModules (Project dir (Package "src/.." "out" Nothing Nothing (initialPos "package.ouro"))))
                                                     map fst found === ["main", "package"])
     , ("gap 33 (fixed): a nested project's files are modules", fixedGap . withTests 1 . property $ do
-                                                    dir   <- evalIO (writeProject "gap-33" [ ("main.ouro", "(document g (:r 1))"), ("sub/package.ouro", "(define/constant package (:sources \"src\"))"), ("sub/src/x.ouro", "(document g (:r 2))") ])
+                                                    dir   <- evalIO (writeProject "gap-33" [ ("main.ouro", "(document g (:r 1))"), ("sub/package.ouro", "let package : Document = (sources = \"src\")"), ("sub/src/x.ouro", "(document g (:r 2))") ])
                                                     found <- evalIO (discoverModules (Project dir (defaultPackage dir)))
                                                     assert (any (`elem` map fst found) ["sub/package", "sub/src/x"]))
     , ("gap 34 (fixed): a graph's name is not checked as a file name", fixedGap $ filesTo [("main", "(document a? (:r 1))\n(document con (:r 2))\n(document ex:g (:r 3))")]
@@ -396,7 +397,7 @@ knownGaps = Group "Known gaps: the project, current and fixed"
     , ("gap 34 (fixed): nor are names apart only by case", fixedGap $ filesTo [("main", "(document G (:r 1))\n(document g (:r 2))")]
                                                              [("out" </> "main" </> "G.json", "{\"r\":1}"), ("out" </> "main" </> "g.json", "{\"r\":2}")])
     , ("gap 36 (fixed): a folder that does not exist builds the project above it", fixedGap . withTests 1 . property $ do
-                                                    dir <- evalIO (writeProject "gap-36" [ ("package.ouro", "(define/constant package #record-empty)"), ("main.ouro", "(document g (:r 1))") ])
+                                                    dir <- evalIO (writeProject "gap-36" [ ("package.ouro", "let package : Document = empty :: Record"), ("main.ouro", "(document g (:r 1))") ])
                                                     evalIO (buildProject (dir </> "typo") []) >>= \case
                                                         Right _ -> success
                                                         Left _  -> failure)

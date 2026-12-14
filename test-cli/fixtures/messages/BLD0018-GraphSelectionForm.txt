@@ -1,7 +1,7 @@
 Error [BLD0018]: Document Selection Form
   ┌── │test-cli/fixtures/messages/BLD0018-GraphSelectionForm/package.ouro:1:1│
   │
-1 │ (define/constant package (:documents ("person")))
+1 │ let package : Document = (documents = [ "person" ])
   │ ^
   │ Written: person
   │ 

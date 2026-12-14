@@ -1,2 +1,2 @@
-(define/constant inputs 1)
-(define/constant package (:sources "."))
+let inputs = 1
+let package : Document = (sources = ".")

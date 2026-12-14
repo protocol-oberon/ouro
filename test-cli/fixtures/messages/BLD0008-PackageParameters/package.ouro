@@ -1,1 +1,1 @@
-(define/procedure package (x) (:sources x))
+let package (x : Text) : Document = (sources = x)

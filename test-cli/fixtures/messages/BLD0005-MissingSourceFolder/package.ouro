@@ -1,1 +1,1 @@
-(define/constant package (:sources "scr"))
+let package : Document = (sources = "scr")

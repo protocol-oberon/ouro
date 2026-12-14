@@ -1,1 +1,1 @@
-(define/constant package (:ouro "latest"))
+let package : Document = (ouro = "latest")
