@@ -73,6 +73,7 @@ main = withUtf8Console $ do
         , Std.provenance
         , Std.exhibition
         , Std.digital
+        , Std.document
         , Std.everyModule
         -- The bundled aat: Linked Art's recommended terms, generated from its table
         , Aat.recommendedTerms

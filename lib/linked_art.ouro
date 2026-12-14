@@ -1,0 +1,31 @@
+(* linked_art: a Linked Art document, its context put first. A document's root is a record with
+   an id and a type, as Linked Art requires; document writes Linked Art's context before the
+   root's pairs, linked_art/document over the root's lines:
+
+     let object_0 : Document =
+       linked_art/document
+         id     = example "object/0"
+         type   = "HumanMadeObject"
+         _label = "Example Object"
+
+   A context is data, an ordinary @context key: another vocabulary puts its own first the same
+   way. The top of linked_art: it imports nothing. *)
+export context
+       Root
+       document
+
+
+let context : Uri =
+  doc "Linked Art's JSON-LD context, version 1."
+  "https://linked.art/ns/v1/linked-art.json"
+
+
+refinement Root =
+  doc "The root of a Linked Art document: a record with an id and a type."
+  Record id -> Uri type -> Line ..
+
+
+let document (entity : Root) : Record =
+  doc "A Linked Art document: its context first, then the root entity's pairs."
+  @context = context
+  include entity

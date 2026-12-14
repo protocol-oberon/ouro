@@ -677,8 +677,8 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "(import nope) (document g (:r 1))")
     , ("a module near a bundled one",              importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"linked_art/bsae\"", "Perhaps you meant 'linked_art/base'"] []
                                                                  "(import linked-art/bsae) (document g (:r 1))")
-    , ("a folder of bundled modules is not one",   importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"linked_art\"", "'linked_art' is a folder of modules, not a module: perhaps import linked_art/base", "Its modules are: linked_art/actor, linked_art/base, linked_art/digital, linked_art/exhibition, linked_art/object, linked_art/provenance, linked_art/time, linked_art/vocab."] []
-                                                                 "(import linked-art) (document g (:r 1))")
+    , ("a folder of bundled modules is not one",   importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"std\"", "'std' is a folder of modules, not a module: perhaps import std/array", "Its modules are: std/array, std/record, std/text."] []
+                                                                 "(import std) (document g (:r 1))")
     , ("std is reserved beyond its modules",       importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"std/nope\""] [("std/nope", "(export f)\n(define/procedure f () 1)")]
                                                                  "(import std/nope) (document g (:r 1))")
     , ("a missing module, imported second",        importsFailAt "SCP0006" ("inline-test", 1, 26) ["missingModule = \"nope\""] []

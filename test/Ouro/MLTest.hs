@@ -345,6 +345,11 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 84 (fixed): a boolean has no spelling in a type", fixedGap $ mlFailsToParse "let f (x : true) = x")
     , ("gap 85: in a set-builder, x ∈ Has k and x ∈ ( … ) is refused", mlFailsToParse (ml
           [ "refinement P = <w ∈ Record : w ∈ Has a and w ∈ (Record a -> Number ..)>" ]))
+    , ("gap 88: a parameter typed by the type of its own name, (root : Root), is refused", mlFails (ml
+          [ "refinement Root = Record id -> Text .."
+          , "let f (root : Root) : Text = \"a root\""
+          , "let out : Document ="
+          , "  one = f (id = \"x\")" ]) ["names it"])
     , ("gap 87 (fixed): an export cannot name a refinement as a type", fixedGap $ mlFailsToParse exportsTitled)
     , ("an export names a refinement as a type",  mlCompiles exportsTitled "{\"titled\": true}")
     , ("and the conversion writes it so",         withTests 1 . property $

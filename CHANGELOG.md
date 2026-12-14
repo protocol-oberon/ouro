@@ -10,6 +10,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
 ## [Unreleased]
 
 ### Added
+- `linked_art`, the bundled module of a Linked Art document: `linked_art/document`, which writes
+  Linked Art's context, `@context`, before its root entity's pairs, the root asked to be `Root`,
+  a record with an `id` that is a `Uri` and a `type` that is a `Line`, refused at the call
+  otherwise; `linked_art/context`, the context itself; and `Root`. A function may be named
+  `document`, which the Lisp read by its syntax. <!-- ulnqkkxt -->
 - `std/record`, the operations on records, and `ouro/prim/record` beneath it. Its first is
   `record/eq-unordered`: two records holding the same attribute pairs in any order, as `eq`
   compared them before, the records inside them compared the same way and an array's values in

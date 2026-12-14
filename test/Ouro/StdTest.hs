@@ -7,6 +7,7 @@ module Ouro.StdTest
 , provenance
 , exhibition
 , digital
+, document
 , everyModule
 ) where
 
@@ -18,7 +19,7 @@ import           Utils     (compilesToJSON, compilesWithoutWarnings, failsWith,
 
 -- A program that imports every module of linked-art
 withStd :: Text -> Text
-withStd src = "(import linked-art/base) (import linked-art/vocab) (import linked-art/time) (import linked-art/object) (import linked-art/actor) "
+withStd src = "(import linked-art) (import linked-art/base) (import linked-art/vocab) (import linked-art/time) (import linked-art/object) (import linked-art/actor) "
            <> "(import linked-art/provenance) (import linked-art/exhibition) (import linked-art/digital) " <> src
 
 stdToJSON :: Text -> Text -> Property
@@ -276,6 +277,20 @@ digital = Group "linked-art/digital: digital content"
                                                                 "(document g (digital/web-page \"a.org\"))")
     , ("linked-art/digital exports these only",           stdFailsWith "exports: picture, web_page."
                                                                 "(document g digital/nope)")
+    ]
+
+
+-- linked-art: a document, Linked Art's context put first, its root an entity with an id and a type
+document :: Group
+document = Group "linked-art: a document, its context first"
+    [ ("document puts the context first",          compilesToJSON "(import linked-art) (document g (linked-art/document (:id \"https://linked.art/example/a\" :type \"Person\")))"
+                                                                  "{\"@context\": \"https://linked.art/ns/v1/linked-art.json\", \"id\": \"https://linked.art/example/a\", \"type\": \"Person\"}")
+    , ("the context is a value of its own",        compilesToJSON "(import linked-art) (document g (:c linked-art/context))"
+                                                                  "{\"c\": \"https://linked.art/ns/v1/linked-art.json\"}")
+    , ("a root without an id is refused",          failsWith "Missing \"id\""
+                                                             "(import linked-art) (document g (linked-art/document (:type \"Person\")))")
+    , ("as is one whose id is no URI",             failsWith "expectedRefinement = \"Root\""
+                                                             "(import linked-art) (document g (linked-art/document (:id 1 :type \"Person\")))")
     ]
 
 

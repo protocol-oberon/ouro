@@ -3761,6 +3761,14 @@ The Lisp's lone maplet type, ~<k ↦ number>~, the records whose =k= is a number
 
 /Fixed/ (2026-12-14): an export reads a type's name as well, =export Root=, and the converter writes a refinement's so.
 
+** OPEN In ML, a parameter typed by its own name's type is refused
+:PROPERTIES:
+:ID:       88
+:FOUND:    2026-12-14
+:PINNED:   =gap 88= in =knownMLGaps=
+:END:
+=let document (root : Root)= is refused, "The type of the parameter 'root' names it": the compiler spells a type's name as a value's, =root= for =Root=, so the type is read as naming its own parameter. In ML the two are distinct names. Found writing =linked_art/document= (2026-12-14), whose parameter is =entity= meanwhile. Fixed at the cleanup, when names are kept as ML writes them (with gap 78).
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE
