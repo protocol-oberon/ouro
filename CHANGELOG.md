@@ -82,6 +82,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - ML Ouro writes a type's name in Big-Kebab-case, every part capitalised, `Aat-Term`,
   `Non-Empty`, in programs and messages alike, and a parameter holding a type as a type
   variable, `(a : Refinement)`. <!-- pnorpwwt -->
+- **Breaking**: a type's name has one spelling: a part not capitalised, `Aat-term`, is refused
+  as it is read, naming `Aat-Term`, never taken for it. <!-- qsuwnpuk -->
+- **Breaking**: type variables follow Lean's strict rule one to one: a letter, lowercase or
+  Greek, alone or followed by digits, subscripts, `_` and `'`, `a`, `α`, `a1`, `α₂`, `b'`.
+  A word between tildes is no longer one, and names a refinement as any word does. <!-- qsuwnpuk -->
 - Messages write types as ML Ouro writes them, the printer and the messages sharing one
   renderer: `Gt 3`, `Array Number`, `Data ∩ Record`, `Record label -> Text`, where they wrote
   `(gt 3)`, `(array number)`, `(∩ data record)` and `(record <label ↦ text>)`; a refinement's
@@ -112,6 +117,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   vocabulary's context and shape is for the vocabulary's own functions. <!-- ysukzsns -->
 
 ### Fixed
+- In ML, a value's name is a type alone, a type variable or a value's singleton, `: α`,
+  `(x : a)`, where it was read only as an argument, `Array a` (gap 81); and an error in a
+  parameter's type is reported in the type, not at the parameter's `(` (gap 82). <!-- qsuwnpuk -->
 - A case is judged only against the type that states its value: a function's result reaches its
   body, a `let`'s body and a branch's result, never a case given as an argument, which was warned
   of as outside it (`WRN0017`, gap 77); and an assertion states the type of a case it asserts,

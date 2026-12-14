@@ -3693,6 +3693,28 @@ The cleanup, names kept as ML writes them, removes the translation and the gap w
 
 /Fixed/ (2026-12-13): a key holds hyphenated parts, =sitter-null=, a key being data and never an expression, so its =-= never subtracts; in an expression =x-1= still subtracts, value names being snake_case (=ML.Parser.key=).
 
+** FIXED In ML, a value's name alone is no type
+:PROPERTIES:
+:ID:       81
+:FOUND:    2026-12-14
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 81 (fixed)= in =knownMLGaps=
+:END:
+=let f (xs : Array (Number ∩ α)) : α = xs= is refused: a value's name is read in a type only as an argument, =Array a=, =Size count=, so a type variable or a value's singleton standing as the whole type, =: α=, =(x : a)=, has no spelling. Found building Lean's type variables (2026-12-14).
+
+/Fixed/ (2026-12-14): a value's name is a type alone, given nothing, a type variable or a value's singleton (=ML.Parser.appliedType=).
+
+** FIXED In ML, an error in a parameter's type is reported at its parenthesis
+:PROPERTIES:
+:ID:       82
+:FOUND:    2026-12-14
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 82 (fixed)= in =knownMLGaps=
+:END:
+~let f (x : Array ]) = x~ is refused at the parameter's =(=, "unexpected '(', expecting ':' or '='": the parameter was read under one =try=, so an error anywhere in its type undid it, and the =let= was refused as a constant's. Found building Big-Kebab-Case names, whose refusal was lost the same way (2026-12-14).
+
+/Fixed/ (2026-12-14): a parameter is committed once =( name := is read, so an error in its type is reported in the type (=ML.Parser.parameter=).
+
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE
 :END:

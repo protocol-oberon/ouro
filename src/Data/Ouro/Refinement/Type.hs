@@ -1,6 +1,6 @@
 module Data.Ouro.Refinement.Type where
 
-import           Data.Char       (isAlpha)
+import           Data.Char       (isDigit, isLower)
 import qualified Data.Map.Strict as Map
 import           Data.Ouro.ML.Spelling (numberText, quoted, typeName, valueName)
 import           Data.Text       (Text)
@@ -73,14 +73,19 @@ data Refinement
     deriving (Show, Eq, Ord, Generic)
 
 
--- A type variable's name, Lean's convention: a single letter, Latin or Greek, a or α, or a word
--- between tildes, ~element~. It is a variable only where nothing of its name is bound, a value
--- or a refinement, so only a name no refinement may take is one unbidden.
+-- A type variable's name, Lean's strict auto-bound rule one to one: a letter, lowercase or Greek,
+-- then any of digits, subscripts, _ (the compiler's -) and ', a, α, a1, α₂, b'; never a word. It
+-- is a variable only where nothing of its name is bound, a value or a refinement, so only a name
+-- no refinement may take is one unbidden.
 isTypeVariable :: Text -> Bool
 isTypeVariable name = case T.unpack name of
-    [letter]                                                        -> isAlpha letter
-    '~' : word@(_ : _ : _) | last word == '~', all (/= '~') (init word) -> True
-    _notAVariable                                                   -> False
+    letter : suffix -> (isLower letter || greek letter) && all suffixed suffix
+    []              -> False
+    where
+    -- Lean's isGreek, and its isSubScriptAlnum
+    greek c     = '\x391' <= c && c <= '\x3dd'
+    suffixed c  = isDigit c || subscript c || c `elem` ("_-'" :: String)
+    subscript c = ('\x2080' <= c && c <= '\x209c') || ('\x1d62' <= c && c <= '\x1d6a') || c == '\x2c7c'
 
 
 -- A type as it is checked at a boundary, where a type variable is value: met with a type, the

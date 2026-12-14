@@ -96,7 +96,7 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
                    Just value@(Record _)
                        -> pure (noSingleton name value)
 
-                   -- A type variable, a or ~element~, where no refinement has its name: value, every
+                   -- A type variable, a or a1, where no refinement has its name: value, every
                    -- value in it, its conservation never checked at the boundary
                    _aRefinementsName
                        | R.isTypeVariable name

@@ -733,7 +733,7 @@ resultOutside given stated = Lint (ResultOutside given stated)
 unstatedResult :: Text -> WarningContext
 unstatedResult = Lint . UnstatedResult
 
--- Create a warning for a refinement named as a type variable is, a or ~element~
+-- Create a warning for a refinement named as a type variable is, a or a1
 refinementNamedAsVariable :: Text -> WarningContext
 refinementNamedAsVariable = Lint . RefinementNamedAsVariable . typeName
 
@@ -878,7 +878,8 @@ warningBlurb = \case
         <> "a union if more than one kind is meant."
 
     Lint (RefinementNamedAsVariable name)
-        -> "A single letter, a or α, or a word between tildes, ~element~, is a type variable where nothing of its "
+        -> "A letter, lowercase or Greek, alone or followed by digits, subscripts, _ and ', a, α, a1, α₂, b', "
+        <> "is a type variable where nothing of its "
         <> "name is bound. A refinement comes first where a type names it, so in this module '" <> name <> "' is "
         <> "never a variable: a parameter written (x : " <> name <> ") asks the refinement.\n\n"
         <> "Perhaps name the refinement with a word."

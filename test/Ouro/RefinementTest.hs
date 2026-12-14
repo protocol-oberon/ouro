@@ -365,13 +365,19 @@ kinds = Group "Refinements: every level of the tree is written"
     , ("each within the one above",                   compilesToJSON "(define/procedure f ⊢ number (<n ⊢ integer>) (doc \"d\") n) (document g (:a (f <4 ⊢ natural>)))"
                                                                      "{\"a\": 4}")
 
-      -- A type variable, a, α or ~element~, where nothing of its name is bound: value, as checked
+      -- A type variable, Lean's: a, α, a1, α₂, where nothing of its name is bound: value, as checked
     , ("a single letter is a type variable",          compilesToJSON "(define/procedure f ⊢ a (<x ⊢ a>) (doc \"d\") x) (document g (:one (f 1) :two (f \"s\")))"
                                                                      "{\"one\": 1, \"two\": \"s\"}")
     , ("a Greek one too, in an array",                compilesToJSON "(define/procedure f ⊢ (array α) (<xs ⊢ (array α)>) (doc \"d\") xs) (document g (:one (f (make array 1 \"s\"))))"
                                                                      "{\"one\": [1, \"s\"]}")
-    , ("a word between tildes",                       compilesToJSON "(define/procedure f ⊢ ~element~ (<x ⊢ ~element~>) (doc \"d\") x) (document g (:one (f true)))"
+    , ("a letter and digits, as Lean's strict rule",  compilesToJSON "(define/procedure f ⊢ a1 (<x ⊢ a1>) (doc \"d\") x) (document g (:one (f true)))"
                                                                      "{\"one\": true}")
+    , ("or subscripts",                               compilesToJSON "(define/procedure f ⊢ α₂ (<x ⊢ α₂>) (doc \"d\") x) (document g (:one (f true)))"
+                                                                     "{\"one\": true}")
+    , ("a word is never one",                         failsWith "is named 'Elem'"
+                                                                    "(define/procedure f ⊢ elem (<x ⊢ elem>) (doc \"d\") x) (document g (:one (f true)))")
+    , ("nor a word between tildes, retired",          failsWith "is named '~element~'"
+                                                                    "(define/procedure f ⊢ ~element~ (<x ⊢ ~element~>) (doc \"d\") x) (document g (:one (f true)))")
     , ("a single-letter value bound there is that value", failsWith "RefinementFailed"
                                                                     "(define/procedure f ⊢ number (<n ⊢ number> <m ⊢ n>) (doc \"d\") m) (document g (:one (f 3 4)))")
     , ("a typo of a refinement stays one",            failsWith "Unknown refinement: Titeld"

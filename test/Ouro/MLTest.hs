@@ -7,6 +7,7 @@ module Ouro.MLTest
 , closedRecords
 , knownMLGaps
 , keysAsData
+, typeNames
 , roundTrips
 ) where
 
@@ -336,6 +337,10 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 80 (fixed): a key with a hyphen has no spelling, read as a subtraction", fixedGap $ mlFailsToParse (ml
           [ "let out : Document ="
           , "    sitter-null = true" ]))
+    , ("gap 81 (fixed): a value's name alone is no type, a or count", fixedGap $ mlFailsToParse
+          "let f (xs : Array (Number ∩ α)) : α = xs")
+    , ("gap 82 (fixed): an error in a parameter's type is reported at its (", fixedGap $ refusedWith "line 1, col 7" "unexpected '('"
+          "let f (x : Array ]) = x")
     ]
 
 -- Keys are data: a key holds hyphens, sitter-null, and Has takes a key, never a value's name
@@ -357,6 +362,22 @@ keysAsData = Group "ML Ouro: keys as data"
           case convertLisp "p.ouro" "(define/procedure f (s) (case s ((:found () ?..rest) true) (otherwise false)))" of
               Right (Conversion _ unspelt) -> map snd unspelt === ["a value pattern heading a case branch"]
               Left err                     -> annotateShow err >> failure)
+    ]
+
+-- A name's case says its kind: a type's in Big-Kebab-Case, one spelling; a type variable Lean's
+typeNames :: Group
+typeNames = Group "ML Ouro: type names and type variables"
+    [ ("a type's name, every part capitalised",   sameBodyless "x" "refinement Non-Empty-Text = Text" "(define/refinement non-empty-text <x ⊢ text>)")
+    , ("a part lowercase is refused",             refusedWith "line 1, col 12" "'Non-empty' is no type's name: a type's name is Big-Kebab-Case, every part capitalised, 'Non-Empty'"
+                                                              "refinement Non-empty = Text")
+    , ("in a type as well",                       refusedWith "line 1, col 12" "'Aat-term'" "let f (x : Aat-term) = x")
+    , ("a variable alone a whole type",           sameTree "let f (xs : Array (Number ∩ α)) : α = xs"
+                                                           "(define/procedure f ⊢ α (<xs ⊢ (array (∩ number α))>) xs)")
+    , ("a variable with digits and _ and '",      mlCompiles (ml
+          [ "let f (x : a_1) (y : b') : a_1 = x"
+          , "let out : Document ="
+          , "  one = f 1 \"s\"" ]) "{\"one\": 1}")
+    , ("a word is never one",                     mlFails "let f (x : elem) : elem = x\nlet out : Document =\n  one = f 1" ["No refinement", "is named 'Elem'"])
     ]
 
 mlFailsToParse :: Text -> Property

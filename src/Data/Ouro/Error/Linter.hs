@@ -193,7 +193,7 @@ lintFunction known refinements results f@(M.SomeFunction (M.Function kind pos na
         _procedure
             -> []
 
-    -- A refinement named as a type variable is, a or ~element~: never one in this module
+    -- A refinement named as a type variable is, a or a1: never one in this module
     asVariable = case R.isTypeVariable name of
         True  -> [OuroWarning pos (refinementNamedAsVariable name)]
         False -> []

@@ -124,6 +124,7 @@ main = withUtf8Console $ do
         , ML.closedRecords
         , ML.knownMLGaps
         , ML.keysAsData
+        , ML.typeNames
         , mlFixtures
         ] <> roundTrips <>
         -- Known gaps: pinned as they are today; a fixed gap keeps its pin, run negated

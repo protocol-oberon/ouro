@@ -649,8 +649,8 @@ data LinterWarning
       }
 
     -- LINT WARNING: A REFINEMENT NAMED AS A TYPE VARIABLE
-    -- Occurs when a refinement is named with a single letter, a or α, or a word between tildes,
-    -- ~element~, the names type variables take: a refinement comes first where a type names it,
+    -- Occurs when a refinement is named as a type variable is, a letter alone or with Lean's
+    -- suffixes, a, α, a1, the names type variables take: a refinement comes first where a type names it,
     -- so in its module that name is never a variable.
     --
     -- * Remediation: Issue warning. Suggest a word.

@@ -21,7 +21,7 @@ module Data.Ouro.ML.Parser
 import           Control.Monad               (guard, void, when)
 import           Control.Monad.Reader        (ReaderT, ask, asks, lift, local, runReaderT)
 import           Data.Char                   (GeneralCategory (MathSymbol), generalCategory, isAlphaNum,
-                                              isDigit, isLower, isUpper, toLower)
+                                              isDigit, isLower, isUpper, toLower, toUpper)
 import           Data.Foldable               (traverse_)
 import           Data.List.NonEmpty          (NonEmpty (..))
 import           Data.Maybe                  (isNothing)
@@ -302,7 +302,7 @@ identChar c = isAlphaNum c || c == '_'
 lowerPart :: Parsec Layout Text Text
 lowerPart = do
     c  <- satisfy isLower
-    cs <- takeWhileP Nothing identChar
+    cs <- takeWhileP Nothing (\x -> identChar x || x == '\'')
     pure (T.cons c cs)
 
 -- A value's name, maybe qualified, in the compiler's spelling: linked_art/base is linked-art/base
@@ -324,13 +324,26 @@ internal = T.map (\c -> case c of '_' -> '-'; other -> other)
 typeName :: Parser (SourcePos, Text)
 typeName = do
     pos <- here
-    name <- token' . try $ do
-        qualifiers <- many (try (lowerPart <* char '/'))
-        c  <- satisfy isUpper
-        cs <- takeWhileP Nothing (\x -> isAlphaNum x || x == '-')
-        pure (T.intercalate "/" (map internal qualifiers <> [kebab (T.cons c cs)]))
+    name <- token' $ do
+        start <- getOffset
+        (qualifiers, written) <- try $ do
+            qualifiers <- many (try (lowerPart <* char '/'))
+            c  <- satisfy isUpper
+            cs <- takeWhileP Nothing (\x -> isAlphaNum x || x == '-')
+            pure (qualifiers, T.cons c cs)
+        -- One spelling: a part not capitalised, Aat-term, is refused, never read as Aat-Term
+        case filter (not . capitalised) (T.splitOn "-" written) of
+            []       -> pure (T.intercalate "/" (map internal qualifiers <> [kebab written]))
+            _lowered -> setOffset start *> fail (T.unpack (lowercasePart written))
     pure (pos, name)
     where
+    capitalised w = maybe False (isUpper . fst) (T.uncons w)
+    lowercasePart written =
+        "'" <> written <> "' is no type's name: a type's name is Big-Kebab-Case, every part capitalised, '"
+        <> T.intercalate "-" (map upperFirst (T.splitOn "-" written)) <> "'"
+    upperFirst w = case T.uncons w of
+        Just (h, rest) -> T.cons (toUpper h) rest
+        Nothing        -> w
     -- Big-Kebab-case, each part capitalised, as the compiler's lowercase kebab-case: Aat-Term is
     -- aat-term
     kebab = T.intercalate "-" . map lowerFirst . T.splitOn "-"
@@ -475,14 +488,12 @@ refinementBody = setBuilder <|> (TypeAlone <$> typeExpr)
         sym ">"
         pure (SetBuilder pos subject domain condition)
 
--- A parameter: (name : Type), (Type-name : Refinement) for a type given as an argument, or a
--- name alone, untyped
+-- A parameter: (name : Type), (a : Refinement) for a type given as an argument, or a name alone,
+-- untyped. Once ( name : is read it is a parameter, so an error in its type is the type's
 parameter :: Parser WrittenParam
 parameter = choice
-    [ try $ do
-          sym "("
-          (_, name) <- valueName <|> typeName
-          sym ":"
+    [ do
+          (_, name) <- try (sym "(" *> (valueName <|> typeName) <* sym ":")
           written <- typeExpr
           sym ")"
           pure (WrittenParam name (Just written))
@@ -939,18 +950,21 @@ meet = do
         , do rest <- many (sym "∩" *> appliedType)
              pure (foldl (\a b -> S.Form pos [S.Symbol pos "intersect", a, b]) first rest) ]
 
--- Array P, Gt 1600, Vector P n: a type applied to its arguments. Has takes a key, data, read as
--- a record type's keys are, Has classified_as, never as a value's name
+-- Array a, Gt 1600, Vector a n: a type applied to its arguments. Has takes a key, data, read as
+-- a record type's keys are, Has classified_as, never as a value's name. A value's name is a type
+-- alone, given nothing, a type variable or a value's singleton, a or count
 appliedType :: Parser S.Expr
 appliedType = do
     pos <- here
-    f <- typeAtom
-    args <- case f of
-        S.Symbol _ "has" -> pure . uncurry S.Symbol <$> key
-        _other           -> many typeArgument
-    pure $ case args of
-        [] -> f
-        _  -> S.Form pos (f : args)
+    choice
+        [ uncurry S.Symbol <$> valueName
+        , do f <- typeAtom
+             args <- case f of
+                 S.Symbol _ "has" -> pure . uncurry S.Symbol <$> key
+                 _other           -> many typeArgument
+             pure $ case args of
+                 [] -> f
+                 _  -> S.Form pos (f : args) ]
     where
     -- 'key ->' begins a record type's next maplet, and 'key =' a record's next pair, never an
     -- argument; in a definition's header no pair follows, its = the body's

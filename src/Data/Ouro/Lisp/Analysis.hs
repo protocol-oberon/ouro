@@ -247,7 +247,7 @@ analyseModule prelude imported ouroModule =
 
     -- A type variable in the result's type that no parameter's type names puts the result in
     -- every refinement, which nothing is: it is refused there, as Lean refuses an implicit it
-    -- cannot synthesise. A variable is a single letter or a word between tildes that names no
+    -- cannot synthesise. A variable is a letter, alone or with Lean's suffixes, that names no
     -- parameter and no function of the module.
     resultVariables :: [S.Param] -> Maybe (SourcePos, R.Type) -> Walk
     resultVariables params = \case
@@ -734,7 +734,7 @@ relationIn pos name args sizes scope =
 -- bound where the type is written comes first: an argument given a refinement is the type it is
 -- given, naming no function of the module; a value, an argument given data, a binding holding
 -- no fn or a constant, is its singleton, <m ⊢ n> asking that m is n. A name nothing binds and no
--- refinement has, a single letter or a word between tildes, a or ~element~, is a type variable,
+-- refinement has, a letter alone or with Lean's suffixes, a or a1, is a type variable,
 -- read as value where it is checked.
 refinementName :: SourcePos -> R.Refinement -> Maybe [Size] -> Walk
 refinementName pos refinement args = case refinement of
