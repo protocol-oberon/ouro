@@ -8,6 +8,7 @@ module Ouro.MLTest
 , knownMLGaps
 , keysAsData
 , typeNames
+, printerLayout
 ) where
 
 import           Data.Ouro                   (CompilationResult (..), compileML, defaultOptions, toJSON)
@@ -382,6 +383,36 @@ typeNames = Group "ML Ouro: type names and type variables"
           , "  one = f 1 \"s\"" ]) "{\"one\": 1}")
     , ("a word is never one",                     mlFails "let f (x : elem) : elem = x\nlet out : Document =\n  one = f 1" ["No refinement", "is named 'Elem'"])
     ]
+
+-- The printer's layout: a signature that fits kept on the let's line, a longer one F*'s; imports by root
+printerLayout :: Group
+printerLayout = Group "ML Ouro: the printer's layout"
+    [ ("a short signature on the let's line",     convertsTo
+          "(define/procedure concept ⊢ record (<slug ⊢ line> <label ⊢ line>) (:id slug :_label label))"
+          [ "let concept (slug : Line) (label : Line) : Record ="
+          , "  id     = slug"
+          , "  _label = label" ])
+    , ("a long one laid out as F*'s",             convertsTo
+          ( "(define/procedure acquisition ⊢ record (<buyer ⊢ record> <seller ⊢ record> <object ⊢ record>"
+            <> " <amount ⊢ number> <currency ⊢ record>) (:buyer buyer :seller seller))" )
+          [ "let acquisition (buyer : Record) (seller : Record) (object : Record) (amount : Number) (currency : Record)"
+          , "  : Record"
+          , "  = buyer  = buyer"
+          , "    seller = seller" ])
+    , ("imports grouped by root",                 convertsTo
+          "(import linked-art/base) (import linked-art/vocab) (import aat/place-type) (import std/text)"
+          [ "import linked_art/base"
+          , "import linked_art/vocab"
+          , ""
+          , "import aat/place_type"
+          , ""
+          , "import std/text" ])
+    ]
+    where
+    convertsTo source expected = withTests 1 . property $
+        case convertLisp "p.ouro" source of
+            Right (Conversion converted _) -> T.lines (T.strip converted) === expected
+            Left err                       -> annotateShow err >> failure
 
 mlFailsToParse :: Text -> Property
 mlFailsToParse source = withTests 1 . property $

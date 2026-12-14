@@ -96,6 +96,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the call, blamed there. A statement's content alone stays a `Text`, `base/description`,
   `base/statement`, `object/material_statement` and `object/dimension_statement`, since a prose
   may hold paragraphs. The fixtures' own functions take lines too. <!-- stwvrqsu rwqzysqt -->
+- ML Ouro's layout, the printer's and the bundled modules' and fixtures': a function's
+  signature stays on the `let`'s line when it fits, `let concept (slug : Line) (label : Line) :
+  Record =`, its body below; a longer one keeps F*'s layout, its result type and `=` on lines of
+  their own. Imports are grouped by root, `linked_art/`, `aat/`, `std/`, with no blank line
+  within a group and one between groups. <!-- yktwxtzk mzkqrvst -->
 - **Breaking**: a code only the Lisp raises is never met building with `ouro`: `SYN0001`,
   `SYN0006`, `SYN0008`, `SYN0009`, `SYN0011`, `WRN0001`, `WRN0002`, `WRN0006`, `WRN0008`,
   `WRN0009`, and `BLD0020`, a document's name in ML having one case. They go with the Lisp. <!-- mywlzmyq -->

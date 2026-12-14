@@ -64,14 +64,18 @@ convertLisp file source = do
                          [] -> 0
                          ls -> maximum ls
         withImport line' d = case (needed, line' == lastImport, d) of
-                                 (True, True, PImport _) -> printDecl d <> "import std/record\n"
+                                 (True, True, PImport _) -> printDecl d <> stdApart d <> "import std/record\n"
                                  _otherwise              -> printDecl d
+        stdApart d = case rootOf d of
+                         Just "std" -> ""
+                         _other     -> "\n"
         opening   = case (needed, lastImport) of
                         (True, 0) -> ["import std/record\n"]
                         _other    -> []
-        chunks    = opening
-                    <> [ commentsBefore comments previous line' <> withImport line' d
-                       | ((line', d), previous) <- zip placed (0 : map fst placed) ]
+        pieces    = [ (rootOf d, comment, comment <> withImport line' d)
+                    | ((line', d), previous) <- zip placed (0 : map fst placed)
+                    , let comment = commentsBefore comments previous line' ]
+        chunks    = opening <> grouped pieces
         trailing = commentsBefore comments (maybe 0 fst (lastOf placed)) maxBound
         written  = T.intercalate "\n" (filter (not . T.null) (chunks <> [trailing]))
     pure (Conversion (T.stripEnd written <> "\n") (concatMap unspelt decls))
@@ -79,6 +83,22 @@ convertLisp file source = do
     lastOf xs = case reverse xs of
         x : _ -> Just x
         []    -> Nothing
+
+    -- The imports grouped by their root, linked_art/ apart from aat/ and std/: an import with no
+    -- comment above it joins the one before it, of the same root, with no blank line between
+    grouped = \case
+        (Just root, comment, first) : (Just root', "", next) : rest
+            | root == root'
+            -> grouped ((Just root, comment, first <> next) : rest)
+        (_, _, chunk) : rest
+            -> chunk : grouped rest
+        []
+            -> []
+
+    -- An import's root, std of std/text; nothing for any other declaration
+    rootOf = \case
+        PImport imp -> Just (T.takeWhile (/= '/') (importPath imp))
+        _other      -> Nothing
 
 
 -- adjoin with its additions written loose, (adjoin r :k v :l w), as ML writes it: a call of
@@ -139,8 +159,7 @@ lineOf :: SourcePos -> Int
 lineOf = unPos . sourceLine
 
 
--- A declaration as ML Ouro, ending with a line break: a blank line before each definition, none
--- between imports
+-- A declaration as ML Ouro, ending with a line break: a blank line before each definition
 printDecl :: ParsedDecl -> Text
 printDecl = \case
     PImport imp
@@ -191,9 +210,10 @@ printDecl = \case
                (Nothing, [e]) | Just one <- inline e, not (isRecord e), T.length header + T.length one < 110
                    -> header <> " " <> one <> "\n"
 
-               -- A function's body of more lines, laid out as F*'s: its parameters, its result's
-               -- type on a line of its own, then = and the body, its lines under its first
-               (_, [e]) | not (null params)
+               -- A function's body of more lines, under a signature too long for one line, laid
+               -- out as F*'s: its parameters, its result's type on a line of its own, then = and
+               -- the body, its lines under its first; a shorter signature is kept on the let's line
+               (_, [e]) | not (null params), T.length header > 100
                    -> let signature = "let " <> mlName name <> foldMap ((" " <>) . param) params
                           typed     = [ pad indentStep <> ": " <> typeText t | Just (_, t) <- [result] ]
                           after     = indentStep + 2
