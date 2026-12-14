@@ -3777,6 +3777,14 @@ The Lisp's lone maplet type, ~<k ↦ number>~, the records whose =k= is a number
 :END:
 The Lisp read =1e308=; ML reads digits and a fraction only, so =1e308= is refused, and the converter writes it out in full, a 1 and 308 zeros. Nothing is lost, the number being the same, but a very large or very small number has no short spelling. Found converting the evaluation tests (2026-12-14).
 
+** OPEN In ML, an import has no other name
+:PROPERTIES:
+:ID:       90
+:FOUND:    2026-12-14
+:PINNED:   =gap 90= in =knownMLGaps=
+:END:
+The Lisp's =(import aat/currency/iso as currency-iso)= has no ML spelling: ML's grammar reads =import= and a path, no =as=, and the converter lists such an import as unspelt. So two modules whose paths end alike, =aat/language/iso= and =aat/currency/iso=, both qualified =iso=, cannot be imported by one ML program. Found converting the =aat= tests (2026-12-14).
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE
