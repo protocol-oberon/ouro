@@ -3888,15 +3888,16 @@ A document whose pair holds a record with a =where= of its own, at that record's
 
 /Fixed/ (2026-12-14): each declaration begins at column 1; a line right of it that no declaration above goes on is refused where it is, in layout's words, pointing a local definition to =where=.
 
-** OPEN In ML, a refinement is no argument in an expression
+** FIXED In ML, a refinement is no argument in an expression
 :PROPERTIES:
 :ID:       101
 :FOUND:    2026-12-14
-:PINNED:   =gap 101= and =gap 101 (fixed, its name)= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 101 (fixed)= and =gap 101 (fixed, its name)= in =knownMLGaps=
 :END:
 A type's name is read in a type's place only, so a refinement cannot be given to a function taking one: =asks Number= and =forall xs (asks Number)= are refused, and the prelude's =asks=, whose parameter is a =Refinement=, cannot be called from ML. The Lisp wrote =(asks number)=. Found writing the parser's suite (2026-12-14).
 
-/Fixed in part/ (2026-12-14): a type's name in an expression is the refinement, =asks Big=, and so is a type in =( )= beginning with one; a value's name is never capitalised, so none is read two ways. A refinement of the program's own passes. Open: a built-in's, =asks Number=, is no value bound, and an applied type, =asks (Gt 1)=, is read as a call of =gt=.
+/Fixed/ (2026-12-14): a type's name in an expression is the refinement, =asks Big=, and so is a type in =( )= beginning with one; a value's name is never capitalised, so none is read two ways. A refinement of the program's own, by its name alone, is its closure; any other type, =Number=, =Gt n=, =Number ∪ Text=, is a =TypeValue= in the tree, its names read where it is written, the value a refinement's type argument is. It is no data, and no value of any other kind.
 
 ** FIXED In ML, pairs on one line outside ( ) are refused as a line out of its block
 :PROPERTIES:
@@ -3919,6 +3920,14 @@ A type's name is read in a type's place only, so a refinement cannot be given to
 =let r = [ 1= with =| 2 ]= below it at the =[='s column is refused, rightly, but as =this line is at column 9, not right of 9= among Megaparsec's expectations, not in layout's words as a line out of its block is: which item it belongs to, and where to move it. Found writing the parser's suite (2026-12-14).
 
 /Fixed/ (2026-12-14): a token offside is a layout error of its own, naming the column of the item the line goes on and that it stands right of it.
+
+** OPEN A type given as a value, naming the caller's refinement, is not found in another module
+:PROPERTIES:
+:ID:       104
+:FOUND:    2026-12-14
+:PINNED:   =gap 104= in =knownMLGaps=
+:END:
+=filter xs (asks (Big ∪ Text))=, =Big= the caller's, is refused inside the prelude's =asks=, at its =x ∈ P=: no refinement of that module is named =Big=. A type given as a value carries its refinements' names, read where it is written, but is asked where the function taking it is; =Big= alone is passed as its closure, asked where it is defined, and holds. Found building gap 101's fix (2026-12-14).
 
 * Appendix C: Benchmarks
 :PROPERTIES:

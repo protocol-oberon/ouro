@@ -90,6 +90,12 @@ declarations = Group "ML parser: declarations"
                                                              , "let out : Document =", "  r = filter [ 5 | 50 ] (asks Big)", "  s = ok Big 11" ])
                                                          "{\"r\": [50], \"s\": true}")
     , ("a type in ( ) beginning with a type's name is read as one", same "let r = f (Big)" "let r = f Big")
+    , ("a built-in refinement given as a value",  writes (ml [ "let out : Document =", "  r = filter [ 1 | \"a\" | 2 ] (asks Number)" ]) "{\"r\": [1, 2]}")
+    , ("an applied type, its argument a name bound", writes (ml [ "let above n = filter [ 1 | 5 ] (asks (Gt n))", "let out : Document =", "  r = above 2" ]) "{\"r\": [5]}")
+    , ("a union, and a computed argument",        writes (ml [ "let ok (p : Refinement) (x : Value) = x ∈ p", "let out : Document ="
+                                                             , "  r = ok (Number ∪ Text) \"a\"", "  s = ok (Gt (1 + 1)) 2" ]) "{\"r\": true, \"s\": false}")
+    , ("a type given as a value is no data",      fails (ml [ "let out : Document =", "  r = Number" ]) ["has no JSON representation"])
+    , ("nor a number",                            fails (ml [ "let f (x : Number) = x", "let out : Document =", "  r = f Number" ]) ["expectedRefinement = \"Number\", actualRefinement = \"Refinement\""])
     , ("an operator, defined and used",           writes (ml [ "infix left (<+>) above (+) below ( * )", "let (<+>) (a : Number) (b : Number) : Number = a + b"
                                                              , "let out : Document =", "  r = 1 <+> 2" ]) "{\"r\": 3}")
     , ("a value's name with digits and '",        writes (ml [ "let a1' = 1", "let out : Document =", "  r = a1'" ]) "{\"r\": 1}")

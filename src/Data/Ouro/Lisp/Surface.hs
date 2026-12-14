@@ -16,6 +16,8 @@ data Expr
     | Literal     SourcePos LiteralValue    -- a string, number or boolean, or an empty array or record
     | Asserted    SourcePos Type Expr       -- <x ⊢ p>, (⊢ x p), and the old spelling: x, asserted to be in p
     | Required    SourcePos Type Role Expr  -- a signature's requirement in its role, made at a call, never written
+    | TypeValue   SourcePos Type            -- a type given as a value, asks Number, a refinement's
+                                            -- argument; its names those of where it is written
     | Hole        SourcePos Text            -- ?, ?name or ?..name in a case pattern
     | Form        SourcePos [Expr]          -- (...): records, arrays, special forms and calls alike
     | Chain       SourcePos Expr [(Operator, Expr)]
@@ -182,13 +184,14 @@ data Param = Param
 -- Where an expression was written
 exprPos :: Expr -> SourcePos
 exprPos = \case
-    Symbol   pos _     -> pos
-    Literal  pos _     -> pos
-    Asserted pos _ _   -> pos
-    Required pos _ _ _ -> pos
-    Hole     pos _     -> pos
-    Form     pos _     -> pos
-    Chain    pos _ _   -> pos
+    Symbol    pos _     -> pos
+    Literal   pos _     -> pos
+    Asserted  pos _ _   -> pos
+    Required  pos _ _ _ -> pos
+    TypeValue pos _     -> pos
+    Hole      pos _     -> pos
+    Form      pos _     -> pos
+    Chain     pos _ _   -> pos
 
 
 -- A case branch head is a destructuring pattern when it is a record form, or when a ? hole

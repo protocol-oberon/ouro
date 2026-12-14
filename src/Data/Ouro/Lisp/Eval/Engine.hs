@@ -55,7 +55,7 @@ import qualified Data.Ouro.Lisp.Module.Types    as M
 import qualified Data.Ouro.Lisp.Surface         as S
 import           Data.Ouro.ML.Spelling          (typeName, valueName)
 import           Data.Ouro.Refinement           (Evaluator (..), Role (..),
-                                                 checkRefinement, isOutside,
+                                                 boundHere, checkRefinement, isOutside,
                                                  refinementOf)
 import qualified Data.Ouro.Refinement           as R
 import           Data.Text                      (Text)
@@ -159,6 +159,10 @@ evalExpr expr = do
 
         -- A signature's requirement, on an argument or a result, checked in its role
         S.Required typePos ty role payload -> assertType role typePos ty payload
+
+        -- A type given as a value, asks Number: the refinement, its names read here, as a type
+        -- a refinement is given is (see 'argumentValue'); a name bound to an error is that error
+        S.TypeValue typePos ty -> either id TypeValue <$> boundHere evaluator typePos ty
         -- A name of a function of no parameters, written as a value, is its result: Ouro has no
         -- effects, so the function cannot be told from its value. It is called as (name) is,
         -- so arity, signatures, blame and the recursion check apply, and a definition's value is kept

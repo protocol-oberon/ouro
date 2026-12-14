@@ -184,7 +184,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
 ### Fixed
 - In ML, a refinement is given as an argument by its type's name, `filter xs (asks Big)`, or as a
   type in `( )` beginning with one, where a type's name was read in a type's place only and the
-  call refused. A built-in's, `asks Number`, is not yet a value (gap 101). <!-- kvruormy -->
+  call refused. A built-in's, `asks Number`, and any type, `asks (Gt n)`, `(Number ∪ Text)`, is
+  given so too, its names read where it is written, as a refinement's type argument is; it is no
+  data (gap 101). <!-- kvruormy lwswppqs -->
 - In ML, a key beginning with `@` ends the value before it on one line, `(a = 1 @id = 2)`, where
   `@` was read as an operator given `id` and the record refused (gap 99). <!-- smzktouy -->
 - In ML, a definition begins at column 1: one right of it, under another, is refused in layout's

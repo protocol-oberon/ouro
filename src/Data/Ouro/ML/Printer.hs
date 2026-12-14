@@ -490,6 +490,10 @@ expr context e =
         S.Hole _ hole                 -> (10, mlHole hole)
         S.Asserted _ t x              -> (1, expr 2 x <> " :: " <> typeText t)
         S.Required _ _ _ x            -> shown x
+        -- a type given as a value: a name alone, Number, or any other in ( ), (Gt 1)
+        S.TypeValue _ t               -> case T.any (== ' ') (typeText t) of
+                                             True  -> (10, "(" <> typeText t <> ")")
+                                             False -> (10, typeText t)
         -- a chain as written, its operators in turn: the grouping pass's to group
         S.Chain _ first rest          -> (1, expr 2 first <> foldMap (\(S.Operator _ op, x) -> " " <> op <> " " <> expr 2 x) rest)
 

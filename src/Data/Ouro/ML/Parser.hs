@@ -920,12 +920,20 @@ atom = choice
     -- asks Number, or a type in ( ) beginning with one, asks (Gt 3), ok (Number ∪ Text) 1. A
     -- value's name is never capitalised, so none is read two ways; a type beginning with a
     -- value's name, a or "x", is given by a refinement's name.
-    , try (sym "(" *> lookAhead typeName) *> typeExpr <* sym ")"
+    , givenAsValue <$> (try (sym "(" *> lookAhead typeName) *> typeExpr <* sym ")")
     -- ( e ), ( e where a = 1  b = 2 ): a where after any expression; or a case, ( x | 1 = "one" … ),
     -- which an assertion around it states the type of
     , try (sym "(" *> (caseOrExpression >>= whereClause) <* sym ")")
     , uncurry S.Symbol <$> valueName
-    , uncurry S.Symbol <$> typeName ]
+    , givenAsValue . uncurry S.Symbol <$> typeName ]
+
+-- A type written as a value: a refinement of the program's by its name alone, Big, its closure,
+-- asked where it is defined; any other, Number or Gt 1, the type, read here
+givenAsValue :: S.Expr -> S.Expr
+givenAsValue written = case S.readType written of
+    Right (R.Named (R.RDefined _)) -> written
+    Right ty                       -> S.TypeValue (S.exprPos written) ty
+    Left _notAType                 -> written
 
 -- ( k = v  l = w ): a record on one line, its pairs ended where the next key = begins, an include
 -- first if it has one

@@ -523,6 +523,8 @@ names = \case
     S.Symbol pos name            -> resolve pos name
     S.Asserted pos ty inner      -> asserted pos ty inner
     S.Required pos ty _ inner    -> asserted pos ty inner
+    -- A type given as a value: its names resolved as a type's are, with no subject to size
+    S.TypeValue pos ty           -> typeNames pos ty Nothing
     S.Form pos items             -> form pos items
     _leaf                        -> mempty
     where

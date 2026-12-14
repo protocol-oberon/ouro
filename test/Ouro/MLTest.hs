@@ -422,12 +422,16 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "refinement Big = Gt 10"
           , "let out : Document ="
           , "  r = filter [ 5 | 50 ] (asks Big)" ]))
-    , ("gap 101: a built-in refinement is no value, asks Number", mlFails (ml
+    , ("gap 101 (fixed): a built-in refinement is no value, asks Number", fixedGap $ mlFails (ml
           [ "let out : Document ="
           , "  r = forall [ 1 ] (asks Number)" ]) ["'number' is not bound here"])
-    , ("gap 101: a type applied, given as a value, is a call, asks (Gt 1)", mlFails (ml
+    , ("gap 101 (fixed): a type applied, given as a value, is a call, asks (Gt 1)", fixedGap $ mlFails (ml
           [ "let out : Document ="
           , "  r = forall [ 2 ] (asks (Gt 1))" ]) ["gt takes two operands"])
+    , ("gap 104: a type naming the caller's refinement, given to another module's function, is not found there", mlFails (ml
+          [ "refinement Big = Gt 10"
+          , "let out : Document ="
+          , "  r = filter [ 50 | \"a\" ] (asks (Big ∪ Text))" ]) ["No refinement of this module, and no built-in refinement, is named 'Big'"])
     , ("gap 102 (fixed): pairs on one line outside ( ) are refused as a line out of its block",
           fixedGap $ refusedWith "line 1, col 15" "This line is at column 15, but the lines of the block above it are at column 9"
                       "let r = a = 1 b = 2")
