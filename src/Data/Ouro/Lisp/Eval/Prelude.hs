@@ -17,11 +17,10 @@ import qualified Data.Map.Strict               as Map
 import           Data.Ouro.Lisp.Eval.Builtins  (primitiveRegistry)
 import           Data.Ouro.Lisp.Eval.Signatures (builtinArity)
 import           Data.Ouro.Lisp.Eval.Types     (Imported (..), NativeFunction, emptyEnv)
-import           Data.Ouro.Lisp.Lexer          (tokenize)
 import           Data.Ouro.Lisp.Module.Bundled (bundled)
 import           Data.Ouro.Lisp.Module.Prim    (primModules)
 import           Data.Ouro.Lisp.Module.Types   (exports, importPath, imports, qualifierOf, splitQualified)
-import           Data.Ouro.Lisp.Parser         (parseModule)
+import           Data.Ouro.ML.Parser           (parseModule)
 import           Data.Text                     (Text)
 import qualified Data.Text                     as T
 import           Lens.Micro                    ((^.))
@@ -90,7 +89,7 @@ kernelNames =
 readPrelude :: Either String (Map.Map Text Text)
 readPrelude = do
     (file, source) <- maybe (Left "it is not bundled") Right (Map.lookup "ouro/prelude" bundled)
-    m              <- first show (tokenize file source >>= parseModule)
+    m              <- first show (parseModule file source)
     let paths = Map.fromList [ (qualifierOf i, importPath i) | i <- m ^. imports ]
     Map.fromList . concat <$> traverse (primitive paths . fst) (m ^. exports)
 

@@ -49,6 +49,7 @@ import           Data.Ouro.Lisp.Module.Types  (Import (..), Module (..), accepte
                                                exports, fixities, imports, offeredName,
                                                qualifierOf, splitQualified)
 import qualified Data.Ouro.Lisp.Parser        as LP
+import qualified Data.Ouro.ML.Parser          as MLP
 import qualified Data.Set                     as Set
 import           Data.Text                    (Text)
 import qualified Data.Text                    as T
@@ -400,11 +401,19 @@ readSource file source =
                    Left err     -> (LN.lintTokens tokens, Left err)
                    Right parsed -> (LN.lintTokens tokens <> LN.lintModule parsed, Right parsed)
 
+-- A module's source written in ML, parsed: the warnings its parse gives, and the module, or the
+-- error that stopped it
+readMLSource :: FilePath -> Text -> ([OuroWarning], Either OuroError Module)
+readMLSource file source =
+    case MLP.parseModule file source of
+        Left err     -> ([], Left err)
+        Right parsed -> (LN.lintModule parsed, Right parsed)
+
 -- Each bundled module read, once a run: its source is the compiler's own, so it reads the same
 -- for every compile. Lazy in its values, so a module is read when first loaded, never one that is
--- not imported.
+-- not imported. The bundled modules are written in ML.
 bundledRead :: Map.Map Text ([OuroWarning], Either OuroError Module)
-bundledRead = Lazy.map (uncurry readSource) bundled
+bundledRead = Lazy.map (uncurry readMLSource) bundled
 
 
 -- The names a module re-exports, each with the import it comes from and its name there:

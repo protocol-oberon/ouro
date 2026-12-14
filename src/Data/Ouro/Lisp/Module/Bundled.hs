@@ -21,10 +21,12 @@ import qualified Data.Text.Encoding         as TE
 -- Each bundled module's file name, for positions, and its source, by its name:
 -- lib/std/base.ouro is std/base. Module paths are written with '/' on every platform, but
 -- file-embed joins a folder's files with the platform's separator, '\' on Windows, so the
--- names are turned back into '/' here.
+-- names are turned back into '/' here. A file is named as ML writes a module, snake_case,
+-- lib/linked_art/base.ouro, and the module as the compiler spells it inside, linked-art/base,
+-- until names are kept as ML writes them.
 bundled :: Map.Map Text (FilePath, Text)
 bundled = Map.fromList
-    [ (name, ("lib/" <> T.unpack slashed, TE.decodeUtf8 bytes))
+    [ (T.replace "_" "-" name, ("lib/" <> T.unpack slashed, TE.decodeUtf8 bytes))
     | (path, bytes) <- files
     , let slashed = T.replace "\\" "/" (T.pack path)
     , Just name     <- [T.stripSuffix ".ouro" slashed]
