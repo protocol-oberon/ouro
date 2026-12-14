@@ -971,7 +971,8 @@ appliedType :: Parser S.Expr
 appliedType = do
     pos <- here
     choice
-        [ uncurry S.Symbol <$> valueName
+        -- a value's name, but not a qualifier: text/Contains is a type of the module text
+        [ uncurry S.Symbol <$> try (valueName <* notFollowedBy (char '/'))
         , do f <- typeAtom
              args <- case f of
                  S.Symbol _ "has" -> pure . uncurry S.Symbol <$> key
@@ -1039,7 +1040,8 @@ recordType = do
         sym "->"
         ty <- typeExpr
         pure (Just (S.Form pos [S.Symbol pos "at", S.Symbol pos k, ty]))
-    openEnd = Nothing <$ sym ".."
+    -- .., right before a set-builder's > too, <r ∈ Record : r ∈ Record k -> Text ..>
+    openEnd = Nothing <$ token' (try (string ".." <* notFollowedBy (oneOf (filter (/= '>') operatorChars))))
 
 -- (?n : T): a value of T, named n where the type is checked
 typedBinder :: Parser S.Expr

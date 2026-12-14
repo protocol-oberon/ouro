@@ -174,9 +174,14 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- In ML, `..` is read right before a set-builder's `>`, `<r ∈ Record : r ∈ Record k -> Text ..>`
+  (gap 95), and a qualified type wherever a type is, `x ∈ text/Contains "dam"`, `k ->
+  (date/After "…")`, where a value's name was read first and stopped at the `/` (gap 96).
+  <!-- szswvzkk -->
 - The conversion writes the Lisp's `(make record :k v)` as the record, a case inside an
   expression as `(x | h = r | otherwise = e)`, and a case stating its type, `(case ⊢ T x …)`, as
-  `(x | …) :: T`, each compiling to the Lisp's document. <!-- zppvmvpm -->
+  `(x | …) :: T`, each compiling to the Lisp's document; the last asserts the case's result, so a
+  branch outside the type is blamed as an assertion, not as the case's result. <!-- zppvmvpm -->
 - In ML, an import takes another name, `import aat/currency/iso as currency_iso`, its functions
   then `currency_iso/us_dollars`, as the Lisp's `as` did, so two modules whose paths end alike
   can both be imported (gap 90). <!-- plolokol -->

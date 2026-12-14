@@ -3814,6 +3814,36 @@ A function of no parameters, =(fn () 1)=, is written =fn  => 1=, and a =let= of 
 :END:
 =a = -1= is refused: ML reads no negative number and has no minus before a value, so a negative is written as a subtraction, =0 - 1=. The converter writes the Lisp's =-10= as =-10=, which ML refuses. Found converting the scoping tests (2026-12-14).
 
+** FIXED In ML, .. right before a set-builder's > is refused
+:PROPERTIES:
+:ID:       95
+:FOUND:    2026-12-14
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 95 (fixed)= in =knownMLGaps=
+:END:
+=<r ∈ Record : r ∈ Record label -> Text ..>= was refused at the =..=: an open record's =..= was read only where no operator character followed it, and the set-builder's =>= is one. Found converting the refinement tests (2026-12-14).
+
+/Fixed/ (2026-12-14): =..= is read before a =>= too.
+
+** FIXED In ML, a qualified type after ∈ is refused
+:PROPERTIES:
+:ID:       96
+:FOUND:    2026-12-14
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 96 (fixed)= in =knownMLGaps=
+:END:
+="Amsterdam" ∈ text/Contains "dam"= was refused at the =/=, as was =(date/After "2020-01-01T00:00:00Z")= as a maplet's type: a type's place read a value's name first, gap 81's fix, which took =text= and left =/Contains=. Found converting the refinement tests (2026-12-14).
+
+/Fixed/ (2026-12-14): a value's name followed by =/= is a qualifier, and the qualified type is read.
+
+** OPEN In ML, x == "print" in a body is read as Eq "print"
+:PROPERTIES:
+:ID:       97
+:FOUND:    2026-12-14
+:PINNED:   =gap 97= in =knownMLGaps=
+:END:
+=<x ∈ Text : x == "print" or x == "painting">= is offered as the type =Text ∩ (Eq "print" ∪ Eq "painting")=, where the Lisp's =(eq x "print")= was read as the singleton, ="print" ∪ "painting"=. The two hold the same values; the suggestion is wordier. Found converting the refinement tests (2026-12-14).
+
 ** OPEN In ML, a where after a nested record's own is refused
 :PROPERTIES:
 :ID:       94

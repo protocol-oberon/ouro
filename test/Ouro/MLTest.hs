@@ -354,6 +354,16 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  one = f (id = \"x\")" ]) ["names it"])
     , ("gap 89: a number has no exponent, 1e308",  mlFailsToParse "let g : Document =\n  big = 1e308\n")
     , ("gap 93: a number has no minus, -1",        mlFailsToParse "let g : Document =\n  a = -1\n")
+    , ("gap 95 (fixed): .. right before a set-builder's > is refused", fixedGap $ mlFailsToParse openBeforeClose)
+    , ("an open record type ends a set-builder",   mlCompiles openBeforeClose "{\"r\": true}")
+    , ("gap 96 (fixed): a qualified type after ∈ is refused", fixedGap $ mlFailsToParse qualifiedAsked)
+    , ("a qualified type is asked",                mlCompiles qualifiedAsked "{\"r\": true}")
+    , ("gap 97: x == \"print\" in a body is read as Eq \"print\", not its singleton", mlWarns (ml
+          [ "refinement Kind ="
+          , "  doc \"A kind.\""
+          , "  <x ∈ Text : x == \"print\" or x == \"painting\">"
+          , "let out : Document ="
+          , "  ok = 1" ]) "Eq \\\"print\\\"")
     , ("gap 94: a where after a nested record's own is refused", mlFailsToParse (ml
           [ "let out : Document ="
           , "  y     = x"
@@ -394,6 +404,13 @@ knownMLGaps = Group "ML Ouro: known gaps"
               Left err                       -> annotateShow err >> failure)
     ]
     where
+    openBeforeClose = ml
+        [ "refinement Labelled = <r ∈ Record : r ∈ Record label -> Text ..>"
+        , "let out : Document ="
+        , "  r = (label = \"a\") ∈ Labelled" ]
+    qualifiedAsked = ml
+        [ "let out : Document ="
+        , "  r = \"Amsterdam\" ∈ text/Contains \"dam\"" ]
     exportsTitled = ml
         [ "export Titled"
         , "refinement Titled = Record _label -> Text .."
