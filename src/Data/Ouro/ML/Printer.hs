@@ -63,9 +63,11 @@ convertLisp file source = do
         lastImport = case [ line' | (line', PImport _) <- placed ] of
                          [] -> 0
                          ls -> maximum ls
+        -- The module's refinements, whose names its export writes as types
+        refinements = [ name | PFunction (SomeFunction (Function M.RefinementKind _ name _ _ _ _)) <- decls ]
         withImport line' d = case (needed, line' == lastImport, d) of
-                                 (True, True, PImport _) -> printDecl d <> stdApart d <> "import std/record\n"
-                                 _otherwise              -> printDecl d
+                                 (True, True, PImport _) -> printDecl refinements d <> stdApart d <> "import std/record\n"
+                                 _otherwise              -> printDecl refinements d
         stdApart d = case rootOf d of
                          Just "std" -> ""
                          _other     -> "\n"
@@ -159,9 +161,10 @@ lineOf :: SourcePos -> Int
 lineOf = unPos . sourceLine
 
 
--- A declaration as ML Ouro, ending with a line break: a blank line before each definition
-printDecl :: ParsedDecl -> Text
-printDecl = \case
+-- A declaration as ML Ouro, ending with a line break: a blank line before each definition. The
+-- module's refinements are named so its export writes them as types.
+printDecl :: [Text] -> ParsedDecl -> Text
+printDecl refinements = \case
     PImport imp
         -> "import " <> mlPath (importPath imp) <> "\n"
 
@@ -186,10 +189,12 @@ printDecl = \case
                first : rest -> T.unlines (("export " <> first) : map ("       " <>) rest)
                []           -> ""
         where
-        -- an operator in parentheses after its qualifier, number/(-); any other name in ML's spelling
-        exported name = case isOperatorName name of
-            True  -> operatorValue name
-            False -> mlName name
+        -- an operator in parentheses after its qualifier, number/(-); a refinement as a type, Titled;
+        -- any other name in ML's spelling
+        exported name = case (isOperatorName name, name `elem` refinements) of
+            (True, _)      -> operatorValue name
+            (False, True)  -> typeName name
+            (False, False) -> mlName name
 
     PGraph (Graph _ name body)
         -> "\nlet " <> mlName name <> " : Document =\n" <> T.unlines (bodyLines indentStep Nothing body)

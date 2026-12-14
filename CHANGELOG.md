@@ -150,6 +150,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   vocabulary's context and shape is for the vocabulary's own functions. <!-- ysukzsns -->
 
 ### Fixed
+- In ML, an export names a refinement as a type is written, `export Root`, where it read only
+  value names and operators; the conversion writes an exported refinement so, `export Titled`
+  (gap 87). <!-- lxrrxmpt -->
 - In ML, a boolean is read in a type, its singleton, `(framed : true)`, as a text or a number
   is (gap 84). <!-- mywlzmyq -->
 - In ML, a value's name is a type alone, a type variable or a value's singleton, `: α`,

@@ -345,7 +345,19 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 84 (fixed): a boolean has no spelling in a type", fixedGap $ mlFailsToParse "let f (x : true) = x")
     , ("gap 85: in a set-builder, x ∈ Has k and x ∈ ( … ) is refused", mlFailsToParse (ml
           [ "refinement P = <w ∈ Record : w ∈ Has a and w ∈ (Record a -> Number ..)>" ]))
+    , ("gap 87 (fixed): an export cannot name a refinement as a type", fixedGap $ mlFailsToParse exportsTitled)
+    , ("an export names a refinement as a type",  mlCompiles exportsTitled "{\"titled\": true}")
+    , ("and the conversion writes it so",         withTests 1 . property $
+          case convertLisp "p.ouro" "(export titled)\n(define/refinement titled <r ⊢ record>)" of
+              Right (Conversion converted _) -> annotate (T.unpack converted) >> assert ("export Titled\n" `T.isPrefixOf` converted)
+              Left err                       -> annotateShow err >> failure)
     ]
+    where
+    exportsTitled = ml
+        [ "export Titled"
+        , "refinement Titled = Record _label -> Text .."
+        , "let out : Document ="
+        , "  titled = (_label = \"A\") ∈ Titled" ]
 
 -- Keys are data: a key holds hyphens, sitter-null, and Has takes a key, never a value's name
 keysAsData :: Group

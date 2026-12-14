@@ -428,12 +428,13 @@ importDecl = do
     (_, path) <- valueName
     pure (WrittenDecl (PImport (Import pos path Nothing)))
 
--- export, then the names it offers, one a line, aligned under the first
+-- export, then the names it offers, one a line, aligned under the first: a refinement's as a type
+-- is written, Root
 exportDecl :: Parser Written
 exportDecl = do
     pos <- here
     keyword "export"
-    names <- block (operatorRef <|> valueName)
+    names <- block (operatorRef <|> typeName <|> valueName)
     pure (WrittenDecl (PExport pos [ (name, at') | (at', name) <- names ]))
 
 -- let name params : Type = body

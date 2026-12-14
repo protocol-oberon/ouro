@@ -3750,6 +3750,18 @@ The Lisp's lone maplet type, ~<k ↦ number>~, the records whose =k= is a number
 :END:
 =import people= for the file =People.ouro= is refused (=BLD0014=), rightly, with the hint "perhaps write import People", which ML refuses, a module's name being snake_case. The hint should say to rename the file. Found converting the message fixtures (2026-12-14).
 
+** FIXED In ML, an export cannot name a refinement
+:PROPERTIES:
+:ID:       87
+:FOUND:    2026-12-14
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 87 (fixed)= in =knownMLGaps=
+:END:
+=export Root= was refused at =R=: an export read value names and operators only, so a module could offer its functions but none of its refinements, which ML writes as types. No bundled module exported one until =linked_art= exported =Root=, where it was found (2026-12-14). The converter wrote such an export as a value's name, =export titled=.
+
+/Fixed/ (2026-12-14): an export reads a type's name as well, =export Root=, and the converter writes a refinement's so.
+
+* Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE
 :END:
