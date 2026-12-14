@@ -125,6 +125,7 @@ main = withUtf8Console $ do
         , ML.keysAsData
         , ML.typeNames
         , ML.printerLayout
+        , ML.typedLambdas
         ] <>
         -- Known gaps: pinned as they are today; a fixed gap keeps its pin, run negated
         [ Language.knownGaps

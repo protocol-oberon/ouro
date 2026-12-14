@@ -676,10 +676,21 @@ lambda :: Parser S.Expr
 lambda = do
     pos <- here
     keyword "fn"
-    params <- some valueName
+    params <- some fnParameter
     sym "=>"
     body <- expression
-    pure (S.Form pos [S.Symbol pos "fn", S.Form pos [ S.Symbol p n | (p, n) <- params ], body])
+    pure (S.Form pos [S.Symbol pos "fn", S.Form pos params, body])
+    where
+    -- A name, or a name typed as a definition's parameter is, (n : Number): asserted of the
+    -- argument, as the Lisp's <n ⊢ number> is
+    fnParameter = choice
+        [ do
+              p <- here
+              (_, name) <- try (sym "(" *> valueName <* sym ":")
+              written <- typeExpr
+              sym ")"
+              pure (S.Form p [S.Symbol p "%infix", S.Symbol p name, S.Symbol p "assert", written])
+        , uncurry S.Symbol <$> valueName ]
 
 -- e :: T
 asserted :: Parser S.Expr

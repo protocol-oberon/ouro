@@ -9,6 +9,7 @@ module Ouro.MLTest
 , keysAsData
 , typeNames
 , printerLayout
+, typedLambdas
 ) where
 
 import           Data.Ouro                   (CompilationResult (..), compileML, defaultOptions, toJSON)
@@ -433,6 +434,21 @@ typeNames = Group "ML Ouro: type names and type variables"
           , "let out : Document ="
           , "  one = f 1 \"s\"" ]) "{\"one\": 1}")
     , ("a word is never one",                     mlFails "let f (x : elem) : elem = x\nlet out : Document =\n  one = f 1" ["No refinement", "is named 'Elem'"])
+    ]
+
+-- A fn's parameters typed as a definition's are, (n : Number), each asserted of its argument
+typedLambdas :: Group
+typedLambdas = Group "ML Ouro: a fn's typed parameters"
+    [ ("a fn's parameter typed",                   mlCompiles "let out : Document =\n  r = map [ 1 | 2 ] (fn (n : Number) => n + 1)\n" "{\"r\": [2, 3]}")
+    , ("beside one untyped",                       mlCompiles "let out : Document =\n  r = fold [ 1 | 2 ] 0 (fn sum (n : Number) => sum + n)\n" "{\"r\": 3}")
+    , ("an argument outside it is refused, blamed on the fn", mlFails
+          "let out : Document =\n  r = f \"x\"\n  where f = fn (n : Number) => n\n" ["role = ArgumentOf Lambda 1"])
+    , ("and the conversion writes it so",          withTests 1 . property $
+          case convertLisp "p.ouro" "(define/constant f (fn (<n ⊢ number>) n))" of
+              Right (Conversion converted unspelt) -> do
+                                                      annotate (T.unpack converted)
+                                                      assert ("fn (n : Number) => n" `T.isInfixOf` converted && null unspelt)
+              Left err                             -> annotateShow err >> failure)
     ]
 
 -- The printer's layout: a signature that fits kept on the let's line, a longer one F*'s; imports by root

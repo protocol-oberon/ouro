@@ -10,6 +10,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
 ## [Unreleased]
 
 ### Added
+- In ML, a `fn`'s parameters may be typed as a definition's are, `fn (n : Number) => n + 1`, beside
+  untyped ones, `fn sum (n : Number) => sum + n`: the type asserted of the argument, one outside it
+  refused and blamed on the `fn`, as the Lisp's `(fn (<n ⊢ number>) …)` did; the conversion writes
+  the Lisp's so. <!-- tyvumuoz -->
 - `linked_art`, the bundled module of a Linked Art document: `linked_art/document`, which writes
   Linked Art's context, `@context`, before its root entity's pairs, the root asked to be `Root`,
   a record with an `id` that is a `Uri` and a `type` that is a `Line`, refused at the call

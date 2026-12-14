@@ -518,7 +518,7 @@ expr context e =
             -> (10, "(" <> expr 0 body <> " where " <> T.unwords [ mlName n <> " = " <> expr 1 v | (n, v) <- written ] <> ")")
 
         S.Form _ [S.Symbol _ "fn", S.Form _ params, body]
-            -> (0, "fn " <> T.unwords (map (expr 10) params) <> " => " <> expr 0 body)
+            -> (0, "fn " <> T.unwords (map fnParam params) <> " => " <> expr 0 body)
 
         -- a threading: its steps after |>, a with among them as with
         S.Form _ (S.Symbol _ "->" : first : steps)
@@ -571,6 +571,14 @@ expr context e =
 
     -- A type written in an expression, after ∈ or ::
     typeOf t = either (const (expr 10 t)) typeText (S.readType t)
+
+    -- A fn's parameter: a name, or one typed as a definition's is, (n : Number), from the Lisp's
+    -- <n ⊢ number>, read or after Canon
+    fnParam = \case
+        S.Form _ [S.Symbol _ "%infix", S.Symbol _ name, S.Symbol _ op, t]
+            | op `elem` ["⊢", "assert"]      -> "(" <> mlName name <> " : " <> typeOf t <> ")"
+        S.Asserted _ t (S.Symbol _ name)     -> "(" <> mlName name <> " : " <> typeText t <> ")"
+        other                                -> expr 10 other
 
 data Assoc = L | R | N
 
