@@ -421,8 +421,8 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 101: a refinement is no argument in an expression, asks Number", mlFailsToParse (ml
           [ "let out : Document ="
           , "  r = forall [ 1 ] (asks Number)" ]))
-    , ("gap 102: pairs on one line outside ( ) are refused as a line out of its block",
-          refusedWith "line 1, col 15" "This line is at column 15, but the lines of the block above it are at column 9"
+    , ("gap 102 (fixed): pairs on one line outside ( ) are refused as a line out of its block",
+          fixedGap $ refusedWith "line 1, col 15" "This line is at column 15, but the lines of the block above it are at column 9"
                       "let r = a = 1 b = 2")
     , ("gap 103: a line at its block's column, offside, is refused in Megaparsec's words",
           refusedWith "line 2, col 9" "this line is at column 9, not right of 9" (ml [ "let r = [ 1", "        | 2 ]" ]))

@@ -3893,13 +3893,16 @@ A document whose pair holds a record with a =where= of its own, at that record's
 :END:
 A type's name is read in a type's place only, so a refinement cannot be given to a function taking one: =asks Number= and =forall xs (asks Number)= are refused, and the prelude's =asks=, whose parameter is a =Refinement=, cannot be called from ML. The Lisp wrote =(asks number)=. Found writing the parser's suite (2026-12-14).
 
-** OPEN In ML, pairs on one line outside ( ) are refused as a line out of its block
+** FIXED In ML, pairs on one line outside ( ) are refused as a line out of its block
 :PROPERTIES:
 :ID:       102
 :FOUND:    2026-12-14
-:PINNED:   =gap 102= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 102 (fixed)= in =knownMLGaps=
 :END:
 =let r = a = 1 b = 2= and =[ a = 1 b = 2 ]= are refused, rightly, a record on one line being written =( a = 1 b = 2 )=; but the message says the second pair's line is at another column than the block's, of the very line it began on, and names no parentheses. Found writing the parser's suite (2026-12-14).
+
+/Fixed/ (2026-12-14): a block knows the line its last item began on, and a pair beginning on that line is refused saying a record's pairs on one line are written in =( )=.
 
 ** OPEN In ML, a line at its block's column, offside, is refused in Megaparsec's words
 :PROPERTIES:

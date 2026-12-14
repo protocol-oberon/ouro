@@ -64,6 +64,7 @@ data Layout
     | LiteralApplied
     | EmptyTagUnread
     | TopLevelIndented Pos
+    | PairsOnOneLine
     deriving (Eq, Ord, Show)
 
 instance ShowErrorComponent Layout where
@@ -81,6 +82,9 @@ instance ShowErrorComponent Layout where
             -> "This line is at column " <> show (unPos found) <> ", but a module's definitions begin at column 1, "
                    <> "and it goes on no line above it. Perhaps move it to column 1; a definition local to another "
                    <> "is written in its where."
+        PairsOnOneLine
+            -> "A record's pairs on one line are written in ( ), ( a = 1  b = 2 ); down the page, each begins a line "
+                   <> "of its own at the first's column."
 
 
 -- A definition as written, before the compiler's checks of it: a let's name, parameters,
@@ -265,22 +269,28 @@ block item = do
     ref <- asks refCol
     c0  <- column
     guard (c0 > ref)
+    -- Each item with the line it begins on
     let one = do
             offset <- lift getOffset
-            local (\o -> o { refCol = c0, itemStart = offset }) item
+            begun  <- line
+            (,) begun <$> local (\o -> o { refCol = c0, itemStart = offset }) item
     first <- one
     -- The column is read without consuming, so an error inside an item is never taken back
     rest  <- many (column >>= guard . (== c0) >> one)
-    misaligned ref c0
-    pure (first : rest)
+    misaligned ref c0 (fst (last (first : rest)))
+    pure (map snd (first : rest))
 
 -- After a block: a line beginning an item, right of the item around the block but not at the
--- block's column, belongs to no block, and is an error in layout's terms
-misaligned :: Pos -> Pos -> Parser ()
-misaligned ref c0 = do
+-- block's column, belongs to no block, and is an error in layout's terms. An item begun on the
+-- line the last one began on is a second pair on one line, written in ( ).
+misaligned :: Pos -> Pos -> Pos -> Parser ()
+misaligned ref c0 lastBegun = do
     c <- column
+    l <- line
     startsItem <- lift (succeeds itemStart')
-    when (c > ref && c /= c0 && startsItem) (lift (customFailure (Misaligned c c0)))
+    when (c > ref && c /= c0 && startsItem) $ case l == lastBegun of
+        True  -> lift (customFailure PairsOnOneLine)
+        False -> lift (customFailure (Misaligned c c0))
     where
     succeeds p = (True <$ lookAhead (try p)) <|> pure False
     itemStart' = void (string "include" <* notFollowedBy (satisfy identChar))

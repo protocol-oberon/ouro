@@ -71,6 +71,8 @@ offside = Group "ML parser: the offside rule"
                                                           (ml [ "let r =", "  a = 1", "   b = 2" ]))
     , ("a line between two blocks' columns",      refused "line 4, col 4" "at column 4, but the lines of the block above it are at column 5"
                                                           (ml [ "let r =", "  a =", "    b = 1", "   c = 2" ]))
+    , ("two pairs on one line, outside ( )",      refused "line 1, col 15" "A record's pairs on one line are written in ( )" "let r = a = 1 b = 2")
+    , ("and in an array",                         refused "line 2, col 15" "A record's pairs on one line are written in ( )" (ml [ "let out : Document =", "  r = [ a = 1 b = 2 ]" ]))
     , ("a definition right of column 1",          refused "line 2, col 3" "a module's definitions begin at column 1" (ml [ "let a = 1", "  let b = 2" ]))
     , ("a line left of its block, inside an item", refusedAny (ml [ "let r =", "  a = f 1", " 2" ]))
     , ("a bar at its block's column, offside",    refusedAny (ml [ "let r = [ 1", "        | 2 ]" ]))
