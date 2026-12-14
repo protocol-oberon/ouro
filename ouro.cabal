@@ -51,6 +51,7 @@ extra-doc-files:    CHANGELOG.md
 -- Extra source files to be distributed with the package, such as examples, or a tutorial module.
 -- The bundled modules, embedded in the compiler when it is built.
 extra-source-files: lib/**/*.ouro
+                    test/Compiling.inc
 
 common warnings
     -- -Wall, and what it leaves out: code a coming GHC will break, conversions to the type a
@@ -243,6 +244,7 @@ test-suite ouro-test
     -- Modules included in this executable, other than Main.
     other-modules:
         Utils
+        MLUtils
         Ouro.AatTest
         Ouro.AnalysisTest
         Ouro.BuildTest
