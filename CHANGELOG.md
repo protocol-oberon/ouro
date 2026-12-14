@@ -164,6 +164,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- In ML, an import takes another name, `import aat/currency/iso as currency_iso`, its functions
+  then `currency_iso/us_dollars`, as the Lisp's `as` did, so two modules whose paths end alike
+  can both be imported (gap 90). <!-- plolokol -->
 - In ML, an export names a refinement as a type is written, `export Root`, where it read only
   value names and operators; the conversion writes an exported refinement so, `export Titled`
   (gap 87). <!-- lxrrxmpt -->

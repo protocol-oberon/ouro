@@ -166,7 +166,7 @@ lineOf = unPos . sourceLine
 printDecl :: [Text] -> ParsedDecl -> Text
 printDecl refinements = \case
     PImport imp
-        -> "import " <> mlPath (importPath imp) <> "\n"
+        -> "import " <> mlPath (importPath imp) <> foldMap ((" as " <>) . mlName) (importAlias imp) <> "\n"
 
     -- infix left (<>) above (==): ML's alone, written as it was read
     PInfix (Fixity _ chaining operators above below)
@@ -667,7 +667,6 @@ unspelt = \case
         -> [ (pos, "the definition " <> name <> ", an ML keyword") | mlName name `elem` mlKeywords ]
            <> concatMap (paramUnspelt pos) params <> exprUnspelt body
     PGraph (Graph _ _ body)                                     -> exprUnspelt body
-    PImport imp | isJust (importAlias imp)                      -> [(importPos imp, "an import with as")]
     _other                                                      -> []
     where
     paramUnspelt pos = \case

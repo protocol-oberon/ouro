@@ -14,14 +14,14 @@ import           MLUtils                       (compilesToJSON,
 import           Utils                         (readSourceFile)
 
 
--- A program that imports every aat/ module but currency/iso, which shares its qualifier with
--- language/iso, ML having no import under another name (gap 90)
+-- A program that imports every aat/ module
 withAat :: Text -> Text
 withAat src = T.concat [ "import aat/" <> m <> "\n" | m <- modules ] <> src
     where
+    -- The two iso variants share their qualifier, so one is imported under another
     modules = [ "name_type", "identifier_type", "statement_type", "object_type", "place_type", "group_type", "digital_type"
               , "set_type", "dimension_type", "language", "language/iso", "unit", "material", "currency"
-              , "nationality", "occupation", "shape", "activity_type", "price_type"
+              , "currency/iso as currency_iso", "nationality", "occupation", "shape", "activity_type", "price_type"
               , "role_type", "style", "visual_type", "gender", "right_type", "provenance_type", "part_type", "technique" ]
 
 aatToJSON :: Text -> Text -> Property
@@ -73,7 +73,7 @@ recommendedTerms = Group "aat: Linked Art's recommended terms"
     , ("Ancient Greek's code is ISO 639-3's",      aatToJSON "let g : Document =\n  iso/ancient_greek\n"
                                                              ("{" <> aat "300387827" <> ", \"type\": \"Language\", \"_label\": \"Ancient Greek\", \"notation\": \"grc\"}"))
     , ("every language has an iso variant",        everyTermHasIso "aat/language" 31)
-    , ("an iso currency has its code as its notation", compilesToJSON "import aat/currency/iso\nlet g : Document =\n  iso/us_dollars\n"
+    , ("an iso currency has its code as its notation", aatToJSON "let g : Document =\n  currency_iso/us_dollars\n"
                                                              ("{" <> aat "300411994" <> ", \"type\": \"Currency\", \"_label\": \"US Dollars\", \"notation\": \"USD\"}"))
     , ("every currency has an iso variant",        everyTermHasIso "aat/currency" 7)
     , ("a style is classified Style",              aatToJSON "let g : Document =\n  style/baroque\n"

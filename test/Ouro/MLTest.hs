@@ -359,7 +359,15 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "    z = x"
           , "    where x = \"inner\""
           , "  where x = \"outer\"" ]))
-    , ("gap 90: an import has no other name, as",  mlFailsToParse "import aat/currency/iso as currency_iso\nlet g : Document =\n  r = 1\n")
+    , ("gap 90 (fixed): an import has no other name, as", fixedGap $ mlFailsToParse "import aat/currency/iso as currency_iso\nlet g : Document =\n  r = 1\n")
+    , ("an import under another name, as",         mlCompiles "import aat/currency/iso as currency_iso\nlet out : Document =\n  r = currency_iso/us_dollars\n"
+                                                   "{\"r\": {\"id\": \"http://vocab.getty.edu/aat/300411994\", \"type\": \"Currency\", \"_label\": \"US Dollars\", \"notation\": \"USD\"}}")
+    , ("and the conversion writes it so",          withTests 1 . property $
+          case convertLisp "p.ouro" "(import aat/currency/iso as currency-iso)\n(document g (:r 1))" of
+              Right (Conversion converted unspelt) -> do
+                                                      annotate (T.unpack converted)
+                                                      assert ("import aat/currency/iso as currency_iso\n" `T.isPrefixOf` converted && null unspelt)
+              Left err                             -> annotateShow err >> failure)
     , ("gap 92: a fn of no parameters converts unlisted, to fn =>", withTests 1 . property $
           case convertLisp "p.ouro" "(document g (let ($f (fn () 1)) (:r (f))))" of
               Right (Conversion converted unspelt) -> do

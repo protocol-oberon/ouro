@@ -420,13 +420,14 @@ operatorRef = do
         pure (T.intercalate "/" (map internal qualifiers <> [internalOperator op]))
     pure (pos, name)
 
--- import linked_art/base
+-- import linked_art/base, or under another name, import aat/currency/iso as currency_iso
 importDecl :: Parser Written
 importDecl = do
     pos <- here
     keyword "import"
     (_, path) <- valueName
-    pure (WrittenDecl (PImport (Import pos path Nothing)))
+    alias <- optional (keyword "as" *> (snd <$> valueName))
+    pure (WrittenDecl (PImport (Import pos path alias)))
 
 -- export, then the names it offers, one a line, aligned under the first: a refinement's as a type
 -- is written, Root
