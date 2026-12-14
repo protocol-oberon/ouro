@@ -410,7 +410,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "refinement Labelled = <r ∈ Record : has r _label>"
           , "let out : Document ="
           , "  ok = 1" ]))
-    , ("gap 99: a key beginning with @ after an inline record's first pair is refused", mlFailsToParse (ml
+    , ("gap 99 (fixed): a key beginning with @ after an inline record's first pair is refused", fixedGap $ mlFailsToParse (ml
           [ "let out : Document ="
           , "  r = (a = 1 @id = 2)" ]))
     , ("gap 100 (fixed): a let right of column 1 is read as a definition of its own", fixedGap $ mlCompiles (ml

@@ -814,6 +814,9 @@ operation = do
     pos   <- here
     first <- application
     rest  <- many $ try $ do
+        -- 'key =' begins an item, as in 'application': @ is an operator's character, so @id = is
+        -- never the operator @ given id
+        notFollowedBy (try (key >> sym "="))
         opPos <- here
         name  <- operatorName
         -- A '>' with nothing after it closes a set-builder, so the operator is taken back

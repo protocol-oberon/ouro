@@ -162,6 +162,7 @@ recordsAndArrays = Group "ML parser: records and arrays"
     [ ("keys of every form",                      writes (ml [ "let out : Document =", "  _label = 1", "  @id    = 2", "  sitter-null = 3", "  ex:prop = 4" ])
                                                          "{\"_label\": 1, \"@id\": 2, \"sitter-null\": 3, \"ex:prop\": 4}")
     , ("a record on one line",                    writes (ml [ "let out : Document =", "  r = (a = 1 b = 2)" ]) "{\"r\": {\"a\": 1, \"b\": 2}}")
+    , ("a key with @ begins the next pair",       writes (ml [ "let out : Document =", "  r = (a = 1 @id = 2 _b = 3)" ]) "{\"r\": {\"a\": 1, \"@id\": 2, \"_b\": 3}}")
     , ("= ends a value: a key = begins the next", writes (ml [ "let f x = x", "let out : Document =", "  r = (a = f 1 b = 2)" ]) "{\"r\": {\"a\": 1, \"b\": 2}}")
     , ("include in a block",                      writes (ml [ "let base = (a = 1)", "let out : Document =", "  include base", "  b = 2" ]) "{\"a\": 1, \"b\": 2}")
     , ("include on one line",                     writes (ml [ "let base = (a = 1)", "let out : Document =", "  r = (include base b = 2)" ]) "{\"r\": {\"a\": 1, \"b\": 2}}")

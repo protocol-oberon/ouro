@@ -182,6 +182,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- In ML, a key beginning with `@` ends the value before it on one line, `(a = 1 @id = 2)`, where
+  `@` was read as an operator given `id` and the record refused (gap 99). <!-- smzktouy -->
 - In ML, a definition begins at column 1: one right of it, under another, is refused in layout's
   words, a local definition pointed to `where`, where it was silently a definition of the
   module's own (gap 100). <!-- mxuyrsnu -->
