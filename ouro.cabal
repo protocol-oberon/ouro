@@ -258,6 +258,7 @@ test-suite ouro-test
         Ouro.LatticeTest
         Ouro.LetTest
         Ouro.MLTest
+        Ouro.ParserTest
         Ouro.RefinementTest
         Ouro.ScopingTest
         Ouro.SignatureTest

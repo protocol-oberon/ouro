@@ -1,0 +1,306 @@
+-- The ML parser's own suite: the offside rule, and every form the grammar has, each read as the
+-- compiler reads it. Four kinds of test: two spellings read to one tree (same); a program and the
+-- document it writes (writes); a program refused while it is read, at its place, in its words
+-- (refused); a program refused when compiled (fails). None needs the Lisp.
+module Ouro.ParserTest
+( offside
+, declarations
+, expressions
+, recordsAndArrays
+, types
+, texts
+, refusals
+) where
+
+import           Data.Ouro                   (CompilationResult (..), compileML, defaultOptions, toJSON)
+import           Data.Ouro.Error.Types       (OuroError)
+import           Data.Ouro.Lisp.Canon        (canonicalModule)
+import           Data.Ouro.Lisp.Module.Types (Module (..))
+import           Data.Ouro.ML.Fixity         (builtinFixities, coherent, groupModule)
+import qualified Data.Ouro.ML.Parser         as ML
+import           Data.Text                   (Text)
+import qualified Data.Text                   as T
+import qualified Data.Text.Lazy              as TL
+import           Hedgehog
+import           Utils                       (squash)
+
+
+-- The offside rule: a block's items stand at the column of its first, each item's tokens right of
+-- it; a line deeper goes on with the item above; a line at the block's column begins the next.
+offside :: Group
+offside = Group "ML parser: the offside rule"
+    [ -- A block's items, and where a block begins
+      ("a record's pairs at one column",          writes (ml [ "let out : Document =", "  a = 1", "  b = 2" ]) "{\"a\": 1, \"b\": 2}")
+    , ("a block begun on the = line",             same (ml [ "let r = a = 1", "        b = 2" ]) (ml [ "let r =", "  a = 1", "  b = 2" ]))
+    , ("any column right of the item",            same (ml [ "let r =", "      a = 1", "      b = 2" ]) (ml [ "let r =", "  a = 1", "  b = 2" ]))
+    , ("a nested block, deeper",                  same (ml [ "let r =", "  a =", "    b = 1", "  c = 2" ]) "let r = (a = (b = 1) c = 2)")
+    , ("a block's end, its item's next sibling",  same (ml [ "let r =", "  a =", "    b = 1", "    c = 2", "  d = 3" ]) "let r = (a = (b = 1 c = 2) d = 3)")
+
+      -- A line deeper goes on with the item above
+    , ("a deeper line goes on with its item",     same (ml [ "let n =", "  1 +", "    2" ]) "let n = 1 + 2")
+    , ("so does a call's argument",               same (ml [ "let n =", "  f 1", "    2" ]) "let n = f 1 2")
+    , ("a pair's value, deeper",                  same (ml [ "let r =", "  a = 1 +", "      2" ]) "let r = (a = 1 + 2)")
+
+      -- F#'s exception: an operator may begin a line at its item's column, followed by a space
+    , ("an operator begins a line at its column", same (ml [ "let n =", "  1", "  + 2" ]) "let n = 1 + 2")
+    , ("|> begins a line under its subject",      same (ml [ "let n =", "  xs", "  |> f", "  |> g 1" ]) "let n = xs |> f |> g 1")
+    , ("with begins a line too",                  same (ml [ "let r =", "  base", "  with a = 1", "  with b = 2" ]) "let r = base with a = 1 with b = 2")
+    , ("a key with @ at the column is a key",     writes (ml [ "let out : Document =", "  @id   = 1", "  @type = 2" ]) "{\"@id\": 1, \"@type\": 2}")
+
+      -- What layout skips: blank lines and comments, wherever they stand
+    , ("blank lines inside a block",              same (ml [ "let r =", "  a = 1", "", "", "  b = 2" ]) (ml [ "let r =", "  a = 1", "  b = 2" ]))
+    , ("a comment line inside a block",           same (ml [ "let r =", "  a = 1", "  (* the next *)", "  b = 2" ]) (ml [ "let r =", "  a = 1", "  b = 2" ]))
+    , ("a comment at another column",             same (ml [ "let r =", "  a = 1", "(* at column 1 *)", "  b = 2" ]) (ml [ "let r =", "  a = 1", "  b = 2" ]))
+    , ("a comment after a line's tokens",         same (ml [ "let r =", "  a = 1 (* one *)", "  b = 2" ]) (ml [ "let r =", "  a = 1", "  b = 2" ]))
+    , ("comments nest",                           same (ml [ "(* outer (* inner *) still *)", "let n = 1" ]) "let n = 1")
+
+      -- where: at a block's column it scopes over the block; right of a pair, over its value
+    , ("a where at the record's column, over it", writes (ml [ "let out : Document =", "  a = x", "  b = x + 1", "  where x = 1" ]) "{\"a\": 1, \"b\": 2}")
+    , ("a where right of a pair, over its value", writes (ml [ "let out : Document =", "  a = x", "      where x = 1", "  b = 2" ]) "{\"a\": 1, \"b\": 2}")
+    , ("a where under an expression's body",      writes (ml [ "let n =", "  x + 1", "  where x = 1", "let out : Document =", "  r = n" ]) "{\"r\": 2}")
+    , ("its bindings aligned, one a line",        same (ml [ "let n =", "  a + b", "  where a = 1", "        b = 2" ]) (ml [ "let n =", "  a + b", "  where a = 1 b = 2" ]))
+    , ("a binding sees the others",               writes (ml [ "let out : Document =", "  r = b", "  where a = 1", "        b = a + 1" ]) "{\"r\": 2}")
+
+      -- F*'s layout: the result type on a line of its own, and the body after =
+    , ("F*'s layout, the result's type alone",    same (ml [ "let f (x : Number)", "  : Number", "  = x + 1" ]) "let f (x : Number) : Number = x + 1")
+    , ("a record body, its lines under its first", same (ml [ "let f (x : Number)", "  : Record", "  = a = x", "    b = 2" ])
+                                                        (ml [ "let f (x : Number) : Record =", "  a = x", "  b = 2" ]))
+
+      -- Out of place
+    , ("a line one column too deep",              refused "line 3, col 4" "at column 4, but the lines of the block above it are at column 3"
+                                                          (ml [ "let r =", "  a = 1", "   b = 2" ]))
+    , ("a line between two blocks' columns",      refused "line 4, col 4" "at column 4, but the lines of the block above it are at column 5"
+                                                          (ml [ "let r =", "  a =", "    b = 1", "   c = 2" ]))
+    , ("a line left of its block, inside an item", refusedAny (ml [ "let r =", "  a = f 1", " 2" ]))
+    , ("a bar at its block's column, offside",    refusedAny (ml [ "let r = [ 1", "        | 2 ]" ]))
+    ]
+
+
+-- The declarations: let in each of its forms, refinement, import, export, infix, doc
+declarations :: Group
+declarations = Group "ML parser: declarations"
+    [ ("a constant",                              writes (ml [ "let n = 1", "let out : Document =", "  r = n" ]) "{\"r\": 1}")
+    , ("a constant with its type",                writes (ml [ "let n : Number = 1", "let out : Document =", "  r = n" ]) "{\"r\": 1}")
+    , ("a function, its parameters untyped",      writes (ml [ "let f x y = x", "let out : Document =", "  r = f 1 2" ]) "{\"r\": 1}")
+    , ("typed, with its result type",             writes (ml [ "let f (x : Number) : Number = x * 2", "let out : Document =", "  r = f 2" ]) "{\"r\": 4}")
+    , ("an operator, defined and used",           writes (ml [ "infix left (<+>) above (+) below ( * )", "let (<+>) (a : Number) (b : Number) : Number = a + b"
+                                                             , "let out : Document =", "  r = 1 <+> 2" ]) "{\"r\": 3}")
+    , ("a value's name with digits and '",        writes (ml [ "let a1' = 1", "let out : Document =", "  r = a1'" ]) "{\"r\": 1}")
+    , ("a document, its type written",            writes (ml [ "let out : Document =", "  r = 1" ]) "{\"r\": 1}")
+    , ("a doc, then the body",                    same (ml [ "let f x =", "  doc \"The same.\"", "  x" ]) (ml [ "let f x =", "  doc prose | The same.", "  x" ]))
+    , ("a doc kept with its function",            writes (ml [ "let f x =", "  doc \"d\"", "  x", "let out : Document =", "  r = f 1" ]) "{\"r\": 1}")
+
+      -- refinement: a type alone, or a set-builder; on its line or below with a doc
+    , ("a refinement, a type alone",              writes (ml [ "refinement Big = Gt 10", "let out : Document =", "  r = 11 ∈ Big" ]) "{\"r\": true}")
+    , ("below, with its doc",                     same (ml [ "refinement Big =", "  doc \"Big.\"", "  Gt 10" ]) (ml [ "refinement Big =", "  doc prose | Big.", "  Gt 10" ]))
+    , ("a set-builder",                           writes (ml [ "refinement Small = <n ∈ Number : n < 10>", "let out : Document =", "  r = 4 ∈ Small", "  s = 12 ∈ Small" ])
+                                                         "{\"r\": true, \"s\": false}")
+    , ("with in for ∈",                           same "refinement Small = <n in Number : n < 10>" "refinement Small = <n ∈ Number : n < 10>")
+    , ("a refinement given an argument",          writes (ml [ "refinement Above (m : Number) = Gt m", "let out : Document =", "  r = 3 ∈ Above 2" ]) "{\"r\": true}")
+
+      -- import, export, infix
+    , ("an import, its functions qualified",      writes (ml [ "import std/text", "let out : Document =", "  r = text/length \"abc\"" ]) "{\"r\": 3}")
+    , ("an import under another name",            writes (ml [ "import std/text as t", "let out : Document =", "  r = t/length \"abc\"" ]) "{\"r\": 3}")
+    , ("an export, its names aligned",            same (ml [ "export a", "       b", "let a = 1", "let b = 2" ]) (ml [ "export a", "       b", "let a = 1", "let b = 2" ]))
+    , ("an export of an operator and a type",     same (ml [ "export (<+>)", "       Big", "infix left (<+>)", "let (<+>) a b = a", "refinement Big = Gt 10" ])
+                                                       (ml [ "export (<+>)", "       Big", "infix left (<+>)", "let (<+>) a b = a", "refinement Big = Gt 10" ]))
+    , ("a definition twice: stop",                fails (ml [ "let a = 1", "let a = 2", "let out : Document =", "  r = a" ]) ["defined more than once"])
+    ]
+
+
+-- Expressions: application, operators, threading, fn, case, ranges, assertions
+expressions :: Group
+expressions = Group "ML parser: expressions"
+    [ -- Application and grouping
+      ("a space applies, every argument given",   writes (ml [ "let f a b = a - b", "let out : Document =", "  r = f 5 2" ]) "{\"r\": 3}")
+    , ("parentheses group an argument",           writes (ml [ "let f a = a * 2", "let out : Document =", "  r = f (f 2)" ]) "{\"r\": 8}")
+    , ("* before +",                              writes (ml [ "let out : Document =", "  r = 1 + 2 * 3" ]) "{\"r\": 7}")
+    , ("parentheses before *",                    writes (ml [ "let out : Document =", "  r = (1 + 2) * 3" ]) "{\"r\": 9}")
+    , ("- and + left to right",                   writes (ml [ "let out : Document =", "  r = 10 - 3 - 2" ]) "{\"r\": 5}")
+    , ("a comparison after arithmetic",           writes (ml [ "let out : Document =", "  r = 1 + 1 == 2" ]) "{\"r\": true}")
+    , ("and before or",                           writes (ml [ "let out : Document =", "  r = false and true or true" ]) "{\"r\": true}")
+    , ("++ joins texts",                          writes (ml [ "let out : Document =", "  r = \"a\" ++ \"b\" ++ \"c\"" ]) "{\"r\": \"abc\"}")
+    , ("an operator as a value",                  writes (ml [ "let out : Document =", "  r = fold [ 1 | 2 | 3 ] 0 (+)" ]) "{\"r\": 6}")
+    , ("( * ), spaced, no comment",               writes (ml [ "let out : Document =", "  r = fold [ 2 | 3 ] 1 ( * )" ]) "{\"r\": 6}")
+
+      -- Threading and with
+    , ("|> gives its value first",                writes (ml [ "import std/array", "let out : Document =", "  r = [ 1 | 2 | 3 ] |> array/length" ]) "{\"r\": 3}")
+    , ("|> to a call, its value first",           writes (ml [ "let f a b = a - b", "let out : Document =", "  r = 5 |> f 2" ]) "{\"r\": 3}")
+    , ("with adds a pair",                        writes (ml [ "let out : Document =", "  r = (a = 1) with b = 2" ]) "{\"r\": {\"a\": 1, \"b\": 2}}")
+    , ("with, again and again",                   writes (ml [ "let out : Document =", "  r = (a = 1) with b = 2 with c = 3" ]) "{\"r\": {\"a\": 1, \"b\": 2, \"c\": 3}}")
+
+      -- fn
+    , ("fn of one parameter",                     writes (ml [ "let out : Document =", "  r = map [ 1 | 2 ] (fn n => n * 2)" ]) "{\"r\": [2, 4]}")
+    , ("fn of two",                               writes (ml [ "let out : Document =", "  r = fold [ 1 | 2 ] 0 (fn sum n => sum + n)" ]) "{\"r\": 3}")
+    , ("fn, its parameter typed",                 writes (ml [ "let out : Document =", "  r = map [ 1 ] (fn (n : Number) => n + 1)" ]) "{\"r\": [2]}")
+
+      -- case
+    , ("a case in a block, its branches below",   writes (ml [ "let out : Document =", "  r = 3", "        | Gt 2 = \"big\"", "        | otherwise = \"small\"" ]) "{\"r\": \"big\"}")
+    , ("a case in parentheses, on its line",      writes (ml [ "let out : Document =", "  r = (3 | Gt 2 = \"big\" | otherwise = \"small\")" ]) "{\"r\": \"big\"}")
+    , ("a case as a function's body",             writes (ml [ "let size n =", "  n", "    | Gt 2 = \"big\"", "    | otherwise = \"small\"", "let out : Document =", "  r = size 1" ])
+                                                         "{\"r\": \"small\"}")
+    , ("a value heads a branch",                  writes (ml [ "let out : Document =", "  r = 2", "        | 1 = \"one\"", "        | 2 = \"two\"", "        | otherwise = \"many\"" ]) "{\"r\": \"two\"}")
+    , ("a binder heads a branch",                 writes (ml [ "let out : Document =", "  r = 2", "        | Number ∩ ?n = n + 1", "        | otherwise = 0" ]) "{\"r\": 3}")
+    , ("an array pattern, its rest",              writes (ml [ "let out : Document =", "  r = [ 1 | 2 | 3 ]", "        | [ ?h | ?..t ] = t", "        | otherwise = [ ]" ]) "{\"r\": [2, 3]}")
+    , ("a record type with a binder",             writes (ml [ "let out : Document =", "  r = (a = 1)", "        | Record a -> ?v .. = v", "        | otherwise = 0" ]) "{\"r\": 1}")
+    , ("a case asserted, its type around it",     writes (ml [ "let out : Document =", "  r = (2 | Number = \"n\" | otherwise = \"o\") :: Text" ]) "{\"r\": \"n\"}")
+
+      -- Ranges, assertions, questions
+    , ("a range",                                 writes (ml [ "let out : Document =", "  r = [1 .. 3]" ]) "{\"r\": [1, 2, 3]}")
+    , ("an assertion",                            writes (ml [ "let out : Document =", "  r = 1 :: Number" ]) "{\"r\": 1}")
+    , ("an assertion refused",                    fails (ml [ "let out : Document =", "  r = 1 :: Text" ]) ["RefinementFailed"])
+    , ("∈ asks",                                  writes (ml [ "let out : Document =", "  r = 1 ∈ Number", "  s = 1 in Text" ]) "{\"r\": true, \"s\": false}")
+    ]
+
+
+-- Records and arrays: keys, block and inline records, include, arrays across and down the page
+recordsAndArrays :: Group
+recordsAndArrays = Group "ML parser: records and arrays"
+    [ ("keys of every form",                      writes (ml [ "let out : Document =", "  _label = 1", "  @id    = 2", "  sitter-null = 3", "  ex:prop = 4" ])
+                                                         "{\"_label\": 1, \"@id\": 2, \"sitter-null\": 3, \"ex:prop\": 4}")
+    , ("a record on one line",                    writes (ml [ "let out : Document =", "  r = (a = 1 b = 2)" ]) "{\"r\": {\"a\": 1, \"b\": 2}}")
+    , ("= ends a value: a key = begins the next", writes (ml [ "let f x = x", "let out : Document =", "  r = (a = f 1 b = 2)" ]) "{\"r\": {\"a\": 1, \"b\": 2}}")
+    , ("include in a block",                      writes (ml [ "let base = (a = 1)", "let out : Document =", "  include base", "  b = 2" ]) "{\"a\": 1, \"b\": 2}")
+    , ("include on one line",                     writes (ml [ "let base = (a = 1)", "let out : Document =", "  r = (include base b = 2)" ]) "{\"r\": {\"a\": 1, \"b\": 2}}")
+    , ("a written pair wins over an include",     writes (ml [ "let base = (a = 1)", "let out : Document =", "  include base", "  a = 2" ]) "{\"a\": 2}")
+
+      -- Arrays
+    , ("elements between bars",                   writes (ml [ "let out : Document =", "  r = [ 1 | \"a\" | true ]" ]) "{\"r\": [1, \"a\", true]}")
+    , ("a run of literals",                       writes (ml [ "let out : Document =", "  r = [ 1 2 3 ]" ]) "{\"r\": [1, 2, 3]}")
+    , ("the empty array",                         writes (ml [ "let out : Document =", "  r = [ ]" ]) "{\"r\": []}")
+    , ("arrays in arrays",                        writes (ml [ "let out : Document =", "  r = [ [ 1 | 2 ] | [ ] ]" ]) "{\"r\": [[1, 2], []]}")
+    , ("pairs alone, one record",                 writes (ml [ "let out : Document =", "  r = [ a = 1", "        b = 2 ]" ]) "{\"r\": [{\"a\": 1, \"b\": 2}]}")
+    , ("records down the page, between ---",      writes (ml [ "let out : Document =", "  r = [ a = 1", "        b = 2", "        ---", "        a = 3 ]" ])
+                                                         "{\"r\": [{\"a\": 1, \"b\": 2}, {\"a\": 3}]}")
+    , ("records across, between |",               writes (ml [ "let out : Document =", "  r = [ (a = 1) | (a = 2) ]" ]) "{\"r\": [{\"a\": 1}, {\"a\": 2}]}")
+    , ("elements down the page, a bar beginning each", same (ml [ "let r =", "  [ 1", "    | 2", "    | 3 ]" ]) "let r = [ 1 | 2 | 3 ]")
+    , ("empty :: Array",                          writes (ml [ "let out : Document =", "  r = empty :: Array" ]) "{\"r\": []}")
+    , ("empty :: Record",                         writes (ml [ "let out : Document =", "  r = empty :: Record" ]) "{\"r\": {}}")
+    ]
+
+
+-- Types: atoms, applied types, record types, binders, the set operators, variables, names
+types :: Group
+types = Group "ML parser: types"
+    [ ("the kinds",                               writes (ml [ "let out : Document =", "  a = 1 ∈ Number", "  b = \"x\" ∈ Text", "  c = true ∈ Boolean"
+                                                             , "  d = [ ] ∈ Array", "  e = (k = 1) ∈ Record" ])
+                                                         "{\"a\": true, \"b\": true, \"c\": true, \"d\": true, \"e\": true}")
+    , ("an applied type",                         writes (ml [ "let out : Document =", "  r = [ \"a\" ] ∈ Array Text" ]) "{\"r\": true}")
+    , ("a relation's value",                      writes (ml [ "let out : Document =", "  r = 5 ∈ Gt 3" ]) "{\"r\": true}")
+    , ("a value computed",                        writes (ml [ "let out : Document =", "  r = 5 ∈ Gt (2 + 2)" ]) "{\"r\": true}")
+    , ("singletons: a text, a number, a boolean", writes (ml [ "let out : Document =", "  a = \"x\" ∈ \"x\"", "  b = 3 ∈ 3", "  c = true ∈ true" ])
+                                                         "{\"a\": true, \"b\": true, \"c\": true}")
+    , ("∪ ∩ ∖",                                   writes (ml [ "let out : Document =", "  a = 1 ∈ Number ∪ Text", "  b = 3 ∈ Gt 1 ∩ Lt 5", "  c = 3 ∈ Number ∖ 3" ])
+                                                         "{\"a\": true, \"b\": true, \"c\": false}")
+    , ("a closed record type",                    writes (ml [ "let out : Document =", "  a = (k = 1) ∈ Record k -> Number", "  b = (k = 1 l = 2) ∈ Record k -> Number" ])
+                                                         "{\"a\": true, \"b\": false}")
+    , ("an open one, ..",                         writes (ml [ "let out : Document =", "  r = (k = 1 l = 2) ∈ Record k -> Number .." ]) "{\"r\": true}")
+    , ("a record type down the page",             same (ml [ "let f (r : Record", "           a -> Number", "           b -> Text ..) = r" ])
+                                                       "let f (r : Record a -> Number b -> Text ..) = r")
+    , ("Has a key",                               writes (ml [ "let out : Document =", "  r = (_label = \"x\") ∈ Has _label" ]) "{\"r\": true}")
+    , ("a binder in a parameter's type",          writes (ml [ "let f (r : Record a -> (?n : Number) ..) = n", "let out : Document =", "  r = f (a = 4)" ]) "{\"r\": 4}")
+    , ("a type variable, Latin or Greek",         writes (ml [ "let f (x : a) : a = x", "let g (x : α) : α = x", "let out : Document =", "  r = f 1", "  s = g 2" ])
+                                                         "{\"r\": 1, \"s\": 2}")
+    , ("a qualified type",                        writes (ml [ "let out : Document =", "  r = \"Amsterdam\" ∈ text/Contains \"dam\"" ]) "{\"r\": true}")
+    , ("a type's name in Big-Kebab-Case",         writes (ml [ "refinement Non-Empty-Text = <t ∈ Text : t != \"\">", "let out : Document =", "  r = \"a\" ∈ Non-Empty-Text" ])
+                                                         "{\"r\": true}")
+    , ("parentheses group a type",                writes (ml [ "let out : Document =", "  r = [ 1 ] ∈ Array (Number ∪ Text)" ]) "{\"r\": true}")
+    ]
+
+
+-- Texts: escapes, and prose, folded
+texts :: Group
+texts = Group "ML parser: texts and prose"
+    [ ("escapes",                                 writes (ml [ "let out : Document =", "  r = \"a\\nb\\tc\\rd\\\"e\\\\f\"" ]) "{\"r\": \"a\\nb\\tc\\rd\\\"e\\\\f\"}")
+    , ("a code point",                            writes (ml [ "let out : Document =", "  r = \"\\u{41}\"" ]) "{\"r\": \"A\"}")
+    , ("prose, its lines joined by a space",      writes (ml [ "let out : Document =", "  r = prose | one", "            | two" ]) "{\"r\": \"one two\"}")
+    , ("a bare bar, a paragraph's break",         writes (ml [ "let out : Document =", "  r = prose | one", "            |", "            | two" ]) "{\"r\": \"one\\n\\ntwo\"}")
+    , ("prose raw: quotes and comments are text", writes (ml [ "let out : Document =", "  r = prose | \"quoted\" (* kept *)" ]) "{\"r\": \"\\\"quoted\\\" (* kept *)\"}")
+    , ("prose, and the next pair at its column",  writes (ml [ "let out : Document =", "  r = prose | one", "            | two", "  s = 1" ]) "{\"r\": \"one two\", \"s\": 1}")
+    , ("prose as an argument",                    writes (ml [ "let f t = t", "let out : Document =", "  r = f prose | one", "              | two" ]) "{\"r\": \"one two\"}")
+    ]
+
+
+-- What the parser refuses, where, and in its words
+refusals :: Group
+refusals = Group "ML parser: what is refused, where"
+    [ ("a literal applied",                       refused "line 1, col 9" "A literal is never applied" "let n = 1 2")
+    , ("two operators of no order, at the second", refused "line 1, col 27" "no order between them" "let t (a : Text) = a ++ b + c")
+    , ("a comparison chained, at the second",     refused "line 1, col 17" "does not chain" "let b x = 1 < x < 3")
+    , ("an unknown escape",                       refusedAny "let t = \"a\\qb\"")
+    , ("a text never closed",                     refusedAny "let t = \"open")
+    , ("a parenthesis never closed",              refusedAny "let n = (1 + 2")
+    , ("a bracket never closed",                  refusedAny "let n = [ 1 | 2")
+    , ("a let without its =",                     refusedAny "let n 1")
+    , ("a let without a name",                    refusedAny "let = 1")
+    , ("a bar with nothing after it",             refusedAny "let n = [ 1 | ]")
+    , ("a case branch without its =",             refusedAny (ml [ "let n =", "  1", "    | otherwise 2" ]))
+    , ("fn without =>",                           refusedAny "let f = fn x x")
+    , ("a pair without its value",                refusedAny (ml [ "let r =", "  a =" ]))
+    , ("an expression at the top level",          refusedAny "1 + 2")
+    , ("a type's part not capitalised",           refused "line 1, col 12" "'Aat-term' is no type's name" "let f (x : Aat-term) = x")
+    , ("a value's name in a type's place",        refusedAny "refinement big = Gt 10")
+    , ("an export's names misaligned",            refusedAny (ml [ "export a", "  b", "let a = 1", "let b = 2" ]))
+    , ("an import path with an empty part",       refusedAny "import a//b")
+    , ("a case without otherwise",                fails (ml [ "let out : Document =", "  r = 3", "        | Gt 2 = \"big\"" ]) ["otherwise"])
+    ]
+
+
+-- Two ML programs, read and made canonical, the same tree without positions
+same :: Text -> Text -> Property
+same one other = withTests 1 . property $
+    case (canonicalModule <$> readML "one.ouro" one, canonicalModule <$> readML "other.ouro" other) of
+        (Right a, Right b) -> erased a === erased b
+        (Left err, _)      -> annotate ("first: " <> show err) >> failure
+        (_, Left err)      -> annotate ("second: " <> show err) >> failure
+
+-- A program compiled for its document out, and its JSON
+writes :: Text -> Text -> Property
+writes source expected = withTests 1 . property $
+    case compileML "parser.ouro" "out" source of
+        CompilationSuccess _ ast  -> squash (TL.toStrict (toJSON defaultOptions ast)) === squash expected
+        CompilationFailure _ errs -> annotateShow errs >> failure
+
+-- A program refused when compiled, its errors mentioning each text
+fails :: Text -> [Text] -> Property
+fails source messages = withTests 1 . property $
+    case compileML "parser.ouro" "out" source of
+        CompilationFailure _ errs -> do
+                                     annotateShow errs
+                                     assert (all (\m -> any (T.isInfixOf m . T.pack . show) errs) messages)
+        CompilationSuccess _ ast  -> annotateShow ast >> failure
+
+-- A program refused as it is read, at a place, with a message saying what is wrong
+refused :: Text -> Text -> Text -> Property
+refused place message source = withTests 1 . property $
+    case readML "parser.ouro" source of
+        Left err -> do
+                    annotateShow err
+                    assert (place `T.isInfixOf` T.pack (show err) && message `T.isInfixOf` T.pack (show err))
+        Right _  -> annotate "read" >> failure
+
+-- A program refused as it is read, anywhere, for any reason
+refusedAny :: Text -> Property
+refusedAny source = withTests 1 . property $
+    case readML "parser.ouro" source of
+        Left err -> annotateShow err >> success
+        Right _  -> annotate "read" >> failure
+
+-- An ML module read as the compiler reads one: parsed, then its operator chains grouped by the
+-- built-ins' order
+readML :: FilePath -> Text -> Either OuroError Module
+readML file source = do
+    parsed <- ML.parseModule file source
+    coherent builtinFixities parsed
+    groupModule builtinFixities parsed
+
+-- A module shown with its positions set aside
+erased :: Module -> Text
+erased = strip . T.pack . show
+    where
+    strip t = case T.breakOn "SourcePos {" t of
+        (before, rest) | T.null rest -> before
+                       | otherwise   -> before <> "@" <> strip (T.drop 1 (T.dropWhile (/= '}') rest))
+
+ml :: [Text] -> Text
+ml = T.unlines

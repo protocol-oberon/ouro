@@ -3866,6 +3866,46 @@ An ML text reads =\n= and =\t=, and any other escaped character as itself: ="a\r
 :END:
 A document whose pair holds a record with a =where= of its own, at that record's column, cannot have a =where= of its own at its column after it: the parser refuses the outer =where=, reading it as a new top-level line. Each alone parses. Found converting the scoping tests (2026-12-14), whose test of a binding shadowing another stays the Lisp's until this is fixed. Found converting the =let= tests (2026-12-14), whose tests of both are the Lisp's and go with it; the conversion goes with the Lisp.
 
+** OPEN In ML, a key beginning with @ after an inline record's first pair is refused
+:PROPERTIES:
+:ID:       99
+:FOUND:    2026-12-14
+:PINNED:   =gap 99= in =knownMLGaps=
+:END:
+=(a = 1 @id = 2)= is refused at the second ===, where =(@id = 2)= alone and =@id = 2= on a block's line are read: the value before it does not end at a key beginning with =@=. Found writing the parser's suite (2026-12-14).
+
+** OPEN In ML, a let right of column 1 is a definition of its own
+:PROPERTIES:
+:ID:       100
+:FOUND:    2026-12-14
+:PINNED:   =gap 100= in =knownMLGaps=
+:END:
+=let a = 1= then =  let b = 2= on the next line reads two definitions: the top level's items are not held to its column, so a definition indented under another, perhaps meant as a local one, is silently another of the module's. Found writing the parser's suite (2026-12-14).
+
+** OPEN In ML, a refinement is no argument in an expression
+:PROPERTIES:
+:ID:       101
+:FOUND:    2026-12-14
+:PINNED:   =gap 101= in =knownMLGaps=
+:END:
+A type's name is read in a type's place only, so a refinement cannot be given to a function taking one: =asks Number= and =forall xs (asks Number)= are refused, and the prelude's =asks=, whose parameter is a =Refinement=, cannot be called from ML. The Lisp wrote =(asks number)=. Found writing the parser's suite (2026-12-14).
+
+** OPEN In ML, pairs on one line outside ( ) are refused as a line out of its block
+:PROPERTIES:
+:ID:       102
+:FOUND:    2026-12-14
+:PINNED:   =gap 102= in =knownMLGaps=
+:END:
+=let r = a = 1 b = 2= and =[ a = 1 b = 2 ]= are refused, rightly, a record on one line being written =( a = 1 b = 2 )=; but the message says the second pair's line is at another column than the block's, of the very line it began on, and names no parentheses. Found writing the parser's suite (2026-12-14).
+
+** OPEN In ML, a line at its block's column, offside, is refused in Megaparsec's words
+:PROPERTIES:
+:ID:       103
+:FOUND:    2026-12-14
+:PINNED:   =gap 103= in =knownMLGaps=
+:END:
+=let r = [ 1= with =| 2 ]= below it at the =[='s column is refused, rightly, but as =this line is at column 9, not right of 9= among Megaparsec's expectations, not in layout's words as a line out of its block is: which item it belongs to, and where to move it. Found writing the parser's suite (2026-12-14).
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE

@@ -410,6 +410,22 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "refinement Labelled = <r ∈ Record : has r _label>"
           , "let out : Document ="
           , "  ok = 1" ]))
+    , ("gap 99: a key beginning with @ after an inline record's first pair is refused", mlFailsToParse (ml
+          [ "let out : Document ="
+          , "  r = (a = 1 @id = 2)" ]))
+    , ("gap 100: a let right of column 1 is read as a definition of its own", mlCompiles (ml
+          [ "let a = 1"
+          , "  let b = 2"
+          , "let out : Document ="
+          , "  r = b" ]) "{\"r\": 2}")
+    , ("gap 101: a refinement is no argument in an expression, asks Number", mlFailsToParse (ml
+          [ "let out : Document ="
+          , "  r = forall [ 1 ] (asks Number)" ]))
+    , ("gap 102: pairs on one line outside ( ) are refused as a line out of its block",
+          refusedWith "line 1, col 15" "This line is at column 15, but the lines of the block above it are at column 9"
+                      "let r = a = 1 b = 2")
+    , ("gap 103: a line at its block's column, offside, is refused in Megaparsec's words",
+          refusedWith "line 2, col 9" "this line is at column 9, not right of 9" (ml [ "let r = [ 1", "        | 2 ]" ]))
     , ("gap 87 (fixed): an export cannot name a refinement as a type", fixedGap $ mlFailsToParse exportsTitled)
     , ("an export names a refinement as a type",  mlCompiles exportsTitled "{\"titled\": true}")
     , ("and the conversion writes it so",         withTests 1 . property $

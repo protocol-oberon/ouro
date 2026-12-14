@@ -111,6 +111,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   lints or forms ML has none of, and one the conversion could not write, stays the Lisp's until
   it goes. <!-- kknmkntm vqmqrqyo rkwyouyy omomoopy zuvpwvxz qzuwokxt pwtsmsmp uswwtpsl tzoztptn
   ssoulqot towttsnv znvorvoz rykztvms -->
+- The ML parser has a suite of its own, needing no Lisp: the offside rule, each declaration,
+  expression, record and array, type and text form, and what is refused where, each read as two
+  spellings to one tree, compiled to its JSON, or refused at its place. <!-- vtkopywv -->
 - **Breaking**: `linked_art`'s constructors take a `Line` where they took a `Text`, an id, a
   label, a name's or an identifier's content, a date: a text holding a line break is refused at
   the call, blamed there. A statement's content alone stays a `Text`, `base/description`,

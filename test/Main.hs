@@ -13,6 +13,7 @@ import qualified Ouro.LanguageTest   as Language
 import qualified Ouro.LetTest        as Let
 import qualified Ouro.LatticeTest    as Lattice
 import qualified Ouro.MLTest         as ML
+import qualified Ouro.ParserTest     as Parser
 import qualified Ouro.RefinementTest as Refinement
 import qualified Ouro.ScopingTest    as Scoping
 import qualified Ouro.SignatureTest  as Signature
@@ -127,6 +128,13 @@ main = withUtf8Console $ do
         , ML.printerLayout
         , ML.typedLambdas
         , ML.computedArguments
+        , Parser.offside
+        , Parser.declarations
+        , Parser.expressions
+        , Parser.recordsAndArrays
+        , Parser.types
+        , Parser.texts
+        , Parser.refusals
         ] <>
         -- Known gaps: pinned as they are today; a fixed gap keeps its pin, run negated
         [ Language.knownGaps
