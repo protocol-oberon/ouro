@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/provenance/5 *)
+import linked_art
 import linked_art/base
 import linked_art/vocab
 
@@ -18,15 +19,15 @@ let provenance (slug : Line) (label : Line) : Record =
 (* A copyright established, for an association, in a painting *)
 
 let provenance_5 : Document =
-  include provenance "5" "Copyright acquisition by PCA"
-  context = "https://linked.art/ns/v1/linked-art.json"
-  part    = [ type        = "RightAcquisition"
-              establishes = [ type          = "Right"
-                              classified_as = [ right_type/copyright ]
-                              possessed_by  = [ type   = "Group"
-                                                _label = "Paintings Copyright Association" ]
-                              applies_to    = [ type          = "HumanMadeObject"
-                                                _label        = "Painting"
-                                                classified_as = [ object_type/painting
-                                                                  ---
-                                                                  base/aat "300133025" "Artwork" ] ] ] ]
+  linked_art/document
+    include provenance "5" "Copyright acquisition by PCA"
+    part    = [ type        = "RightAcquisition"
+                establishes = [ type          = "Right"
+                                classified_as = [ right_type/copyright ]
+                                possessed_by  = [ type   = "Group"
+                                                  _label = "Paintings Copyright Association" ]
+                                applies_to    = [ type          = "HumanMadeObject"
+                                                  _label        = "Painting"
+                                                  classified_as = [ object_type/painting
+                                                                    ---
+                                                                    base/aat "300133025" "Artwork" ] ] ] ]

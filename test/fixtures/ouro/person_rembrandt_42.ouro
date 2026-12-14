@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/person/rembrandt/42 *)
+import linked_art
 import linked_art/base
 import linked_art/vocab
 
@@ -14,6 +15,6 @@ let person (slug : Line) (label : Line) : Record =
 (* A value to sort by, never shown *)
 
 let person_rembrandt_42 : Document =
-  include person "rembrandt/42" "Rembrandt"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  identified_by = [ base/identifier vocab/sort_value "r0000011" ]
+  linked_art/document
+    include person "rembrandt/42" "Rembrandt"
+    identified_by = [ base/identifier vocab/sort_value "r0000011" ]

@@ -1,4 +1,6 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/place/paris/1 *)
+import linked_art
+
 import aat/place_type
 
 
@@ -12,6 +14,6 @@ let place (slug : Line) (label : Line) : Record =
 
 
 let place_paris_1 : Document =
-  include place "paris/1" "Paris"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ place_type/city ]
+  linked_art/document
+    include place "paris/1" "Paris"
+    classified_as = [ place_type/city ]

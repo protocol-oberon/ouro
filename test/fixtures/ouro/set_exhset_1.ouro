@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/set/exhset/1 *)
+import linked_art
 import linked_art/base
 import linked_art/exhibition
 import linked_art/time
@@ -10,13 +11,13 @@ let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 (* The objects an exhibition shows, which linked-art/exhibition builds as an Exhibition Collection *)
 
 let set_exhset_1 : Document =
-  include exhibition/set (example "set/exhset/1") "Exhibition objects"
-  context        = "https://linked.art/ns/v1/linked-art.json"
-  identified_by  = [ base/name vocab/primary_name "Objects in Manet and Modern Beauty" ]
-  referred_to_by = [ base/description
-                       prose | Objects in the exhibition Manet and Modern Beauty at the Art Institute of Chicago and the
-                             | Getty Museum
-                   ]
-  created_by     =
-    type     = "Creation"
-    timespan = time/day "2019-05-01"
+  linked_art/document
+    include exhibition/set (example "set/exhset/1") "Exhibition objects"
+    identified_by  = [ base/name vocab/primary_name "Objects in Manet and Modern Beauty" ]
+    referred_to_by = [ base/description
+                         prose | Objects in the exhibition Manet and Modern Beauty at the Art Institute of Chicago and the
+                               | Getty Museum
+                     ]
+    created_by     =
+      type     = "Creation"
+      timespan = time/day "2019-05-01"

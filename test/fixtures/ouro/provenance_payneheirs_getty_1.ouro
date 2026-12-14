@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/provenance/payneheirs_getty/1 *)
+import linked_art
 import linked_art/provenance
 import linked_art/vocab
 
@@ -21,8 +22,8 @@ let node (path : Line) (type : Line) (label : Line) : Record =
 (* A purchase through an agent, who carries out the acquisition for the buyer *)
 
 let provenance_payneheirs_getty_1 : Document =
-  include provenance "payneheirs_getty/1" "Purchase of Spring for Getty"
-  context = "https://linked.art/ns/v1/linked-art.json"
-  part    = [ include provenance/acquisition (node "object/spring" "HumanMadeObject" "Spring") (node "group/payne_heirs" "Group" "Family of Oliver Payne") (node "group/getty" "Group" "J. Paul Getty Museum")
-              _label         = "Acquisition of Spring"
-              carried_out_by = [ node "person/naumann" "Person" "Otto Naumann" ] ]
+  linked_art/document
+    include provenance "payneheirs_getty/1" "Purchase of Spring for Getty"
+    part    = [ include provenance/acquisition (node "object/spring" "HumanMadeObject" "Spring") (node "group/payne_heirs" "Group" "Family of Oliver Payne") (node "group/getty" "Group" "J. Paul Getty Museum")
+                _label         = "Acquisition of Spring"
+                carried_out_by = [ node "person/naumann" "Person" "Otto Naumann" ] ]

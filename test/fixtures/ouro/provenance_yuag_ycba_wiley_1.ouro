@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/provenance/yuag_ycba_wiley/1 *)
+import linked_art
 import linked_art/time
 import linked_art/vocab
 
@@ -21,13 +22,13 @@ let node (path : Line) (type : Line) (label : Line) : Record =
 (* A joint purchase: title passes to two museums together *)
 
 let provenance_yuag_ycba_wiley_1 : Document =
-  include provenance "yuag_ycba_wiley/1" "Purchase of Painting"
-  context  = "https://linked.art/ns/v1/linked-art.json"
-  timespan = time/year "2021"
-  part     = [ type                 = "Acquisition"
-               transferred_title_of = [ node "object/yiadom-boakye" "HumanMadeObject"
-                                          prose | Portrait of Lynette Yiadom-Boakye
-                                      ]
-               transferred_title_to = [ node "group/yuag" "Group" "Yale University Art Gallery"
-                                        ---
-                                        node "group/ycba" "Group" "Yale Center for British Art" ] ]
+  linked_art/document
+    include provenance "yuag_ycba_wiley/1" "Purchase of Painting"
+    timespan = time/year "2021"
+    part     = [ type                 = "Acquisition"
+                 transferred_title_of = [ node "object/yiadom-boakye" "HumanMadeObject"
+                                            prose | Portrait of Lynette Yiadom-Boakye
+                                        ]
+                 transferred_title_to = [ node "group/yuag" "Group" "Yale University Art Gallery"
+                                          ---
+                                          node "group/ycba" "Group" "Yale Center for British Art" ] ]

@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/group/14thc_italian/1 *)
+import linked_art
 import linked_art/base
 import linked_art/time
 import linked_art/vocab
@@ -17,13 +18,13 @@ let group (slug : Line) (label : Line) : Record =
    is written out; and its TGN id is https, so Italy is written out too. *)
 
 let group_14thc_italian_1 : Document =
-  include group "14thc_italian/1" "14th c italians"
-  context                = "https://linked.art/ns/v1/linked-art.json"
-  identified_by          = [ base/name vocab/primary_name "Unidentified 14th Century Italian" ]
-  members_exemplified_by = [ type = "Person"
-                             born =
-                               type          = "Birth"
-                               timespan      = time/span ("1300-01-01T00:00:00Z" :: Date) ("1399-12-31T00:00:00Z" :: Date)
-                               took_place_at = [ id     = "https://vocab.getty.edu/tgn/1000080" :: Uri
-                                                 type   = "Place"
-                                                 _label = "Italy" ] ]
+  linked_art/document
+    include group "14thc_italian/1" "14th c italians"
+    identified_by          = [ base/name vocab/primary_name "Unidentified 14th Century Italian" ]
+    members_exemplified_by = [ type = "Person"
+                               born =
+                                 type          = "Birth"
+                                 timespan      = time/span ("1300-01-01T00:00:00Z" :: Date) ("1399-12-31T00:00:00Z" :: Date)
+                                 took_place_at = [ id     = "https://vocab.getty.edu/tgn/1000080" :: Uri
+                                                   type   = "Place"
+                                                   _label = "Italy" ] ]

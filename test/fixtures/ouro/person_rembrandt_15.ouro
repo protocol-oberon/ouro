@@ -1,4 +1,6 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/person/rembrandt/15 *)
+import linked_art
+
 import aat/digital_type
 
 
@@ -13,12 +15,12 @@ let person (slug : Line) (label : Line) : Record =
 (* A picture of a person: a visual item, shown digitally by an image at a URL *)
 
 let person_rembrandt_15 : Document =
-  include person "rembrandt/15" "Rembrandt"
-  context        = "https://linked.art/ns/v1/linked-art.json"
-  representation = [ type               = "VisualItem"
-                     digitally_shown_by = [ type          = "DigitalObject"
-                                            _label        = "Image of Rembrandt"
-                                            classified_as = [ digital_type/digital_image ]
-                                            format        = "image/jpeg"
-                                            access_point  = [ id   = "https://upload.wikimedia.org/wikipedia/commons/b/bd/Rembrandt_van_Rijn_-_Self-Portrait_-_Google_Art_Project.jpg" :: Uri
-                                                              type = "DigitalObject" ] ] ]
+  linked_art/document
+    include person "rembrandt/15" "Rembrandt"
+    representation = [ type               = "VisualItem"
+                       digitally_shown_by = [ type          = "DigitalObject"
+                                              _label        = "Image of Rembrandt"
+                                              classified_as = [ digital_type/digital_image ]
+                                              format        = "image/jpeg"
+                                              access_point  = [ id   = "https://upload.wikimedia.org/wikipedia/commons/b/bd/Rembrandt_van_Rijn_-_Self-Portrait_-_Google_Art_Project.jpg" :: Uri
+                                                                type = "DigitalObject" ] ] ]

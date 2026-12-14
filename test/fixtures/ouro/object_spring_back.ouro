@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/spring/back *)
+import linked_art
 import linked_art/base
 
 import aat/part_type
@@ -16,8 +17,8 @@ let object (slug : Line) (label : Line) : Record =
 (* The back of the painting, as a part of its own, with what is inscribed on it *)
 
 let object_spring_back : Document =
-  include object "spring/back" "Back of Spring by Manet"
-  context        = "https://linked.art/ns/v1/linked-art.json"
-  classified_as  = [ part_type/back_part ]
-  referred_to_by = [ base/statement statement_type/inscription_statement "11505F" ]
-  part_of        = [ object "spring" "Jeanne (Spring) by Manet" ]
+  linked_art/document
+    include object "spring/back" "Back of Spring by Manet"
+    classified_as  = [ part_type/back_part ]
+    referred_to_by = [ base/statement statement_type/inscription_statement "11505F" ]
+    part_of        = [ object "spring" "Jeanne (Spring) by Manet" ]

@@ -1,4 +1,6 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/support *)
+import linked_art
+
 import aat/material
 import aat/part_type
 
@@ -14,8 +16,8 @@ let object (slug : Line) (label : Line) : Record =
 (* A part of a painting, as an object of its own: its canvas support *)
 
 let object_nightwatch_support : Document =
-  include object "nightwatch/support" "Support of Night Watch"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ part_type/support ]
-  made_of       = [ material/canvas ]
-  part_of       = [ object "nightwatch" "Night Watch by Rembrandt" ]
+  linked_art/document
+    include object "nightwatch/support" "Support of Night Watch"
+    classified_as = [ part_type/support ]
+    made_of       = [ material/canvas ]
+    part_of       = [ object "nightwatch" "Night Watch by Rembrandt" ]

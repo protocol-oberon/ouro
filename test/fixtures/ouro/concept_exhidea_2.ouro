@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/concept/exhidea/2 *)
+import linked_art
 import linked_art/base
 import linked_art/exhibition
 import linked_art/vocab
@@ -7,9 +8,9 @@ import linked_art/vocab
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 let concept_exhidea_2 : Document =
-  include exhibition/concept (example "concept/exhidea/2") "Idea for Manet and Modern Beauty"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  identified_by = [ base/name vocab/primary_name "Manet and Modern Beauty" ]
-  created_by    =
-    type          = "Creation"
-    influenced_by = [ base/ulan "500010363" "Person" "Manet" ]
+  linked_art/document
+    include exhibition/concept (example "concept/exhidea/2") "Idea for Manet and Modern Beauty"
+    identified_by = [ base/name vocab/primary_name "Manet and Modern Beauty" ]
+    created_by    =
+      type          = "Creation"
+      influenced_by = [ base/ulan "500010363" "Person" "Manet" ]

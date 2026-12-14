@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/43 *)
+import linked_art
 import linked_art/time
 import linked_art/vocab
 
@@ -15,12 +16,12 @@ let object (slug : Line) (label : Line) : Record =
    1842, kept here as it publishes it. *)
 
 let object_nightwatch_43 : Document =
-  include object "nightwatch/43" "Night Watch by Rembrandt"
-  context     = "https://linked.art/ns/v1/linked-art.json"
-  produced_by =
-    type     = "Production"
-    timespan =
-      include time/year_range "1642" "1842"
-      identified_by = [ id            = example "Name/1642"
-                        type          = "Name"
-                        classified_as = [ vocab/display_name ] ]
+  linked_art/document
+    include object "nightwatch/43" "Night Watch by Rembrandt"
+    produced_by =
+      type     = "Production"
+      timespan =
+        include time/year_range "1642" "1842"
+        identified_by = [ id            = example "Name/1642"
+                          type          = "Name"
+                          classified_as = [ vocab/display_name ] ]

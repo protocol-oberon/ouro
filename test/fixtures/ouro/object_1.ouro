@@ -1,5 +1,8 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/1 *)
 
+import linked_art
+
+
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
@@ -11,13 +14,13 @@ let object (slug : Line) (label : Line) : Record =
 (* Places with no ids: a gallery it is in, a city it was made in *)
 
 let object_1 : Document =
-  include object "1" "Van Gogh Painting"
-  context          = "https://linked.art/ns/v1/linked-art.json"
-  current_location =
-    type   = "Place"
-    _label = "Rijksmuseum Gallery"
-  produced_by      =
-    type          = "Production"
-    _label        = "Production of Painting"
-    took_place_at = [ type   = "Place"
-                      _label = "Amsterdam" ]
+  linked_art/document
+    include object "1" "Van Gogh Painting"
+    current_location =
+      type   = "Place"
+      _label = "Rijksmuseum Gallery"
+    produced_by      =
+      type          = "Production"
+      _label        = "Production of Painting"
+      took_place_at = [ type   = "Place"
+                        _label = "Amsterdam" ]

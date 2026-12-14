@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/spring/5 *)
+import linked_art
 import linked_art/base
 
 
@@ -13,12 +14,12 @@ let object (slug : Line) (label : Line) : Record =
 (* A description, and what the painting shows *)
 
 let object_spring_5 : Document =
-  include object "spring/5" "Jeanne (Spring) by Manet"
-  context        = "https://linked.art/ns/v1/linked-art.json"
-  referred_to_by = [ base/description
-                       prose | A chic young woman in a day dress with floral accents holds a parasol against a
-                             | background of exuberant foliage.
-                   ]
-  shows          = [ id     = example "visual/spring"
-                     type   = "VisualItem"
-                     _label = "Visual Content of Spring" ]
+  linked_art/document
+    include object "spring/5" "Jeanne (Spring) by Manet"
+    referred_to_by = [ base/description
+                         prose | A chic young woman in a day dress with floral accents holds a parasol against a
+                               | background of exuberant foliage.
+                     ]
+    shows          = [ id     = example "visual/spring"
+                       type   = "VisualItem"
+                       _label = "Visual Content of Spring" ]

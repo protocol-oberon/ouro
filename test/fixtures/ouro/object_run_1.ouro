@@ -1,4 +1,6 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/run/1 *)
+import linked_art
+
 import aat/object_type
 import aat/technique
 
@@ -26,11 +28,11 @@ let part (technique : Record) (artist : Record) : Record =
 (* A work of two artists, each with a technique of their own: the making has a part for each *)
 
 let object_run_1 : Document =
-  include object "run/1" "RUN"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ object_type/painting ]
-  produced_by   =
-    type = "Production"
-    part = [ part technique/painting_technique (person "barrow" "Mark Barrow")
-             ---
-             part technique/hand_weaving (person "parke" "Sarah Parke") ]
+  linked_art/document
+    include object "run/1" "RUN"
+    classified_as = [ object_type/painting ]
+    produced_by   =
+      type = "Production"
+      part = [ part technique/painting_technique (person "barrow" "Mark Barrow")
+               ---
+               part technique/hand_weaving (person "parke" "Sarah Parke") ]

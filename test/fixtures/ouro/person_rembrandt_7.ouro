@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/person/rembrandt/7 *)
+import linked_art
 import linked_art/actor
 import linked_art/base
 import linked_art/time
@@ -18,6 +19,6 @@ let person (slug : Line) (label : Line) : Record =
    not aat/occupation's, which is classified Occupation *)
 
 let person_rembrandt_7 : Document =
-  include person "rembrandt/7" "Rembrandt"
-  context     = "https://linked.art/ns/v1/linked-art.json"
-  carried_out = [ record/adjoin (actor/active (time/day_range "1631-01-01" "1669-10-04")) (classified_as = base/aat "300025136" "Painter") ]
+  linked_art/document
+    include person "rembrandt/7" "Rembrandt"
+    carried_out = [ record/adjoin (actor/active (time/day_range "1631-01-01" "1669-10-04")) (classified_as = base/aat "300025136" "Painter") ]

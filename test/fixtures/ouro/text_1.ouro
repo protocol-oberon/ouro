@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/text/1 *)
+import linked_art
 import linked_art/base
 import linked_art/vocab
 
@@ -14,11 +15,11 @@ let text (slug : Line) (label : Line) : Record =
 (* A text's rights: in the public domain, classified by Creative Commons' own term *)
 
 let text_1 : Document =
-  include text "1" "Example Text"
-  context    = "https://linked.art/ns/v1/linked-art.json"
-  subject_to = [ type          = "Right"
-                 _label        = "Public Domain status of Example Text"
-                 classified_as = [ id     = "https://creativecommons.org/publicdomain/zero/1.0/" :: Uri
-                                   type   = "Type"
-                                   _label = "cc0" ]
-                 identified_by = [ base/name vocab/display_name "Public Domain" ] ]
+  linked_art/document
+    include text "1" "Example Text"
+    subject_to = [ type          = "Right"
+                   _label        = "Public Domain status of Example Text"
+                   classified_as = [ id     = "https://creativecommons.org/publicdomain/zero/1.0/" :: Uri
+                                     type   = "Type"
+                                     _label = "cc0" ]
+                   identified_by = [ base/name vocab/display_name "Public Domain" ] ]

@@ -75,8 +75,8 @@ readFixture path = do
 -- weights repeat through 3.00 to 4.19 g, so the output grows with the number of coins alone.
 hoard :: Int -> Text
 hoard = hoardWith
-    [ "  context = \"https://linked.art/ns/v1/linked-art.json\""
-    , "  @graph  = coins"
+    [ "  @context = linked_art/context"
+    , "  @graph   = coins"
     ]
 
 -- Every coin checked as a homogeneous array's refinement would check it: forall over all of
@@ -104,7 +104,8 @@ unionOfCoins =
 -- would add checks; coin is given each pair by a case, as the Lisp's pattern parameter took it
 hoardWith :: [Text] -> Int -> Text
 hoardWith body coins = T.unlines $
-    [ "import linked_art/base"
+    [ "import linked_art"
+    , "import linked_art/base"
     , "import linked_art/object"
     , "import aat/object_type"
     , "import aat/identifier_type"

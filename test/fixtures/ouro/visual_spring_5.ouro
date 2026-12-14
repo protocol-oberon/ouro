@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/visual/spring/5 *)
+import linked_art
 import linked_art/base
 
 
@@ -13,6 +14,6 @@ let visual (slug : Line) (label : Line) : Record =
 (* A kind of thing a painting shows, not a particular one: a parasol *)
 
 let visual_spring_5 : Document =
-  include visual "spring/5" "Visual Content of Spring"
-  context                     = "https://linked.art/ns/v1/linked-art.json"
-  represents_instance_of_type = [ base/aat "300046218" "Parasol" ]
+  linked_art/document
+    include visual "spring/5" "Visual Content of Spring"
+    represents_instance_of_type = [ base/aat "300046218" "Parasol" ]

@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/event/stowe/1 *)
+import linked_art
 import linked_art/object
 import linked_art/time
 
@@ -17,14 +18,14 @@ let activity (slug : Line) (label : Line) : Record =
    the last three weeks of September *)
 
 let event_stowe_1 : Document =
-  include activity "stowe/1" "Auction of Stowe House"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ activity_type/auction_event ]
-  timespan      =
-    include time/between (time/day_range "1848-08-01" "1848-08-20") (time/day_range "1848-09-09" "1848-09-30")
-    identified_by = [ type    = "Name"
-                      content = "40 days in August and September, 1848" ]
-    duration      =
-      type  = "Dimension"
-      value = 3
-      unit  = object/day_unit
+  linked_art/document
+    include activity "stowe/1" "Auction of Stowe House"
+    classified_as = [ activity_type/auction_event ]
+    timespan      =
+      include time/between (time/day_range "1848-08-01" "1848-08-20") (time/day_range "1848-09-09" "1848-09-30")
+      identified_by = [ type    = "Name"
+                        content = "40 days in August and September, 1848" ]
+      duration      =
+        type  = "Dimension"
+        value = 3
+        unit  = object/day_unit

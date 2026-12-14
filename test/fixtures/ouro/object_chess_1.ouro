@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/chess/1 *)
+import linked_art
 import linked_art/base
 import linked_art/object
 import linked_art/vocab
@@ -18,7 +19,7 @@ let object (slug : Line) (label : Line) : Record =
    Components, the part type, used here as a unit. *)
 
 let object_chess_1 : Document =
-  include object "chess/1" "Miniature Chess"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  identified_by = [ base/name vocab/primary_name "Vessel with miniature chess set" ]
-  dimension     = [ object/dimension dimension_type/count_of 36 (object/unit "300241583" "Components") ]
+  linked_art/document
+    include object "chess/1" "Miniature Chess"
+    identified_by = [ base/name vocab/primary_name "Vessel with miniature chess set" ]
+    dimension     = [ object/dimension dimension_type/count_of 36 (object/unit "300241583" "Components") ]

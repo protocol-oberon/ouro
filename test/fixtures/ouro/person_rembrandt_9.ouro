@@ -1,4 +1,6 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/person/rembrandt/9 *)
+import linked_art
+
 import aat/nationality
 
 
@@ -12,6 +14,6 @@ let person (slug : Line) (label : Line) : Record =
 
 
 let person_rembrandt_9 : Document =
-  include person "rembrandt/9" "Rembrandt"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ nationality/dutch ]
+  linked_art/document
+    include person "rembrandt/9" "Rembrandt"
+    classified_as = [ nationality/dutch ]

@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/provenance/transfer/1 *)
+import linked_art
 import linked_art/vocab
 
 
@@ -20,9 +21,9 @@ let node (path : Line) (type : Line) (label : Line) : Record =
 (* A transfer, when what passed, title or custody, is not known *)
 
 let provenance_transfer_1 : Document =
-  include provenance "transfer/1" "Transfer of Painting"
-  context = "https://linked.art/ns/v1/linked-art.json"
-  part    = [ type             = "Transfer"
-              transferred      = [ node "object/example" "HumanMadeObject" "Example Painting" ]
-              transferred_from = [ node "person/person1" "Person" "Person 1" ]
-              transferred_to   = [ node "person/person2" "Person" "Person 2" ] ]
+  linked_art/document
+    include provenance "transfer/1" "Transfer of Painting"
+    part    = [ type             = "Transfer"
+                transferred      = [ node "object/example" "HumanMadeObject" "Example Painting" ]
+                transferred_from = [ node "person/person1" "Person" "Person 1" ]
+                transferred_to   = [ node "person/person2" "Person" "Person 2" ] ]

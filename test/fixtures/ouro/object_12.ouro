@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/12 *)
+import linked_art
 import linked_art/base
 import linked_art/vocab
 
@@ -11,15 +12,15 @@ let example (path : Line) : Uri = "https://linked.art/example/" ++ path
    the object and the licence no label. *)
 
 let object_12 : Document =
-  context        = "https://linked.art/ns/v1/linked-art.json"
-  id             = example "object/12"
-  type           = "HumanMadeObject"
-  referred_to_by = [ include base/description "A small greenstone pendant surrounded by silver"
-                     identified_by  = [ base/name vocab/display_name "Description" ]
-                     referred_to_by = [ type    = "LinguisticObject"
-                                        content = "Description provided by the artist" ]
-                     language       = [ iso/english ]
-                     subject_to     = [ type          = "Right"
-                                        classified_as = [ id   = "https://creativecommons.org/licenses/by/4.0/" :: Uri
-                                                          type = "Type" ]
-                                        identified_by = [ base/name vocab/display_name "CC BY 4.0" ] ] ]
+  linked_art/document
+    id             = example "object/12"
+    type           = "HumanMadeObject"
+    referred_to_by = [ include base/description "A small greenstone pendant surrounded by silver"
+                       identified_by  = [ base/name vocab/display_name "Description" ]
+                       referred_to_by = [ type    = "LinguisticObject"
+                                          content = "Description provided by the artist" ]
+                       language       = [ iso/english ]
+                       subject_to     = [ type          = "Right"
+                                          classified_as = [ id   = "https://creativecommons.org/licenses/by/4.0/" :: Uri
+                                                            type = "Type" ]
+                                          identified_by = [ base/name vocab/display_name "CC BY 4.0" ] ] ]

@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/set/1 *)
+import linked_art
 import linked_art/base
 import linked_art/time
 
@@ -16,14 +17,14 @@ let set (slug : Line) (label : Line) : Record =
 (* A museum's collection, made on the day the museum was founded *)
 
 let set_1 : Document =
-  include set "1" "Collection of the Met"
-  context        = "https://linked.art/ns/v1/linked-art.json"
-  classified_as  = [ set_type/collection ]
-  identified_by  = [ type    = "Name"
-                     content = "Art Collection of the Metropolitan Museum of Art" ]
-  referred_to_by = [ base/description "Over 2 million works, divided into 17 curatorial departments" ]
-  created_by     =
-    type     = "Creation"
-    timespan =
-      include time/day "1870-04-13"
-      _label = "April 13th, 1870"
+  linked_art/document
+    include set "1" "Collection of the Met"
+    classified_as  = [ set_type/collection ]
+    identified_by  = [ type    = "Name"
+                       content = "Art Collection of the Metropolitan Museum of Art" ]
+    referred_to_by = [ base/description "Over 2 million works, divided into 17 curatorial departments" ]
+    created_by     =
+      type     = "Creation"
+      timespan =
+        include time/day "1870-04-13"
+        _label = "April 13th, 1870"

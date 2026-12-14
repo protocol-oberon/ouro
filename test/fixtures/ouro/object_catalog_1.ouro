@@ -1,4 +1,6 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/catalog/1 *)
+import linked_art
+
 import aat/object_type
 
 
@@ -20,12 +22,12 @@ let visual (slug : Line) (label : Line) : Record =
    its text *)
 
 let object_catalog_1 : Document =
-  include object "catalog/1" "Copy of Exhibition Catalog"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ object_type/exhibition_catalog ]
-  shows         = [ visual "spring" "Visual Content of Spring"
-                    ---
-                    visual "houses" "Visual Content of Houses in Provence" ]
-  carries       = [ id     = example "text/catalogtext"
-                    type   = "LinguisticObject"
-                    _label = "Exhibition Catalog Text" ]
+  linked_art/document
+    include object "catalog/1" "Copy of Exhibition Catalog"
+    classified_as = [ object_type/exhibition_catalog ]
+    shows         = [ visual "spring" "Visual Content of Spring"
+                      ---
+                      visual "houses" "Visual Content of Houses in Provence" ]
+    carries       = [ id     = example "text/catalogtext"
+                      type   = "LinguisticObject"
+                      _label = "Exhibition Catalog Text" ]

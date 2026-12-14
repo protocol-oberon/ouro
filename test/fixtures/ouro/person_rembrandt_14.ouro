@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/person/rembrandt/14 *)
+import linked_art
 import linked_art/time
 
 import aat/activity_type
@@ -15,11 +16,11 @@ let person (slug : Line) (label : Line) : Record =
 (* An activity a person took part in without carrying it out: their own burial *)
 
 let person_rembrandt_14 : Document =
-  include person "rembrandt/14" "Rembrandt"
-  context         = "https://linked.art/ns/v1/linked-art.json"
-  participated_in = [ type          = "Activity"
-                      classified_as = [ activity_type/burial ]
-                      timespan      = time/day_range "1669-10-04" "1669-11-01"
-                      took_place_at = [ id     = example "place/westerkerk"
-                                        type   = "Place"
-                                        _label = "Place of Westerkerk" ] ]
+  linked_art/document
+    include person "rembrandt/14" "Rembrandt"
+    participated_in = [ type          = "Activity"
+                        classified_as = [ activity_type/burial ]
+                        timespan      = time/day_range "1669-10-04" "1669-11-01"
+                        took_place_at = [ id     = example "place/westerkerk"
+                                          type   = "Place"
+                                          _label = "Place of Westerkerk" ] ]

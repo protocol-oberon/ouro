@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/yiadom-boakye/1 *)
+import linked_art
 import linked_art/base
 
 import aat/group_type
@@ -26,9 +27,9 @@ let accession (number : Line) (museum : Line) (label : Line) : Record =
 (* A painting owned jointly by two museums, each giving it an accession number of its own *)
 
 let object_yiadom_boakye_1 : Document =
-  include object "yiadom-boakye/1" "Portrait of Lynette Yiadom-Boakye"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ object_type/painting ]
-  identified_by = [ accession "2021.25.1" "yuag" "Yale University Art Gallery"
-                    ---
-                    accession "B2021.5" "ycba" "Yale Center for British Art" ]
+  linked_art/document
+    include object "yiadom-boakye/1" "Portrait of Lynette Yiadom-Boakye"
+    classified_as = [ object_type/painting ]
+    identified_by = [ accession "2021.25.1" "yuag" "Yale University Art Gallery"
+                      ---
+                      accession "B2021.5" "ycba" "Yale Center for British Art" ]

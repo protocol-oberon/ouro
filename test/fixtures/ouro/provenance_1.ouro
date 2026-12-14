@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/provenance/1 *)
+import linked_art
 import linked_art/base
 import linked_art/provenance
 import linked_art/time
@@ -35,24 +36,24 @@ let adams = museum "person/1" "Person" "Adams"
 (* A purchase at auction: title from the seller to the buyer, money the other way *)
 
 let provenance_1 : Document =
-  include provenance "1" "St George from Simpson to Adams"
-  context              = "https://linked.art/ns/v1/linked-art.json"
-  identified_by        = [ type    = "Name"
-                           content = "Purchase of Lot 0055a, Durer's St George and the Dragon"
-                           ---
-                           type    = "Identifier"
-                           content = "0055a" ]
-  timespan             =
-    include time/day "1820-03-09"
-    _label = "1820 Mar 09"
-  took_place_at        = [ base/tgn "7011781" "London" ]
-  carried_out_by       = [ base/ulan "500451765" "Group" "Edward Foster & Son" ]
-  used_specific_object = [ id     = "http://example.org/set/Br1908/0055" :: Uri
-                           type   = "Set"
-                           _label = "Set of Objects for Lot 0055" ]
-  caused_by            = [ id     = "http://example.org/auction/Br1908/0055" :: Uri
-                           type   = "Activity"
-                           _label = "Auction of Lot 0055" ]
-  part                 = [ provenance/acquisition st_george simpson adams
-                           ---
-                           provenance/payment (provenance/money 8.8 iso/british_pounds with _label = "8.8 pounds") adams simpson ]
+  linked_art/document
+    include provenance "1" "St George from Simpson to Adams"
+    identified_by        = [ type    = "Name"
+                             content = "Purchase of Lot 0055a, Durer's St George and the Dragon"
+                             ---
+                             type    = "Identifier"
+                             content = "0055a" ]
+    timespan             =
+      include time/day "1820-03-09"
+      _label = "1820 Mar 09"
+    took_place_at        = [ base/tgn "7011781" "London" ]
+    carried_out_by       = [ base/ulan "500451765" "Group" "Edward Foster & Son" ]
+    used_specific_object = [ id     = "http://example.org/set/Br1908/0055" :: Uri
+                             type   = "Set"
+                             _label = "Set of Objects for Lot 0055" ]
+    caused_by            = [ id     = "http://example.org/auction/Br1908/0055" :: Uri
+                             type   = "Activity"
+                             _label = "Auction of Lot 0055" ]
+    part                 = [ provenance/acquisition st_george simpson adams
+                             ---
+                             provenance/payment (provenance/money 8.8 iso/british_pounds with _label = "8.8 pounds") adams simpson ]

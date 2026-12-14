@@ -1,5 +1,8 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/visual/nightwatch/2 *)
 
+import linked_art
+
+
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
@@ -11,12 +14,12 @@ let visual (slug : Line) (label : Line) : Record =
 (* An image's rights, as a Right, classified by Creative Commons' own term *)
 
 let visual_nightwatch_2 : Document =
-  include visual "nightwatch/2" "Visual Content of Night Watch"
-  context    = "https://linked.art/ns/v1/linked-art.json"
-  subject_to = [ type          = "Right"
-                 _label        = "Night Watch's Public Domain status"
-                 classified_as = [ id     = "https://creativecommons.org/publicdomain/zero/1.0/" :: Uri
-                                   type   = "Type"
-                                   _label = "Public Domain" ]
-                 identified_by = [ type    = "Name"
-                                   content = "Public Domain" ] ]
+  linked_art/document
+    include visual "nightwatch/2" "Visual Content of Night Watch"
+    subject_to = [ type          = "Right"
+                   _label        = "Night Watch's Public Domain status"
+                   classified_as = [ id     = "https://creativecommons.org/publicdomain/zero/1.0/" :: Uri
+                                     type   = "Type"
+                                     _label = "Public Domain" ]
+                   identified_by = [ type    = "Name"
+                                     content = "Public Domain" ] ]

@@ -1,4 +1,6 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/place/new_zealand/1 *)
+import linked_art
+
 import aat/place_type
 
 
@@ -12,7 +14,7 @@ let place (slug : Line) (label : Line) : Record =
 
 
 let place_new_zealand_1 : Document =
-  include place "new_zealand/1" "New Zealand"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ place_type/country ]
-  defined_by    = "POLYGON((165.74 -33.55, -179.96 -33.55, -179.96 -47.8, 165.74 -47.8, 165.74 -33.55))"
+  linked_art/document
+    include place "new_zealand/1" "New Zealand"
+    classified_as = [ place_type/country ]
+    defined_by    = "POLYGON((165.74 -33.55, -179.96 -33.55, -179.96 -47.8, 165.74 -47.8, 165.74 -33.55))"

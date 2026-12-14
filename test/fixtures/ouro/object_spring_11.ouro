@@ -1,4 +1,6 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/spring/11 *)
+import linked_art
+
 import aat/digital_type
 import aat/object_type
 
@@ -14,20 +16,20 @@ let object (slug : Line) (label : Line) : Record =
 (* An image of the painting, and the IIIF image service it is available through *)
 
 let object_spring_11 : Document =
-  include object "spring/11" "Jeanne (Spring) by Manet"
-  context        = "https://linked.art/ns/v1/linked-art.json"
-  classified_as  = [ object_type/painting ]
-  identified_by  = [ type    = "Name"
-                     content = "Jeanne (Spring)" ]
-  representation = [ type               = "VisualItem"
-                     digitally_shown_by = [ type                    = "DigitalObject"
-                                            classified_as           = [ digital_type/digital_image ]
-                                            access_point            = [ id   = "https://media.getty.edu/iiif/image/8094f61e-e458-42bd-90cf-a0ed0dcc90b9/full/full/0/default.jpg" :: Uri
-                                                                        type = "DigitalObject" ]
-                                            digitally_available_via = [ type         = "DigitalService"
-                                                                        access_point = [ id   = "https://media.getty.edu/iiif/image/8094f61e-e458-42bd-90cf-a0ed0dcc90b9" :: Uri
-                                                                                         type = "DigitalObject" ]
-                                                                        conforms_to  = [ id   = "http://iiif.io/api/image" :: Uri
-                                                                                         type = "InformationObject" ]
-                                                                        format       = prose | application/ld+json;profile='http://iiif.io/api/image/3/context.json'
-                                                                      ] ] ]
+  linked_art/document
+    include object "spring/11" "Jeanne (Spring) by Manet"
+    classified_as  = [ object_type/painting ]
+    identified_by  = [ type    = "Name"
+                       content = "Jeanne (Spring)" ]
+    representation = [ type               = "VisualItem"
+                       digitally_shown_by = [ type                    = "DigitalObject"
+                                              classified_as           = [ digital_type/digital_image ]
+                                              access_point            = [ id   = "https://media.getty.edu/iiif/image/8094f61e-e458-42bd-90cf-a0ed0dcc90b9/full/full/0/default.jpg" :: Uri
+                                                                          type = "DigitalObject" ]
+                                              digitally_available_via = [ type         = "DigitalService"
+                                                                          access_point = [ id   = "https://media.getty.edu/iiif/image/8094f61e-e458-42bd-90cf-a0ed0dcc90b9" :: Uri
+                                                                                           type = "DigitalObject" ]
+                                                                          conforms_to  = [ id   = "http://iiif.io/api/image" :: Uri
+                                                                                           type = "InformationObject" ]
+                                                                          format       = prose | application/ld+json;profile='http://iiif.io/api/image/3/context.json'
+                                                                        ] ] ]

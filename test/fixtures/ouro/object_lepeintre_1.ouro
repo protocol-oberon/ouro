@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/lepeintre/1 *)
+import linked_art
 import linked_art/time
 
 import aat/object_type
@@ -15,11 +16,11 @@ let object (slug : Line) (label : Line) : Record =
 (* A destroyed painting: its destruction, within twenty minutes on an evening in 1998 *)
 
 let object_lepeintre_1 : Document =
-  include object "lepeintre/1" "Le Peintre by Picasso"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ object_type/painting ]
-  destroyed_by  =
-    type     = "Destruction"
-    _label   = "Destruction of Le Peintre"
-    timespan = time/span struck (struck + minutes 20)
-               where struck = "1998-09-02T22:20:00Z" :: Date
+  linked_art/document
+    include object "lepeintre/1" "Le Peintre by Picasso"
+    classified_as = [ object_type/painting ]
+    destroyed_by  =
+      type     = "Destruction"
+      _label   = "Destruction of Le Peintre"
+      timespan = time/span struck (struck + minutes 20)
+                 where struck = "1998-09-02T22:20:00Z" :: Date

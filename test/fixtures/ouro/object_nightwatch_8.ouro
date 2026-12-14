@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/8 *)
+import linked_art
 import linked_art/base
 import linked_art/object
 import linked_art/vocab
@@ -22,9 +23,9 @@ let shown (dimension : Record) (as : Line) : Record =
 
 
 let object_nightwatch_8 : Document =
-  include object "nightwatch/8" "Night Watch by Rembrandt"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ object_type/painting ]
-  dimension     = [ shown (object/width 453.5 object/centimeters) "453.5 cm wide"
-                    ---
-                    shown (object/height 379.5 object/centimeters) "379.5 cm high" ]
+  linked_art/document
+    include object "nightwatch/8" "Night Watch by Rembrandt"
+    classified_as = [ object_type/painting ]
+    dimension     = [ shown (object/width 453.5 object/centimeters) "453.5 cm wide"
+                      ---
+                      shown (object/height 379.5 object/centimeters) "379.5 cm high" ]

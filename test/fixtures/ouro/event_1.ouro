@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/event/1 *)
+import linked_art
 import linked_art/base
 import linked_art/object
 import linked_art/time
@@ -10,16 +11,16 @@ let example (path : Line) : Uri = "https://linked.art/example/" ++ path
    duration and the estimate it rests on *)
 
 let event_1 : Document =
-  context  = "https://linked.art/ns/v1/linked-art.json"
-  id       = example "event/1"
-  type     = "Activity"
-  timespan =
-    include time/between (time/span ("1720-01-01T00:00:00Z" :: Date) ("1751-01-01T00:00:00Z" :: Date)) (time/span ("1749-01-01T00:00:00Z" :: Date) ("1780-01-01T00:00:00Z" :: Date))
-    _label         = "1 day, c. 1750"
-    identified_by  = [ type    = "Name"
-                       content = "1 day, during circa 1750" ]
-    referred_to_by = [ base/description "About 1750, as estimated by C. U. Rata" ]
-    duration       =
-      type  = "Dimension"
-      value = 1
-      unit  = object/day_unit
+  linked_art/document
+    id       = example "event/1"
+    type     = "Activity"
+    timespan =
+      include time/between (time/span ("1720-01-01T00:00:00Z" :: Date) ("1751-01-01T00:00:00Z" :: Date)) (time/span ("1749-01-01T00:00:00Z" :: Date) ("1780-01-01T00:00:00Z" :: Date))
+      _label         = "1 day, c. 1750"
+      identified_by  = [ type    = "Name"
+                         content = "1 day, during circa 1750" ]
+      referred_to_by = [ base/description "About 1750, as estimated by C. U. Rata" ]
+      duration       =
+        type  = "Dimension"
+        value = 1
+        unit  = object/day_unit

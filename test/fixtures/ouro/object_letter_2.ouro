@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/letter/2 *)
+import linked_art
 import linked_art/base
 import linked_art/vocab
 
@@ -21,11 +22,11 @@ let letters =
    the set it sorts within *)
 
 let object_letter_2 : Document =
-  include object "letter/2" "Obermeyer 1920"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  identified_by = [ base/name vocab/primary_name "Obermeyer, Bertha (1920)"
-                    ---
-                    include base/identifier vocab/sort_value "000001"
-                    assigned_by = [ type          = "AttributeAssignment"
-                                    influenced_by = [ letters ] ] ]
-  member_of     = [ letters ]
+  linked_art/document
+    include object "letter/2" "Obermeyer 1920"
+    identified_by = [ base/name vocab/primary_name "Obermeyer, Bertha (1920)"
+                      ---
+                      include base/identifier vocab/sort_value "000001"
+                      assigned_by = [ type          = "AttributeAssignment"
+                                      influenced_by = [ letters ] ] ]
+    member_of     = [ letters ]

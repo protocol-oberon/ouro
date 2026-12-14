@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/place/0 *)
+import linked_art
 import linked_art/base
 
 import aat/place_type
@@ -14,18 +15,18 @@ let place (slug : Line) (label : Line) : Record =
 
 
 let place_0 : Document =
-  include place "0" "Los Angeles"
-  context        = "https://linked.art/ns/v1/linked-art.json"
-  classified_as  = [ place_type/city ]
-  identified_by  = [ type    = "Name"
-                     content = "Los Angeles"
-                     ---
-                     type    = "Identifier"
-                     content = "06-44000" ]
-  defined_by     = "POLYGON((-118.574 34.185,-117.558 34.185,-117.5585 33.512,-118.574 33.512,-118.5745 34.185))"
-  referred_to_by = [ base/description "Los Angeles is the largest city in California" ]
-  part_of        = [ type   = "Place"
-                     _label = "California" ]
-  member_of      = [ type   = "Set"
-                     _label = "Top 10 Cities in USA" ]
-  equivalent     = [ base/tgn "7023900" "Los Angeles" ]
+  linked_art/document
+    include place "0" "Los Angeles"
+    classified_as  = [ place_type/city ]
+    identified_by  = [ type    = "Name"
+                       content = "Los Angeles"
+                       ---
+                       type    = "Identifier"
+                       content = "06-44000" ]
+    defined_by     = "POLYGON((-118.574 34.185,-117.558 34.185,-117.5585 33.512,-118.574 33.512,-118.5745 34.185))"
+    referred_to_by = [ base/description "Los Angeles is the largest city in California" ]
+    part_of        = [ type   = "Place"
+                       _label = "California" ]
+    member_of      = [ type   = "Set"
+                       _label = "Top 10 Cities in USA" ]
+    equivalent     = [ base/tgn "7023900" "Los Angeles" ]

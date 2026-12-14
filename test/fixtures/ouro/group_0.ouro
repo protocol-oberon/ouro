@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/group/0 *)
+import linked_art
 import linked_art/actor
 import linked_art/base
 import linked_art/time
@@ -30,24 +31,24 @@ let event (type : Line) (label : Line) (year : Line) : Record =
 
 
 let group_0 : Document =
-  include group "0" "Camden Town Group"
-  context        = "https://linked.art/ns/v1/linked-art.json"
-  classified_as  = [ group_type/society | nationality/british ]
-  identified_by  = [ type     = "Name"
-                     content  = "Camden Town Group"
-                     language = [ language/english ] ]
-  referred_to_by = [ base/statement statement_type/biography_statement
-                       prose | A group of British painters formed in 1911; although it only lasted two years, its name
-                             | is used in a broader sense to characterize a particular strain of British painting from
-                             | about 1905 to 1920.
-                   ]
-  carried_out    = [ include actor/active (time/year_range "1911" "1913")
-                     _label = "Active Dates" ]
-  formed_by      = event "Formation" "Formation of the Group" "1911"
-  dissolved_by   = event "Dissolution" "Dissolution of the Group" "1913"
-  residence      = [ type   = "Place"
-                     _label = "London" ]
-  equivalent     = [ base/ulan "500117318" "Group" "Camden Town Group" ]
-  attributed_by  = [ type     = "AttributeAssignment"
-                     _label   = "Related Group"
-                     assigned = [ base/ulan "500117319" "Group" "London Group" ] ]
+  linked_art/document
+    include group "0" "Camden Town Group"
+    classified_as  = [ group_type/society | nationality/british ]
+    identified_by  = [ type     = "Name"
+                       content  = "Camden Town Group"
+                       language = [ language/english ] ]
+    referred_to_by = [ base/statement statement_type/biography_statement
+                         prose | A group of British painters formed in 1911; although it only lasted two years, its name
+                               | is used in a broader sense to characterize a particular strain of British painting from
+                               | about 1905 to 1920.
+                     ]
+    carried_out    = [ include actor/active (time/year_range "1911" "1913")
+                       _label = "Active Dates" ]
+    formed_by      = event "Formation" "Formation of the Group" "1911"
+    dissolved_by   = event "Dissolution" "Dissolution of the Group" "1913"
+    residence      = [ type   = "Place"
+                       _label = "London" ]
+    equivalent     = [ base/ulan "500117318" "Group" "Camden Town Group" ]
+    attributed_by  = [ type     = "AttributeAssignment"
+                       _label   = "Related Group"
+                       assigned = [ base/ulan "500117319" "Group" "London Group" ] ]

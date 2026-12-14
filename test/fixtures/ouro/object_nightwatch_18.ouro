@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/18 *)
+import linked_art
 import linked_art/base
 
 import aat/statement_type
@@ -9,7 +10,7 @@ let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 (* A signature, transcribed; linked.art gives this record no label *)
 
 let object_nightwatch_18 : Document =
-  context        = "https://linked.art/ns/v1/linked-art.json"
-  id             = example "object/nightwatch/18"
-  type           = "HumanMadeObject"
-  referred_to_by = [ base/statement statement_type/signature_statement "signature and date: ‘Rembrandt f 1642’" ]
+  linked_art/document
+    id             = example "object/nightwatch/18"
+    type           = "HumanMadeObject"
+    referred_to_by = [ base/statement statement_type/signature_statement "signature and date: ‘Rembrandt f 1642’" ]

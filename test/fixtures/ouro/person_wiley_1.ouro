@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/person/wiley/1 *)
+import linked_art
 import linked_art/base
 
 import std/record
@@ -15,6 +16,6 @@ let person (slug : Line) (label : Line) : Record =
 (* A term from outside the Getty vocabularies, Wikidata's, classified by an AAT meta-type *)
 
 let person_wiley_1 : Document =
-  include person "wiley/1" "Kehinde Wiley"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ record/adjoin (id = "http://www.wikidata.org/entity/Q3007177" :: Uri type = "Type" _label = "African-American") (classified_as = base/aat "300250435" "Ethnicity") ]
+  linked_art/document
+    include person "wiley/1" "Kehinde Wiley"
+    classified_as = [ record/adjoin (id = "http://www.wikidata.org/entity/Q3007177" :: Uri type = "Type" _label = "African-American") (classified_as = base/aat "300250435" "Ethnicity") ]

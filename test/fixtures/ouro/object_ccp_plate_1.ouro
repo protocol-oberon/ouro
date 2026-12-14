@@ -1,4 +1,6 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/ccp-plate/1 *)
+import linked_art
+
 import aat/material
 
 
@@ -13,6 +15,6 @@ let object (slug : Line) (label : Line) : Record =
 (* The copper plate the print Chaucer's Canterbury Pilgrims was printed from *)
 
 let object_ccp_plate_1 : Document =
-  include object "ccp-plate/1" "Plate for CCP"
-  context = "https://linked.art/ns/v1/linked-art.json"
-  made_of = [ material/copper ]
+  linked_art/document
+    include object "ccp-plate/1" "Plate for CCP"
+    made_of = [ material/copper ]

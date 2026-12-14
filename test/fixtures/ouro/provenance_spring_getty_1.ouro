@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/provenance/spring_getty/1 *)
+import linked_art
 import linked_art/vocab
 
 import aat/provenance_type
@@ -22,11 +23,11 @@ let node (path : Line) (type : Line) (label : Line) : Record =
 (* The loan's return: custody passes back *)
 
 let provenance_spring_getty_1 : Document =
-  include provenance "spring_getty/1" "Return of Spring to Getty"
-  context = "https://linked.art/ns/v1/linked-art.json"
-  part    = [ type                     = "TransferOfCustody"
-              _label                   = "Return"
-              classified_as            = [ provenance_type/return_of_loan ]
-              transferred_custody_of   = [ node "object/spring" "HumanMadeObject" "Spring" ]
-              transferred_custody_from = [ node "group/aic" "Group" "Art Institute of Chicago" ]
-              transferred_custody_to   = [ node "group/getty" "Group" "Getty Museum" ] ]
+  linked_art/document
+    include provenance "spring_getty/1" "Return of Spring to Getty"
+    part    = [ type                     = "TransferOfCustody"
+                _label                   = "Return"
+                classified_as            = [ provenance_type/return_of_loan ]
+                transferred_custody_of   = [ node "object/spring" "HumanMadeObject" "Spring" ]
+                transferred_custody_from = [ node "group/aic" "Group" "Art Institute of Chicago" ]
+                transferred_custody_to   = [ node "group/getty" "Group" "Getty Museum" ] ]

@@ -1,5 +1,8 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/digital/spring/1 *)
 
+import linked_art
+
+
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
@@ -10,10 +13,10 @@ let digital (slug : Line) (label : Line) : Record =
 
 
 let digital_spring_1 : Document =
-  include digital "spring/1" "Jeanne (Spring) (Digital)"
-  context         = "https://linked.art/ns/v1/linked-art.json"
-  identified_by   = [ type    = "Name"
-                      content = "Jeanne (Spring)" ]
-  digitally_shows = [ id     = example "visual/spring"
-                      type   = "VisualItem"
-                      _label = "Visual Content of Spring" ]
+  linked_art/document
+    include digital "spring/1" "Jeanne (Spring) (Digital)"
+    identified_by   = [ type    = "Name"
+                        content = "Jeanne (Spring)" ]
+    digitally_shows = [ id     = example "visual/spring"
+                        type   = "VisualItem"
+                        _label = "Visual Content of Spring" ]

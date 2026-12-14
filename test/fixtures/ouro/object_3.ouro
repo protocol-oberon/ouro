@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/3 *)
+import linked_art
 import linked_art/base
 import linked_art/vocab
 
@@ -10,9 +11,9 @@ let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 (* A name as a record of its own, known by its id; linked.art gives the object no label *)
 
 let object_3 : Document =
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  id            = example "object/3"
-  type          = "HumanMadeObject"
-  identified_by = [ include base/name vocab/primary_name "Hacha"
-                    id       = example "Name/0"
-                    language = [ iso/spanish ] ]
+  linked_art/document
+    id            = example "object/3"
+    type          = "HumanMadeObject"
+    identified_by = [ include base/name vocab/primary_name "Hacha"
+                      id       = example "Name/0"
+                      language = [ iso/spanish ] ]

@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/provenance/spring_aic/1 *)
+import linked_art
 import linked_art/vocab
 
 import aat/provenance_type
@@ -22,10 +23,10 @@ let node (path : Line) (type : Line) (label : Line) : Record =
 (* A loan: custody passes to the borrower for a while *)
 
 let provenance_spring_aic_1 : Document =
-  include provenance "spring_aic/1" "Loan of Spring to AIC"
-  context = "https://linked.art/ns/v1/linked-art.json"
-  part    = [ type                     = "TransferOfCustody"
-              classified_as            = [ provenance_type/loan ]
-              transferred_custody_of   = [ node "object/spring" "HumanMadeObject" "Spring" ]
-              transferred_custody_from = [ node "group/getty" "Group" "Getty Museum" ]
-              transferred_custody_to   = [ node "group/aic" "Group" "Art Institute of Chicago" ] ]
+  linked_art/document
+    include provenance "spring_aic/1" "Loan of Spring to AIC"
+    part    = [ type                     = "TransferOfCustody"
+                classified_as            = [ provenance_type/loan ]
+                transferred_custody_of   = [ node "object/spring" "HumanMadeObject" "Spring" ]
+                transferred_custody_from = [ node "group/getty" "Group" "Getty Museum" ]
+                transferred_custody_to   = [ node "group/aic" "Group" "Art Institute of Chicago" ] ]

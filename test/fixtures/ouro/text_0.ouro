@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/text/0 *)
+import linked_art
 import linked_art/base
 import linked_art/time
 import linked_art/vocab
@@ -20,25 +21,25 @@ let text (slug : Line) (label : Line) : Record =
 (* A book: what it is, what it is about, its language, who wrote it, and its publishing *)
 
 let text_0 : Document =
-  include text "0" "Gainsborough by Hayes"
-  context        = "https://linked.art/ns/v1/linked-art.json"
-  classified_as  = [ object_type/monograph ]
-  identified_by  = [ base/name vocab/primary_name "Gainsborough: Paintings and Drawings"
-                     ---
-                     base/identifier identifier_type/isbn_identifier "0714816396" ]
-  referred_to_by = [ base/statement statement_type/abstract "A thorough analysis of the artist's life and work" ]
-  about          = [ base/ulan "500115200" "Person" "Gainsborough, Thomas" ]
-  language       = [ iso/english ]
-  used_for       = [ type           = "Activity"
-                     classified_as  = [ vocab/publication_activity ]
-                     timespan       =
-                       include time/year "1975"
-                       _label = "1975"
-                     took_place_at  = [ type   = "Place"
-                                        _label = "New York" ]
-                     carried_out_by = [ type   = "Group"
-                                        _label = "Phaidon" ] ]
-  created_by     =
-    type           = "Creation"
-    carried_out_by = [ type   = "Person"
-                       _label = "Hayes, John" ]
+  linked_art/document
+    include text "0" "Gainsborough by Hayes"
+    classified_as  = [ object_type/monograph ]
+    identified_by  = [ base/name vocab/primary_name "Gainsborough: Paintings and Drawings"
+                       ---
+                       base/identifier identifier_type/isbn_identifier "0714816396" ]
+    referred_to_by = [ base/statement statement_type/abstract "A thorough analysis of the artist's life and work" ]
+    about          = [ base/ulan "500115200" "Person" "Gainsborough, Thomas" ]
+    language       = [ iso/english ]
+    used_for       = [ type           = "Activity"
+                       classified_as  = [ vocab/publication_activity ]
+                       timespan       =
+                         include time/year "1975"
+                         _label = "1975"
+                       took_place_at  = [ type   = "Place"
+                                          _label = "New York" ]
+                       carried_out_by = [ type   = "Group"
+                                          _label = "Phaidon" ] ]
+    created_by     =
+      type           = "Creation"
+      carried_out_by = [ type   = "Person"
+                         _label = "Hayes, John" ]

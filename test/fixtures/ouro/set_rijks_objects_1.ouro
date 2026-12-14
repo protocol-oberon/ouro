@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/set/rijks_objects/1 *)
+import linked_art
 import linked_art/base
 import linked_art/vocab
 
@@ -15,7 +16,7 @@ let set (slug : Line) (label : Line) : Record =
 
 
 let set_rijks_objects_1 : Document =
-  include set "rijks_objects/1" "Collection of the Rijksmuseum"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ set_type/collection ]
-  identified_by = [ base/name vocab/primary_name "Collection of the Rijksmuseum" ]
+  linked_art/document
+    include set "rijks_objects/1" "Collection of the Rijksmuseum"
+    classified_as = [ set_type/collection ]
+    identified_by = [ base/name vocab/primary_name "Collection of the Rijksmuseum" ]

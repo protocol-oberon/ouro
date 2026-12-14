@@ -1,5 +1,8 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/50 *)
 
+import linked_art
+
+
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
@@ -11,5 +14,4 @@ let object (slug : Line) (label : Line) : Record =
 (* The least an object can be: an id, a type and a label *)
 
 let object_nightwatch_50 : Document =
-  include object "nightwatch/50" "Night Watch by Rembrandt"
-  context = "https://linked.art/ns/v1/linked-art.json"
+  linked_art/document (object "nightwatch/50" "Night Watch by Rembrandt")

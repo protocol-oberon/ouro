@@ -1,5 +1,8 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/place/amsterdam_auction_house/1 *)
 
+import linked_art
+
+
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
@@ -10,8 +13,8 @@ let place (slug : Line) (label : Line) : Record =
 
 
 let place_amsterdam_auction_house_1 : Document =
-  include place "amsterdam_auction_house/1" "Christie's AMS"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  identified_by = [ type    = "Name"
-                    content = "Christie's Amsterdam Location" ]
-  part_of       = [ place "amsterdam" "Amsterdam" ]
+  linked_art/document
+    include place "amsterdam_auction_house/1" "Christie's AMS"
+    identified_by = [ type    = "Name"
+                      content = "Christie's Amsterdam Location" ]
+    part_of       = [ place "amsterdam" "Amsterdam" ]

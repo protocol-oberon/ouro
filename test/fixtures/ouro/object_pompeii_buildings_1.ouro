@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/pompeii-buildings/1 *)
+import linked_art
 import linked_art/base
 import linked_art/vocab
 
@@ -15,10 +16,10 @@ let object (slug : Line) (label : Line) : Record =
    linked.art gives the eruption no label here. *)
 
 let object_pompeii_buildings_1 : Document =
-  include object "pompeii-buildings/1" "Buildings making up the city of Pompeii"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  identified_by = [ base/name vocab/primary_name "City of Pompeii" ]
-  destroyed_by  =
-    type      = "Destruction"
-    caused_by = [ id   = example "event/vesuvius"
-                  type = "Event" ]
+  linked_art/document
+    include object "pompeii-buildings/1" "Buildings making up the city of Pompeii"
+    identified_by = [ base/name vocab/primary_name "City of Pompeii" ]
+    destroyed_by  =
+      type      = "Destruction"
+      caused_by = [ id   = example "event/vesuvius"
+                    type = "Event" ]

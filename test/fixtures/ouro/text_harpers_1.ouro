@@ -1,5 +1,8 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/text/harpers/1 *)
 
+import linked_art
+
+
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
@@ -11,9 +14,9 @@ let text (slug : Line) (label : Line) : Record =
 (* The words of a poster, part of what it shows *)
 
 let text_harpers_1 : Document =
-  include text "harpers/1" "Textual component of Harpers"
-  context = "https://linked.art/ns/v1/linked-art.json"
-  content = "Harper's. January contains Roden's corner. A Novel by Henry Seton Merriman [...]"
-  part_of = [ id     = example "visual/harpers"
-              type   = "VisualItem"
-              _label = "Visual Content of Harpers" ]
+  linked_art/document
+    include text "harpers/1" "Textual component of Harpers"
+    content = "Harper's. January contains Roden's corner. A Novel by Henry Seton Merriman [...]"
+    part_of = [ id     = example "visual/harpers"
+                type   = "VisualItem"
+                _label = "Visual Content of Harpers" ]

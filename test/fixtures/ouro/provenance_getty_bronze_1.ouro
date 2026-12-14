@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/provenance/getty_bronze/1 *)
+import linked_art
 import linked_art/vocab
 
 
@@ -26,13 +27,13 @@ let finder = node "group/ferruccio" "Group" "Owners of Ferri Ferruccio"
 (* A find: the object is encountered, and its finders take title of it from no one *)
 
 let provenance_getty_bronze_1 : Document =
-  include provenance "getty_bronze/1" "Discovery of Victorious Youth"
-  context = "https://linked.art/ns/v1/linked-art.json"
-  part    = [ type           = "Encounter"
-              _label         = "Encounter of Sculpture"
-              carried_out_by = [ finder ]
-              encountered    = [ youth ]
-              ---
-              type                 = "Acquisition"
-              transferred_title_of = [ youth ]
-              transferred_title_to = [ finder ] ]
+  linked_art/document
+    include provenance "getty_bronze/1" "Discovery of Victorious Youth"
+    part    = [ type           = "Encounter"
+                _label         = "Encounter of Sculpture"
+                carried_out_by = [ finder ]
+                encountered    = [ youth ]
+                ---
+                type                 = "Acquisition"
+                transferred_title_of = [ youth ]
+                transferred_title_to = [ finder ] ]

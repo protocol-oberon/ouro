@@ -1,4 +1,6 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/harpers/1 *)
+import linked_art
+
 import aat/object_type
 
 
@@ -13,9 +15,9 @@ let object (slug : Line) (label : Line) : Record =
 (* One printed poster: the object, as opposed to the image it shows, which every copy shares *)
 
 let object_harpers_1 : Document =
-  include object "harpers/1" "Poster Item"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ object_type/print ]
-  shows         = [ id     = example "visual/harpers"
-                    type   = "VisualItem"
-                    _label = "Visual Content of Harpers" ]
+  linked_art/document
+    include object "harpers/1" "Poster Item"
+    classified_as = [ object_type/print ]
+    shows         = [ id     = example "visual/harpers"
+                      type   = "VisualItem"
+                      _label = "Visual Content of Harpers" ]

@@ -1,4 +1,6 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/12 *)
+import linked_art
+
 import aat/material
 import aat/object_type
 
@@ -14,7 +16,7 @@ let object (slug : Line) (label : Line) : Record =
 (* Oil on canvas, as materials *)
 
 let object_nightwatch_12 : Document =
-  include object "nightwatch/12" "Night Watch by Rembrandt"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ object_type/painting ]
-  made_of       = [ material/oil_paint | material/canvas ]
+  linked_art/document
+    include object "nightwatch/12" "Night Watch by Rembrandt"
+    classified_as = [ object_type/painting ]
+    made_of       = [ material/oil_paint | material/canvas ]

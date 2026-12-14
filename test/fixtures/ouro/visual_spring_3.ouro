@@ -1,4 +1,6 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/visual/spring/3 *)
+import linked_art
+
 import aat/style
 
 
@@ -12,6 +14,6 @@ let visual (slug : Line) (label : Line) : Record =
 
 
 let visual_spring_3 : Document =
-  include visual "spring/3" "Visual Content of Spring"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ style/impressionism ]
+  linked_art/document
+    include visual "spring/3" "Visual Content of Spring"
+    classified_as = [ style/impressionism ]

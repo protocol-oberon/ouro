@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/visual/nightwatch/1 *)
+import linked_art
 import linked_art/base
 
 import aat/statement_type
@@ -15,6 +16,6 @@ let visual (slug : Line) (label : Line) : Record =
 (* An image's rights, as a statement *)
 
 let visual_nightwatch_1 : Document =
-  include visual "nightwatch/1" "Visual Content of Night Watch"
-  context        = "https://linked.art/ns/v1/linked-art.json"
-  referred_to_by = [ base/statement statement_type/rights_statement "Public Domain" ]
+  linked_art/document
+    include visual "nightwatch/1" "Visual Content of Night Watch"
+    referred_to_by = [ base/statement statement_type/rights_statement "Public Domain" ]

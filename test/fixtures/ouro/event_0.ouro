@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/event/0 *)
+import linked_art
 import linked_art/base
 import linked_art/time
 import linked_art/vocab
@@ -18,29 +19,29 @@ let activity (slug : Line) (label : Line) : Record =
 (* An auction: its day, with a display title, its auctioneer, and the set of lots it sold *)
 
 let event_0 : Document =
-  include activity "0" "Foster Auction of March 1820"
-  context              = "https://linked.art/ns/v1/linked-art.json"
-  classified_as        = [ activity_type/auction_event ]
-  identified_by        = [ type    = "Name"
-                           content = "Edward Foster Auction of March 1820"
-                           ---
-                           base/identifier identifier_type/local_number "Br1908" ]
-  referred_to_by       = [ base/description
-                             prose | Besides paintings, this sale included a few lots with musical instruments and
-                                   | watches. The owners were a number of dealers who regularly consigned their wares to
-                                   | this auctioneer, despite the fact that the title page names "A Gentleman" as the
-                                   | owner.
-                         ]
-  timespan             =
-    include time/day "1820-03-09"
-    identified_by = [ base/name vocab/display_name "1820 Mar 09" ]
-  took_place_at        = [ base/tgn "7011781" "London" ]
-  carried_out_by       = [ base/ulan "500451765" "Group" "Edward Foster & Son" ]
-  used_specific_object = [ id     = "http://example.org/sets/Br1908" :: Uri
-                           type   = "Set"
-                           _label = "All Auction Lots of Br1908" ]
-  equivalent           = [ id   = "http://example.auction/past/foster/1820/03/1" :: Uri
-                           type = "Activity" ]
-  subject_of           = [ id     = "http://example.org/catalog/Br1908" :: Uri
-                           type   = "LinguisticObject"
-                           _label = "Sales Catalog of Br-1908" ]
+  linked_art/document
+    include activity "0" "Foster Auction of March 1820"
+    classified_as        = [ activity_type/auction_event ]
+    identified_by        = [ type    = "Name"
+                             content = "Edward Foster Auction of March 1820"
+                             ---
+                             base/identifier identifier_type/local_number "Br1908" ]
+    referred_to_by       = [ base/description
+                               prose | Besides paintings, this sale included a few lots with musical instruments and
+                                     | watches. The owners were a number of dealers who regularly consigned their wares to
+                                     | this auctioneer, despite the fact that the title page names "A Gentleman" as the
+                                     | owner.
+                           ]
+    timespan             =
+      include time/day "1820-03-09"
+      identified_by = [ base/name vocab/display_name "1820 Mar 09" ]
+    took_place_at        = [ base/tgn "7011781" "London" ]
+    carried_out_by       = [ base/ulan "500451765" "Group" "Edward Foster & Son" ]
+    used_specific_object = [ id     = "http://example.org/sets/Br1908" :: Uri
+                             type   = "Set"
+                             _label = "All Auction Lots of Br1908" ]
+    equivalent           = [ id   = "http://example.auction/past/foster/1820/03/1" :: Uri
+                             type = "Activity" ]
+    subject_of           = [ id     = "http://example.org/catalog/Br1908" :: Uri
+                             type   = "LinguisticObject"
+                             _label = "Sales Catalog of Br-1908" ]

@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/event/vesuvius/1 *)
+import linked_art
 import linked_art/base
 import linked_art/time
 import linked_art/vocab
@@ -15,10 +16,10 @@ let event (slug : Line) (label : Line) : Record =
 (* An event that is no one's activity: from noon on 24 August 79 to the end of the 26th *)
 
 let event_vesuvius_1 : Document =
-  include event "vesuvius/1" "Eruption of Vesuvius"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  identified_by = [ base/name vocab/primary_name "Eruption of Vesuvius" ]
-  timespan      = time/span ("0079-08-24T12:00:00Z" :: Date) ("0079-08-26T23:59:59Z" :: Date)
-  took_place_at = [ id     = example "place/vesuvius"
-                    type   = "Place"
-                    _label = "Mount Vesuvius" ]
+  linked_art/document
+    include event "vesuvius/1" "Eruption of Vesuvius"
+    identified_by = [ base/name vocab/primary_name "Eruption of Vesuvius" ]
+    timespan      = time/span ("0079-08-24T12:00:00Z" :: Date) ("0079-08-26T23:59:59Z" :: Date)
+    took_place_at = [ id     = example "place/vesuvius"
+                      type   = "Place"
+                      _label = "Mount Vesuvius" ]

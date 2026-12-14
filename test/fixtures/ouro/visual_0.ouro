@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/visual/0 *)
+import linked_art
 import linked_art/base
 import linked_art/time
 
@@ -16,23 +17,23 @@ let visual (slug : Line) (label : Line) : Record =
 (* A painting's appearance: its style, what it shows, a place and a kind of thing, and who made it when *)
 
 let visual_0 : Document =
-  include visual "0" "Appearance of Miro's The Farm"
-  context                     = "https://linked.art/ns/v1/linked-art.json"
-  classified_as               = [ style/cubist ]
-  identified_by               = [ type    = "Name"
-                                  content = "Appearance of The Farm" ]
-  referred_to_by              = [ base/description
-                                    prose | A brilliant amalgamation of an intense, even primitive, realism with the
-                                          | formal vocabulary of cubism.
-                                ]
-  represents                  = [ base/tgn "7300934" "Mont-roig del Camp" ]
-  represents_instance_of_type = [ base/aat "300132410" "Tree" ]
-  shown_by                    = [ id     = "https://www.nga.gov/collection/art-object-69660" :: Uri
-                                  type   = "HumanMadeObject"
-                                  _label = "The Farm" ]
-  created_by                  =
-    type           = "Creation"
-    timespan       =
-      include time/year_range "1921" "1922"
-      _label = "1921-1922"
-    carried_out_by = [ base/ulan "500014094" "Person" "Miro" ]
+  linked_art/document
+    include visual "0" "Appearance of Miro's The Farm"
+    classified_as               = [ style/cubist ]
+    identified_by               = [ type    = "Name"
+                                    content = "Appearance of The Farm" ]
+    referred_to_by              = [ base/description
+                                      prose | A brilliant amalgamation of an intense, even primitive, realism with the
+                                            | formal vocabulary of cubism.
+                                  ]
+    represents                  = [ base/tgn "7300934" "Mont-roig del Camp" ]
+    represents_instance_of_type = [ base/aat "300132410" "Tree" ]
+    shown_by                    = [ id     = "https://www.nga.gov/collection/art-object-69660" :: Uri
+                                    type   = "HumanMadeObject"
+                                    _label = "The Farm" ]
+    created_by                  =
+      type           = "Creation"
+      timespan       =
+        include time/year_range "1921" "1922"
+        _label = "1921-1922"
+      carried_out_by = [ base/ulan "500014094" "Person" "Miro" ]

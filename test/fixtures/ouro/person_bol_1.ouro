@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/person/bol/1 *)
+import linked_art
 import linked_art/base
 import linked_art/vocab
 
@@ -14,9 +15,9 @@ let person (slug : Line) (label : Line) : Record =
 (* A relationship between two people, assigned and named: student of Rembrandt *)
 
 let person_bol_1 : Document =
-  include person "bol/1" "Ferdinand Bol"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  identified_by = [ base/name vocab/primary_name "Ferdinand Bol" ]
-  attributed_by = [ type          = "AttributeAssignment"
-                    identified_by = [ base/name vocab/display_name "Student Of" ]
-                    assigned      = [ person "rembrandt" "Rembrandt" ] ]
+  linked_art/document
+    include person "bol/1" "Ferdinand Bol"
+    identified_by = [ base/name vocab/primary_name "Ferdinand Bol" ]
+    attributed_by = [ type          = "AttributeAssignment"
+                      identified_by = [ base/name vocab/display_name "Student Of" ]
+                      assigned      = [ person "rembrandt" "Rembrandt" ] ]

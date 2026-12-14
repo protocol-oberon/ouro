@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/text/rembrandtjaccuse/1 *)
+import linked_art
 import linked_art/time
 
 import aat/role_type
@@ -28,13 +29,13 @@ let role (kind : Record) (who : Record) : Record =
 (* A film's creation, in its parts: directed by one person, produced by another *)
 
 let text_rembrandtjaccuse_1 : Document =
-  include text "rembrandtjaccuse/1" "Rembrandt's J'accuse"
-  context    = "https://linked.art/ns/v1/linked-art.json"
-  created_by =
-    type     = "Creation"
-    timespan =
-      include time/year "2008"
-      _label = "2008"
-    part     = [ role role_type/director (person "greenaway" "Peter Greenaway")
-                 ---
-                 role role_type/producer (person "wolting" "Femke Wolting") ]
+  linked_art/document
+    include text "rembrandtjaccuse/1" "Rembrandt's J'accuse"
+    created_by =
+      type     = "Creation"
+      timespan =
+        include time/year "2008"
+        _label = "2008"
+      part     = [ role role_type/director (person "greenaway" "Peter Greenaway")
+                   ---
+                   role role_type/producer (person "wolting" "Femke Wolting") ]

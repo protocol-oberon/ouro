@@ -1,5 +1,8 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/person/rembrandt/2 *)
 
+import linked_art
+
+
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
@@ -10,8 +13,8 @@ let person (slug : Line) (label : Line) : Record =
 
 
 let person_rembrandt_2 : Document =
-  include person "rembrandt/2" "Rembrandt"
-  context   = "https://linked.art/ns/v1/linked-art.json"
-  member_of = [ id     = example "group/stluke"
-                type   = "Group"
-                _label = "Guild of St Luke" ]
+  linked_art/document
+    include person "rembrandt/2" "Rembrandt"
+    member_of = [ id     = example "group/stluke"
+                  type   = "Group"
+                  _label = "Guild of St Luke" ]

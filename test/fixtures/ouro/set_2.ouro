@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/set/2 *)
+import linked_art
 import linked_art/base
 import linked_art/provenance
 import linked_art/vocab
@@ -19,10 +20,10 @@ let set (slug : Line) (label : Line) : Record =
 (* A lot's starting price: an amount of money, with how it is shown and where it was learnt *)
 
 let set_2 : Document =
-  include set "2" "Set of Objects for Lot 812"
-  context   = "https://linked.art/ns/v1/linked-art.json"
-  dimension = [ include provenance/money 500 iso/us_dollars
-                _label         = "$500"
-                classified_as  = [ price_type/starting_price ]
-                identified_by  = [ base/name vocab/display_name "500 US Dollars" ]
-                referred_to_by = [ base/statement statement_type/note "From personal correspondence" ] ]
+  linked_art/document
+    include set "2" "Set of Objects for Lot 812"
+    dimension = [ include provenance/money 500 iso/us_dollars
+                  _label         = "$500"
+                  classified_as  = [ price_type/starting_price ]
+                  identified_by  = [ base/name vocab/display_name "500 US Dollars" ]
+                  referred_to_by = [ base/statement statement_type/note "From personal correspondence" ] ]

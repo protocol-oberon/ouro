@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/torosaurus/1 *)
+import linked_art
 import linked_art/time
 
 
@@ -13,10 +14,10 @@ let object (slug : Line) (label : Line) : Record =
 (* A fossil, never made: its history begins with its finding, an Encounter, in 1891 *)
 
 let object_torosaurus_1 : Document =
-  include object "torosaurus/1" "Torosaurus Gladius"
-  context        = "https://linked.art/ns/v1/linked-art.json"
-  encountered_by = [ type           = "Encounter"
-                     timespan       = time/year "1891"
-                     carried_out_by = [ id     = example "person/hatcher"
-                                        type   = "Person"
-                                        _label = "John Bell Hatcher" ] ]
+  linked_art/document
+    include object "torosaurus/1" "Torosaurus Gladius"
+    encountered_by = [ type           = "Encounter"
+                       timespan       = time/year "1891"
+                       carried_out_by = [ id     = example "person/hatcher"
+                                          type   = "Person"
+                                          _label = "John Bell Hatcher" ] ]

@@ -1,4 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/spring/20 *)
+import linked_art
 import linked_art/base
 import linked_art/vocab
 
@@ -16,10 +17,10 @@ let object (slug : Line) (label : Line) : Record =
 (* A member of an auction lot *)
 
 let object_spring_20 : Document =
-  include object "spring/20" "Spring"
-  context       = "https://linked.art/ns/v1/linked-art.json"
-  classified_as = [ object_type/painting ]
-  identified_by = [ base/name vocab/primary_name "Jeanne (Spring)" ]
-  member_of     = [ id     = example "set/24477_16_objects"
-                    type   = "Set"
-                    _label = "Lot 16: Le Printemps" ]
+  linked_art/document
+    include object "spring/20" "Spring"
+    classified_as = [ object_type/painting ]
+    identified_by = [ base/name vocab/primary_name "Jeanne (Spring)" ]
+    member_of     = [ id     = example "set/24477_16_objects"
+                      type   = "Set"
+                      _label = "Lot 16: Le Printemps" ]
