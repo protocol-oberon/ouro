@@ -354,7 +354,14 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  one = f (id = \"x\")" ]) ["names it"])
     , ("gap 89: a number has no exponent, 1e308",  mlFailsToParse "let g : Document =\n  big = 1e308\n")
     , ("gap 93: a number has no minus, -1",        mlFailsToParse "let g : Document =\n  a = -1\n")
-    , ("gap 98: a text has no \\r escape, read as r", mlCompiles "let out : Document =\n  r = \"a\\rb\"\n" "{\"r\": \"arb\"}")
+    , ("gap 98 (fixed): a text has no \\r escape, read as r", fixedGap $ mlCompiles "let out : Document =\n  r = \"a\\rb\"\n" "{\"r\": \"arb\"}")
+    , ("a text's escapes, \\r among them",         mlCompiles "let out : Document =\n  r = \"a\\rb\\tc\\\"d\\\\e\"\n" "{\"r\": \"a\\rb\\tc\\\"d\\\\e\"}")
+    , ("and a code point, \\u{2028}",              mlCompiles "let out : Document =\n  r = \"a\\u{2028}b\\u{1}c\"\n" "{\"r\": \"a\x2028\&b\\u0001c\"}")
+    , ("an escape it does not know is refused",    mlFailsToParse "let out : Document =\n  r = \"a\\qb\"\n")
+    , ("and the conversion writes the Lisp's so",  withTests 1 . property $
+          case convertLisp "p.ouro" "(document g (:r \"a\\rb\\x2028\\&c\"))" of
+              Right (Conversion converted _) -> annotate (T.unpack converted) >> assert ("\"a\\rb\\u{2028}c\"" `T.isInfixOf` converted)
+              Left err                       -> annotateShow err >> failure)
     , ("gap 95 (fixed): .. right before a set-builder's > is refused", fixedGap $ mlFailsToParse openBeforeClose)
     , ("an open record type ends a set-builder",   mlCompiles openBeforeClose "{\"r\": true}")
     , ("gap 96 (fixed): a qualified type after ∈ is refused", fixedGap $ mlFailsToParse qualifiedAsked)
@@ -532,8 +539,8 @@ printerLayout = Group "ML Ouro: the printer's layout"
             Right (Conversion converted []) -> do
                 annotate (T.unpack converted)
                 case (compile "p.ouro" "g" source, compileML "p.ouro" "g" converted) of
-                    (CompilationSuccess _ lisp, CompilationSuccess _ ml) -> ml === lisp
-                    (lisp, ml)                                           -> annotate (describe lisp) >> annotate (describe ml) >> failure
+                    (CompilationSuccess _ fromLisp, CompilationSuccess _ fromML) -> fromML === fromLisp
+                    (fromLisp, fromML)                                           -> annotate (describe fromLisp) >> annotate (describe fromML) >> failure
             Right (Conversion _ unspelt)    -> annotateShow unspelt >> failure
             Left err                        -> annotateShow err >> failure
 

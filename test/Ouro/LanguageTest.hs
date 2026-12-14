@@ -496,7 +496,7 @@ types = Group "Types: the rules as they are"
     , ("and named text in its errors",              failsWith "expectedRefinement = \"Text\"" "let g : Document =\n  a = 1 :: Text\n")
     , ("a line has no line break",                  compilesToJSON "let g : Document =\n  a = \"Spring\" :: Line\n  b = \"\" ∈ Line\n  c = \"a\\nb\" ∈ Line\n"
                                                                    "{\"a\": \"Spring\", \"b\": true, \"c\": false}")
-    , ("none of Unicode's",                         compilesToJSON "let g : Document =\n  a = \"a\rb\" ∈ Line\n  b = \"a\x2028\&b\" ∈ Line\n  c = \"a\x0085\&b\" ∈ Line\n  d = \"a\\tb\" ∈ Line\n"
+    , ("none of Unicode's",                         compilesToJSON "let g : Document =\n  a = \"a\\rb\" ∈ Line\n  b = \"a\\u{2028}b\" ∈ Line\n  c = \"a\\u{85}b\" ∈ Line\n  d = \"a\\tb\" ∈ Line\n"
                                                                    "{\"a\": false, \"b\": false, \"c\": false, \"d\": true}")
     , ("a text with one is refused",                failsWith "actualRefinement = \"a text with a line break\"" "let g : Document =\n  a = \"a\\nb\" :: Line\n")
     , ("a number is no line",                       failsWith "expectedRefinement = \"Line\", actualRefinement = \"Number\"" "let g : Document =\n  a = 1 :: Line\n")
@@ -1198,7 +1198,7 @@ strings = Group "Strings: escaped in the output"
                                                               "\"newline\": \"a\\nb\"")
     , ("a tab is escaped",                       emitsExactly "let g : Document =\n  tab = \"a\\tb\"\n"
                                                               "\"tab\": \"a\\tb\"")
-    , ("other control characters are \\u escapes", emitsExactly "let g : Document =\n  bell = \"a\1b\"\n"
+    , ("other control characters are \\u escapes", emitsExactly "let g : Document =\n  bell = \"a\\u{1}b\"\n"
                                                               "\"bell\": \"a\\u0001b\"")
     , ("other characters are written as they are", emitsExactly "let g : Document =\n  r = \"café\"\n"
                                                               "\"r\": \"caf\233\"")

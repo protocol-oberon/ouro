@@ -20,8 +20,9 @@ module Data.Ouro.ML.Parser
 
 import           Control.Monad               (guard, void, when)
 import           Control.Monad.Reader        (ReaderT, ask, asks, lift, local, runReaderT)
-import           Data.Char                   (GeneralCategory (MathSymbol), generalCategory, isAlphaNum,
-                                              isDigit, isLower, isUpper, toLower, toUpper)
+import           Data.Char                   (GeneralCategory (MathSymbol), chr, generalCategory, isAlphaNum,
+                                              isDigit, isHexDigit, isLower, isUpper, toLower, toUpper)
+import           Numeric                     (readHex)
 import           Data.Foldable               (traverse_)
 import           Data.List.NonEmpty          (NonEmpty (..))
 import           Data.Maybe                  (isNothing)
@@ -368,7 +369,18 @@ stringLiteral :: Parser Text
 stringLiteral = token' (char '"' *> (T.pack <$> manyTill character (char '"')))
     where
     character = (char '\\' *> escaped) <|> anySingle
-    escaped   = choice [ '\n' <$ char 'n', '\t' <$ char 't', anySingle ]
+    -- \n, \t, \r, \" and \\, and a code point by its hex digits, \u{2028}; any other is refused,
+    -- never read as the character after it
+    escaped   = choice [ '\n' <$ char 'n', '\t' <$ char 't', '\r' <$ char 'r', '"' <$ char '"', '\\' <$ char '\\'
+                       , codePoint ]
+                <?> "an escape: \\n, \\t, \\r, \\\", \\\\ or a code point, \\u{2028}"
+    codePoint = do
+        _      <- string "u{"
+        digits <- takeWhile1P (Just "a hex digit") isHexDigit
+        _      <- char '}'
+        case readHex (T.unpack digits) of
+            [(n, "")] | n <= 0x10FFFF -> pure (chr n)
+            _beyond                   -> fail "a code point is at most 10FFFF"
 
 number :: Parser Double
 number = token' . try $ do

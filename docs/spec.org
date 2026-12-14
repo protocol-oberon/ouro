@@ -3847,13 +3847,16 @@ A function of no parameters, =(fn () 1)=, is written =fn  => 1=, and a =let= of 
 
 /Fixed/ (2026-12-14): a body's =x == "a"=, infix, is read as the singleton, as the Lisp's prefix =(eq x "a")= is (=Linter.lintBody=).
 
-** OPEN In ML, a text has escapes for a line feed and a tab only
+** FIXED In ML, a text has escapes for a line feed and a tab only
 :PROPERTIES:
 :ID:       98
 :FOUND:    2026-12-14
-:PINNED:   =gap 98= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 98 (fixed)= in =knownMLGaps=
 :END:
 An ML text reads =\n= and =\t=, and any other escaped character as itself: ="a\rb"= is =arb=, and a code point has no escape, where the Lisp read =\r=, =\1= and =\x2028=. Such a character can be written only as itself, raw in the file. The converter wrote the Lisp's escapes as the raw characters. Found converting the language tests (2026-12-14).
+
+/Fixed/ (2026-12-14): a text's escapes are =\n=, =\t=, =\r=, =\"= and =\\=, and a code point by its hex digits, =\u{2028}=, at most =10FFFF=; any other escape is refused where it is written, never read as the character after it. The converter writes the Lisp's so, a control character or a line separator as its code point.
 
 ** OPEN In ML, a where after a nested record's own is refused
 :PROPERTIES:

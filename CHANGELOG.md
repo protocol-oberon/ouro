@@ -179,6 +179,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- In ML, a text's escapes are `\n`, `\t`, `\r`, `\"` and `\\`, and a code point by its hex
+  digits, `"a\u{2028}b"`; an escape ML does not know, `\q`, is refused where it was read as the
+  character after it, so `"a\rb"` was `arb` (gap 98). The conversion writes the Lisp's escapes so.
+  <!-- wzsxqwqq -->
 - In ML, a refinement's body comparing its subject, `<x ∈ Text : x == "print" or x == "painting">`,
   is offered as the type `Text ∩ ("print" ∪ "painting")`, the singletons, where it was offered
   as `Eq "print" ∪ Eq "painting"` (gap 97). <!-- rnsswxvt -->

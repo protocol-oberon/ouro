@@ -12,10 +12,10 @@ module Data.Ouro.ML.Spelling
 , quoted
 ) where
 
-import           Data.Char (isUpper, toUpper)
+import           Data.Char (isControl, isUpper, ord, toUpper)
 import           Data.Text (Text)
 import qualified Data.Text as T
-import           Numeric   (showFFloat)
+import           Numeric   (showFFloat, showHex)
 
 
 -- A value's name: kebab-case as snake_case, to-string as to_string, its qualifier too; an
@@ -97,4 +97,9 @@ quoted s = "\"" <> T.concatMap escape s <> "\""
         '\\' -> "\\\\"
         '\n' -> "\\n"
         '\t' -> "\\t"
-        c    -> T.singleton c
+        '\r' -> "\\r"
+        -- any other control character, and the line and paragraph separators, by its code point
+        c | isControl c || c `elem` ['\x2028', '\x2029']
+             -> "\\u{" <> T.pack (map toUpper (showHex (ord c) "")) <> "}"
+          | otherwise
+             -> T.singleton c
