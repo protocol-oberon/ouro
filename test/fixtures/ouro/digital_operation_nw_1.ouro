@@ -20,23 +20,25 @@ let digital (slug : Line) (label : Line) : Record =
 let digital_operation_nw_1 : Document =
   linked_art/document
     include digital "operation_nw/1" "Operation Night Watch Publication"
-    classified_as     = [ digital_type/web_page ]
-    identified_by     = [ type    = "Name"
-                          content = "Operation Night Watch" ]
-    dimension         = [ include object/dimension dimension_type/file_size 220 object/kilobytes
-                          _label = "220 kb" ]
-    access_point      = [ id   = "https://www.rijksmuseum.nl/en/stories/operation-night-watch" :: Uri
-                          type = "DigitalObject" ]
-    format            = "text/html"
-    conforms_to       = [ id   = "http://w3.org/TR/html" :: Uri
-                          type = "InformationObject" ]
-    created_by        =
-      type           = "Creation"
-      timespan       = time/span published (published + days 2)
-                       where published = "2019-07-19T00:00:00Z" :: Date
-      carried_out_by = [ id     = example "group/rijksmuseum"
-                         type   = "Group"
-                         _label = "Rijksmuseum" ]
+    classified_as = [ digital_type/web_page ]
+    identified_by = [ type    = "Name"
+                      content = "Operation Night Watch" ]
+    dimension     = [ include object/dimension dimension_type/file_size 220 object/kilobytes
+                      _label = "220 kb" ]
+    access_point  = [ id   = "https://www.rijksmuseum.nl/en/stories/operation-night-watch" :: Uri
+                      type = "DigitalObject" ]
+    format        = "text/html"
+    conforms_to   = [ id   = "http://w3.org/TR/html" :: Uri
+                      type = "InformationObject" ]
+
+    created_by =
+        type           = "Creation"
+        timespan       = time/span published (published + days 2)
+                        where published = "2019-07-19T00:00:00Z" :: Date
+        carried_out_by = [ id     = example "group/rijksmuseum"
+                           type   = "Group"
+                           _label = "Rijksmuseum" ]
+
     digitally_carries = [ id     = example "text/operation_nw_en"
                           type   = "LinguisticObject"
                           _label = "Operation Night Watch in English" ]
