@@ -30,7 +30,7 @@ import           Data.Text                   (Text)
 import qualified Data.Text                   as T
 import           Hedgehog
 import           System.Directory            (doesDirectoryExist, listDirectory)
-import           System.FilePath             (makeRelative, takeBaseName, takeExtension, (</>))
+import           System.FilePath             (takeBaseName, takeExtension, (</>))
 
 
 -- ML Ouro is the Lisp's meaning in other clothes: each ML program here parses to the very tree
@@ -445,14 +445,12 @@ operators = Group "ML Ouro: operators, ordered by infix lines"
 -- Lisp writes two ways (a threading of withs written as one record), it compiles to the very JSON.
 -- A file whose conversion lists forms the ML cannot yet spell is pinned with them, named, so a
 -- form newly unspelt, or one newly spelt, fails here.
+-- The bundled modules were converted by it once, read back the same, and are ML since.
 roundTrips :: IO [Group]
 roundTrips = do
     fixtures <- ouroFiles "test/fixtures/ouro"
-    modules  <- ouroFiles "lib"
     pure [ Group "ML Ouro: each fixture converted, and read back the same"
-                 [ (fromString (takeBaseName file), roundTrip file) | file <- fixtures ]
-         , Group "ML Ouro: each bundled module converted, and read back the same"
-                 [ (fromString (makeRelative "lib" file), roundTrip file) | file <- modules ] ]
+                 [ (fromString (takeBaseName file), roundTrip file) | file <- fixtures ] ]
 
 -- The forms each file's conversion leaves unspelt today, none: a form newly unspelt is pinned
 -- here, named, with its file

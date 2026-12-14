@@ -1,0 +1,137 @@
+(* linked-art/base: Linked Art's base patterns, the parts of a node every record repeats,
+   from linked.art/model/base. Everything in linked-art builds Linked Art's nodes, which is
+   what importing a linked-art/ module tells a reader.
+   
+   Every function takes values and builds a node; none extends a record. A record is
+   written as a literal, or threaded with -> through with, which sets a property, and
+   adjoin, which adds to one. A node without a pattern of its own, as an unclassified Name,
+   is written as a literal too. *)
+import linked_art/vocab
+import std/record
+
+export core
+       aat
+       tgn
+       ulan
+       language
+       work_type
+       style
+       shape
+       nationality
+       occupation
+       statement_kind
+       name
+       identifier
+       statement
+       description
+
+(* Entities from the Getty vocabularies, by their numbers *)
+
+let core (id : Uri) (type : Text) (label : Text)
+  : Record
+  = doc prose | An entity's core properties, which every node with an id begins with: (core
+              | "https://linked.art/example/object/1" "HumanMadeObject" "Spring").
+    id     = id
+    type   = type
+    _label = label
+
+
+let aat (id : Text) (label : Text)
+  : Record
+  = doc "A Type from the Getty AAT, by its number: (aat \"300033618\" \"Painting\")."
+    core ("http://vocab.getty.edu/aat/" ++ id :: Uri) "Type" label
+
+
+let tgn (id : Text) (label : Text)
+  : Record
+  = doc "A Place from the Getty TGN, by its number: (tgn \"7006952\" \"Amsterdam\")."
+    core ("http://vocab.getty.edu/tgn/" ++ id :: Uri) "Place" label
+
+
+let ulan (id : Text) (type : Text) (label : Text)
+  : Record
+  = doc "A Person or Group from the Getty ULAN, by its number: (ulan \"500010363\" \"Person\" \"Manet\")."
+    core ("http://vocab.getty.edu/ulan/" ++ id :: Uri) type label
+
+
+let language (id : Text) (label : Text)
+  : Record
+  = doc "A Language from the Getty AAT, by its number: (language \"300388277\" \"English\")."
+    core ("http://vocab.getty.edu/aat/" ++ id :: Uri) "Language" label
+
+(* Types classified by their meta-type, which Linked Art requires *)
+
+let meta_typed (meta : Record) (id : Text) (label : Text)
+  : Record
+  = doc "A Type from the Getty AAT, classified by its meta-type."
+    record/adjoin (aat id label) (classified_as = meta)
+
+
+let work_type (id : Text) (label : Text)
+  : Record
+  = doc "A type of work, classified as Type of Work: (work-type \"300033618\" \"Painting\")."
+    meta_typed vocab/type_of_work id label
+
+
+let style (id : Text) (label : Text)
+  : Record
+  = doc "A style, classified as Style: (style \"300021503\" \"Impressionist\")."
+    meta_typed vocab/style id label
+
+
+let shape (id : Text) (label : Text)
+  : Record
+  = doc "A shape, classified as Shape: (shape \"300311843\" \"Oblong\")."
+    meta_typed vocab/shape id label
+
+
+let nationality (id : Text) (label : Text)
+  : Record
+  = doc "A nationality, classified as Nationality: (nationality \"300111188\" \"French\")."
+    meta_typed vocab/nationality id label
+
+
+let occupation (id : Text) (label : Text)
+  : Record
+  = doc "An occupation, classified as Occupation: (occupation \"300025136\" \"Painter\")."
+    meta_typed vocab/occupation id label
+
+
+let statement_kind (id : Text) (label : Text)
+  : Record
+  = doc "A kind of statement, classified as Brief Text: (statement-kind \"300435429\" \"Materials Statement\")."
+    meta_typed vocab/brief_text id label
+
+(* Embedded nodes: they have no id, and exist only inside the record holding them *)
+
+let name (kind : Record) (content : Text)
+  : Record
+  = doc prose | A Name of a kind, as (name vocab/primary-name "Spring"). A Name with no kind is a literal, (:type "Name"
+              | :content "Spring").
+    type          = "Name"
+    classified_as = [ kind ]
+    content       = content
+
+
+let identifier (kind : Record) (content : Text)
+  : Record
+  = doc prose | An Identifier of a kind, as an accession number: (identifier (aat "300312355" "Accession Number")
+              | "2014.62").
+    type          = "Identifier"
+    classified_as = [ kind ]
+    content       = content
+
+
+let statement (kind : Record) (content : Text)
+  : Record
+  = doc prose | A statement: a LinguisticObject of a kind, which is classified as Brief Text whether or not it was built
+              | by statement-kind.
+    type          = "LinguisticObject"
+    classified_as = [ record/adjoin kind (classified_as = vocab/brief_text) ]
+    content       = content
+
+
+let description (content : Text)
+  : Record
+  = doc "The commonest statement: a Description of a record."
+    statement (statement_kind "300435416" "Description") content

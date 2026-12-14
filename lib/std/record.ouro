@@ -1,7 +1,7 @@
-;; std/record: the operations on records, ouro/prim/record's.
-(import ouro/prim/record)
+(* std/record: the operations on records, ouro/prim/record's. *)
+import ouro/prim/record
 
-(export record/eq-unordered
-        record/distinct
-        record/union
-        record/adjoin)
+export record/eq_unordered
+       record/distinct
+       record/union
+       record/adjoin

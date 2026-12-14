@@ -3,13 +3,12 @@ module Ouro.AatTest
 ) where
 
 import qualified Data.Map.Strict               as Map
-import           Data.Ouro.Lisp.Lexer          (tokenize)
 import           Data.Ouro.Lisp.Module.Bundled (bundled)
 import qualified Data.Ouro.Lisp.Module.Types   as M
 import           Data.Text                     (Text)
 import qualified Data.Text                     as T
 import           Hedgehog
-import           Data.Ouro.Lisp.Parser         (parseModule)
+import           Data.Ouro.ML.Parser           (parseModule)
 import           Utils                         (compilesToJSON,
                                                 compilesWithoutWarnings,
                                                 failsWith, readSourceFile)
@@ -125,6 +124,6 @@ everyTermHasIso path count = withTests 1 . property $ do
 
 -- The names a bundled module exports
 exportsOf :: (FilePath, Text) -> PropertyT IO [Text]
-exportsOf (file, source) = case tokenize file source >>= parseModule of
+exportsOf (file, source) = case parseModule file source of
                                Right m  -> pure (map fst (M._exports m))
                                Left err -> annotate (show err) >> failure

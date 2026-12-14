@@ -75,6 +75,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   is; a procedure an import exports is refused there as no refinement. <!-- pnorpwwt -->
 
 ### Changed
+- The bundled modules are written in ML Ouro, converted from the Lisp and read back as the same
+  tree, and their files and folders named in snake_case, `lib/linked_art/base.ouro`,
+  `lib/aat/activity_type.ouro`; a program imports them as before, the loader alone translating
+  a module's name to its file until names are kept as ML writes them. <!-- lpyptpqp wuusnxon -->
 - **Breaking**: a refinement is never called. `(titled x)` is an error, asked instead,
   `x ∈ Titled` in ML and `<x ∈ titled>` in the Lisp, as is one given where a function is called,
   `(forall xs titled)`, given as `fn x => x ∈ Titled` or `(asks titled)`; the module's own, an

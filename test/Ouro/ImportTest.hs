@@ -23,7 +23,6 @@ import           Data.Ouro                     (CompilationResult (..),
                                                 compileUsing, defaultOptions,
                                                 sourceFrame, toJSON)
 import           Data.Ouro.Lisp.Eval.Builtins  (primitiveRegistry)
-import           Data.Ouro.Lisp.Lexer          (tokenize)
 import           Data.Ouro.Lisp.Module.Bundled (bundled)
 import           Data.Ouro.Lisp.Module.Loader  (LoadEnv (..), Lookup (..),
                                                 Resolved (..), bundledRead, bundledRoots,
@@ -32,7 +31,7 @@ import           Data.Ouro.Lisp.Module.Loader  (LoadEnv (..), Lookup (..),
 import           Data.Ouro.Lisp.Module.Prim    (primModules)
 import qualified Data.Set                      as Set
 import qualified Data.Ouro.Lisp.Module.Types   as M
-import           Data.Ouro.Lisp.Parser         (parseModule)
+import           Data.Ouro.ML.Parser           (parseModule)
 import qualified Data.Text                     as T
 import qualified Data.Text.Lazy                as TL
 import           Hedgehog
@@ -578,7 +577,7 @@ stdIsDocumented = withTests 1 . property $ do
     undocumented === []
     where
     undocumentedIn (file, source) =
-        case tokenize file source >>= parseModule of
+        case parseModule file source of
             Left err -> annotate (show err) >> failure
             Right m  -> pure [ (file, name) | M.SomeFunction (M.Function _ _ name Nothing _ _ _) <- Map.elems (M._functionRegistry m) ]
 
@@ -761,9 +760,9 @@ sourceFrames = Group "Modules: each diagnostic is shown in its own file"
                                                                   (SourceFrame "badly-named.ouro" 2 1 "(define/procedure badName () 1)"))
     , ("a bundled module's line, from the compiler", withTests 1 . property $ do
                                                        -- core's line is found, not written, so reformatting base.ouro keeps the test
-                                                       source <- maybe (fail "linked-art/base is not bundled") pure (bundledFile "lib/linked-art/base.ouro")
-                                                       line   <- maybe (fail "linked-art/base has no core") (pure . (+ 1)) (findIndex ("(define/procedure core " `T.isPrefixOf`) (T.lines source))
-                                                       sourceFrame bundledFile (at "lib/linked-art/base.ouro" line 1) === SourceFrame "lib/linked-art/base.ouro" line 1 "(define/procedure core ⊢ record (<id ⊢ uri> <type ⊢ text> <label ⊢ text>)")
+                                                       source <- maybe (fail "linked_art/base is not bundled") pure (bundledFile "lib/linked_art/base.ouro")
+                                                       line   <- maybe (fail "linked_art/base has no core") (pure . (+ 1)) (findIndex ("let core " `T.isPrefixOf`) (T.lines source))
+                                                       sourceFrame bundledFile (at "lib/linked_art/base.ouro" line 1) === SourceFrame "lib/linked_art/base.ouro" line 1 "let core (id : Uri) (type : Text) (label : Text)")
     , ("a line past the end is empty",             withTests 1 . property $
                                                        sourceFrame (const (Just "one line")) (at "f.ouro" 3 1) === SourceFrame "f.ouro" 3 1 "")
     , ("an unknown file is empty",                 withTests 1 . property $

@@ -1,22 +1,25 @@
-;; std/text: the operations on texts, ouro/prim/text's and those written in Ouro. ++ is not
-;; among them: it is in scope everywhere, without an import.
-(import ouro/prim/text)
+(* std/text: the operations on texts, ouro/prim/text's and those written in Ouro. ++ is not
+   among them: it is in scope everywhere, without an import. *)
+import ouro/prim/text
 
-(export text/length
-        text/contains
-        text/split
-        text/upper-case
-        text/lower-case
-        text/trim
-        text/starts-with
-        text/ends-with
-        text/slice
-        text/pad-start
-        text/replace-all
-        join-with)
+export text/length
+       text/contains
+       text/split
+       text/upper_case
+       text/lower_case
+       text/trim
+       text/starts_with
+       text/ends_with
+       text/slice
+       text/pad_start
+       text/replace_all
+       join_with
 
-(define/procedure join-with ⊢ text (<texts ⊢ (array text)> <sep ⊢ text>)
-  (doc "The texts joined, with sep between each: (join-with (\"a\" \"b\") \", \") is \"a, b\", and (join-with () \", \") is \"\".")
-  (case texts
-    ((?first ?..rest) (fold rest first (fn (so-far s) (++ (++ so-far sep) s))))
-    (otherwise        "")))
+
+let join_with (texts : Array Text) (sep : Text)
+  : Text
+  = doc prose | The texts joined, with sep between each: (join-with ("a" "b") ", ") is "a, b", and (join-with () ", ")
+              | is "".
+    texts
+      | [?first | ?..rest] = fold rest first (fn so_far s => so_far ++ sep ++ s)
+      | otherwise = ""

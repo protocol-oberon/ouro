@@ -135,7 +135,7 @@ time = Group "linked-art/time: Linked Art's time spans"
 
       -- Pinned limit: a text that is not a date is reported inside linked-art/time, where it
       -- becomes one, not at the call
-    , ("a bad date is reported in linked-art/time",       importsFailIn "lib/linked-art/time.ouro" ["expectedRefinement = \"Date\""] []
+    , ("a bad date is reported in linked-art/time",       importsFailIn "lib/linked_art/time.ouro" ["expectedRefinement = \"Date\""] []
                                                                  "(import linked-art/time) (document g (:r (time/day \"1832-13-40\")))")
     ]
     where

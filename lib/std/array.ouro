@@ -1,15 +1,15 @@
-;; std/array: the operations on arrays, ouro/prim/array's.
-(import ouro/prim/array)
+(* std/array: the operations on arrays, ouro/prim/array's. *)
+import ouro/prim/array
 
-(export array/length
-        array/contains
-        array/join
-        array/size
-        array/zip
-        array/distinct
-        array/union
-        array/intersect
-        array/setminus
-        array/subset
-        array/unions
-        array/intersections)
+export array/length
+       array/contains
+       array/join
+       array/size
+       array/zip
+       array/distinct
+       array/union
+       array/intersect
+       array/setminus
+       array/subset
+       array/unions
+       array/intersections

@@ -1,0 +1,94 @@
+(* linked-art/provenance: changes of ownership, from linked.art/model/provenance. A purchase is a
+   provenance Activity with two parts, an Acquisition of title and a Payment, whose roles
+   run opposite ways: title goes from the seller to the buyer, money from the buyer to the
+   seller. A record that is a purchase writes its own id and _label beside one. *)
+import linked_art/base
+
+import linked_art/vocab
+
+export purchase
+       acquisition
+       payment
+       money
+       currency
+       british_pounds
+       canadian_dollars
+       euros
+       japanese_yen
+       swiss_francs
+       us_dollars
+
+
+let purchase (object : Record) (seller : Record) (buyer : Record) (amount : Record) (span : Record)
+  : Record
+  = doc prose | A purchase of an object from a seller by a buyer, for an amount, over a span: its Acquisition and its
+              | Payment.
+    type          = "Activity"
+    classified_as = [ vocab/provenance_activity ]
+    timespan      = span
+    part          = [ acquisition object seller buyer | payment amount buyer seller ]
+
+
+let acquisition (object : Record) (from : Record) (to : Record)
+  : Record
+  = doc "An Acquisition: the title of an object passes from one owner to another."
+    type                   = "Acquisition"
+    transferred_title_of   = [ object ]
+    transferred_title_from = [ from ]
+    transferred_title_to   = [ to ]
+
+
+let payment (amount : Record) (from : Record) (to : Record)
+  : Record
+  = doc "A Payment of an amount from one party to another."
+    type        = "Payment"
+    paid_amount = amount
+    paid_from   = [ from ]
+    paid_to     = [ to ]
+
+
+let money (value : Number) (currency : Record)
+  : Record
+  = doc "A MonetaryAmount: (money 3000 euros)."
+    type     = "MonetaryAmount"
+    value    = value
+    currency = currency
+
+(* Currencies *)
+
+let currency (id : Text) (label : Text)
+  : Record
+  = doc "A Currency from the Getty AAT, by its number: (currency \"300412016\" \"French Francs\")."
+    id     = "http://vocab.getty.edu/aat/" ++ id :: Uri
+    type   = "Currency"
+    _label = label
+
+
+let british_pounds =
+  doc "British pounds."
+  currency "300411998" "British Pounds"
+
+
+let canadian_dollars =
+  doc "Canadian dollars."
+  currency "300412000" "Canadian Dollars"
+
+
+let euros =
+  doc "Euros."
+  currency "300411996" "Euros"
+
+
+let japanese_yen =
+  doc "Japanese yen."
+  currency "300411997" "Japanese Yen"
+
+
+let swiss_francs =
+  doc "Swiss francs."
+  currency "300412001" "Swiss Francs"
+
+
+let us_dollars =
+  doc "US dollars."
+  currency "300411994" "US Dollars"
