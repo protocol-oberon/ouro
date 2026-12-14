@@ -413,7 +413,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 99: a key beginning with @ after an inline record's first pair is refused", mlFailsToParse (ml
           [ "let out : Document ="
           , "  r = (a = 1 @id = 2)" ]))
-    , ("gap 100: a let right of column 1 is read as a definition of its own", mlCompiles (ml
+    , ("gap 100 (fixed): a let right of column 1 is read as a definition of its own", fixedGap $ mlCompiles (ml
           [ "let a = 1"
           , "  let b = 2"
           , "let out : Document ="

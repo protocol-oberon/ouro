@@ -63,6 +63,7 @@ data Layout
     = Misaligned Pos Pos
     | LiteralApplied
     | EmptyTagUnread
+    | TopLevelIndented Pos
     deriving (Eq, Ord, Show)
 
 instance ShowErrorComponent Layout where
@@ -76,6 +77,10 @@ instance ShowErrorComponent Layout where
         EmptyTagUnread
             -> "empty takes its kind from a record or array type written beside it: empty :: Record, empty :: Array. "
                    <> "A refinement as its type, whose kind the lattice says, is not read yet."
+        TopLevelIndented found
+            -> "This line is at column " <> show (unPos found) <> ", but a module's definitions begin at column 1, "
+                   <> "and it goes on no line above it. Perhaps move it to column 1; a definition local to another "
+                   <> "is written in its where."
 
 
 -- A definition as written, before the compiler's checks of it: a let's name, parameters,
@@ -392,8 +397,20 @@ number = token' . try $ do
 
 -- A module
 
+-- Each declaration at column 1. A line right of it that no declaration above took goes on none of
+-- them, and is refused, never read as a declaration of its own.
 topLevel :: Parser [Written]
-topLevel = lift sc *> many (do offset <- lift getOffset; local (const (Offside (mkPos 1) offset True)) top) <* lift eof
+topLevel = lift sc *> many declaration <* indented <* lift eof
+    where
+    declaration = do
+        column >>= guard . (== pos1)
+        offset <- lift getOffset
+        local (const (Offside pos1 offset True)) top
+
+    indented = do
+        c <- column
+        end <- lift atEnd
+        when (not end && c /= pos1) (lift (customFailure (TopLevelIndented c)))
 
 top :: Parser Written
 top = choice [importDecl, exportDecl, infixDecl, letDecl, refinementDecl]

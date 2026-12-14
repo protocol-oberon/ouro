@@ -3874,13 +3874,16 @@ A document whose pair holds a record with a =where= of its own, at that record's
 :END:
 =(a = 1 @id = 2)= is refused at the second ===, where =(@id = 2)= alone and =@id = 2= on a block's line are read: the value before it does not end at a key beginning with =@=. Found writing the parser's suite (2026-12-14).
 
-** OPEN In ML, a let right of column 1 is a definition of its own
+** FIXED In ML, a let right of column 1 is a definition of its own
 :PROPERTIES:
 :ID:       100
 :FOUND:    2026-12-14
-:PINNED:   =gap 100= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 100 (fixed)= in =knownMLGaps=
 :END:
 =let a = 1= then =  let b = 2= on the next line reads two definitions: the top level's items are not held to its column, so a definition indented under another, perhaps meant as a local one, is silently another of the module's. Found writing the parser's suite (2026-12-14).
+
+/Fixed/ (2026-12-14): each declaration begins at column 1; a line right of it that no declaration above goes on is refused where it is, in layout's words, pointing a local definition to =where=.
 
 ** OPEN In ML, a refinement is no argument in an expression
 :PROPERTIES:
