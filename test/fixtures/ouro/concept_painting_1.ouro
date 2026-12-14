@@ -2,13 +2,10 @@
 
 let example (path : Text) : Uri = "https://linked.art/example/" ++ path
 
-
-let concept (slug : Text) (label : Text)
-  : Record
-  = id     = example ("concept/" ++ slug)
-    type   = "Type"
-    _label = label
-
+let concept (slug : Text) (label : Text) : Record =
+  id     = example ("concept/" ++ slug)
+  type   = "Type"
+  _label = label
 
 let concept_painting_1 : Document =
   include concept "painting/1" "Painting"

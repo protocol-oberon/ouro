@@ -1,19 +1,15 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/concept/exhidea/1 *)
 import linked_art/base
-
 import linked_art/exhibition
-
 import linked_art/vocab
 
 
 let example (path : Text) : Uri = "https://linked.art/example/" ++ path
 
-
-let person (slug : Text) (label : Text)
-  : Record
-  = id     = example ("person/" ++ slug)
-    type   = "Person"
-    _label = label
+let person (slug : Text) (label : Text) : Record =
+  id     = example ("person/" ++ slug)
+  type   = "Person"
+  _label = label
 
 (* The idea behind Manet and Modern Beauty, which its venues are influenced_by *)
 
@@ -24,4 +20,5 @@ let concept_exhidea_1 : Document =
   about         = [ base/aat "300055821" "Beauty" | base/ulan "500010363" "Person" "Manet" ]
   created_by    =
     type           = "Creation"
+    (* Elements is a list are separated by | inline *)
     carried_out_by = [ person "allan" "Scott Allan" | person "beeny" "Emily Beeny" | person "groom" "Gloria Groom" ]

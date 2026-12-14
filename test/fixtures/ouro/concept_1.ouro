@@ -1,20 +1,16 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/concept/1 *)
 import linked_art/base
-
 import linked_art/vocab
 
 
 let example (path : Text) : Uri = "https://linked.art/example/" ++ path
 
-
-let concept (slug : Text) (label : Text)
-  : Record
-  = id     = example ("concept/" ++ slug)
-    type   = "Type"
-    _label = label
+let concept (slug : Text) (label : Text) : Record =
+  id     = example ("concept/" ++ slug)
+  type   = "Type"
+  _label = label
 
 (* A local concept: broader than another, equivalent to an external one, made from two others *)
-
 let concept_1 : Document =
   include concept "1" "History of France"
   context       = "https://linked.art/ns/v1/linked-art.json"
@@ -28,6 +24,7 @@ let concept_1 : Document =
   created_by    =
     type          = "Creation"
     _label        = "Concept Creation"
+    (* Records in an Array are separated by --- vertically and | horizontally *)
     influenced_by = [ type   = "Type"
                       _label = "History"
                       ---
