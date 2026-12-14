@@ -297,6 +297,10 @@ recordLines = \case
     S.Form _ items@(_ : _)
         | all isItem items
         -> Just (map item items)
+    -- (make record :k v …), the Lisp's record made with its pairs, is the record written
+    S.Form _ (S.Symbol _ "make" : S.Symbol _ "record" : items@(_ : _))
+        | all isItem items
+        -> Just (map item items)
     S.Form _ (S.Symbol _ "with" : base : pairs)
         | all isAttr pairs
         -> Just (Include base : map item pairs)
@@ -371,6 +375,11 @@ recordBlock indent items =
 -- or a record go over lines; anything else is one line
 block :: Int -> S.Expr -> [Text]
 block indent = \case
+    -- a case stating its type, in parentheses, the type after them: (x | … ) :: T
+    S.Form _ (S.Symbol _ "case" : rest)
+        | Just (Just stated, subject, branches) <- caseParts rest
+        -> let written = (pad indent <> "(" <> expr 0 subject) : map (branch (indent + 1 + indentStep)) branches
+           in init written <> [last written <> ") :: " <> typeOf' stated]
     S.Form _ (S.Symbol _ "case" : subject : branches)
         -> (pad indent <> expr 0 subject) : map (branch (indent + indentStep)) branches
     S.Form _ [S.Symbol _ "let", S.Form _ bindings, body]
@@ -406,6 +415,16 @@ block indent = \case
     pairsOf = \case
         S.Form _ [S.Symbol _ "%binder", S.Literal _ (S.Str name)] : value : rest -> (name, value) : pairsOf rest
         _rest                                                                     -> []
+    typeOf' t = either (const (expr 10 t)) typeText (S.readType t)
+
+-- A case's parts after its word: the type it states, if it states one, (case ⊢ T x …), its
+-- subject and its branches
+caseParts :: [S.Expr] -> Maybe (Maybe S.Expr, S.Expr, [S.Expr])
+caseParts = \case
+    S.Symbol _ mark : stated : subject : branches
+        | mark `elem` ["assert", "⊢"] -> Just (Just stated, subject, branches)
+    subject : branches                -> Just (Nothing, subject, branches)
+    []                                -> Nothing
 
 -- where, its bindings aligned under the first
 whereBlock :: Int -> [(Text, S.Expr)] -> [Text]
@@ -501,6 +520,16 @@ expr context e =
         -- the empty record: empty, its kind written beside it
         S.Form _ [S.Symbol _ "make", S.Symbol _ "record"]
             -> (1, "empty :: Record")
+        S.Form p (S.Symbol _ "make" : S.Symbol _ "record" : items@(_ : _))
+            -> shown (S.Form p items)
+
+        -- a case inside an expression, on one line in parentheses, its stated type after it:
+        -- (x | h = r | otherwise = e) :: T
+        S.Form _ (S.Symbol _ "case" : rest)
+            | Just (stated, subject, branches) <- caseParts rest
+            , Just written <- traverse inlineBranch branches
+            -> ( maybe 10 (const 1) stated
+               , "(" <> expr 0 subject <> foldMap (" | " <>) written <> ")" <> foldMap ((" :: " <>) . typeOf) stated )
         x | Just elements <- arrayElements x
             -> (10, case elements of
                         [] -> "[ ]"
@@ -571,6 +600,10 @@ expr context e =
 
     -- A type written in an expression, after ∈ or ::
     typeOf t = either (const (expr 10 t)) typeText (S.readType t)
+
+    inlineBranch = \case
+        S.Form _ [h, result] -> Just (caseHead h <> " = " <> expr 0 result)
+        _notABranch          -> Nothing
 
     -- A fn's parameter: a name, or one typed as a definition's is, (n : Number), from the Lisp's
     -- <n ⊢ number>, read or after Canon

@@ -174,6 +174,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- The conversion writes the Lisp's `(make record :k v)` as the record, a case inside an
+  expression as `(x | h = r | otherwise = e)`, and a case stating its type, `(case ⊢ T x …)`, as
+  `(x | …) :: T`, each compiling to the Lisp's document. <!-- zppvmvpm -->
 - In ML, an import takes another name, `import aat/currency/iso as currency_iso`, its functions
   then `currency_iso/us_dollars`, as the Lisp's `as` did, so two modules whose paths end alike
   can both be imported (gap 90). <!-- plolokol -->
