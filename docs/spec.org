@@ -3904,13 +3904,16 @@ A type's name is read in a type's place only, so a refinement cannot be given to
 
 /Fixed/ (2026-12-14): a block knows the line its last item began on, and a pair beginning on that line is refused saying a record's pairs on one line are written in =( )=.
 
-** OPEN In ML, a line at its block's column, offside, is refused in Megaparsec's words
+** FIXED In ML, a line at its block's column, offside, is refused in Megaparsec's words
 :PROPERTIES:
 :ID:       103
 :FOUND:    2026-12-14
-:PINNED:   =gap 103= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 103 (fixed)= in =knownMLGaps=
 :END:
 =let r = [ 1= with =| 2 ]= below it at the =[='s column is refused, rightly, but as =this line is at column 9, not right of 9= among Megaparsec's expectations, not in layout's words as a line out of its block is: which item it belongs to, and where to move it. Found writing the parser's suite (2026-12-14).
+
+/Fixed/ (2026-12-14): a token offside is a layout error of its own, naming the column of the item the line goes on and that it stands right of it.
 
 * Appendix C: Benchmarks
 :PROPERTIES:

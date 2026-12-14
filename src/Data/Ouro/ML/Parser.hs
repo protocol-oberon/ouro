@@ -65,6 +65,7 @@ data Layout
     | EmptyTagUnread
     | TopLevelIndented Pos
     | PairsOnOneLine
+    | OffsideLine Pos Pos  -- last, so where another of these is raised at the same place, it is shown
     deriving (Eq, Ord, Show)
 
 instance ShowErrorComponent Layout where
@@ -85,6 +86,10 @@ instance ShowErrorComponent Layout where
         PairsOnOneLine
             -> "A record's pairs on one line are written in ( ), ( a = 1  b = 2 ); down the page, each begins a line "
                    <> "of its own at the first's column."
+        OffsideLine found item
+            -> "This line is at column " <> show (unPos found) <> ", but it goes on the item above it, which begins at column "
+                   <> show (unPos item) <> ", and a line going on an item stands right of its column. Perhaps move it right of column "
+                   <> show (unPos item) <> "."
 
 
 -- A definition as written, before the compiler's checks of it: a let's name, parameters,
@@ -239,7 +244,7 @@ token' p = do
     Offside ref start _ <- ask
     offset <- lift getOffset
     c <- column
-    when (c <= ref && offset /= start) (fail ("this line is at column " <> show (unPos c) <> ", not right of " <> show (unPos ref)))
+    when (c <= ref && offset /= start) (lift (customFailure (OffsideLine c ref)))
     lift (p <* sc)
 
 -- An infix operator's token: as any token, or at its item's own column, F#'s exception, so a
@@ -252,7 +257,7 @@ infixToken' p = do
     Offside ref start _ <- ask
     offset <- lift getOffset
     c <- column
-    when (c < ref && offset /= start) (fail ("this line is at column " <> show (unPos c) <> ", left of " <> show (unPos ref)))
+    when (c < ref && offset /= start) (lift (customFailure (OffsideLine c ref)))
     case c == ref && offset /= start of
         True  -> lift (p <* lookAhead spaceChar <* sc)
         False -> lift (p <* sc)

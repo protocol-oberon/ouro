@@ -424,8 +424,8 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 102 (fixed): pairs on one line outside ( ) are refused as a line out of its block",
           fixedGap $ refusedWith "line 1, col 15" "This line is at column 15, but the lines of the block above it are at column 9"
                       "let r = a = 1 b = 2")
-    , ("gap 103: a line at its block's column, offside, is refused in Megaparsec's words",
-          refusedWith "line 2, col 9" "this line is at column 9, not right of 9" (ml [ "let r = [ 1", "        | 2 ]" ]))
+    , ("gap 103 (fixed): a line at its block's column, offside, is refused in Megaparsec's words",
+          fixedGap $ refusedWith "line 2, col 9" "this line is at column 9, not right of 9" (ml [ "let r = [ 1", "        | 2 ]" ]))
     , ("gap 87 (fixed): an export cannot name a refinement as a type", fixedGap $ mlFailsToParse exportsTitled)
     , ("an export names a refinement as a type",  mlCompiles exportsTitled "{\"titled\": true}")
     , ("and the conversion writes it so",         withTests 1 . property $
