@@ -476,7 +476,7 @@ importedModules = Group "Modules: imported modules, in memory"
                                                                  "{\"r\": \"big\"}")
     , ("a wrong number of arguments",              failsWith "nameOfFunc = \"aat\""
                                                              "(import linked-art/base) (document g (base/aat 1 2 3))")
-    , ("a bad argument is blamed at the call",     importsFailIn "inline-test" ["expectedRefinement = \"Text\""] []
+    , ("a bad argument is blamed at the call",     importsFailIn "inline-test" ["expectedRefinement = \"Line\""] []
                                                                    "(import linked-art/base) (document g (base/aat 5 \"A\"))")
     , ("an error in its body is in its module",    importsFailIn "broken-body.ouro" ["Index"] [("broken-body", "(export bad)\n(define/procedure bad () (get () 5))")]
                                                                    "(import broken-body) (document g (:r (broken-body/bad)))")
@@ -762,7 +762,7 @@ sourceFrames = Group "Modules: each diagnostic is shown in its own file"
                                                        -- core's line is found, not written, so reformatting base.ouro keeps the test
                                                        source <- maybe (fail "linked_art/base is not bundled") pure (bundledFile "lib/linked_art/base.ouro")
                                                        line   <- maybe (fail "linked_art/base has no core") (pure . (+ 1)) (findIndex ("let core " `T.isPrefixOf`) (T.lines source))
-                                                       sourceFrame bundledFile (at "lib/linked_art/base.ouro" line 1) === SourceFrame "lib/linked_art/base.ouro" line 1 "let core (id : Uri) (type : Text) (label : Text)")
+                                                       sourceFrame bundledFile (at "lib/linked_art/base.ouro" line 1) === SourceFrame "lib/linked_art/base.ouro" line 1 "let core (id : Uri) (type : Line) (label : Line)")
     , ("a line past the end is empty",             withTests 1 . property $
                                                        sourceFrame (const (Just "one line")) (at "f.ouro" 3 1) === SourceFrame "f.ouro" 3 1 "")
     , ("an unknown file is empty",                 withTests 1 . property $

@@ -17,26 +17,26 @@ export given_name
 
 (* The parts of a name, for a Name's part *)
 
-let given_name (content : Text)
+let given_name (content : Line)
   : Record
   = doc "A given name, as a part of a Name: (given-name \"Rembrandt\")."
     base/name (base/aat "300404651" "Given Name") content
 
 
-let middle_name (content : Text)
+let middle_name (content : Line)
   : Record
   = doc "A middle name, as a part of a Name: (middle-name \"Harmenszoon\")."
     base/name (base/aat "300404654" "Middle Name") content
 
 
-let family_name (content : Text)
+let family_name (content : Line)
   : Record
   = doc "A family name, as a part of a Name: (family-name \"van Rijn\")."
     base/name (base/aat "300404652" "Family Name") content
 
 (* Gender and professional life *)
 
-let gender (id : Text) (label : Text)
+let gender (id : Line) (label : Line)
   : Record
   = doc "A gender, classified as Gender: (gender \"300189559\" \"Male\")."
     record/adjoin (base/aat id label) (classified_as = base/aat "300055147" "Gender")
@@ -51,19 +51,19 @@ let active (span : Record)
 
 (* Contact points: identifiers, for contact_point, shared by those who use them *)
 
-let street_address (content : Text)
+let street_address (content : Line)
   : Record
   = doc "A street address: (street-address \"Jodenbreestraat 4, 1011 NK Amsterdam\")."
     base/identifier (base/aat "300386983" "Street Address") content
 
 
-let telephone (content : Text)
+let telephone (content : Line)
   : Record
   = doc "A telephone number: (telephone \"+31-20-520-0400\")."
     base/identifier (base/aat "300435688" "Telephone Number") content
 
 
-let email (content : Text)
+let email (content : Line)
   : Record
   = doc "An email address: (email \"museum@rembrandthuis.nl\")."
     base/identifier (base/aat "300435686" "Email Address") content

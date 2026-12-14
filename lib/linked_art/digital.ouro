@@ -8,7 +8,7 @@ export picture
        web_page
 
 
-let picture (url : Uri) (format : Text)
+let picture (url : Uri) (format : Line)
   : Record
   = doc prose | An image of an object, at a URL in a media type, for representation: (picture "https://a.org/spring.jpg"
               | "image/jpeg").

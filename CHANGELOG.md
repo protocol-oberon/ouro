@@ -91,6 +91,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   The fixtures, the CLI's tests and their message fixtures, and the benchmarks are ML,
   converted and every document's JSON the same; a message only the Lisp's syntax raises has no
   fixture now. <!-- uxqwkmxv nxymozxz mywlzmyq -->
+- **Breaking**: `linked_art`'s constructors take a `Line` where they took a `Text`, an id, a
+  label, a name's or an identifier's content, a date: a text holding a line break is refused at
+  the call, blamed there. A statement's content alone stays a `Text`, `base/description`,
+  `base/statement`, `object/material_statement` and `object/dimension_statement`, since a prose
+  may hold paragraphs. The fixtures' own functions take lines too. <!-- stwvrqsu rwqzysqt -->
 - **Breaking**: a code only the Lisp raises is never met building with `ouro`: `SYN0001`,
   `SYN0006`, `SYN0008`, `SYN0009`, `SYN0011`, `WRN0001`, `WRN0002`, `WRN0006`, `WRN0008`,
   `WRN0009`, and `BLD0020`, a document's name in ML having one case. They go with the Lisp. <!-- mywlzmyq -->

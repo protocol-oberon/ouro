@@ -24,7 +24,7 @@ export primary_name
 
 (* A term of the Getty AAT, by its number *)
 
-let term (id : Text) (label : Text)
+let term (id : Line) (label : Line)
   : Record
   = doc "A Getty AAT term: a Type identified by its AAT number."
     id     = "http://vocab.getty.edu/aat/" ++ id :: Uri

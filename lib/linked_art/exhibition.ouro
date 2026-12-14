@@ -11,7 +11,7 @@ export exhibiting
        set
 
 
-let exhibiting (id : Uri) (label : Text)
+let exhibiting (id : Uri) (label : Line)
   : Record
   = doc "The Activity of exhibiting, classified as an exhibition activity; its venue and span are added with with."
     id            = id
@@ -20,7 +20,7 @@ let exhibiting (id : Uri) (label : Text)
     classified_as = [ vocab/exhibition_activity ]
 
 
-let concept (id : Uri) (label : Text)
+let concept (id : Uri) (label : Line)
   : Record
   = doc prose | An exhibition as an idea: a PropositionalObject classified as Exhibition, which an exhibiting is
               | influenced_by.
@@ -30,7 +30,7 @@ let concept (id : Uri) (label : Text)
     classified_as = [ base/aat "300417531" "Exhibition" ]
 
 
-let set (id : Uri) (label : Text)
+let set (id : Uri) (label : Line)
   : Record
   = doc prose | The objects an exhibition shows: a Set classified as Exhibition Collection, which each object is a
               | member_of.

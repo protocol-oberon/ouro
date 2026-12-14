@@ -64,7 +64,7 @@ let weight (value : Number) (unit : Record)
 
 (* Units of measurement *)
 
-let unit (id : Text) (label : Text)
+let unit (id : Line) (label : Line)
   : Record
   = doc "A MeasurementUnit from the Getty AAT, by its number: (unit \"300379098\" \"centimeters\")."
     id     = "http://vocab.getty.edu/aat/" ++ id :: Uri
@@ -128,7 +128,7 @@ let kilobytes =
 
 (* Materials, statements and parts *)
 
-let material (id : Text) (label : Text)
+let material (id : Line) (label : Line)
   : Record
   = doc "A Material from the Getty AAT, by its number, for made_of: (material \"300014078\" \"canvas\")."
     id     = "http://vocab.getty.edu/aat/" ++ id :: Uri
@@ -148,7 +148,7 @@ let material_statement (content : Text)
     base/statement (base/statement_kind "300435429" "Materials Statement") content
 
 
-let part_type (id : Text) (label : Text)
+let part_type (id : Line) (label : Line)
   : Record
   = doc "A type of part, classified as Part Type, for a part of an object: (part-type \"300014844\" \"Support\")."
     record/adjoin (base/aat id label) (classified_as = base/aat "300241583" "Part Type")

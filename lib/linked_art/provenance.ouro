@@ -56,7 +56,7 @@ let money (value : Number) (currency : Record)
 
 (* Currencies *)
 
-let currency (id : Text) (label : Text)
+let currency (id : Line) (label : Line)
   : Record
   = doc "A Currency from the Getty AAT, by its number: (currency \"300412016\" \"French Francs\")."
     id     = "http://vocab.getty.edu/aat/" ++ id :: Uri
