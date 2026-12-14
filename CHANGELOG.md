@@ -83,6 +83,17 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (sources = "src")`, evaluated as any document is, its operator chains grouped as a module's
   are. A `package` not typed `Document` is refused, saying so, as is one with parameters; any
   other definition, document or export is, as before. <!-- noxztkpm -->
+- **Breaking**: `ouro` reads every file as ML Ouro, a project's modules, a file built alone,
+  and what they import. A module's file is named in snake_case, `import people/person_list`
+  reading `people/person_list.ouro`, and its documents are written to a folder named so,
+  `out/person_list/`, each document's file named as before, `object-0.json`, until names are
+  kept as ML writes them. `-t` and `documents` name a document as ML does, `people/object_0`.
+  The fixtures, the CLI's tests and their message fixtures, and the benchmarks are ML,
+  converted and every document's JSON the same; a message only the Lisp's syntax raises has no
+  fixture now. <!-- uxqwkmxv nxymozxz mywlzmyq -->
+- **Breaking**: a code only the Lisp raises is never met building with `ouro`: `SYN0001`,
+  `SYN0006`, `SYN0008`, `SYN0009`, `SYN0011`, `WRN0001`, `WRN0002`, `WRN0006`, `WRN0008`,
+  `WRN0009`, and `BLD0020`, a document's name in ML having one case. They go with the Lisp. <!-- mywlzmyq -->
 - **Breaking**: a refinement is never called. `(titled x)` is an error, asked instead,
   `x ∈ Titled` in ML and `<x ∈ titled>` in the Lisp, as is one given where a function is called,
   `(forall xs titled)`, given as `fn x => x ∈ Titled` or `(asks titled)`; the module's own, an
@@ -125,6 +136,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   vocabulary's context and shape is for the vocabulary's own functions. <!-- ysukzsns -->
 
 ### Fixed
+- In ML, a boolean is read in a type, its singleton, `(framed : true)`, as a text or a number
+  is (gap 84). <!-- mywlzmyq -->
 - In ML, a value's name is a type alone, a type variable or a value's singleton, `: α`,
   `(x : a)`, where it was read only as an argument, `Array a` (gap 81); and an error in a
   parameter's type is reported in the type, not at the parameter's `(` (gap 82). <!-- qsuwnpuk -->

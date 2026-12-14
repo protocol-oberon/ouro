@@ -3,7 +3,7 @@ module Main (main) where
 import qualified Data.ByteString    as BS
 import           Data.Int           (Int64)
 import           Data.List          (sort)
-import           Data.Ouro          (CompilationResult (..), compile,
+import           Data.Ouro          (CompilationResult (..), compileML,
                                      decodeSource, defaultOptions, toJSON)
 import           Data.Text          (Text)
 import qualified Data.Text          as T
@@ -27,7 +27,10 @@ import           Test.Tasty.Bench   (bench, bgroup, defaultMain, whnf)
 main :: IO ()
 main = do
     files    <- sort . filter ((== ".ouro") . takeExtension) <$> listDirectory fixtureFolder
-    fixtures <- traverse (\file -> (takeBaseName file,) <$> readFixture (fixtureFolder </> file)) files
+    -- A fixture's file is named in snake_case, its document and its benchmark as before, kebab-case,
+    -- so a baseline from before the switch still compares
+    let named = map (\c -> case c of '_' -> '-'; other -> other) . takeBaseName
+    fixtures <- traverse (\file -> (named file,) <$> readFixture (fixtureFolder </> file)) files
     defaultMain
         [ bgroup "fixtures"
               [ bench name (whnf (rendered name) source) | (name, source) <- fixtures ]
@@ -56,7 +59,7 @@ fixtureFolder = "test/fixtures/ouro"
 -- The length of a graph's JSON, which forces all of it; a program that fails to compile is
 -- an error, since a benchmark of an error message measures nothing useful
 rendered :: String -> Text -> Int64
-rendered graph source = case compile "bench.ouro" graph source of
+rendered graph source = case compileML "bench.ouro" graph source of
     CompilationSuccess _ ast -> TL.length (toJSON defaultOptions ast)
     CompilationFailure _ err -> error ("The benchmark's program does not compile: " <> show err)
 
@@ -72,62 +75,69 @@ readFixture path = do
 -- weights repeat through 3.00 to 4.19 g, so the output grows with the number of coins alone.
 hoard :: Int -> Text
 hoard = hoardWith
-    [ "  (:context \"https://linked.art/ns/v1/linked-art.json\""
-    , "   :@graph  coins))"
+    [ "  context = \"https://linked.art/ns/v1/linked-art.json\""
+    , "  @graph  = coins"
     ]
 
 -- Every coin checked as a homogeneous array's refinement would check it: forall over all of
 -- them, one has each
 everyCoinChecked :: [Text]
 everyCoinChecked =
-    [ "  (:checked (forall coins (fn (c) (has c identified_by)))"
-    , "   :@graph  coins))"
+    [ "  checked = forall coins (fn c => c ∈ Has identified_by)"
+    , "  @graph  = coins"
     ]
 
 -- The array's length asked once for each of its elements
 lengthPerCoin :: [Text]
 lengthPerCoin =
-    [ "  (:lengths (map coins (fn (c) (len coins)))))"
+    [ "  lengths = map coins (fn c => array/length coins)"
     ]
 
 -- The coins as a set, joined with themselves: every coin compared with every other
 unionOfCoins :: [Text]
 unionOfCoins =
-    [ "  (:distinct (len (∪ coins coins))))"
+    [ "  distinct = array/length (array/union coins coins)"
     ]
 
--- The hoard's coins, bound as coins, with the graph's body after them
+-- The hoard's coins, bound as coins, with the document's body after them. Written in ML as the
+-- Lisp's was, its types the same, so the benchmark compares the two: no dependent types, which
+-- would add checks; coin is given each pair by a case, as the Lisp's pattern parameter took it
 hoardWith :: [Text] -> Int -> Text
 hoardWith body coins = T.unlines $
-    [ "(import linked-art/base)"
-    , "(import linked-art/object)"
-    , "(import aat/object-type)"
-    , "(import aat/identifier-type)"
+    [ "import linked_art/base"
+    , "import linked_art/object"
+    , "import aat/object_type"
+    , "import aat/identifier_type"
+    , "import std/array"
+    , "import std/text"
     , ""
-    , "(define/procedure example ⊢ uri (<path ⊢ string>)"
-    , "  (+ \"https://linked.art/example/\" path))"
+    , "let example (path : Text) : Uri = \"https://linked.art/example/\" ++ path"
     , ""
-    , "(define/constant contents"
-    , "  (:id (example \"set/chest-contents\") :type \"Set\" :_label \"Coins found in the chest\"))"
+    , "let contents ="
+    , "  id     = example \"set/chest-contents\""
+    , "  type   = \"Set\""
+    , "  _label = \"Coins found in the chest\""
     , ""
-    , "(define/procedure accession ⊢ string (<n ⊢ number>)"
-    , "  (-> n (to-string) (pad-start 4 \"0\") (+ \"C-\" ?)))"
+    , "let accession (n : Number) : Text = \"C-\" ++ text/pad_start (to_string n) 4 \"0\""
     , ""
-    , "(define/procedure coin ⊢ record ((?n ?grams))"
-    , "  (let ($number (accession n))"
-    , "    (:id            (example (+ \"object/coin/\" number))"
-    , "     :type          \"HumanMadeObject\""
-    , "     :_label        (+ \"Coin \" number)"
-    , "     :classified_as (array object-type/coin)"
-    , "     :identified_by (array (base/identifier identifier-type/accession-number number))"
-    , "     :dimension     (array (object/weight grams object/grams))"
-    , "     :member_of     (array contents))))"
+    , "let coin (pair : Array) : Record ="
+    , "  pair"
+    , "    | [?n | ?grams] = record_of (accession n) grams"
+    , "    | otherwise     = contents"
     , ""
-    , "(define/constant weights ⊢ array"
-    , "  (" <> T.unwords [ T.pack (show (3 + fromIntegral (i `mod` 120) / 100 :: Double)) | i <- [1 .. coins] ] <> "))"
+    , "let record_of (number : Text) (grams : Number) : Record ="
+    , "  id            = example (\"object/coin/\" ++ number)"
+    , "  type          = \"HumanMadeObject\""
+    , "  _label        = \"Coin \" ++ number"
+    , "  classified_as = [ object_type/coin ]"
+    , "  identified_by = [ base/identifier identifier_type/accession_number number ]"
+    , "  dimension     = [ object/weight grams object/grams ]"
+    , "  member_of     = [ contents ]"
     , ""
-    , "(define/constant coins ⊢ array"
-    , "  (map (zip (1..(len weights)) weights) coin))"
+    , "let weights : Array ="
+    , "  [ " <> T.unwords [ T.pack (show (3 + fromIntegral (i `mod` 120) / 100 :: Double)) | i <- [1 .. coins] ] <> " ]"
     , ""
-    , "(document hoard"
+    , "let coins : Array = map (array/zip [1 .. array/length weights] weights) coin"
+    , ""
+    , "let hoard : Document ="
     ] <> body
