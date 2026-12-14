@@ -100,7 +100,7 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                                   "{\"a\": true, \"b\": true, \"c\": false, \"d\": {}}")
     , ("the empty array is one value, whether written or left by an operation", compilesToJSON "(import ouro/prim/array) (document g (:a (eq (make array) (filter (make array 1) (fn (x) false))) :b (eq (make array) (array/setminus (make array 1) (make array 1))) :c (make array)))"
                                                                   "{\"a\": true, \"b\": true, \"c\": []}")
-    , ("an empty record as a context is an empty context", compilesToJSON "(document g (:context (make record) :a 1))"
+    , ("an empty record as a context is an empty context", compilesToJSON "(document g (:@context (make record) :a 1))"
                                                                   "{\"@context\": {}, \"a\": 1}")
     , ("the two empties, never eq",                compilesToJSON "(document g (:a (make record) :b (make array) :c (eq (make record) (make array))))"
                                                                   "{\"a\": {}, \"b\": [], \"c\": false}")

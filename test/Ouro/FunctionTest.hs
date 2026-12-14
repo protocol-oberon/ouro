@@ -383,8 +383,8 @@ threading = Group "Functions: with and -> build a value step by step"
                                                                  "{\"r\": [1, 2, 3, 4]}")
     , ("with nothing to add is the value",        compilesToJSON (base <> "(document g (:r (with (base))))")
                                                                  "{\"r\": {\"id\": \"1\", \"type\": \"T\"}}")
-    , ("with can add a context",                  compilesToJSON (base <> "(document g (:r (with (base) :context \"https://a.org/c.json\")))")
-                                                                 "{\"r\": {\"@context\": \"https://a.org/c.json\", \"id\": \"1\", \"type\": \"T\"}}")
+    , ("with adds a context as any pair, last",   compilesToJSON (base <> "(document g (:r (with (base) :@context \"https://a.org/c.json\")))")
+                                                                 "{\"r\": {\"id\": \"1\", \"type\": \"T\", \"@context\": \"https://a.org/c.json\"}}")
 
     -- Each step receives the value as its first argument, or where a hole marks it
     , ("-> threads with",                         compilesToJSON (base <> "(document g (:r (-> (base) (with :type \"Mine\") (with :_label \"L\"))))")
@@ -405,13 +405,13 @@ threading = Group "Functions: with and -> build a value step by step"
                                                                  "{\"r\": 1, \"s\": \"big\"}")
     , ("a pipeline of no steps is its value",     compilesToJSON "(document g (:r (-> 1)))"
                                                                  "{\"r\": 1}")
-    , ("a pipeline builds a Linked Art record",   compilesToJSON ( "(define/procedure core (id type label) (:id #uri id :type type :_label label)) "
+    , ("a pipeline builds a Linked Art record",   compilesToJSON ( "(import linked-art) "
+                                                                <> "(define/procedure core (id type label) (:id #uri id :type type :_label label)) "
                                                                 <> "(define/procedure aat (id label) (core (+ \"http://vocab.getty.edu/aat/\" id) \"Type\" label)) "
                                                                 <> "(define/procedure classified (r t) (with r :classified_as (array t))) "
                                                                 <> "(define/procedure named (r n) (with r :identified_by (array (:type \"Name\" :content n)))) "
                                                                 <> "(document g (-> (core \"https://linked.art/example/place/amsterdam/1\" \"Place\" \"Amsterdam\") "
-                                                                <> "(with :context \"https://linked.art/ns/v1/linked-art.json\") "
-                                                                <> "(classified (aat \"300008389\" \"City\")) (named \"Amsterdam\")))" )
+                                                                <> "(classified (aat \"300008389\" \"City\")) (named \"Amsterdam\") (linked-art/document)))" )
                                                                  ( "{\"@context\": \"https://linked.art/ns/v1/linked-art.json\", \"id\": \"https://linked.art/example/place/amsterdam/1\", \"type\": \"Place\", \"_label\": \"Amsterdam\", "
                                                                 <> "\"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300008389\", \"type\": \"Type\", \"_label\": \"City\"}], "
                                                                 <> "\"identified_by\": [{\"type\": \"Name\", \"content\": \"Amsterdam\"}]}" ))
@@ -458,8 +458,8 @@ adjoining = Group "Functions: adjoin adds to a property's set of values"
                                                                  "{\"r\": [1, 2, 3]}")
     , ("an inlay's attribute pairs are adjoined", compilesToJSON "(document g (:r (adjoin (:k (1)) (inlay (:k 2 :j 3)))))"
                                                                  "{\"r\": {\"k\": [1, 2], \"j\": [3]}}")
-    , ("a context is layered, as with's",         compilesToJSON "(document g (adjoin (:k 1 :context \"https://linked.art/ns/v1/linked-art.json\") :k 2 :context \"https://e.org/c.json\"))"
-                                                                 "{\"@context\": [\"https://linked.art/ns/v1/linked-art.json\", \"https://e.org/c.json\"], \"k\": [1, 2]}")
+    , ("a context is gathered, as any key's",     compilesToJSON "(document g (adjoin (:k 1 :@context \"https://linked.art/ns/v1/linked-art.json\") :k 2 :@context \"https://e.org/c.json\"))"
+                                                                 "{\"k\": [1, 2], \"@context\": [\"https://linked.art/ns/v1/linked-art.json\", \"https://e.org/c.json\"]}")
     , ("adjoin with nothing to add is the value", compilesToJSON "(document g (:r (adjoin (:k 1))))"
                                                                  "{\"r\": {\"k\": 1}}")
     , ("adjoining twice is adjoining once",       compilesToJSON "(document g (:r (adjoin (adjoin (:k 1) :k 2) :k 2)))"

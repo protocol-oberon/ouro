@@ -24,7 +24,6 @@ import qualified Data.Ouro.Lisp.Eval.Types   as L
 import           Data.Ouro.Lisp.Function     (callee, functionBody,
                                               isFunctionKeyword,
                                               misplacedBinding, removedAttrForm,
-                                              removedContextForm,
                                               removedLocalDefn, requiredArgument,
                                               requiredResult)
 import qualified Data.Ouro.Lisp.Surface      as S
@@ -83,10 +82,6 @@ emitProps evaluator env expressions = go expressions
     go :: [S.Expr] -> EvalM L.Expr
     go = \case
                   [] -> pure (Record [])
-
-                  -- The old (context (...)) form, replaced by ':context value'
-                  S.Form _ (S.Symbol pos "context" : _) : remaining
-                      -> keptError (removedContextForm pos) (go remaining)
 
                   -- The removed (attr key value) form, replaced by ':key value'
                   S.Form _ (S.Symbol pos "attr" : _) : rest
@@ -157,10 +152,10 @@ emitProps evaluator env expressions = go expressions
                   -- Case E: Catch dangling expressions instead of silently erasing them
                   expr : rest
                       -> let err = typeMismatch
-                                       "an attribute pair, an inlay or a context"
+                                       "an attribute pair or an inlay"
                                        "a value without a key"
-                                   & withBlurb ( "A form with an attribute pair is a record, so everything in it is an attribute pair, "
-                                              <> "an inlay or a context, and this value has no key. Perhaps give it one, (:k value); "
+                                   & withBlurb ( "A form with an attribute pair is a record, so everything in it is an attribute pair "
+                                              <> "or an inlay, and this value has no key. Perhaps give it one, (:k value); "
                                               <> "or, if an array was meant, put the attribute pair in a record of its own, (1 (:a 2))." )
                                    & OuroError (S.exprPos expr)
                          in keptError err (go rest)
@@ -204,10 +199,6 @@ compileArray evaluator env pos elements = Array <$> compileElements env elements
             -- A private binding belongs in a let
             S.Form dPos [S.Symbol _ "%binder", S.Literal _ (S.Str name)] : xs
                 -> (EvalError (misplacedBinding name dPos) :) <$> compileElements env' xs
-
-            -- The old (context (...)) form, replaced by ':context value' in a record
-            S.Form dPos (S.Symbol _ "context" : _) : xs
-                -> (EvalError (removedContextForm dPos) :) <$> compileElements env' xs
 
             -- The removed (attr key value) form
             S.Form dPos (S.Symbol _ "attr" : _) : xs

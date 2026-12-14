@@ -157,8 +157,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   longer raised). An inlay's context is a pair like any other, so a context the record writes,
   or a later inlay's, wins over it, where contexts were layered into an array; `adjoin` gathers
   a context's values as any key's; and a repeat in a context array is kept, where it was
-  dropped. `:context` is still read as `@context` and put first in its record. Checking a
-  vocabulary's context and shape is for the vocabulary's own functions. <!-- ysukzsns -->
+  dropped. `@context` is written where it is written, and `context` is a key as any other, no
+  longer read as `@context` nor put first; a vocabulary's function puts its context first,
+  `linked_art/document`, which every fixture's document now calls, and the Lisp's `(context …)`
+  form is no longer met with its own message. Checking a vocabulary's context and shape is for
+  the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
 - In ML, an export names a refinement as a type is written, `export Root`, where it read only

@@ -47,7 +47,7 @@ import           Data.Ouro.Lisp.Eval.Types      (Env (..), EvalM, Expr (..),
 import qualified Data.Ouro.Lisp.Eval.Types      as L
 import           Data.Ouro.Lisp.Function        (checkParams, isFunctionKeyword,
                                                  misplacedBinding,
-                                                 removedAttrForm, removedContextForm,
+                                                 removedAttrForm,
                                                  removedLocalDefn, removedNth,
                                                  specialForms, strayHole)
 import           Data.Ouro.Lisp.Module.Types    (Module)
@@ -179,10 +179,6 @@ evalExpr expr = do
             -> applyFunction pos items
 
         --- INTERCEPT SPECIAL FORMS ---
-        -- The old (context (...)) form: a record's context is now ':context value'
-        S.Form pos (S.Symbol _ "context" : _)
-            -> pure (EvalError (removedContextForm pos))
-
         -- The removed (attr key value) form: an attribute pair is written ':key value'
         S.Form pos (S.Symbol _ "attr" : _)
             -> pure (EvalError (removedAttrForm pos))

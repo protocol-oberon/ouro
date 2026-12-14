@@ -144,8 +144,8 @@ shadowsForm bound = \case
     _notNamed           -> False
 
 
--- A ':key value' attribute pair that binds a name. Pairs whose value is itself a structural
--- form (a nested attribute or context) bind nothing.
+-- A ':key value' attribute pair: its key, where it is written, and its value. A pair whose value
+-- is itself an attribute pair is malformed, and none.
 bindableAttr :: S.Expr -> Maybe (Text, SourcePos, S.Expr)
 bindableAttr = \case
     S.Form pos [S.Symbol _ "%attr", S.Literal _ (S.Str key), valExpr]
@@ -155,9 +155,8 @@ bindableAttr = \case
     where
     isStructuralExpr :: S.Expr -> Bool
     isStructuralExpr = \case
-                        S.Form _ (S.Symbol _ "%attr"    : _) -> True
-                        S.Form _ (S.Symbol _ "context"  : _) -> True
-                        _otherForm                           -> False
+                        S.Form _ (S.Symbol _ "%attr" : _) -> True
+                        _otherForm                        -> False
 
 
 -- A function parameter is a name or a pattern, optionally typed: n, <n ⊢ number>, (?a ?b)

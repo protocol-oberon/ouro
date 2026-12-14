@@ -13,7 +13,6 @@ import           Data.Ouro.Lisp.Canon.Adjoin       (adjoinForms)
 import           Data.Ouro.Lisp.Canon.Alternatives (alternatives)
 import           Data.Ouro.Lisp.Canon.Bindings     (bindings)
 import           Data.Ouro.Lisp.Canon.Connectives  (connectives)
-import           Data.Ouro.Lisp.Canon.Context      (contexts)
 import           Data.Ouro.Lisp.Canon.Guards       (guards)
 import           Data.Ouro.Lisp.Canon.Infix        (infixForms)
 import           Data.Ouro.Lisp.Canon.Placeholders (placeholders)
@@ -39,7 +38,7 @@ import           Data.Text                         (Text)
 --    1. placeholders  top-down   a call with '?' holes becomes a function of them
 --    2. threading     top-down   (-> x step ...) threads x through its steps. A step with a
 --                                hole is already a function (1), and a step is rewritten
---                                before 'adjoin' (7) and 'with' (8) are, so (-> x (with :k v))
+--                                before 'adjoin' (6) and 'with' (7) are, so (-> x (with :k v))
 --                                gives with x
 --   2b. typing        top-down   (⊢ x p) becomes an Asserted node, and (∈ x p) (%in x p), the
 --                                refinement p a name, never evaluated. After threading (2),
@@ -53,14 +52,14 @@ import           Data.Text                         (Text)
 --                                value can expand into several elements (9)
 --    5. guards        top-down   a case condition, (when c) or a guard ((lt 10) e), becomes a
 --                                (%when c) head; a guard names the case's target, bound once,
---                                and alternatives (10) keep it
+--                                and alternatives (9) keep it
 --    6. adjoin        bottom-up  (adjoin base item ...) becomes (%adjoin base addition ...),
 --                                its attribute pairs grouped into records
 --    7. with          bottom-up  (with base item ...) becomes ((inlay base) item ...)
---    8. contexts      bottom-up  ':context e' becomes the key ':@context e', first in its record,
---                                after with, so a context added by with is a record's pair
---    9. thru          bottom-up  (+ d (thru u)) becomes (shift/forward-through d u), - backward
---   10. alternatives  bottom-up  a case branch (("a" "b") e) becomes ("a" e) ("b" e)
+--    8. thru          bottom-up  (+ d (thru u)) becomes (shift/forward-through d u), - backward
+--    9. alternatives  bottom-up  a case branch (("a" "b") e) becomes ("a" e) ("b" e)
+--
+-- A record's context is no pass's: ':context e' is the key "context", as any other.
 --
 -- A built-in function takes a fixed number of arguments, so nothing is unrolled: (+ a b c)
 -- is an arity error, and many values are an array, (fold xs 0 +), (all (a b c)).
@@ -94,7 +93,6 @@ laterPasses =
     , Pass "guards"       guards
     , Pass "adjoin"       adjoinForms
     , Pass "with"         withForms
-    , Pass "contexts"     contexts
     , Pass "thru"         thru
     , Pass "alternatives" alternatives
     ]

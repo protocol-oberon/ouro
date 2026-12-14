@@ -171,7 +171,7 @@ prop_pass_order :: Property
 prop_pass_order = withTests 1 . property $
     map Canon.passName Canon.passes
         === [ "infix", "placeholders", "threading", "typing", "connectives", "bindings", "guards"
-            , "adjoin", "with", "contexts", "thru", "alternatives" ]
+            , "adjoin", "with", "thru", "alternatives" ]
 
 -- A parameter pattern has infix first, as an expression does, and skips typing,
 -- placeholders, threading and connectives

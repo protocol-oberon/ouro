@@ -863,7 +863,6 @@ form pos items = withScope $ \here -> case items of
     _shadowed
         | shadowsForm (bound here) items              -> arity pos items <> callForm items
 
-    S.Symbol _ "context" : _                         -> mempty
     S.Symbol _ "attr" : _                            -> mempty
 
     -- A path's keys are not names
@@ -1134,7 +1133,6 @@ array items = withScope $ \here -> flip foldMap items $ \case
     S.Form _ (S.Symbol _ keyword : _)
         | isFunctionKeyword keyword                          -> mempty
     S.Form _ [S.Symbol _ "%binder", S.Literal _ (S.Str _)]   -> mempty
-    S.Form _ (S.Symbol _ "context" : _)                      -> mempty
     S.Form _ (S.Symbol _ "attr" : _)                         -> mempty
     S.Form _ [S.Symbol _ "%attr", _, _]                      -> mempty
     S.Form _ inlay@[S.Symbol _ (S.formName -> "inlay"), e]

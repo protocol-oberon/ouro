@@ -157,9 +157,9 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"r\": [1, 1]}")
     , ("a form headed by a variable is a call",     failsWith "not a function"
                                                               "(document g (let ($x 1) (:r (x x))))")
-    , ("a remote context",                          compilesToJSON "(document g (:context \"https://linked.art/ns/v1/linked-art.json\" :a 1))"
+    , ("a remote context",                          compilesToJSON "(document g (:@context \"https://linked.art/ns/v1/linked-art.json\" :a 1))"
                                                                    "{\"@context\": \"https://linked.art/ns/v1/linked-art.json\", \"a\": 1}")
-    , ("a local vocab directive",                   compilesToJSON "(document g (:context (:@vocab \"https://example.org/\") :a 1))"
+    , ("a local vocab directive",                   compilesToJSON "(document g (:@context (:@vocab \"https://example.org/\") :a 1))"
                                                                    "{\"@context\": {\"@vocab\": \"https://example.org/\"}, \"a\": 1}")
     , ("thru extends days to their last second",    compilesToJSON "(document g (let ($start #date \"2020-01-01T00:00:00Z\") (:end (+ start (thru (days 1))))))"
                                                                    "{\"end\": \"2020-01-02T23:59:59Z\"}")
@@ -354,7 +354,7 @@ recordKeys = Group "Records: each key once"
     , ("also in a nested record",                   failsWith "is written twice"
                                                               "(document g (:x (:a 1 :a 2)))")
     , ("two contexts are an error",                 failsWith "The key '@context' is written twice"
-                                                              "(document g (:context \"https://x.org/c.json\" :context \"https://y.org/c.json\" :a 1))")
+                                                              "(document g (:@context \"https://x.org/c.json\" :@context \"https://y.org/c.json\" :a 1))")
     , ("a written attribute pair wins over an inlaid one", compilesToJSON (base <> "(document g (:type \"Mine\" (inlay (base))))")
                                                                    "{\"type\": \"Mine\", \"id\": \"1\"}")
     , ("whatever the order",                        compilesToJSON (base <> "(document g ((inlay (base)) :type \"Mine\"))")
@@ -385,7 +385,7 @@ recordKeys = Group "Records: each key once"
                                                                    "(document g (:crm:P2_has_type \"x\" :v crm:P2_has_type))")
     , ("a path can name a compact IRI key",         compilesToJSON "(document g (let ($r (:crm:P2_has_type \"x\")) (:v (get r crm:P2_has_type))))"
                                                                    "{\"v\": \"x\"}")
-    , ("a keyword key still starts with @",         compilesToJSON "(document g (:context (:@vocab \"https://example.org/\") :a 1))"
+    , ("a keyword key still starts with @",         compilesToJSON "(document g (:@context (:@vocab \"https://example.org/\") :a 1))"
                                                                    "{\"@context\": {\"@vocab\": \"https://example.org/\"}, \"a\": 1}")
     ]
 
@@ -509,7 +509,7 @@ types = Group "Types: the rules as they are"
                                                                    "{\"u\": \"https://a.org/x//y\"}")
     , ("and a leading one",                         compilesToJSON "(document g (:u #uri \"https://a.org//x\"))"
                                                                    "{\"u\": \"https://a.org//x\"}")
-    , ("and so does a remote context",              compilesToJSON "(document g (:context #uri \"https://a.org/\" :a 1))"
+    , ("and so does a remote context",              compilesToJSON "(document g (:@context #uri \"https://a.org/\" :a 1))"
                                                                    "{\"@context\": \"https://a.org/\", \"a\": 1}")
     , ("a string keeps a doubled slash",            compilesToJSON "(document g (:u \"https://a.org/x//y\"))"
                                                                    "{\"u\": \"https://a.org/x//y\"}")
@@ -1603,59 +1603,50 @@ conditions = Group "Case: conditions"
     ]
 
 
--- A record's context is an ordinary value, written as JSON-LD writes it: a remote context's
--- URL, a local context record, or an array of them, applied in order. It is checked
--- where it is written.
+-- A record's context is data, the ordinary key "@context": written where it is written, as JSON-LD
+-- writes it, a remote context's URL, a local context record, or an array of them. The key
+-- "context" is a key as any other; a vocabulary puts its own context first by a function,
+-- linked_art/document.
 contexts :: Group
-contexts = Group "Contexts: a context is a value"
-    [ ("a remote context with local terms is an array", compilesToJSON "(document g (:context (\"https://linked.art/ns/v1/linked-art.json\" (:ex \"https://example.org/ns/\")) :a 1))"
+contexts = Group "Contexts: a context is data, its key @context"
+    [ ("a remote context with local terms is an array", compilesToJSON "(document g (:@context (\"https://linked.art/ns/v1/linked-art.json\" (:ex \"https://example.org/ns/\")) :a 1))"
                                                                     "{\"@context\": [\"https://linked.art/ns/v1/linked-art.json\", {\"ex\": \"https://example.org/ns/\"}], \"a\": 1}")
-    , ("local keywords",                            compilesToJSON "(document g (:context (:@vocab \"https://example.org/\" :@language \"en\") :a 1))"
+    , ("local keywords",                            compilesToJSON "(document g (:@context (:@vocab \"https://example.org/\" :@language \"en\") :a 1))"
                                                                    "{\"@context\": {\"@vocab\": \"https://example.org/\", \"@language\": \"en\"}, \"a\": 1}")
-    , ("an expanded term definition",               compilesToJSON "(document g (:context (:condition (:@id \"ex:condition\" :@type \"@id\" :@container (\"@set\"))) :a 1))"
+    , ("an expanded term definition",               compilesToJSON "(document g (:@context (:condition (:@id \"ex:condition\" :@type \"@id\" :@container (\"@set\"))) :a 1))"
                                                                    "{\"@context\": {\"condition\": {\"@id\": \"ex:condition\", \"@type\": \"@id\", \"@container\": [\"@set\"]}}, \"a\": 1}")
     , ("Ouro has no null, so no context clears another", failsWith "Ouro has no null"
-                                                              "(document g (:context null :a 1))")
+                                                              "(document g (:@context null :a 1))")
     , ("nor sets a keyword to null",                failsWith "Ouro has no null"
-                                                              "(document g (:context (:@vocab null) :a 1))")
+                                                              "(document g (:@context (:@vocab null) :a 1))")
     , ("nor maps a term to it",                     failsWith "Ouro has no null"
-                                                              "(document g (:context (:ex null) :a 1))")
-    , ("a record can be only a context",            compilesToJSON "(document g (:r (:context \"https://a.org/c.json\")))"
+                                                              "(document g (:@context (:ex null) :a 1))")
+    , ("a record can be only a context",            compilesToJSON "(document g (:r (:@context \"https://a.org/c.json\")))"
                                                                    "{\"r\": {\"@context\": \"https://a.org/c.json\"}}")
-    , ("a context can be computed",                 compilesToJSON "(define/procedure linked-art () \"https://linked.art/ns/v1/linked-art.json\") (document g (:context ((linked-art) (:ex \"https://e.org/\")) :a 1))"
+    , ("a context can be computed",                 compilesToJSON "(define/procedure linked-art () \"https://linked.art/ns/v1/linked-art.json\") (document g (:@context ((linked-art) (:ex \"https://e.org/\")) :a 1))"
                                                                    "{\"@context\": [\"https://linked.art/ns/v1/linked-art.json\", {\"ex\": \"https://e.org/\"}], \"a\": 1}")
-    , ("a #uri is a remote context",                compilesToJSON "(document g (:context #uri \"https://a.org/c.json\" :a 1))"
-                                                                   "{\"@context\": \"https://a.org/c.json\", \"a\": 1}")
-    , (":@context is :context",                     compilesToJSON "(document g (:@context \"https://a.org/c.json\" :a 1))"
-                                                                   "{\"@context\": \"https://a.org/c.json\", \"a\": 1}")
     , ("any key can be a keyword",                  compilesToJSON "(document g (:@id \"https://a.org/1\" :a 1))"
                                                                    "{\"@id\": \"https://a.org/1\", \"a\": 1}")
 
-    -- A context is the ordinary key "@context", which the Lisp's :context puts first in its record
-    , ("a context written last is serialised first", compilesToJSON "(document g (:a 1 :b 2 :context \"https://a.org/c.json\"))"
-                                                                   "{\"@context\": \"https://a.org/c.json\", \"a\": 1, \"b\": 2}")
-    , ("so is one written in the middle",           compilesToJSON "(document g (:a 1 :context (\"https://a.org/c.json\" (:ex \"https://e.org/\")) :b 2))"
-                                                                   "{\"@context\": [\"https://a.org/c.json\", {\"ex\": \"https://e.org/\"}], \"a\": 1, \"b\": 2}")
-    , ("and one written after an inlay",            compilesToJSON "(define/procedure base () (:id \"1\" :type \"T\")) (document g ((inlay (base)) :a 1 :context \"https://a.org/c.json\"))"
-                                                                   "{\"@context\": \"https://a.org/c.json\", \"id\": \"1\", \"type\": \"T\", \"a\": 1}")
+    -- A context is a pair as any other: where it is written, and the key context is no context
+    , ("a context written last is written last",   compilesToJSON "(document g (:a 1 :b 2 :@context \"https://a.org/c.json\"))"
+                                                                   "{\"a\": 1, \"b\": 2, \"@context\": \"https://a.org/c.json\"}")
+    , ("context is a key as any other",             compilesToJSON "(document g (:context \"https://a.org/c.json\" :a 1))"
+                                                                   "{\"context\": \"https://a.org/c.json\", \"a\": 1}")
+    , ("two contexts are a key written twice",      failsWith "The key '@context' is written twice"
+                                                              "(document g (:@context \"https://x.org/c.json\" :@context \"https://y.org/c.json\" :a 1))")
 
-    -- An inlay's context is an attribute pair as any other: kept, unless the record writes its
-    -- own, which wins, and a later inlay's wins over an earlier one's
+    -- An inlay's context is an attribute pair as any other: kept, in its place, unless the record
+    -- writes its own, which wins
     , ("an inlay keeps its record's context",       compilesToJSON (ctx <> "(document g (:r ((inlay (c)) :b 2)))")
                                                                    "{\"r\": {\"@context\": \"https://a.org/c.json\", \"a\": 1, \"b\": 2}}")
-    , ("a written context wins over it",            compilesToJSON (ctx <> "(document g (:r ((inlay (c)) :context \"https://w.org/c.json\" :b 2)))")
-                                                                   "{\"r\": {\"@context\": \"https://w.org/c.json\", \"a\": 1, \"b\": 2}}")
-    , ("wherever it is written",                    compilesToJSON (ctx <> "(document g (:r (:context \"https://w.org/c.json\" (inlay (c)) :b 2)))")
-                                                                   "{\"r\": {\"@context\": \"https://w.org/c.json\", \"a\": 1, \"b\": 2}}")
-    , ("a later inlay's context wins, in its place", compilesToJSON (ctx <> "(document g (:r ((inlay (c)) (inlay (d)) :b 2)))")
-                                                                   "{\"r\": {\"a\": 1, \"@context\": \"https://d.org/c.json\", \"d\": 4, \"b\": 2}}")
+    , ("a written context wins over it",            compilesToJSON (ctx <> "(document g (:r ((inlay (c)) :@context \"https://w.org/c.json\" :b 2)))")
+                                                                   "{\"r\": {\"a\": 1, \"@context\": \"https://w.org/c.json\", \"b\": 2}}")
     , ("a pipeline keeps its context",              compilesToJSON (ctx <> "(document g (:r (-> (c) (with :b 2) (with :x 3))))")
                                                                    "{\"r\": {\"@context\": \"https://a.org/c.json\", \"a\": 1, \"b\": 2, \"x\": 3}}")
-    , ("the same context twice is written once",   compilesToJSON (ctx <> "(document g (:r ((inlay (c)) :context \"https://a.org/c.json\" :b 2)))")
-                                                                   "{\"r\": {\"@context\": \"https://a.org/c.json\", \"a\": 1, \"b\": 2}}")
-    , ("a context array is written as it is",       compilesToJSON "(document g (:context (\"https://a.org/c.json\" \"https://a.org/c.json\") :a 1))"
+    , ("a context array is written as it is",       compilesToJSON "(document g (:@context (\"https://a.org/c.json\" \"https://a.org/c.json\") :a 1))"
                                                                    "{\"@context\": [\"https://a.org/c.json\", \"https://a.org/c.json\"], \"a\": 1}")
-    , ("its entries in their order",                compilesToJSON "(document g (:context (\"https://a.org/c.json\" (:ex \"https://e.org/\") \"https://a.org/c.json\") :a 1))"
+    , ("its entries in their order",                compilesToJSON "(document g (:@context (\"https://a.org/c.json\" (:ex \"https://e.org/\") \"https://a.org/c.json\") :a 1))"
                                                                    "{\"@context\": [\"https://a.org/c.json\", {\"ex\": \"https://e.org/\"}, \"https://a.org/c.json\"], \"a\": 1}")
     , ("validate keeps a repeat",                   withTests 1 . property $
                                                        fmap (T.filter (/= ' ') . T.filter (/= '\n') . TL.toStrict)
@@ -1669,17 +1660,13 @@ contexts = Group "Contexts: a context is a value"
 
     -- A context is not read as JSON-LD: the compiler knows no vocabulary, and a context's shape is
     -- for a vocabulary's own functions and refinements to check, so any value is written as it is
-    , ("a context is not checked",                  compilesToJSON "(document g (:context (:ex 5) :a 1))"
+    , ("a context is not checked",                  compilesToJSON "(document g (:@context (:ex 5) :a 1))"
                                                                    "{\"@context\": {\"ex\": 5}, \"a\": 1}")
-    , ("nor is a remote one's URL",                 compilesToJSON "(document g (:context \"not a url\" :a 1))"
+    , ("nor is a remote one's URL",                 compilesToJSON "(document g (:@context \"not a url\" :a 1))"
                                                                    "{\"@context\": \"not a url\", \"a\": 1}")
-    , ("a date is a string in a context too",       compilesToJSON "(document g (:context (:@vocab #date \"2020-01-01T00:00:00Z\") :a 1))"
-                                                                   "{\"@context\": {\"@vocab\": \"2020-01-01T00:00:00Z\"}, \"a\": 1}")
-    , ("the (context (...)) form is replaced",      failsWith "has been replaced by ':context value'"
-                                                              "(document g ((context (vocab \"https://e.org/\")) :a 1))")
     ]
     where
-    ctx = "(define/procedure c () (:context \"https://a.org/c.json\" :a 1)) (define/procedure d () (:context \"https://d.org/c.json\" :d 4)) "
+    ctx = "(define/procedure c () (:@context \"https://a.org/c.json\" :a 1)) "
 
 
 -- A special form's name is bound like any other name, as in Scheme: a binding around a form,

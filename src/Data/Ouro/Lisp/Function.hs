@@ -16,7 +16,6 @@ module Data.Ouro.Lisp.Function
 , refinementResult
 , untypedArguments
 , removedAttrForm
-, removedContextForm
 , removedLocalDefn
 , removedNth
 , requiredArgument
@@ -156,7 +155,7 @@ checkParams pos params = do
 -- is never called.
 functionBody :: Text -> SourcePos -> [S.Expr] -> Either OuroError S.Expr
 functionBody name pos body
-    -- A ':key value' (or ':context') at the root of the body is a spliced record
+    -- A ':key value' at the root of the body is a spliced record
     | splicedAttr : _ <- filter isSplicedAttr body
         = lexicalError ("The function '" <> name <> "' has a ':key value' attribute pair directly in its body.")
           & withBlurb ( "A function's body is one result expression, written as it would be anywhere else. "
@@ -193,9 +192,8 @@ functionBody name pos body
 
     where
     isSplicedAttr = \case
-                      S.Form _ (S.Symbol _ "%attr"   : _) -> True
-                      S.Form _ (S.Symbol _ "context" : _) -> True
-                      _notAField                          -> False
+                      S.Form _ (S.Symbol _ "%attr" : _) -> True
+                      _notAField                        -> False
 
     isReturn = isHeadedBy "return"
 
@@ -302,18 +300,6 @@ removedNth pos =
     & withBlurb ( "An index is written in get's path: (get xs 0) is the first element, (get xs -1) the last, "
                <> "and (get p classified_as 0 _label) reaches through an Array. "
                <> "A Record's attribute pairs are reached by key, never by position."
-                )
-    & OuroError pos
-
-
--- '(context (...))' was replaced by ':context value': a record's context is an ordinary
--- value, written as JSON-LD writes it
-removedContextForm :: SourcePos -> OuroError
-removedContextForm pos =
-    lexicalError "The (context (...)) form has been replaced by ':context value'."
-    & withBlurb ( "A record's context is written as JSON-LD writes it: a remote context, (:context \"https://...\" ...); "
-               <> "a local context, (:context (:@vocab \"https://...\") ...); "
-               <> "or several, in order, (:context (\"https://...\" (:term \"https://...\")) ...)."
                 )
     & OuroError pos
 
