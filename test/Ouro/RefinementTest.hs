@@ -13,166 +13,169 @@ import qualified Data.Ouro.Refinement      as R
 import           Data.Text                 (Text)
 import qualified Data.Text                 as T
 import           Hedgehog
-import           Utils                     (compilesToJSON, compilesWithoutWarnings, failsWith,
+import           MLUtils                   (compilesToJSON, compilesWithoutWarnings, failsWith,
                                             failsWithout, importsFailTimes, warnsWith, warnsWithout)
+import qualified Utils                     as Lisp
 
 
 -- A case takes its subject's type apart: each head a type written raw, asked of the subject,
 -- the first that holds taken
 heads :: Group
 heads = Group "Case: heads are types, asked of the subject"
-    [ ("a built-in type heads a branch",             compilesToJSON "(document g (:a (case 2 (text \"t\") (number \"n\") (otherwise \"o\")) :b (case \"x\" (number \"n\") (otherwise \"o\"))))"
+    [ ("a built-in type heads a branch",             compilesToJSON "let g : Document =\n  a = 2\n        | Text = \"t\"\n        | Number = \"n\"\n        | otherwise = \"o\"\n  b = \"x\"\n        | Number = \"n\"\n        | otherwise = \"o\"\n"
                                                                     "{\"a\": \"n\", \"b\": \"o\"}")
-    , ("as does a refinement",                       compilesToJSON (person <> "(document g (:a (case (make record :type \"Person\") (person \"p\") (otherwise \"o\")) :b (case 1 (person \"p\") (otherwise \"o\"))))")
+    , ("as does a refinement",                       compilesToJSON (person <> "let g : Document =\n  a = (type = \"Person\")\n        | Person = \"p\"\n        | otherwise = \"o\"\n  b = 1\n        | Person = \"p\"\n        | otherwise = \"o\"\n")
                                                                     "{\"a\": \"p\", \"b\": \"o\"}")
-    , ("a set expression",                           compilesToJSON "(document g (:r (case \"print\" ((∪ \"painting\" \"print\") \"art\") (otherwise \"other\"))))"
+    , ("a set expression",                           compilesToJSON "let g : Document =\n  r = \"print\"\n        | \"painting\" ∪ \"print\" = \"art\"\n        | otherwise = \"other\"\n"
                                                                     "{\"r\": \"art\"}")
-    , ("a record type",                              compilesToJSON "(document g (:r (case (make record :type \"Group\") ((record <type ↦ \"Group\">) \"g\") (otherwise \"o\"))))"
+    , ("a record type",                              compilesToJSON "let g : Document =\n  r = (type = \"Group\")\n        | Record type -> \"Group\" .. = \"g\"\n        | otherwise = \"o\"\n"
                                                                     "{\"r\": \"g\"}")
-    , ("a maplet type, its binder bound",            compilesToJSON "(document g (:r (case (make record :_label \"Manet\") (<_label ↦ ?l> l) (otherwise \"none\"))))"
+    , ("a maplet type, its binder bound",            compilesToJSON "let g : Document =\n  r = (_label = \"Manet\")\n        | Record _label -> ?l = l\n        | otherwise = \"none\"\n"
                                                                     "{\"r\": \"Manet\"}")
-    , ("a binder names the narrowed subject",        compilesToJSON "(document g (:r (case 5 (<?n ⊢ number> (* n 2)) (otherwise 0))))"
+    , ("a binder names the narrowed subject",        compilesToJSON "let g : Document =\n  r = 5\n        | (?n : Number) = n * 2\n        | otherwise = 0\n"
                                                                     "{\"r\": 10}")
-    , ("a boolean value heads a branch",             compilesToJSON "(document g (:a (case true (true \"yes\") (otherwise \"no\")) :b (case (gt 1 2) (true \"yes\") (otherwise \"no\"))))"
+    , ("a boolean value heads a branch",             compilesToJSON "let g : Document =\n  a = true\n        | true = \"yes\"\n        | otherwise = \"no\"\n  b = 1 > 2\n        | true = \"yes\"\n        | otherwise = \"no\"\n"
                                                                     "{\"a\": \"yes\", \"b\": \"no\"}")
-    , ("a value written is matched as before",       compilesToJSON "(document g (:r (case 3 (3 \"three\") (otherwise \"o\"))))"
+    , ("a value written is matched as before",       compilesToJSON "let g : Document =\n  r = 3\n        | 3 = \"three\"\n        | otherwise = \"o\"\n"
                                                                     "{\"r\": \"three\"}")
-    , ("a value named as a head is its singleton",   compilesToJSON "(document g (:r (let ($limit 3) (case 3 (limit \"same\") (otherwise \"o\")))))"
+    , ("a value named as a head is its singleton",   compilesToJSON "let g : Document =\n  r = 3\n        | Limit = \"same\"\n        | otherwise = \"o\"\n      where limit = 3\n"
                                                                     "{\"r\": \"same\"}")
     , ("a name nothing binds is an unknown refinement", failsWith "Unknown refinement: Limit"
-                                                                 "(document g (:r (case 3 (limit \"same\") (otherwise \"o\"))))")
+                                                                 "let g : Document =\n  r = 3\n        | Limit = \"same\"\n        | otherwise = \"o\"\n")
 
       -- Written another way, retired until 0.10.0.0
-    , ("(∈ T) heading a branch is warned of",        warnsWith "'(∈ T) heading a branch' is now written 'T alone, a head being a type: (T …)'"
+      -- The Lisp's old heads, going with it: ML writes a head as a type, a union for alternatives
+    , ("(∈ T) heading a branch is warned of",        Lisp.warnsWith "'(∈ T) heading a branch' is now written 'T alone, a head being a type: (T …)'"
                                                               "(document g (:r (case 2 ((∈ number) \"n\") (otherwise \"o\"))))")
-    , ("as is a branch of alternatives",             warnsWith "'a branch of alternatives, ((a b) …)' is now written 'a union, ((∪ a b) …)'"
+    , ("as is a branch of alternatives",             Lisp.warnsWith "'a branch of alternatives, ((a b) …)' is now written 'a union, ((∪ a b) …)'"
                                                               "(document g (:r (case \"a\" ((\"a\" \"b\") \"ab\") (otherwise \"o\"))))")
     , ("as is when, a relation of the subject its section", warnsWith "'(when c) heading a branch' is now written '((gt 3) …)'"
-                                                                     "(document g (let ($x 5) (:r (case x ((when (gt x 3)) \"big\") (otherwise \"small\")))))")
+                                                                     "let g : Document =\n  r = x\n        | When (Gt X 3) = \"big\"\n        | otherwise = \"small\"\n  where x = 5\n")
     , ("with a value named in it",                   warnsWith "'(when c) heading a branch' is now written '((gt limit) …)'"
-                                                              "(document g (let ($x 5 $limit 3) (:r (case x ((when (gt x limit)) \"big\") (otherwise \"small\")))))")
+                                                              "let g : Document =\n  r = x\n        | When (Gt X Limit) = \"big\"\n        | otherwise = \"small\"\n  where x     = 5\n        limit = 3\n")
     , ("any other condition a case on it",           warnsWith "'(when c) heading a branch' is now written '(case c (true …) (otherwise …))'"
-                                                              "(document g (let ($x 5 $flag true) (:r (case x ((when flag) \"yes\") (otherwise \"no\")))))")
-    , ("a raw head is not",                          compilesWithoutWarnings "(document g (:r (case 2 (number \"n\") (otherwise \"o\"))))")
+                                                              "let g : Document =\n  r = x\n        | When Flag = \"yes\"\n        | otherwise = \"no\"\n  where x    = 5\n        flag = true\n")
+    , ("a raw head is not",                          compilesWithoutWarnings "let g : Document =\n  r = 2\n        | Number = \"n\"\n        | otherwise = \"o\"\n")
 
       -- As it runs, what the earlier heads answered decides later ones, the branch taken the same
-    , ("a head within one that failed is not asked", compilesToJSON (person <> "(document g (:r (case (make record :x 1) (person \"p\") ((∩ person (has x)) \"px\") (record \"r\") (otherwise \"o\"))))")
+    , ("a head within one that failed is not asked", compilesToJSON (person <> "let g : Document =\n  r = (x = 1)\n        | Person = \"p\"\n        | Person ∩ Has x = \"px\"\n        | Record = \"r\"\n        | otherwise = \"o\"\n")
                                                                     "{\"r\": \"r\"}")
-    , ("a head the earlier ones leave open is",      compilesToJSON (person <> "(document g (:r (case (make record :type \"Person\" :x 1) ((has y) \"y\") ((∩ person (has x)) \"px\") (otherwise \"o\"))))")
+    , ("a head the earlier ones leave open is",      compilesToJSON (person <> "let g : Document =\n  r = (type = \"Person\" x = 1)\n        | Has y = \"y\"\n        | Person ∩ Has x = \"px\"\n        | otherwise = \"o\"\n")
                                                                     "{\"r\": \"px\"}")
 
       -- Results: judged against the type the model states the case gives
-    , ("a case states what it gives",                compilesToJSON "(document g (:r (case ⊢ text 2 (number \"n\") (otherwise \"o\"))))"
+    , ("a case states what it gives",                compilesToJSON "let g : Document =\n  r = (2\n         | Number = \"n\"\n         | otherwise = \"o\") :: Text\n"
                                                                     "{\"r\": \"n\"}")
-    , ("a branch outside it fails as it returns",    failsWith "role = CaseResult"
-                                                              "(define/procedure k (x) x) (document g (:r (case ⊢ text 2 (number (k 5)) (otherwise \"o\"))))")
+      -- ML's case states no type of its own: the type around it is asserted of its result
+    , ("a branch outside it fails as it returns",    failsWith "role = Assertion"
+                                                              "let k x = x\nlet g : Document =\n  r = (2\n         | Number = k 5\n         | otherwise = \"o\") :: Text\n")
     , ("and is reported where written, if known",    warnsWith "This branch gives 5, outside Text"
-                                                              "(define/procedure k (x) (case ⊢ text x (number 5) (otherwise \"o\"))) (document g (:r (k \"a\")))")
+                                                              "let k x =\n  (x\n     | Number = 5\n     | otherwise = \"o\") :: Text\nlet g : Document =\n  r = k \"a\"\n")
     , ("as against a function's result",             warnsWith "This branch gives 2, outside Text"
-                                                              "(define/procedure f ⊢ text (x) (case x (1 \"one\") (otherwise 2))) (document g (:r (f 1)))")
+                                                              "let f x : Text =\n  x\n    | 1 = \"one\"\n    | otherwise = 2\nlet g : Document =\n  r = f 1\n")
     , ("a result of kinds stated nowhere",           warnsWith "This case gives a text or a number, stated nowhere"
-                                                              "(define/procedure f (x) (case x (1 \"one\") (otherwise 2))) (document g (:r (f 1)))")
+                                                              "let f x =\n  x\n    | 1 = \"one\"\n    | otherwise = 2\nlet g : Document =\n  r = f 1\n")
     , ("stated as a union, it is not",               warnsWithout "stated nowhere"
-                                                              "(define/procedure f (x) (case ⊢ (∪ text number) x (1 \"one\") (otherwise 2))) (document g (:r (f 1)))")
+                                                              "let f x =\n  (x\n     | 1 = \"one\"\n     | otherwise = 2) :: Text ∪ Number\nlet g : Document =\n  r = f 1\n")
     , ("nor are results of one kind",                warnsWithout "stated nowhere"
-                                                              "(define/procedure f (x) (case x (1 \"one\") (otherwise \"2020-01-01T00:00:00Z\"))) (document g (:r (f 1)))")
+                                                              "let f x =\n  x\n    | 1 = \"one\"\n    | otherwise = \"2020-01-01T00:00:00Z\"\nlet g : Document =\n  r = f 1\n")
 
       -- Stated by the written type around it: an assertion, a constant's type, the case a branch
       -- result is of; never the slot it is passed into
     , ("as against an assertion around it",          warnsWith "This branch gives 2, outside Text"
-                                                              "(define/procedure f (<x ⊢ number>) <(case x (1 \"one\") (otherwise 2)) ⊢ text>) (document g (:r (f 1)))")
+                                                              "let f (x : Number) =\n  (x | 1 = \"one\" | otherwise = 2) :: Text\nlet g : Document =\n  r = f 1\n")
     , ("an assertion stating a union states it",     warnsWithout "stated nowhere"
-                                                              "(define/procedure f (<x ⊢ number>) (to-string <(case x (1 \"one\") (otherwise 2)) ⊢ (∪ text number)>)) (document g (:r (f 1)))")
+                                                              "let f (x : Number) =\n  to_string ((x | 1 = \"one\" | otherwise = 2) :: Text ∪ Number)\nlet g : Document =\n  r = f 1\n")
     , ("as against a constant's type",               warnsWith "This branch gives 2, outside Text"
-                                                              "(define/constant c ⊢ text (case 1 (1 \"one\") (otherwise 2))) (document g (:r c))")
+                                                              "let c : Text =\n  1\n    | 1 = \"one\"\n    | otherwise = 2\nlet g : Document =\n  r = c\n")
     , ("a case in a branch's result, as its case",   warnsWith "This branch gives 2, outside Text"
-                                                              "(define/procedure f ⊢ text (<x ⊢ number> <y ⊢ number>) (case x (1 (case y (1 2) (otherwise \"b\"))) (otherwise \"c\"))) (document g (:r (f 2 2)))")
+                                                              "let f (x : Number) (y : Number) : Text =\n  x\n    | 1 = (y | 1 = 2 | otherwise = \"b\")\n    | otherwise = \"c\"\nlet g : Document =\n  r = f 2 2\n")
     , ("a case given as an argument, not as the function's result", warnsWithout "outside Text"
-                                                              "(define/procedure f ⊢ text (<x ⊢ number>) (to-string (case x (1 2) (otherwise 3)))) (document g (:r (f 1)))")
+                                                              "let f (x : Number) : Text =\n  to_string (x | 1 = 2 | otherwise = 3)\nlet g : Document =\n  r = f 1\n")
     ]
     where
-    person = "(define/refinement person <p ⊢ (record <type ↦ \"Person\">)> (doc \"A person.\")) "
+    person = "refinement Person =\n  doc \"A person.\"\n  Record type -> \"Person\" ..\n"
 
 
 -- A built-in that answers yes or no about its subject is a relation: a refinement of its first
 -- parameter given the rest, its value of the refinement kind, called as before
 relations :: Group
 relations = Group "Refinements: the built-in relations"
-    [ ("a comparison is a refinement",               compilesToJSON "(document g (:a <gt ∈ refinement> :b <gt ∈ procedure> :c <date/before ∈ refinement>))"
+    [ ("a comparison is a refinement",               compilesToJSON "let g : Document =\n  a = gt ∈ Refinement\n  b = gt ∈ Procedure\n  c = date/before ∈ Refinement\n"
                                                                     "{\"a\": true, \"b\": false, \"c\": true}")
-    , ("a procedure is not",                         compilesToJSON "(document g (:a <+ ∈ refinement> :b <++ ∈ procedure>))"
+    , ("a procedure is not",                         compilesToJSON "let g : Document =\n  a = (+) ∈ Refinement\n  b = (++) ∈ Procedure\n"
                                                                     "{\"a\": false, \"b\": true}")
-    , ("each is called as before",                   compilesToJSON "(document g (:a (gt 3 1) :b (eq \"a\" \"b\") :c (date/after \"2020-01-01T00:00:00Z\" \"2019-01-01T00:00:00Z\")))"
+    , ("each is called as before",                   compilesToJSON "let g : Document =\n  a = 3 > 1\n  b = \"a\" == \"b\"\n  c = date/after \"2020-01-01T00:00:00Z\" \"2019-01-01T00:00:00Z\"\n"
                                                                     "{\"a\": true, \"b\": false, \"c\": true}")
-    , ("size relates an array and its length",       compilesToJSON "(document g (:a (size (make array 1 2) 2) :b (size (make array) 0) :c (size (make array 1) 2)))"
+    , ("size relates an array and its length",       compilesToJSON "let g : Document =\n  a = size [ 1 | 2 ] 2\n  b = size [ ] 0\n  c = size [ 1 ] 2\n"
                                                                     "{\"a\": true, \"b\": true, \"c\": false}")
     , ("its subject is an array",                    failsWith "role = ArgumentOf (Primitive \"size\") 1"
-                                                              "(document g (:r (size \"ab\" 2)))")
-    , ("and it is the array module's",               compilesToJSON "(import std/array) (document g (:r (array/size (make array 1) 1)))"
+                                                              "let g : Document =\n  r = size \"ab\" 2\n")
+    , ("and it is the array module's",               compilesToJSON "import std/array\nlet g : Document =\n  r = array/size [ 1 ] 1\n"
                                                                     "{\"r\": true}")
 
       -- In a type, a relation given all but its subject, (gt 1600), is a set
-    , ("a section is asserted",                      compilesToJSON "(document g (:r <1700 ⊢ (gt 1600)>))"
+    , ("a section is asserted",                      compilesToJSON "let g : Document =\n  r = 1700 :: Gt 1600\n"
                                                                     "{\"r\": 1700}")
-    , ("and asked",                                  compilesToJSON "(document g (:a <1700 ∈ (gt 1600)> :b <1580 ∈ (gt 1600)> :c <\"x\" ∈ (gt 1600)>))"
+    , ("and asked",                                  compilesToJSON "let g : Document =\n  a = 1700 ∈ Gt 1600\n  b = 1580 ∈ Gt 1600\n  c = \"x\" ∈ Gt 1600\n"
                                                                     "{\"a\": true, \"b\": false, \"c\": false}")
     , ("outside it, the relation's rule",            failsWith "rule = Just \"A number greater than the one given.\""
-                                                              "(document g (:r <1580 ⊢ (gt 1600)>))")
+                                                              "let g : Document =\n  r = 1580 :: Gt 1600\n")
     , ("blaming the assertion",                      failsWith "role = Assertion"
-                                                              "(document g (:r <1580 ⊢ (gt 1600)>))")
+                                                              "let g : Document =\n  r = 1580 :: Gt 1600\n")
     , ("outside its domain too",                     failsWith "rule = Just \"A number greater than the one given.\""
-                                                              "(document g (:r <\"x\" ⊢ (gt 1600)>))")
+                                                              "let g : Document =\n  r = \"x\" :: Gt 1600\n")
     , ("as a parameter's type, the caller",          failsWith "role = ArgumentOf (Defined \"y\") 1"
-                                                              "(define/procedure y (<n ⊢ (∩ number (gt 1600))>) n) (document g (:r (y 1500)))")
+                                                              "let y (n : Number ∩ Gt 1600) = n\nlet g : Document =\n  r = y 1500\n")
     , ("at a key, with a date",                      failsWith "Key \"begin_of_the_begin\""
-                                                              "(define/procedure s ⊢ text (<r ⊢ (record <begin_of_the_begin ↦ (date/after \"2020-01-01T00:00:00Z\")>)>) \"ok\") (document g (:r (s (:begin_of_the_begin \"2019-05-01T00:00:00Z\"))))")
-    , ("each relation in a type",                    compilesToJSON "(document g (:a <\"b\" ∈ (eq \"b\")> :b <\"b\" ∈ (neq \"b\")> :c <2 ∈ (leq 2)> :d <\"Amsterdam\" ∈ (text/contains \"dam\")> :e <(make array 1 2) ∈ (array/contains 2)> :f <\"2020-01-01T00:00:00Z\" ∈ (date/before \"2021-01-01T00:00:00Z\")>))"
+                                                              "let s (r : Record begin_of_the_begin -> (date/After \"2020-01-01T00:00:00Z\") ..) : Text = \"ok\"\nlet g : Document =\n  r = s (begin_of_the_begin = \"2019-05-01T00:00:00Z\")\n")
+    , ("each relation in a type",                    compilesToJSON "let g : Document =\n  a = \"b\" ∈ Eq \"b\"\n  b = \"b\" ∈ Neq \"b\"\n  c = 2 ∈ Leq 2\n  d = \"Amsterdam\" ∈ text/Contains \"dam\"\n  e = [ 1 | 2 ] ∈ array/Contains 2\n  f = \"2020-01-01T00:00:00Z\" ∈ date/Before \"2021-01-01T00:00:00Z\"\n"
                                                                     "{\"a\": true, \"b\": false, \"c\": true, \"d\": true, \"e\": true, \"f\": true}")
-    , ("size takes a type of lengths",               compilesToJSON "(document g (:a <(make array 1 2) ∈ (size 2)> :b <(make array) ∈ (size (gt 0))> :c <(make array 1) ∈ (size (gt 0))>))"
+    , ("size takes a type of lengths",               compilesToJSON "let g : Document =\n  a = [ 1 | 2 ] ∈ Size 2\n  b = [ ] ∈ Size (Gt 0)\n  c = [ 1 ] ∈ Size (Gt 0)\n"
                                                                     "{\"a\": true, \"b\": false, \"c\": true}")
-    , ("a case branch asks one",                     compilesToJSON "(document g (:r (case 5 ((∈ (gt 3)) \"big\") (otherwise \"small\"))))"
+    , ("a case branch asks one",                     compilesToJSON "let g : Document =\n  r = 5\n        | Gt 3 = \"big\"\n        | otherwise = \"small\"\n"
                                                                     "{\"r\": \"big\"}")
-    , ("as a comparison heading it does",            compilesToJSON "(document g (:a (case 5 ((gt 3) \"big\") (otherwise \"small\")) :b (case 1 ((gt 3) \"big\") (otherwise \"small\"))))"
+    , ("as a comparison heading it does",            compilesToJSON "let g : Document =\n  a = 5\n        | Gt 3 = \"big\"\n        | otherwise = \"small\"\n  b = 1\n        | Gt 3 = \"big\"\n        | otherwise = \"small\"\n"
                                                                     "{\"a\": \"big\", \"b\": \"small\"}")
-    , ("a subject outside its domain takes the next", compilesToJSON "(document g (:r (case \"x\" ((gt 3) \"big\") (otherwise \"not a number\"))))"
+    , ("a subject outside its domain takes the next", compilesToJSON "let g : Document =\n  r = \"x\"\n        | Gt 3 = \"big\"\n        | otherwise = \"not a number\"\n"
                                                                     "{\"r\": \"not a number\"}")
-    , ("and with a value named",                     compilesToJSON "(document g (let ($limit 3) (:a (case 5 ((gt limit) \"big\") (otherwise \"small\")) :b (case \"x\" ((gt limit) \"big\") (otherwise \"not a number\")))))"
+    , ("and with a value named",                     compilesToJSON "let g : Document =\n  a = 5\n        | Gt Limit = \"big\"\n        | otherwise = \"small\"\n  b = \"x\"\n        | Gt Limit = \"big\"\n        | otherwise = \"not a number\"\n  where limit = 3\n"
                                                                     "{\"a\": \"big\", \"b\": \"not a number\"}")
-    , ("a parameter's too",                          compilesToJSON "(define/procedure f (<n ⊢ number> <x ⊢ data>) (case x ((gt n) \"big\") (otherwise \"other\"))) (document g (:a (f 3 5) :b (f 3 \"x\")))"
+    , ("a parameter's too",                          compilesToJSON "let f (n : Number) (x : Data) =\n  x\n    | Gt N = \"big\"\n    | otherwise = \"other\"\nlet g : Document =\n  a = f 3 5\n  b = f 3 \"x\"\n"
                                                                     "{\"a\": \"big\", \"b\": \"other\"}")
-    , ("a value computed is still a call",           compilesToJSON "(document g (:r (let ($limit 3) (case 5 ((gt (+ limit 1)) \"big\") (otherwise \"small\")))))"
+    , ("a value computed is still a call",           compilesToJSON "let g : Document =\n  r = 5\n        | Gt (limit + 1) = \"big\"\n        | otherwise = \"small\"\n      where limit = 3\n"
                                                                     "{\"r\": \"big\"}")
     , ("which a text subject is refused by",         failsWith "actualRefinement = \"Text\""
-                                                               "(document g (:r (let ($limit 3) (case \"x\" ((gt (+ limit 1)) \"big\") (otherwise \"small\")))))")
+                                                               "let g : Document =\n  r = \"x\"\n        | Gt (limit + 1) = \"big\"\n        | otherwise = \"small\"\n      where limit = 3\n")
     , ("a fn named is no value",                     failsWith "is a value written"
-                                                               "(document g (let ($f (fn (x) x)) (:a (case 5 ((gt f) \"big\") (otherwise \"small\")))))")
+                                                               "let g : Document =\n  a = 5\n        | Gt F = \"big\"\n        | otherwise = \"small\"\n  where f = fn x => x\n")
     , ("and only that, never a refinement too",      failsWithout "Unknown refinement"
-                                                               "(document g (let ($f (fn (x) x)) (:a (case 5 ((gt f) \"big\") (otherwise \"small\")))))")
+                                                               "let g : Document =\n  a = 5\n        | Gt F = \"big\"\n        | otherwise = \"small\"\n  where f = fn x => x\n")
     , ("nor a procedure",                            failsWithout "not a refinement"
-                                                               "(define/procedure half (<x ⊢ number>) (doc \"d\") x) (define/procedure f (<n ⊢ (gt half)>) (doc \"d\") n) (document g (:a 1))")
+                                                               "let half (x : Number) =\n  doc \"d\"\n  x\nlet f (n : Gt Half) =\n  doc \"d\"\n  n\nlet g : Document =\n  a = 1\n")
 
       -- What is written, checked where it is
     , ("an unknown relation, with the nearest",      failsWith "Unknown refinement: Gtt"
-                                                              "(document g (:r <1 ⊢ (gtt 3)>))")
+                                                              "let g : Document =\n  r = 1 :: Gtt 3\n")
     , ("a refinement takes its subject alone",       failsWith "IncorrectArity"
-                                                              "(define/refinement titled <r ⊢ record> (doc \"t\")) (document g (:r <1 ⊢ (titled 3)>))")
+                                                              "refinement Titled =\n  doc \"t\"\n  Record\nlet g : Document =\n  r = 1 :: Titled 3\n")
     , ("a procedure is no relation",                 failsWith "'Double' is a function, not a refinement"
-                                                              "(define/procedure double (x) (* x 2)) (document g (:r <1 ⊢ (double 3)>))")
+                                                              "let double x = x * 2\nlet g : Document =\n  r = 1 :: Double 3\n")
     , ("a relation's argument is a value written",   failsWith "A relation's argument in a type is a value written"
-                                                              "(document g (:r <1 ⊢ (gt number)>))")
+                                                              "let g : Document =\n  r = 1 :: Gt Number\n")
     , ("with as many as it takes",                   failsWith "IncorrectArity"
-                                                              "(document g (:r <1 ⊢ (gt 1 2)>))")
-    , ("a boolean is a value there like any other",  compilesToJSON "(document g (:a <true ∈ (eq true)> :b <false ∈ (eq true)>))"
+                                                              "let g : Document =\n  r = 1 :: Gt 1 2\n")
+    , ("a boolean is a value there like any other",  compilesToJSON "let g : Document =\n  a = true ∈ Eq true\n  b = false ∈ Eq true\n"
                                                                     "{\"a\": true, \"b\": false}")
     , ("as the whole of a signature's type, warned", warnsWith "A boolean, Eq true, is the whole of a type"
-                                                              "(define/procedure f (<x ⊢ (eq true)>) x) (document g (:r (f true)))")
+                                                              "let f (x : Eq true) = x\nlet g : Document =\n  r = f true\n")
     , ("as is a boolean written",                    warnsWith "A boolean, true, is the whole of a type"
-                                                              "(define/procedure f (<flag ⊢ true>) flag) (document g (:r (f true)))")
+                                                              "let f (flag : true) = flag\nlet g : Document =\n  r = f true\n")
     , ("but not inside a record type",               warnsWithout "is the whole of a type"
-                                                              "(define/procedure f (<r ⊢ (record <done ↦ true>)>) r) (document g (:r (f (:done true))))")
+                                                              "let f (r : Record done -> true ..) = r\nlet g : Document =\n  r = f (done = true)\n")
     , ("nor in a question",                          warnsWithout "is the whole of a type"
-                                                              "(document g (:r <true ∈ true>))")
-    , ("a value made is no relation",                failsWith "A type is a refinement's name"
+                                                              "let g : Document =\n  r = true ∈ true\n")
+    , ("a value made is no relation",                Lisp.failsWith "A type is a refinement's name"
                                                               "(define/procedure f (<x ⊢ (make array)>) x) (document g (:r (f 1)))")
     ]
 
@@ -183,51 +186,52 @@ relations = Group "Refinements: the built-in relations"
 -- true, or a type asked of the subject, is warned of, pointing to the binder.
 bodyless :: Group
 bodyless = Group "Refinements: body-less, true by their signature"
-    [ ("a refinement with no body is its domain",    compilesToJSON (person <> "(document g (:r <(make record :type \"Person\") ⊢ person>))")
+    [ ("a refinement with no body is its domain",    compilesToJSON (person <> "let g : Document =\n  r = (type = \"Person\") :: Person\n")
                                                                     "{\"r\": {\"type\": \"Person\"}}")
-    , ("its subject may be in parentheses",          compilesToJSON "(define/refinement person (<p ⊢ (record <type ↦ \"Person\">)>) (doc \"A person.\")) (document g (:r <(make record :type \"Person\") ⊢ person>))"
+    , ("its subject may be in parentheses",          compilesToJSON "refinement Person =\n  doc \"A person.\"\n  Record type -> \"Person\" ..\nlet g : Document =\n  r = (type = \"Person\") :: Person\n"
                                                                     "{\"r\": {\"type\": \"Person\"}}")
     , ("outside it, the assertion is blamed",        failsWith "role = Assertion"
-                                                              (person <> "(document g (:r <(make record :type \"Group\") ⊢ person>))"))
+                                                              (person <> "let g : Document =\n  r = (type = \"Group\") :: Person\n"))
     , ("with its doc as the rule",                   failsWith "rule = Just \"A person.\""
-                                                              (person <> "(document g (:r <(make record :type \"Group\") ⊢ person>))"))
+                                                              (person <> "let g : Document =\n  r = (type = \"Group\") :: Person\n"))
     , ("and the trail through its domain",           failsWith "Asks \"person\""
-                                                              (person <> "(document g (:r <(make record :type \"Group\") ⊢ person>))"))
+                                                              (person <> "let g : Document =\n  r = (type = \"Group\") :: Person\n"))
     , ("as an argument, the caller",                 failsWith "role = ArgumentOf (Defined \"named\") 1"
-                                                              (person <> "(define/procedure named (<p ⊢ person>) 1) (document g (:r (named (make record :type \"Group\"))))"))
-    , ("asked, it answers by its domain",            compilesToJSON (person <> "(document g (:a <(make record :type \"Person\") ∈ person> :b <(make record :type \"Group\") ∈ person> :c <1 ∈ person>))")
+                                                              (person <> "let named (p : Person) = 1\nlet g : Document =\n  r = named (type = \"Group\")\n"))
+    , ("asked, it answers by its domain",            compilesToJSON (person <> "let g : Document =\n  a = (type = \"Person\") ∈ Person\n  b = (type = \"Group\") ∈ Person\n  c = 1 ∈ Person\n")
                                                                     "{\"a\": true, \"b\": false, \"c\": false}")
-    , ("a case branch asks it",                      compilesToJSON (person <> "(document g (:r (case (make record :type \"Person\") ((∈ person) \"a person\") (otherwise \"other\"))))")
+    , ("a case branch asks it",                      compilesToJSON (person <> "let g : Document =\n  r = (type = \"Person\")\n        | Person = \"a person\"\n        | otherwise = \"other\"\n")
                                                                     "{\"r\": \"a person\"}")
-    , ("asked, it is true in its domain",            compilesToJSON (person <> "(document g (:r <(make record :type \"Person\") ∈ person>))")
+    , ("asked, it is true in its domain",            compilesToJSON (person <> "let g : Document =\n  r = (type = \"Person\") ∈ Person\n")
                                                                     "{\"r\": true}")
-    , ("it may recurse through its domain",          compilesToJSON (nameTree <> "(document g (:r <(make record :type \"Name\" :part (make array (make record :type \"Name\" :content \"Manet\"))) ⊢ name-tree>))")
+    , ("it may recurse through its domain",          compilesToJSON (nameTree <> "let g : Document =\n  r = (type = \"Name\" part = [ (type = \"Name\" content = \"Manet\") ]) :: Name-Tree\n")
                                                                     "{\"r\": {\"type\": \"Name\", \"part\": [{\"type\": \"Name\", \"content\": \"Manet\"}]}}")
     , ("and fails on a part outside it",             failsWith "rule = Just \"A Name, whose parts are Names.\""
-                                                              (nameTree <> "(document g (:r <(make record :type \"Name\" :part (make array (make record :type \"Name\" :contents \"Manet\"))) ⊢ name-tree>))"))
+                                                              (nameTree <> "let g : Document =\n  r = (type = \"Name\" part = [ (type = \"Name\" contents = \"Manet\") ]) :: Name-Tree\n"))
     , ("an unknown refinement in its domain is named", failsWith "Titeld"
-                                                              "(define/refinement t <x ⊢ titeld> (doc \"t\")) (document g (:ok 1))")
-    , ("a procedure still needs a body",             failsWith "has no result expression"
+                                                              "refinement T =\n  doc \"t\"\n  Titeld\nlet g : Document =\n  ok = 1\n")
+    , ("a procedure still needs a body",             Lisp.failsWith "has no result expression"
                                                               "(define/procedure f (x)) (document g (:ok 1))")
-    , ("a body-less refinement is not warned of",    compilesWithoutWarnings (person <> "(document g (:r <(make record :type \"Person\") ⊢ person>))"))
+    , ("a body-less refinement is not warned of",    compilesWithoutWarnings (person <> "let g : Document =\n  r = (type = \"Person\") :: Person\n"))
 
       -- A body that adds nothing to the signature
     , ("a body of true is warned of",                warnsWith "The body of the refinement 'Short' adds nothing to its signature"
-                                                              "(define/refinement short (<x ⊢ text>) (doc \"Short.\") true) (document g (:ok 1))")
+                                                              "refinement Short =\n  doc \"Short.\"\n  <x ∈ Text : true>\nlet g : Document =\n  ok = 1\n")
     , ("a body that is a type is too, as its binder", warnsWith "refinement Painting = Record classified_as -> Value type -> \"HumanMadeObject\""
-                                                              "(define/refinement painting (<w ⊢ record>) (doc \"A painting.\") (and <w ∈ (has classified_as)> <w ∈ <type ↦ \"HumanMadeObject\">>)) (document g (:ok 1))")
-    , ("has, eq, or and not read as their types",    warnsWith "Record ∖ (Has a ∪ Record type -> \"Group\")"
+                                                              "refinement Painting =\n  doc \"A painting.\"\n  <w ∈ Record : w ∈ Has classified_as and w ∈ Record type -> \"HumanMadeObject\" ..>\nlet g : Document =\n  ok = 1\n")
+      -- In the Lisp until gaps 85 and 97: ML refuses not ( … ) in a set-builder, and reads == as Eq
+    , ("has, eq, or and not read as their types",    Lisp.warnsWith "Record ∖ (Has a ∪ Record type -> \"Group\")"
                                                               "(define/refinement other (<x ⊢ record>) (doc \"Other.\") (not (or (has x a) (∈ x <type ↦ \"Group\">)))) (document g (:ok 1))")
-    , ("a text compared is its singleton",           warnsWith "\"print\" ∪ \"painting\""
+    , ("a text compared is its singleton",           Lisp.warnsWith "\"print\" ∪ \"painting\""
                                                               "(define/refinement kind (<x ⊢ text>) (doc \"A kind.\") (or (eq x \"print\") (eq x \"painting\"))) (document g (:ok 1))")
     , ("a body computing anything else is not",      warnsWithout "The body of the refinement"
-                                                              "(import std/text) (define/refinement short (<x ⊢ text>) (doc \"Short.\") (lt (text/length x) 10)) (document g (:ok 1))")
+                                                              "import std/text\nrefinement Short =\n  doc \"Short.\"\n  <x ∈ Text : text/length x < 10>\nlet g : Document =\n  ok = 1\n")
     , ("nor one asking of another value",            warnsWithout "The body of the refinement"
-                                                              "(define/refinement same (<x ⊢ text>) (doc \"Same.\") (eq \"a\" x)) (document g (:ok 1))")
+                                                              "refinement Same =\n  doc \"Same.\"\n  <x ∈ Text : \"a\" == x>\nlet g : Document =\n  ok = 1\n")
     ]
     where
-    person   = "(define/refinement person <p ⊢ (record <type ↦ \"Person\">)> (doc \"A person.\")) "
-    nameTree = "(define/refinement name-tree <n ⊢ (∪ (record <type ↦ \"Name\"> <content ↦ text>) (record <type ↦ \"Name\"> <part ↦ (array name-tree)>))> (doc \"A Name, whose parts are Names.\")) "
+    person   = "refinement Person =\n  doc \"A person.\"\n  Record type -> \"Person\" ..\n"
+    nameTree = "refinement Name-Tree =\n  doc \"A Name, whose parts are Names.\"\n  Record type -> \"Name\" content -> Text .. ∪ Record type -> \"Name\" part -> (Array Name-Tree) ..\n"
 
 
 -- A value outside a requirement is a Refinement Failed, which keeps, as data, what was required,
@@ -238,15 +242,15 @@ requirements :: Group
 requirements = Group "Refinements: a failure, its role and its trail"
     [ -- The role: an argument, a result, an assertion
       ("an argument's role names the call and the position", failsWith "role = ArgumentOf (Defined \"double\") 1"
-                                                              "(define/procedure double (<n ⊢ number>) (* n 2)) (document g (:r (double \"x\")))")
+                                                              "let double (n : Number) = n * 2\nlet g : Document =\n  r = double \"x\"\n")
     , ("as a fn's does, unnamed",                     failsWith "role = ArgumentOf Lambda 1"
-                                                              "(document g (:r (let ($f (fn (<n ⊢ number>) n)) (f \"x\"))))")
+                                                              "let g : Document =\n  r = f \"x\"\n      where f = fn (n : Number) => n\n")
     , ("a result's role names the function",          failsWith "role = ResultOf (Defined \"label\")"
-                                                              "(define/procedure label ⊢ number (who) who) (document g (:r (label \"a\")))")
+                                                              "let label who : Number = who\nlet g : Document =\n  r = label \"a\"\n")
     , ("an assertion's role is itself",               failsWith "role = Assertion"
-                                                              "(document g (:a <1 ⊢ text>))")
+                                                              "let g : Document =\n  a = 1 :: Text\n")
     , ("the value given is kept with its kind",       failsWith "given = \"Text\", givenKind = Just RText"
-                                                              "(define/procedure double (<n ⊢ number>) (* n 2)) (document g (:r (double \"x\")))")
+                                                              "let double (n : Number) = n * 2\nlet g : Document =\n  r = double \"x\"\n")
 
       -- Blame follows from the role, Findler and Felleisen's negative and positive positions
     , ("an argument blames the caller",               blames (R.ArgumentOf (R.Defined "f") 1) R.Caller)
@@ -256,63 +260,63 @@ requirements = Group "Refinements: a failure, its role and its trail"
 
       -- The trail: each step the check took into the value, down to the part that failed
     , ("a value that fails as a whole has no trail",  failsWith "trail = []"
-                                                              "(document g (:a <1 ⊢ text>))")
+                                                              "let g : Document =\n  a = 1 :: Text\n")
     , ("an array's element, counted from 1",          failsWith "stepPart = Element 2, stepType = Named RNumber"
-                                                              "(define/procedure f (<xs ⊢ (array number)>) xs) (document g (:r (f (1 \"x\"))))")
+                                                              "let f (xs : Array Number) = xs\nlet g : Document =\n  r = f [ 1 | \"x\" ]\n")
     , ("a record's key",                              failsWith "stepPart = Key \"label\", stepType = Named RText"
-                                                              "(define/procedure f (<r ⊢ (record :label text)>) r) (document g (:r (f (:label 1))))")
+                                                              "let f (r : Record label -> Text ..) = r\nlet g : Document =\n  r = f (label = 1)\n")
     , ("a key that is missing",                       failsWith "stepPart = Missing \"label\""
-                                                              "(define/procedure f (<r ⊢ (record :label text)>) r) (document g (:r (f (:name \"a\"))))")
+                                                              "let f (r : Record label -> Text ..) = r\nlet g : Document =\n  r = f (name = \"a\")\n")
     , ("the operand of ∩ it is outside",              failsWith "stepPart = Whole, stepType = Named RText"
-                                                              "(document g (:a <1 ⊢ (∩ text number)>))")
+                                                              "let g : Document =\n  a = 1 :: Text ∩ Number\n")
     , ("and a refinement's body it broke in",         failsWith "stepPart = Body \"broken\""
-                                                              "(define/refinement broken (<x ⊢ text>) (doc \"b\") (eq <x ⊢ number> 1)) (document g (:r <\"s\" ⊢ broken>))")
+                                                              "refinement Broken =\n  doc \"b\"\n  <x ∈ Text : (x :: Number) == 1>\nlet g : Document =\n  r = \"s\" :: Broken\n")
 
       -- A refinement whose body only asks a type is checked against the type, the trail going on
       -- through it; the trail's end says what was found there
     , ("a refinement that asks a type, through it",   failsWith "stepPart = Asks \"labelled\""
-                                                              (labelled <> "(document g (:a <(:label 1) ⊢ labelled>))"))
+                                                              (labelled <> "let g : Document =\n  a = (label = 1) :: Labelled\n"))
     , ("down to the part that failed",                failsWith "stepPart = Key \"label\", stepType = Named RText}], found = Just \"Number\""
-                                                              (labelled <> "(document g (:a <(:label 1) ⊢ labelled>))"))
+                                                              (labelled <> "let g : Document =\n  a = (label = 1) :: Labelled\n"))
     , ("its doc still the rule",                      failsWith "rule = Just \"has a string label\""
-                                                              (labelled <> "(document g (:a <(:label 1) ⊢ labelled>))"))
-    , ("asked, it is still false",                    compilesToJSON (labelled <> "(document g (:a <(:label 1) ∈ labelled> :b <(:label \"x\") ∈ labelled>))")
+                                                              (labelled <> "let g : Document =\n  a = (label = 1) :: Labelled\n"))
+    , ("asked, it is still false",                    compilesToJSON (labelled <> "let g : Document =\n  a = (label = 1) ∈ Labelled\n  b = (label = \"x\") ∈ Labelled\n")
                                                                    "{\"a\": false, \"b\": true}")
     , ("and a broken refinement inside it, an error", failsWith "stepPart = Body \"broken\""
-                                                              "(define/refinement broken (<x ⊢ text>) (doc \"b\") (eq <x ⊢ number> 1)) (define/refinement holds-broken (<r ⊢ record>) (doc \"h\") <r ∈ (record :k broken)>) (document g (:a <(:k \"s\") ∈ holds-broken>))")
+                                                              "refinement Broken =\n  doc \"b\"\n  <x ∈ Text : (x :: Number) == 1>\nrefinement Holds-Broken =\n  doc \"h\"\n  <r ∈ Record : r ∈ Record k -> Broken ..>\nlet g : Document =\n  a = (k = \"s\") ∈ Holds-Broken\n")
     , ("a failure deep in an array says what it found", failsWith "found = Just \"Text\""
-                                                              "(define/procedure f (<xs ⊢ (array number)>) xs) (document g (:r (f (1 \"x\"))))")
+                                                              "let f (xs : Array Number) = xs\nlet g : Document =\n  r = f [ 1 | \"x\" ]\n")
     , ("and none without a trail",                    failsWith "trail = [], found = Nothing"
-                                                              "(document g (:a <1 ⊢ text>))")
+                                                              "let g : Document =\n  a = 1 :: Text\n")
 
       -- A value that is an error is not outside a type: it passes through a check as itself, so
       -- one mistake is one error, where it was made
     , ("an error in an array is reported once",       importsFailTimes 1 []
-                                                              "(define/procedure total ⊢ number (<xs ⊢ (array number)>) (fold xs 0 +)) (document g (:xs (make array <\"a\" ⊢ number>) :r (total xs)))")
+                                                              "let total (xs : Array Number) : Number = fold xs 0 (+)\nlet g : Document =\n  xs = [ \"a\" :: Number ]\n  r  = total xs\n")
     , ("as is one in a record",                       importsFailTimes 1 []
-                                                              "(define/procedure k-of ⊢ number (<r ⊢ (record :k number)>) (get r k)) (document g (:rr (:k <\"b\" ⊢ number>) :s (k-of rr)))")
+                                                              "let k_of (r : Record k -> Number ..) : Number = get r k\nlet g : Document =\n  rr =\n    k = \"b\" :: Number\n  s  = k_of rr\n")
     , ("and one checked as a whole",                  importsFailTimes 1 []
-                                                              "(define/procedure f (<n ⊢ number>) n) (document g (:x <\"a\" ⊢ number> :r (f x)))")
+                                                              "let f (n : Number) = n\nlet g : Document =\n  x = \"a\" :: Number\n  r = f x\n")
 
       -- A defined refinement: its rule is its doc, and its domain is asked first
     , ("a defined refinement's rule is its doc",      failsWith "rule = Just \"has a title\""
-                                                              (titled <> "(document g (:r <(:a 1) ⊢ titled>))"))
+                                                              (titled <> "let g : Document =\n  r = (a = 1) :: Titled\n"))
     , ("a value outside its domain fails as its argument", failsWith "role = ArgumentOf (Defined \"titled\") 1"
-                                                              (titled <> "(document g (:r <1 ⊢ titled>))"))
+                                                              (titled <> "let g : Document =\n  r = 1 :: Titled\n"))
 
       -- ∈ asks: outside, the answer is false; a refinement broken in its body is still an error
-    , ("∈ is false outside a refinement",             compilesToJSON (titled <> "(document g (:r <(:a 1) ∈ titled>))")
+    , ("∈ is false outside a refinement",             compilesToJSON (titled <> "let g : Document =\n  r = (a = 1) ∈ Titled\n")
                                                                    "{\"r\": false}")
-    , ("and outside its domain",                      compilesToJSON (titled <> "(document g (:r <1 ∈ titled>))")
+    , ("and outside its domain",                      compilesToJSON (titled <> "let g : Document =\n  r = 1 ∈ Titled\n")
                                                                    "{\"r\": false}")
     , ("but a broken body is an error, in a union too", failsWith "stepPart = Body \"broken\""
-                                                              "(define/refinement broken (<x ⊢ text>) (doc \"b\") (eq <x ⊢ number> 1)) (document g (:r <\"s\" ∈ (∪ broken number)>))")
+                                                              "refinement Broken =\n  doc \"b\"\n  <x ∈ Text : (x :: Number) == 1>\nlet g : Document =\n  r = \"s\" ∈ Broken ∪ Number\n")
     ]
 
     where
-    titled = "(define/refinement titled (<r ⊢ record>) (doc \"has a title\") (has r title)) "
+    titled = "refinement Titled =\n  doc \"has a title\"\n  <r ∈ Record : has r title>\n"
 
-    labelled = "(define/refinement labelled (<r ⊢ record>) (doc \"has a string label\") <r ∈ (record :label text)>) "
+    labelled = "refinement Labelled =\n  doc \"has a string label\"\n  <r ∈ Record : r ∈ Record label -> Text ..>\n"
 
     blames role party = withTests 1 . property $ R.blame role === party
 
@@ -323,74 +327,76 @@ requirements = Group "Refinements: a failure, its role and its trail"
 -- marked, unless the two are kinds of data side by side.
 kinds :: Group
 kinds = Group "Refinements: every level of the tree is written"
-    [ ("each function is of its kind",                compilesToJSON (functions <> "(document g (:a1 <double ∈ procedure> :a2 <double ∈ refinement> :a3 <short ∈ refinement> :a4 <short ∈ procedure> :a5 <double ∈ function> :a6 <short ∈ function>))")
+    [ ("each function is of its kind",                compilesToJSON (functions <> "let g : Document =\n  a1 = double ∈ Procedure\n  a2 = double ∈ Refinement\n  a3 = short ∈ Refinement\n  a4 = short ∈ Procedure\n  a5 = double ∈ Function\n  a6 = short ∈ Function\n")
                                                                    "{\"a1\": true, \"a2\": false, \"a3\": true, \"a4\": false, \"a5\": true, \"a6\": true}")
-    , ("a built-in and a fn are procedures",          compilesToJSON "(document g (:a1 <+ ∈ procedure> :a2 <+ ∈ refinement> :a3 <(fn (x) x) ∈ procedure>))"
+    , ("a built-in and a fn are procedures",          compilesToJSON "let g : Document =\n  a1 = (+) ∈ Procedure\n  a2 = (+) ∈ Refinement\n  a3 = (fn x => x) ∈ Procedure\n"
                                                                    "{\"a1\": true, \"a2\": false, \"a3\": true}")
-    , ("data is what can be written, value everything", compilesToJSON (functions <> "(document g (:a1 <1 ∈ data> :a2 <1 ∈ value> :a3 <double ∈ data> :a4 <double ∈ value> :a5 <\"s\" ∈ function>))")
+    , ("data is what can be written, value everything", compilesToJSON (functions <> "let g : Document =\n  a1 = 1 ∈ Data\n  a2 = 1 ∈ Value\n  a3 = double ∈ Data\n  a4 = double ∈ Value\n  a5 = \"s\" ∈ Function\n")
                                                                    "{\"a1\": true, \"a2\": true, \"a3\": false, \"a4\": true, \"a5\": false}")
     , ("a function outside data fails",               failsWith "expectedRefinement = \"Data\""
-                                                              (functions <> "(document g (:a <double ⊢ data>))"))
+                                                              (functions <> "let g : Document =\n  a = double :: Data\n"))
 
       -- The kinds are shapes; data is a region, checked through what a sequence holds
-    , ("sequence holds the containers",               compilesToJSON "(document g (:a <(make array 1) ∈ sequence> :b <(make record :k 1) ∈ sequence> :c <1 ∈ sequence>))"
+    , ("sequence holds the containers",               compilesToJSON "let g : Document =\n  a = [ 1 ] ∈ Sequence\n  b = (k = 1) ∈ Sequence\n  c = 1 ∈ Sequence\n"
                                                                      "{\"a\": true, \"b\": true, \"c\": false}")
-    , ("data is checked through a sequence",          compilesToJSON "(document g (:a <(make array 1 (make record :k \"v\")) ∈ data> :b <(make array 1 (make array not)) ∈ data>))"
+    , ("data is checked through a sequence",          compilesToJSON "let g : Document =\n  a = [ 1 | (k = \"v\") ] ∈ Data\n  b = [ 1 | [ not ] ] ∈ Data\n"
                                                                      "{\"a\": true, \"b\": false}")
-    , ("an array holding a function is an array",     compilesToJSON "(document g (:a <(make array not) ∈ array> :b <(make array not) ∈ sequence>))"
+    , ("an array holding a function is an array",     compilesToJSON "let g : Document =\n  a = [ not ] ∈ Array\n  b = [ not ] ∈ Sequence\n"
                                                                      "{\"a\": true, \"b\": true}")
-    , ("function, both kinds named as one, is warned of", warnsWith "'function' is now written 'procedure, or refinement'"
+      -- The Lisp's old spelling, going with it
+    , ("function, both kinds named as one, is warned of", Lisp.warnsWith "'function' is now written 'procedure, or refinement'"
                                                                     "(define/procedure f (<p ⊢ function>) (doc \"d\") 1) (document g (:a 1))")
 
       -- A refinement is a set, asked and never called; asks gives its question as a procedure
-    , ("asks gives a refinement's question",          compilesToJSON (small <> "(document g (:a (forall (make array 1 2) (asks small)) :b (filter (make array 1 5 2) (asks small))))")
+    , ("asks gives a refinement's question",          compilesToJSON (small <> "let g : Document =\n  a = forall [ 1 | 2 ] (asks small)\n  b = filter [ 1 | 5 | 2 ] (asks small)\n")
                                                                      "{\"a\": true, \"b\": [1, 2]}")
     , ("a refinement called is refused",              failsWith "'Small' is a refinement, a set of values, and never called."
-                                                                (small <> "(document g (:a (small 1)))"))
+                                                                (small <> "let g : Document =\n  a = small 1\n"))
     , ("asked instead",                               failsWith "Perhaps ask it: 1 \\8712 Small."
-                                                                (small <> "(document g (:a (small 1)))"))
+                                                                (small <> "let g : Document =\n  a = small 1\n"))
     , ("and one given to be called",                  failsWith "Perhaps give the question it asks of each value: fn x => x \\8712 Small."
-                                                                (small <> "(document g (:a (forall (make array 1 2) small)))"))
+                                                                (small <> "let g : Document =\n  a = forall [ 1 | 2 ] small\n"))
     , ("a refinement parameter called too",           failsWith "Perhaps ask it: x \\8712 P."
-                                                                "(define/procedure f (<p ⊢ refinement> <x ⊢ number>) (doc \"d\") (p x)) (document g (:a 1))")
-    , ("asks still takes one",                        compilesToJSON (small <> "(document g (:a (forall (make array 1 2) (asks small))))")
+                                                                "let f (p : Refinement) (x : Number) =\n  doc \"d\"\n  p x\nlet g : Document =\n  a = 1\n")
+    , ("asks still takes one",                        compilesToJSON (small <> "let g : Document =\n  a = forall [ 1 | 2 ] (asks small)\n")
                                                                      "{\"a\": true}")
       -- The number tower: natural ⊂ integer ⊂ number, the whole numbers, finite, and those from 0
-    , ("integer and natural, the whole numbers",      compilesToJSON "(document g (:a <3 ∈ integer> :b <2.5 ∈ integer> :c <-1 ∈ natural> :d <0 ∈ natural> :e <\"3\" ∈ integer>))"
+    , ("integer and natural, the whole numbers",      compilesToJSON "let g : Document =\n  a = 3 ∈ Integer\n  b = 2.5 ∈ Integer\n  c = (0 - 1) ∈ Natural\n  d = 0 ∈ Natural\n  e = \"3\" ∈ Integer\n"
                                                                      "{\"a\": true, \"b\": false, \"c\": false, \"d\": true, \"e\": false}")
     , ("a fraction is no integer",                    failsWith "actualRefinement = \"a number with a fraction\""
-                                                                "(document g (:a <2.5 ⊢ integer>))")
+                                                                "let g : Document =\n  a = 2.5 :: Integer\n")
     , ("a negative no natural",                       failsWith "actualRefinement = \"a negative integer\""
-                                                                "(document g (:a <-1 ⊢ natural>))")
-    , ("each within the one above",                   compilesToJSON "(define/procedure f ⊢ number (<n ⊢ integer>) (doc \"d\") n) (document g (:a (f <4 ⊢ natural>)))"
+                                                                "let g : Document =\n  a = (0 - 1) :: Natural\n")
+    , ("each within the one above",                   compilesToJSON "let f (n : Integer) : Number =\n  doc \"d\"\n  n\nlet g : Document =\n  a = f (4 :: Natural)\n"
                                                                      "{\"a\": 4}")
 
       -- A type variable, Lean's: a, α, a1, α₂, where nothing of its name is bound: value, as checked
-    , ("a single letter is a type variable",          compilesToJSON "(define/procedure f ⊢ a (<x ⊢ a>) (doc \"d\") x) (document g (:one (f 1) :two (f \"s\")))"
+    , ("a single letter is a type variable",          compilesToJSON "let f (x : A) : A =\n  doc \"d\"\n  x\nlet g : Document =\n  one = f 1\n  two = f \"s\"\n"
                                                                      "{\"one\": 1, \"two\": \"s\"}")
-    , ("a Greek one too, in an array",                compilesToJSON "(define/procedure f ⊢ (array α) (<xs ⊢ (array α)>) (doc \"d\") xs) (document g (:one (f (make array 1 \"s\"))))"
+    , ("a Greek one too, in an array",                compilesToJSON "let f (xs : Array Α) : Array Α =\n  doc \"d\"\n  xs\nlet g : Document =\n  one = f [ 1 | \"s\" ]\n"
                                                                      "{\"one\": [1, \"s\"]}")
-    , ("a letter and digits, as Lean's strict rule",  compilesToJSON "(define/procedure f ⊢ a1 (<x ⊢ a1>) (doc \"d\") x) (document g (:one (f true)))"
+    , ("a letter and digits, as Lean's strict rule",  compilesToJSON "let f (x : A1) : A1 =\n  doc \"d\"\n  x\nlet g : Document =\n  one = f true\n"
                                                                      "{\"one\": true}")
-    , ("or subscripts",                               compilesToJSON "(define/procedure f ⊢ α₂ (<x ⊢ α₂>) (doc \"d\") x) (document g (:one (f true)))"
+    , ("or subscripts",                               compilesToJSON "let f (x : Α₂) : Α₂ =\n  doc \"d\"\n  x\nlet g : Document =\n  one = f true\n"
                                                                      "{\"one\": true}")
     , ("a word is never one",                         failsWith "is named 'Elem'"
-                                                                    "(define/procedure f ⊢ elem (<x ⊢ elem>) (doc \"d\") x) (document g (:one (f true)))")
-    , ("nor a word between tildes, retired",          failsWith "is named '~element~'"
+                                                                    "let f (x : Elem) : Elem =\n  doc \"d\"\n  x\nlet g : Document =\n  one = f true\n")
+      -- The Lisp's, going with it: ML reads no word between tildes at all
+    , ("nor a word between tildes, retired",          Lisp.failsWith "is named '~element~'"
                                                                     "(define/procedure f ⊢ ~element~ (<x ⊢ ~element~>) (doc \"d\") x) (document g (:one (f true)))")
     , ("a single-letter value bound there is that value", failsWith "RefinementFailed"
-                                                                    "(define/procedure f ⊢ number (<n ⊢ number> <m ⊢ n>) (doc \"d\") m) (document g (:one (f 3 4)))")
+                                                                    "let f (n : Number) (m : N) : Number =\n  doc \"d\"\n  m\nlet g : Document =\n  one = f 3 4\n")
     , ("a typo of a refinement stays one",            failsWith "Unknown refinement: Titeld"
-                                                                "(define/procedure f (<x ⊢ titeld>) (doc \"d\") x) (document g (:one 1))")
+                                                                "let f (x : Titeld) =\n  doc \"d\"\n  x\nlet g : Document =\n  one = 1\n")
     , ("a refinement named as a variable is warned of", warnsWith "The refinement 'P' takes a type variable's name"
-                                                                  "(define/refinement p <x ⊢ number> (doc \"d\")) (document g (:one <1 ∈ p>))")
+                                                                  "refinement P =\n  doc \"d\"\n  Number\nlet g : Document =\n  one = 1 ∈ P\n")
     , ("a variable in no parameter is refused",       failsWith "names the type variable 'a', which no parameter's type names"
-                                                                "(define/procedure f ⊢ a (<x ⊢ number>) (doc \"d\") x) (document g (:one (f 1)))")
+                                                                "let f (x : Number) : A =\n  doc \"d\"\n  x\nlet g : Document =\n  one = f 1\n")
     , ("one in no result is warned of",               warnsWith "The type variable 'a' of 'f' is in no result"
-                                                                "(define/procedure f ⊢ number (<x ⊢ a> <y ⊢ a>) (doc \"d\") 1) (document g (:one (f 1 2)))")
+                                                                "let f (x : A) (y : A) : Number =\n  doc \"d\"\n  1\nlet g : Document =\n  one = f 1 2\n")
     , ("every one of a refinement's",                 warnsWith "The type variable 'a' of 'same' is in no result"
-                                                                "(define/refinement same <x ⊢ a> (<y ⊢ a>) (doc \"d\")) (document g (:one <1 ∈ (same 1)>))")
-    , ("one conserved is neither",                    compilesWithoutWarnings "(define/procedure f ⊢ a (<x ⊢ a>) (doc \"d\") x) (document g (:one (f 1)))")
+                                                                "refinement Same (y : A) =\n  doc \"d\"\n  A\nlet g : Document =\n  one = 1 ∈ Same 1\n")
+    , ("one conserved is neither",                    compilesWithoutWarnings "let f (x : A) : A =\n  doc \"d\"\n  x\nlet g : Document =\n  one = f 1\n")
       -- A failure on a conserving call's result explained, its variable read off the type
       -- asserted, one-way, by what is written
     , ("a variable reads the type at its place",      withTests 1 . property $
@@ -406,19 +412,19 @@ kinds = Group "Refinements: every level of the tree is written"
     , ("nor does a type nowhere read",                withTests 1 . property $
                                                       readOff (R.ArrayOf (var "a")) (named "year") === Nothing)
     , ("an argument outside is the argument's fault", failsWith "conservation = Just \"min keeps what its arguments share, and an element of its argument 'xs' is not Year\""
-                                                                (year <> "(document g (:a <(min (make array 2210 3000)) ⊢ year>))"))
+                                                                (year <> "let g : Document =\n  a = min [ 2210 | 3000 ] :: Year\n"))
     , ("none outside, the body's",                    failsWith "conservation = Just \"first keeps what its arguments share; they are Year, so its result should be too\""
-                                                                (year <> "(define/procedure first ⊢ a (<xs ⊢ (array a)>) (doc \"d\") 3000) (document g (:a <(first (make array 1990)) ⊢ year>))"))
+                                                                (year <> "let first (xs : Array A) : A =\n  doc \"d\"\n  3000\nlet g : Document =\n  a = first [ 1990 ] :: Year\n"))
     , ("through a let's binding",                     failsWith "conservation = Just \"min keeps"
-                                                                (year <> "(document g (let ($m (min (make array 2210))) (:a <m ⊢ year>)))"))
+                                                                (year <> "let g : Document =\n  a = m :: Year\n  where m = min [ 2210 ]\n"))
     , ("a call conserving nothing is plain",          failsWith "conservation = Nothing"
-                                                                (year <> "(document g (:a <(+ 2000 500) ⊢ year>))"))
-    , ("and a question meets no conservation",        compilesToJSON (year <> "(document g (:a <(min (make array 2210)) ∈ year>))")
+                                                                (year <> "let g : Document =\n  a = 2000 + 500 :: Year\n"))
+    , ("and a question meets no conservation",        compilesToJSON (year <> "let g : Document =\n  a = min [ 2210 ] ∈ Year\n")
                                                                      "{\"a\": false}")
-    , ("and is the refinement where a type names it", compilesToJSON "(define/refinement p <x ⊢ (gt 0)> (doc \"d\")) (document g (:one <1 ∈ p> :two <-1 ∈ p>))"
+    , ("and is the refinement where a type names it", compilesToJSON "refinement P =\n  doc \"d\"\n  Gt 0\nlet g : Document =\n  one = 1 ∈ P\n  two = (0 - 1) ∈ P\n"
                                                                      "{\"one\": true, \"two\": false}")
     , ("never a branch's head, nor a type",           warnsWithout "a refinement called"
-                                                                   (small <> "(document g (:a (case 1 (small \"s\") (otherwise \"o\")) :b <1 ∈ small>))"))
+                                                                   (small <> "let g : Document =\n  a = 1\n        | Small = \"s\"\n        | otherwise = \"o\"\n  b = 1 ∈ Small\n"))
 
       -- The tree in a message
     , ("the tree opens only the branches to a mark",  withTests 1 . property $
@@ -442,15 +448,15 @@ kinds = Group "Refinements: every level of the tree is written"
 
       -- A refinement over value says nothing about its subject
     , ("a refinement over value is warned of",        warnsWith "The refinement 'Anything' is declared over value"
-                                                              "(define/refinement anything (<x ⊢ value>) (doc \"a\") true) (document g (:a <1 ∈ anything>))")
+                                                              "refinement Anything =\n  doc \"a\"\n  <x ∈ Value : true>\nlet g : Document =\n  a = 1 ∈ Anything\n")
     , ("but not one over data",                       warnsWithout "declared over value"
-                                                              "(define/refinement anything (<x ⊢ data>) (doc \"a\") true) (document g (:a <1 ∈ anything>))")
+                                                              "refinement Anything =\n  doc \"a\"\n  <x ∈ Data : true>\nlet g : Document =\n  a = 1 ∈ Anything\n")
     ]
 
     where
-    functions = "(define/procedure double (x) x) (define/refinement short (<x ⊢ text>) (doc \"r\") true) "
-    small     = "(define/refinement small <n ⊢ number> (doc \"Below 3.\") <n ∈ (lt 3)>) "
-    year      = "(define/refinement year <y ⊢ (∩ number (geq 1000) (leq 2100))> (doc \"A year.\")) "
+    functions = "let double x = x\nrefinement Short =\n  doc \"r\"\n  <x ∈ Text : true>\n"
+    small     = "refinement Small =\n  doc \"Below 3.\"\n  <n ∈ Number : n ∈ Lt 3>\n"
+    year      = "refinement Year =\n  doc \"A year.\"\n  Number ∩ Geq 1000 ∩ Leq 2100\n"
 
     var   = R.Named . R.RDefined
     named = R.Named . R.RDefined
