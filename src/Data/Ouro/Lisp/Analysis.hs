@@ -719,8 +719,13 @@ relationIn pos name args sizes scope =
                 -> ""
 
     -- A value written, or the name of one: an argument the refinement is given, or a constant
+    -- A value written, a name bound to one, or a value computed from them, Gt (limit + 1): a
+    -- built-in that is no relation applied to values written, as many deep as written
     written = \case
         R.Is _     -> True
+        R.Applied f fargs
+            | Just (Signature _ _ _ _ Nothing) <- Map.lookup f builtinSignatures
+                   -> all written fargs
         arg        -> namedValue scope arg
 
     relations   = [ n | (n, Signature _ _ _ _ (Just _)) <- Map.toList builtinSignatures ]

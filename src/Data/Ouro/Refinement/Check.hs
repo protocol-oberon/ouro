@@ -360,19 +360,29 @@ checkApplied ev role _ typePos pos name written v = do
             lengthOf items = checkRefinement ev role lengths typePos pos (Primitive (I.Number (fromIntegral (length items))))
 
         _valuesGiven
-            -> case traverse valueWritten args of
-                   Just values -> runRelation ev typePos name (v : values) <&> \case
-                                      Primitive (I.Boolean True)  -> v
-                                      Primitive (I.Boolean False) -> outside args rule
-                                      err@(EvalError _)           -> err
-                                      _notAnAnswer                -> outside args rule
-                   Nothing     -> pure (EvalError (OuroError typePos (lexicalError
-                                      ("A relation's argument in a type is a value written: (" <> name <> " 1600)."))))
+            -> fmap sequence (traverse valueGiven args) >>= \case
+                   Just values
+                       | err : _ <- [ err | err@(EvalError _) <- values ]
+                       -> pure err
+                       | otherwise
+                       -> runRelation ev typePos name (v : values) <&> \case
+                              Primitive (I.Boolean True)  -> v
+                              Primitive (I.Boolean False) -> outside args rule
+                              err@(EvalError _)           -> err
+                              _notAnAnswer                -> outside args rule
+                   Nothing
+                       -> pure (EvalError (OuroError typePos (lexicalError
+                              ("A relation's argument in a type is a value written: (" <> name <> " 1600)."))))
 
-    -- A value written as an argument, its singleton's value
-    valueWritten = \case
-        R.Is value -> Just (singletonValue value)
-        _notAValue -> Nothing
+    -- A value written as an argument, its singleton's value; or one computed, Gt (limit + 1), a
+    -- built-in applied to values, its names already put in place, run: the type is pure, so its
+    -- value is the one it always is, an error among them, which is then the check's
+    valueGiven = \case
+        R.Is value        -> pure (Just (singletonValue value))
+        R.Applied f fargs -> fmap sequence (traverse valueGiven fargs) >>= \case
+                                 Just values -> Just <$> runRelation ev typePos f values
+                                 Nothing     -> pure Nothing
+        _notAValue        -> pure Nothing
 
     -- Outside, the relation as it was given its values, (gt 9) for (gt n): the type checked
     outside args rule =

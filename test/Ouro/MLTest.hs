@@ -10,6 +10,7 @@ module Ouro.MLTest
 , typeNames
 , printerLayout
 , typedLambdas
+, computedArguments
 ) where
 
 import           Data.Ouro                   (CompilationResult (..), compileML, defaultOptions, toJSON)
@@ -448,6 +449,21 @@ typedLambdas = Group "ML Ouro: a fn's typed parameters"
               Right (Conversion converted unspelt) -> do
                                                       annotate (T.unpack converted)
                                                       assert ("fn (n : Number) => n" `T.isInfixOf` converted && null unspelt)
+              Left err                             -> annotateShow err >> failure)
+    ]
+
+-- A type's argument is a value, so a computed one is written as an expression, in parentheses
+computedArguments :: Group
+computedArguments = Group "ML Ouro: a type's argument computed"
+    [ ("a relation given a sum",                   mlCompiles "let out : Document =\n  r = 5 ∈ Gt (limit + 1)\n  where limit = 3\n" "{\"r\": true}")
+    , ("in a signature",                           mlCompiles "let f (n : Gt (1 + 1)) = n\nlet out : Document =\n  r = f 3\n" "{\"r\": 3}")
+    , ("refusing what is outside it",              mlFails "let f (n : Gt (1 + 1)) = n\nlet out : Document =\n  r = f 2\n" ["RefinementFailed"])
+    , ("an argument that errs is the check's error", mlFails "let f (n : Gt (1 / 0)) = n\nlet out : Document =\n  r = f 2\n" ["zero"])
+    , ("and the conversion writes it so",          withTests 1 . property $
+          case convertLisp "p.ouro" "(define/procedure f (<n ⊢ (gt (+ limit 1))>) n)" of
+              Right (Conversion converted unspelt) -> do
+                                                      annotate (T.unpack converted)
+                                                      assert ("Gt (limit + 1)" `T.isInfixOf` converted && null unspelt)
               Left err                             -> annotateShow err >> failure)
     ]
 

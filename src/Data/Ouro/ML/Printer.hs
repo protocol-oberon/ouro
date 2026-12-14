@@ -631,9 +631,30 @@ headSpelt = \case
 
 -- Types
 
--- A type on one line, as messages write it too (see 'R.renderType')
+-- A type on one line, as messages write it too (see 'R.renderType'). A relation given a value
+-- computed, (gt (+ limit 1)), has it written as an expression, its names values', Gt (limit + 1)
 typeText :: R.Type -> Text
-typeText = R.renderType
+typeText = \case
+    R.Applied name args | any computed args
+        -> R.renderType (R.Applied name []) <> foldMap ((" " <>) . argument) args
+    other
+        -> R.renderType other
+    where
+    computed = \case
+        R.Applied op _ -> isOperatorName op
+        _other         -> False
+
+    argument a = case (computed a, R.renderType a) of
+        (True, _)                                    -> "(" <> valueOf a <> ")"
+        (False, written) | T.any (== ' ') written    -> "(" <> written <> ")"
+                         | otherwise                 -> written
+
+    valueOf = \case
+        R.Applied op [x, y] | isOperatorName op -> valueOf x <> " " <> op <> " " <> valueOf y
+        R.Named (R.RDefined n)                  -> mlName n
+        R.Is (R.IsNumber n)                     -> numberText n
+        R.Is (R.IsText s)                       -> quoted s
+        other                                   -> R.renderType other
 
 
 -- Names, literals and layout

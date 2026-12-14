@@ -32,6 +32,7 @@ import           Data.Ouro.Lisp.Function     (checkParams, functionBody, functio
 import           Data.Ouro.Lisp.Module.Types (Associativity (..), Fixity (..), FunctionKind (..),
                                               HigherExpression (..), Import (..), Module, SomeFunction (..))
 import           Data.Ouro.Lisp.Parser       (ParsedDecl (..), buildModuleRegistry, checkExports, foldProse)
+import           Data.Ouro.ML.Fixity         (builtinFixities, groupExpr)
 import qualified Data.Ouro.Lisp.Surface      as S
 import qualified Data.Ouro.Refinement.Type   as R
 import qualified Data.Set                    as Set
@@ -990,7 +991,16 @@ appliedType = do
         , do p <- here; S.Literal p . S.Num <$> number
         , typeBoolean
         , uncurry S.Symbol <$> valueName
-        , try (sym "(" *> typeExpr <* sym ")") ]
+        , try (sym "(" *> typeExpr <* sym ")")
+          -- A value computed, Gt (limit + 1): a type's argument is a value, and an expression
+          -- one, its singleton as any value's. A type is read as it is parsed, before a module's
+          -- chains are grouped, so its operators are grouped here, by the built-ins' order; one
+          -- of another's is left for the grouping pass
+        , try (sym "(" *> local (\o -> o { pairsAhead = True }) computed <* sym ")") ]
+
+    computed = do
+        e <- expression
+        pure (either (const e) id (groupExpr builtinFixities e))
 
 -- A boolean, its singleton, as any value written in a type is
 typeBoolean :: Parser S.Expr

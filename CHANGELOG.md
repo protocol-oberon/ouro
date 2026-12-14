@@ -10,6 +10,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
 ## [Unreleased]
 
 ### Added
+- A type's argument may be a value computed, written in ML in parentheses, `Gt (limit + 1)`,
+  `(n : Gt (1 + 1))`: a built-in that is no relation applied to values written, or names bound
+  where the type is written, its result the argument's singleton. Ouro being pure, the type always
+  holds the same values; an argument that errs, `Gt (1 / 0)`, is the check's error. A function of
+  the program's own is not yet run there. The conversion writes the Lisp's `(gt (+ limit 1))` so,
+  which no Lisp type read. <!-- ulptpukv -->
 - In ML, a `fn`'s parameters may be typed as a definition's are, `fn (n : Number) => n + 1`, beside
   untyped ones, `fn sum (n : Number) => sum + n`: the type asserted of the argument, one outside it
   refused and blamed on the `fn`, as the Lisp's `(fn (<n ⊢ number>) …)` did; the conversion writes

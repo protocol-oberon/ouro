@@ -18,6 +18,7 @@ module Data.Ouro.ML.Fixity
 , tighterIn
 , alike
 , groupModule
+, groupExpr
 , coherent
 ) where
 
