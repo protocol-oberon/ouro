@@ -6,6 +6,7 @@ module Data.Ouro
 ( compile
 , compileML
 , compileUsing
+, compileUsingML
 , compileWith
 , evaluateGraph
 , CompilationResult(..)
@@ -120,10 +121,15 @@ compileWith :: Map.Map Text Text -> String -> String -> Text -> CompilationResul
 compileWith sources filename trgt content = runIdentity (compileUsing (fromSources sources) filename trgt content)
 
 
--- Compiles a file written in ML Ouro, its imports read as ever. Until the switch, the bundled
--- modules are the Lisp's, which an ML program imports by their ML names.
+-- Compiles a file written in ML Ouro, its imports read as ever: the bundled modules are ML
 compileML :: String -> String -> Text -> CompilationResult
 compileML filename trgt content = runIdentity (compileSurface ML (fromSources Map.empty) filename trgt content)
+
+
+-- Compiles a file written in ML Ouro whose imports are read through the given loader, as a
+-- project's on disk are
+compileUsingML :: forall m. Monad m => LoadEnv m -> String -> String -> Text -> m CompilationResult
+compileUsingML = compileSurface ML
 
 
 -- The syntax a file is written in: either is read into the same surface tree

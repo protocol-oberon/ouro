@@ -14,6 +14,7 @@ module Data.Ouro.Lisp.Module.Loader
 , fromSources
 , hostLoader
 , movedModules
+, readMLSource
 , loadImports
 , loadModules
 , loadPrelude
@@ -100,6 +101,9 @@ data LoadEnv m = LoadEnv
     , projectPrelude     :: Maybe (SourcePos, Text)
     , seesProjectPrelude :: Text -> Bool
     , loadingPrelude     :: Bool
+    -- How a host's module is read, its file and source into its warnings and module: the Lisp's
+    -- until the test suites' programs are ML, a project on disk's ML
+    , readHostSource     :: FilePath -> Text -> ([OuroWarning], Either OuroError Module)
     }
 
 
@@ -184,6 +188,7 @@ hostLoader resolver reader = LoadEnv
     , projectPrelude     = Nothing
     , seesProjectPrelude = const True
     , loadingPrelude     = False
+    , readHostSource     = readSource
     }
 
 
@@ -351,10 +356,11 @@ loadSource pos path key = do
             Found file source
                 -> do
                    -- A bundled module's source is the compiler's, so it is read once a run
+                   readHost <- asks readHostSource
                    let (warnings, outcome) = case key of
                                                  BundledModule name
                                                      | Just once <- Map.lookup name bundledRead -> once
-                                                 _readNow                                       -> readSource file source
+                                                 _readNow                                       -> readHost file source
                    tell warnings
                    parsed <- either (refute . pure) pure outcome
                    -- Its imports loaded first, Canon never changing them, so its operator chains can

@@ -38,7 +38,7 @@ import           Data.List.NonEmpty           (NonEmpty (..))
 import qualified Data.List.NonEmpty           as NE
 import qualified Data.Map.Strict              as Map
 import           Data.Ouro                    (CompilationResult (..),
-                                               compileUsing, evaluateGraph)
+                                               compileUsingML, evaluateGraph)
 import           Data.Ouro.Build              (BuildResult (..), Graphs (..),
                                                buildModules)
 import           Data.Ouro.Error.Diagnostics  (buildSettings, collectionOverlap,
@@ -62,7 +62,7 @@ import qualified Data.Ouro.Lisp.Eval.Types    as L
 import           Data.Ouro.Lisp.Module.Loader (LoadEnv (..), Lookup (..),
                                                Resolved (..), bundledOnly,
                                                bundledRoots, hostLoader, loadImports,
-                                               loadPrelude, runLoader)
+                                               loadPrelude, readMLSource, runLoader)
 import           Data.Ouro.Lisp.Module.Types  (Declaration (..), HigherExpression (..), Module,
                                                SomeFunction (..),
                                                exports, functionRegistry,
@@ -389,6 +389,7 @@ readPackageIn dir = do
 -- project's for the project's modules. A module's key is its file, as spelt on disk, relative
 -- to the project's folder, so a file is loaded once however it is reached. An import spelt in
 -- another case than its file is refused (BLD0014), since only some file systems would find it.
+-- Every file is ML, and named as ML names a module, snake_case.
 fromProject :: FilePath -> FilePath -> [Collection] -> Maybe (SourcePos, Text) -> IO (LoadEnv IO)
 fromProject dir root collections prelude = do
     home <- canonicalizePath dir
@@ -397,10 +398,12 @@ fromProject dir root collections prelude = do
     pure (hostLoader (resolver home) reader)
         { projectPrelude     = prelude
         , seesProjectPrelude = not . vendored
+        , readHostSource     = readMLSource
         }
     where
-    resolver home importer path = do
-        let (base, prefix, rest) = locate importer path
+    resolver home importer imported = do
+        let path                 = moduleFile imported
+            (base, prefix, rest) = locate importer path
             written              = splitDirectories (T.unpack rest <.> "ouro")
             file                 = normalise (joinPath (base : written))
         exists <- doesFileExist file
@@ -442,11 +445,12 @@ fromProject dir root collections prelude = do
 -- Modules in files under source roots, the importing file's directory or a project's :sources:
 -- (import a/b) reads root/a/b.ouro, and its key is its path, a/b. A module in more than one
 -- root is ambiguous, never the first root's. A path is normalised, so one written with / on
--- Windows is shown with one kind of separator.
+-- Windows is shown with one kind of separator. Every file is ML, and named in snake_case.
 fromRoots :: [FilePath] -> LoadEnv IO
-fromRoots roots = hostLoader resolver reader
+fromRoots roots = (hostLoader resolver reader) { readHostSource = readMLSource }
     where
-    resolver _importer path = do
+    resolver _importer imported = do
+        let path = moduleFile imported
         found <- existing path
         pure $ case found of
             [_file] -> Resolved path
@@ -459,6 +463,12 @@ fromRoots roots = hostLoader resolver reader
 
     candidates path = nub [ normalise (root </> T.unpack path <.> "ouro") | root <- roots ]
     existing        = filterM doesFileExist . candidates
+
+
+-- A module's path as its file is named, snake_case, linked_art/base: the compiler spells it
+-- inside in kebab-case, linked-art/base, until names are kept as ML writes them
+moduleFile :: Text -> Text
+moduleFile = T.replace "-" "_"
 
 
 -- Where a graph of a module is written: out/<module>/<graph>.json
@@ -492,7 +502,8 @@ buildProject dir requested = doesDirectoryExist dir >>= \case
         overlapping <- concat <$> traverse (overlaps (map collectionName collections)) (root : map collectionRoot collections)
         loader      <- fromProject dir root collections ((packageAt package,) <$> packagePrelude package)
         let firstSegment name  = T.takeWhile (/= '/') name
-            isReserved name    = firstSegment name `Set.member` bundledRoots
+            -- A module's name is its file's, snake_case; a bundled root's is the compiler's, kebab-case
+            isReserved name    = T.replace "_" "-" (firstSegment name) `Set.member` bundledRoots
             isCollection name  = T.isInfixOf "/" name && firstSegment name `elem` map collectionName collections
             absent    = [ OuroError (packageAt package) (missingSourceFolder (T.pack (packageSources package)) (T.pack root)) | not rootExists ]
             reserved  = [ OuroError (initialPos file) (reservedModule name) | (name, file) <- found, isReserved name ]
@@ -519,9 +530,10 @@ select buildable chosen = (errors, modules)
     names  = map fst buildable
     parsed = [ (pos, selection, split selection) | (pos, selection) <- chosen ]
 
-    -- module/graph, split at its last '/', both sides non-empty
+    -- module/graph, split at its last '/', both sides non-empty: the module as its file is named,
+    -- the graph as ML names it, people/object_0, read into the compiler's spelling, object-0
     split selection = case T.breakOnEnd "/" selection of
-        (prefix, graph) | not (T.null (T.dropEnd 1 prefix)), not (T.null graph) -> Just (T.dropEnd 1 prefix, graph)
+        (prefix, graph) | not (T.null (T.dropEnd 1 prefix)), not (T.null graph) -> Just (moduleFile (T.dropEnd 1 prefix), T.replace "_" "-" graph)
         _other                                                                   -> Nothing
 
     errors = [ OuroError pos (graphSelectionForm selection) | (pos, selection, Nothing) <- parsed ]
@@ -534,4 +546,4 @@ select buildable chosen = (errors, modules)
 -- Compiles a file on disk: it imports the modules in files beside it, a/b.ouro for (import a/b),
 -- and the bundled ones. An import of std/… or aat/… is always the bundled module.
 compileFile :: FilePath -> String -> Text -> IO CompilationResult
-compileFile path = compileUsing (fromRoots [takeDirectory path]) path
+compileFile path = compileUsingML (fromRoots [takeDirectory path]) path
