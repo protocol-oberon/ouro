@@ -86,6 +86,10 @@ declarations = Group "ML parser: declarations"
     , ("a constant with its type",                writes (ml [ "let n : Number = 1", "let out : Document =", "  r = n" ]) "{\"r\": 1}")
     , ("a function, its parameters untyped",      writes (ml [ "let f x y = x", "let out : Document =", "  r = f 1 2" ]) "{\"r\": 1}")
     , ("typed, with its result type",             writes (ml [ "let f (x : Number) : Number = x * 2", "let out : Document =", "  r = f 2" ]) "{\"r\": 4}")
+    , ("a refinement given by its type's name",   writes (ml [ "refinement Big = Gt 10", "let ok (p : Refinement) (x : Value) = x ∈ p"
+                                                             , "let out : Document =", "  r = filter [ 5 | 50 ] (asks Big)", "  s = ok Big 11" ])
+                                                         "{\"r\": [50], \"s\": true}")
+    , ("a type in ( ) beginning with a type's name is read as one", same "let r = f (Big)" "let r = f Big")
     , ("an operator, defined and used",           writes (ml [ "infix left (<+>) above (+) below ( * )", "let (<+>) (a : Number) (b : Number) : Number = a + b"
                                                              , "let out : Document =", "  r = 1 <+> 2" ]) "{\"r\": 3}")
     , ("a value's name with digits and '",        writes (ml [ "let a1' = 1", "let out : Document =", "  r = a1'" ]) "{\"r\": 1}")

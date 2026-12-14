@@ -182,6 +182,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- In ML, a refinement is given as an argument by its type's name, `filter xs (asks Big)`, or as a
+  type in `( )` beginning with one, where a type's name was read in a type's place only and the
+  call refused. A built-in's, `asks Number`, is not yet a value (gap 101). <!-- kvruormy -->
 - In ML, a key beginning with `@` ends the value before it on one line, `(a = 1 @id = 2)`, where
   `@` was read as an operator given `id` and the record refused (gap 99). <!-- smzktouy -->
 - In ML, a definition begins at column 1: one right of it, under another, is refused in layout's

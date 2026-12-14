@@ -3892,9 +3892,11 @@ A document whose pair holds a record with a =where= of its own, at that record's
 :PROPERTIES:
 :ID:       101
 :FOUND:    2026-12-14
-:PINNED:   =gap 101= in =knownMLGaps=
+:PINNED:   =gap 101= and =gap 101 (fixed, its name)= in =knownMLGaps=
 :END:
 A type's name is read in a type's place only, so a refinement cannot be given to a function taking one: =asks Number= and =forall xs (asks Number)= are refused, and the prelude's =asks=, whose parameter is a =Refinement=, cannot be called from ML. The Lisp wrote =(asks number)=. Found writing the parser's suite (2026-12-14).
+
+/Fixed in part/ (2026-12-14): a type's name in an expression is the refinement, =asks Big=, and so is a type in =( )= beginning with one; a value's name is never capitalised, so none is read two ways. A refinement of the program's own passes. Open: a built-in's, =asks Number=, is no value bound, and an applied type, =asks (Gt 1)=, is read as a call of =gt=.
 
 ** FIXED In ML, pairs on one line outside ( ) are refused as a line out of its block
 :PROPERTIES:

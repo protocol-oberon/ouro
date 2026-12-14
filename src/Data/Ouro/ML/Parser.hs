@@ -916,10 +916,16 @@ atom = choice
     , array
     , uncurry S.Symbol <$> operatorRef
     , inlineRecord
+    -- A refinement given as a value, an argument to a parameter of Refinement: a type's name,
+    -- asks Number, or a type in ( ) beginning with one, asks (Gt 3), ok (Number ∪ Text) 1. A
+    -- value's name is never capitalised, so none is read two ways; a type beginning with a
+    -- value's name, a or "x", is given by a refinement's name.
+    , try (sym "(" *> lookAhead typeName) *> typeExpr <* sym ")"
     -- ( e ), ( e where a = 1  b = 2 ): a where after any expression; or a case, ( x | 1 = "one" … ),
     -- which an assertion around it states the type of
     , try (sym "(" *> (caseOrExpression >>= whereClause) <* sym ")")
-    , uncurry S.Symbol <$> valueName ]
+    , uncurry S.Symbol <$> valueName
+    , uncurry S.Symbol <$> typeName ]
 
 -- ( k = v  l = w ): a record on one line, its pairs ended where the next key = begins, an include
 -- first if it has one
