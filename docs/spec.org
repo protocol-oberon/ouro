@@ -3801,7 +3801,23 @@ The Lisp's =(has r _label)= is converted to =has r _label=, which ML refuses at 
 :FOUND:    2026-12-14
 :PINNED:   =gap 92= in =knownMLGaps=
 :END:
-A function of no parameters, =(fn () 1)=, is written =fn  => 1=, and a =let= of several bodies, =(let ($a 1) a a)=, as =let [ %binder "a" | 1 ] a a=: neither is ML, and neither is listed as unspelt, so a conversion seems whole that is not. ML has no function of no parameters, a value being written as itself. A program the Lisp refuses converts as quietly, what was wrong dropped or written raw: a key in a =let=, =(let (:a 1) a)=, as =a=; a =$= binding in a record, =(:a 1 $b 2)=, as =(%attr "a" 1) (%binder "b") 2=; a =$= name with no value, =(let ($a 1 $b) a)=, without it. A =case= inside a =fn= is written as neither, =fn n => case n [ … ] (otherwise 1)=. Found converting the =let= tests (2026-12-14), whose tests of both are the Lisp's and go with it; the conversion goes with the Lisp.
+A function of no parameters, =(fn () 1)=, is written =fn  => 1=, and a =let= of several bodies, =(let ($a 1) a a)=, as =let [ %binder "a" | 1 ] a a=: neither is ML, and neither is listed as unspelt, so a conversion seems whole that is not. ML has no function of no parameters, a value being written as itself. A program the Lisp refuses converts as quietly, what was wrong dropped or written raw: a key in a =let=, =(let (:a 1) a)=, as =a=; a =$= binding in a record, =(:a 1 $b 2)=, as =(%attr "a" 1) (%binder "b") 2=; a =$= name with no value, =(let ($a 1 $b) a)=, without it. A =case= inside a =fn= is written as neither, =fn n => case n [ … ] (otherwise 1)=, and so is one bound by a =let=. A name ending in =!=, =(define/procedure mk! (n) …)=, is written =mk!=, which ML refuses, its names having no =!=.
+
+** OPEN In ML, a number has no minus
+:PROPERTIES:
+:ID:       93
+:FOUND:    2026-12-14
+:PINNED:   =gap 93= in =knownMLGaps=
+:END:
+=a = -1= is refused: ML reads no negative number and has no minus before a value, so a negative is written as a subtraction, =0 - 1=. The converter writes the Lisp's =-10= as =-10=, which ML refuses. Found converting the scoping tests (2026-12-14).
+
+** OPEN In ML, a where after a nested record's own is refused
+:PROPERTIES:
+:ID:       94
+:FOUND:    2026-12-14
+:PINNED:   =gap 94= in =knownMLGaps=
+:END:
+A document whose pair holds a record with a =where= of its own, at that record's column, cannot have a =where= of its own at its column after it: the parser refuses the outer =where=, reading it as a new top-level line. Each alone parses. Found converting the scoping tests (2026-12-14), whose test of a binding shadowing another stays the Lisp's until this is fixed. Found converting the =let= tests (2026-12-14), whose tests of both are the Lisp's and go with it; the conversion goes with the Lisp.
 
 * Appendix C: Benchmarks
 :PROPERTIES:

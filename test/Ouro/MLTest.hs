@@ -351,6 +351,14 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "let out : Document ="
           , "  one = f (id = \"x\")" ]) ["names it"])
     , ("gap 89: a number has no exponent, 1e308",  mlFailsToParse "let g : Document =\n  big = 1e308\n")
+    , ("gap 93: a number has no minus, -1",        mlFailsToParse "let g : Document =\n  a = -1\n")
+    , ("gap 94: a where after a nested record's own is refused", mlFailsToParse (ml
+          [ "let out : Document ="
+          , "  y     = x"
+          , "  inner ="
+          , "    z = x"
+          , "    where x = \"inner\""
+          , "  where x = \"outer\"" ]))
     , ("gap 90: an import has no other name, as",  mlFailsToParse "import aat/currency/iso as currency_iso\nlet g : Document =\n  r = 1\n")
     , ("gap 92: a fn of no parameters converts unlisted, to fn =>", withTests 1 . property $
           case convertLisp "p.ouro" "(document g (let ($f (fn () 1)) (:r (f))))" of
