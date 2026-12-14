@@ -484,7 +484,7 @@ importedModules = Group "Modules: imported modules, in memory"
                                                                    "import broken_body\nlet g : Document =\n  r = broken_body/bad\n")
 
       -- Errors and warnings inside an imported module are reported, in its file
-    , ("a lexical error in a module",              importsFailIn "unterminated.ouro" ["LexicalError"] [("unterminated", "(export f)\n(define/procedure f () \"open)")]
+    , ("a lexical error in a module",              importsFailIn "unterminated.ouro" ["LexicalError"] [("unterminated", "export f\nlet f = \"open\n")]
                                                                    "import unterminated\nlet g : Document =\n  r = 1\n")
     , ("a parse error in a module",                importsFailIn "unparsed.ouro" ["LexicalError"] [unparsed]
                                                                    "import unparsed\nlet g : Document =\n  r = 1\n")

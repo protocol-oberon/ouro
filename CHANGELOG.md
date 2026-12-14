@@ -176,7 +176,7 @@ version is 0.x, a new minor version may break programs, and each change that doe
 ### Fixed
 - Two imports qualified alike, or one qualified by a reserved word, are hinted in ML: "Perhaps name
   one with as: import linked_art/base as another_name.", where the hint wrote the Lisp's import.
-  <!-- ssptzwnk -->
+  <!-- towttsnv -->
 - In ML, `..` is read right before a set-builder's `>`, `<r ∈ Record : r ∈ Record k -> Text ..>`
   (gap 95), and a qualified type wherever a type is, `x ∈ text/Contains "dam"`, `k ->
   (date/After "…")`, where a value's name was read first and stopped at the `/` (gap 96).
