@@ -7,7 +7,6 @@ module Data.Ouro.Lisp.Analysis.Forms
 , FrameEntry (..)
 , bindableAttr
 , checkBindableName
-, collectBindings
 , determineBlockTarget
 , hasValidOtherwise
 , holeName
@@ -15,6 +14,7 @@ module Data.Ouro.Lisp.Analysis.Forms
 , isSubjectHole
 , letBindings
 , param
+, recordValues
 , shadowsForm
 ) where
 
@@ -66,29 +66,24 @@ determineBlockTarget items =
 
 -- FrameEntry.
 --
--- One binding: a Record's ':key value' attribute pair, a let binding, or a function argument.
--- Each entry becomes its own promise, so a Record with duplicate keys still outputs
--- every attribute pair, while lookups of the name see the first entry.
+-- One binding: a let binding or a function argument, each its own promise; lookups of a name
+-- bound twice see the first entry.
 data FrameEntry = FrameEntry
     { entryKey     :: Text
     , entryPos     :: SourcePos
     , entryExpr    :: S.Expr
-    , entryIsAttr  :: Bool       -- A Record attribute pair (part of its output), not a let binding or argument
     }
 
 
--- collectBindings.
+-- recordValues.
 --
--- Sweeps a Record's expressions for the attribute pairs it binds, in source order. Context
--- forms, malformed attributes and loose expressions bind nothing. A local definition was
--- replaced by a let-bound 'fn', and a private '$name value' binding belongs in a let;
--- both are reported where they appear.
-collectBindings :: [S.Expr] -> Either OuroError [FrameEntry]
-collectBindings = \case
+-- A Record's attribute pairs are data: a key is never a name, so a pair's value names no sibling
+-- and is read in the scope around the record. Its values, in source order; malformed attributes
+-- and loose expressions have none. A local definition was replaced by a let-bound 'fn', and a
+-- private '$name value' binding belongs in a let; both are reported where they appear.
+recordValues :: [S.Expr] -> Either OuroError [S.Expr]
+recordValues = \case
     [] -> pure []
-
-    S.Form _ (S.Symbol _ "context" : _) : xs
-        -> collectBindings xs
 
     S.Form pos (S.Symbol _ keyword : _) : _ | isFunctionKeyword keyword
         -> Left (removedLocalDefn pos)
@@ -97,13 +92,11 @@ collectBindings = \case
         -> Left (misplacedBinding name pos)
 
     attrExpr : xs
-        | Just (key, pos, valExpr) <- bindableAttr attrExpr
-        -> do
-           checkBindableName key pos
-           (FrameEntry key pos valExpr True :) <$> collectBindings xs
+        | Just (_, _, valExpr) <- bindableAttr attrExpr
+        -> (valExpr :) <$> recordValues xs
 
-    _unbound : xs
-        -> collectBindings xs
+    _noValue : xs
+        -> recordValues xs
 
 
 -- letBindings.
@@ -113,7 +106,7 @@ collectBindings = \case
 letBindings :: [S.Expr] -> Either OuroError [FrameEntry]
 letBindings = traverse $ \case
     S.Form pos [S.Symbol _ "%bind", S.Literal _ (S.Str name), valExpr]
-        -> FrameEntry name pos valExpr False <$ checkBindableName name pos
+        -> FrameEntry name pos valExpr <$ checkBindableName name pos
 
     S.Form pos [S.Symbol _ "%bind", S.Literal _ (S.Str name)]
         -> Left (bindingWithoutValue name pos)

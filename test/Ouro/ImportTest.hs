@@ -245,7 +245,7 @@ housePreludes = Group "Modules: a project's own prelude"
     , ("a name it does not pass on is unbound",    housedFails ["ScopeError", "variableName = \"( * )\""] "(document g (:a (* 2 3)))")
     , ("and named as ouro/prelude's",              housedFails ["it is ouro/prelude's, and this project's prelude, house, does not pass it on", "Perhaps add prelude/( * ) to house's exports"]
                                                                "(document g (:a (* 2 3)))")
-    , ("a name of neither is unbound as ever",     housedFails ["'nope' is not bound here: no attribute pair"] "(document g (:a (nope 1)))")
+    , ("a name of neither is unbound as ever",     housedFails ["'nope' is not bound here: no binding of a where or a let"] "(document g (:a (nope 1)))")
     , ("a function named after its name warns",    housedWarns "The procedure 'greet' replaces house's 'greet'" "(define/procedure greet (x) x) (document g (:a (greet 1)))")
     , ("but not after one it leaves out",          housedQuiet "(define/procedure max (x) x) (document g (:a (max 1)))")
     , ("nor in a module it imports, for its own",  housedQuiet "(document g (:a (double 1)))")

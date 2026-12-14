@@ -84,7 +84,7 @@ letAndFn = Group "Bindings: let, fn and defn"
                                                                   "{\"r\": 1}")
     , ("a graph may start with null",              compilesToJSON "(document null-results (:r 2)) (document g (:r 1))"
                                                                   "{\"r\": 1}")
-    , ("and so may a key, read where it is used",  compilesToJSON "(document g (:null-ish 1 :r null-ish))"
+    , ("and so may a binding, read where it is used", compilesToJSON "(document g (let ($null-ish 1) (:null-ish null-ish :r null-ish)))"
                                                                   "{\"null-ish\": 1, \"r\": 1}")
     , ("a literal still ends at a delimiter or a comment", compilesToJSON "(document g (:a (true false) :b true;c\n))"
                                                                   "{\"a\": [true, false], \"b\": true}")
@@ -137,16 +137,16 @@ letAndFn = Group "Bindings: let, fn and defn"
                                                                   "{\"label\": \"Spring\"}")
     , ("a template outputs its parameters by name", compilesToJSON "(define/procedure node (id type) (:id id :type type)) (document g (:r (node \"1\" \"Type\")))"
                                                                   "{\"r\": {\"id\": \"1\", \"type\": \"Type\"}}")
-    , ("a nested attribute pair sees the outer one", compilesToJSON "(document g (:label \"outer\" :inner (:label label)))"
-                                                                  "{\"label\": \"outer\", \"inner\": {\"label\": \"outer\"}}")
+    , ("a nested attribute pair never sees the outer one", failsWith "is a key of a record around it"
+                                                             "(document g (:label \"outer\" :inner (:label label)))")
     , ("a let binding sees the outer one",         compilesToJSON "(document g (let ($x 1) (:r (let ($x (+ x 1)) x))))"
                                                                   "{\"r\": 2}")
     , ("with nothing outside, the name is unbound", failsWith "ScopeError"
                                                              "(document g (:a a))")
-    , ("siblings still see each other",            compilesToJSON "(document g (:a b :b 1))"
-                                                                  "{\"a\": 1, \"b\": 1}")
-    , ("siblings in a cycle are still an error",   failsWith "references itself"
-                                                             "(document g (:a b :b a))")
+    , ("siblings never see each other",            failsWith "is a key of a record around it"
+                                                             "(document g (:a b :b 1))")
+    , ("let bindings in a cycle are an error",     failsWith "references itself"
+                                                             "(document g (let ($a b $b a) (:a a)))")
     , ("an argument is the caller's binding",      compilesToJSON "(define/procedure f (x) (:x x)) (document g (let ($x \"caller\") (:r (f x))))"
                                                                   "{\"r\": {\"x\": \"caller\"}}")
     ]

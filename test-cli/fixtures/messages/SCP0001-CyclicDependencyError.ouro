@@ -1,4 +1,5 @@
 
 let g : Document =
-  a = b
-  b = a
+  r = a
+  where a = b
+        b = a

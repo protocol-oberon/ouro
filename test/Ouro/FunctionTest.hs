@@ -73,8 +73,8 @@ plainNames = Group "Functions: names are plain symbols, in one namespace"
                                                                 "(document g (:r 7))")
     , ("functions passed as values",               compilesLike "(define/procedure apply-to (f x) (f x)) (define/procedure inc (n) (+ n 1)) (document g (:r (apply-to inc 1)))"
                                                                 "(document g (:r 2))")
-    , ("an inner value shadows an outer function", compilesLike "(define/procedure label () \"function\") (document g (:label \"value\" :r label))"
-                                                                "(document g (:label \"value\" :r \"value\"))")
+    , ("a key never shadows a function",           compilesToJSON "(define/procedure label () \"function\") (document g (:label \"value\" :r (label)))"
+                                                                "{\"label\": \"value\", \"r\": \"function\"}")
 
     -- Compiles today, and must keep compiling
     , ("a trailing ! is still allowed",            compilesLike "(define/procedure legacy! () 1) (document g (:r (legacy!)))"
@@ -88,7 +88,7 @@ plainNames = Group "Functions: names are plain symbols, in one namespace"
     , ("a function named after a special form shadows it", compilesToJSON "(define/procedure get (x) x) (document g (:r (get 1)))"
                                                              "{\"r\": 1}")
     , ("calling a value that shadows a function",  failsWith "not a function"
-                                                             "(define/procedure label () \"function\") (document g (:label \"value\" :r (label)))")
+                                                             "(define/procedure label () \"function\") (document g (let ($label \"value\") (:r (label))))")
 
       -- A define/procedure may take a built-in's name, and replaces it everywhere, with a warning
     , ("a defn named after a built-in warns",      warnsWith "The procedure 'eq' replaces ouro/prelude's 'eq'"

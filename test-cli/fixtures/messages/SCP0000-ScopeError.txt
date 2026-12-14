@@ -7,5 +7,5 @@ Error [SCP0000]: Unbound Identifier
   │       Got:      nope
   │ 
 
-'nope' is not bound here: no attribute pair, let binding or parameter around it, function of this module or
+'nope' is not bound here: no binding of a where or a let, parameter around it, function of this module or
 built-in has that name.

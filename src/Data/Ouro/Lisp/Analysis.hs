@@ -32,11 +32,11 @@ import           Data.Ouro.Error.Diagnostics   (closest, incorrectArity, lexical
                                                 unknownQualifier, withBlurb)
 import           Data.Ouro.Error.Types         (ErrorContext, OuroError (..))
 import           Data.Ouro.Lisp.Analysis.Forms (BlockTarget (..), FrameEntry (..),
-                                                collectBindings,
-                                                determineBlockTarget,
+                                                bindableAttr, determineBlockTarget,
                                                 hasValidOtherwise, holeName,
                                                 isRestHole, isSubjectHole,
-                                                letBindings, param, shadowsForm)
+                                                letBindings, param, recordValues,
+                                                shadowsForm)
 import           Data.Ouro.Lisp.Eval.Prelude   (defaultPrelude, kernelNames)
 import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinArity, builtinSignatures)
 import qualified Data.Ouro.Lisp.Eval.Types     as L
@@ -137,6 +137,7 @@ data Scope = Scope
     , scopeOwner     :: Maybe Node
     , scopeSizes     :: Map.Map Text Size
     , scopeArguments :: Map.Map Text Argument
+    , scopeKeys      :: Set.Set Text            -- The keys of the records around, which bind nothing
     }
 
 -- Whether a binding around this point has the name: a local or a function of the module
@@ -215,7 +216,7 @@ analyseModule prelude imported ouroModule =
                         <> foldMap graph    (Map.elems (ouroModule ^. graphRegistry))
                         <> foldMap reexport (ouroModule ^. exports)
 
-    root = Scope Map.empty (ouroModule ^. functionRegistry) imported prelude Nothing Map.empty Map.empty
+    root = Scope Map.empty (ouroModule ^. functionRegistry) imported prelude Nothing Map.empty Map.empty Set.empty
 
     -- A qualified export is an import's function, re-exported: its qualifier names an import
     -- (SCP0007) and its name one of that module's exports (SCP0008), reported at the export.
@@ -797,7 +798,8 @@ resolveIn pos name scope
     | Just prelude <- L.importedPath <$> scopePrelude scope, prelude /= "ouro/prelude", Map.member name defaultPrelude
         = report (OuroError pos (notInPrelude name prelude))
     | otherwise
-        = report (OuroError pos (unboundName name [ n | n <- inScope, not ("%" `T.isPrefixOf` n) ]))
+        = report (OuroError pos (unboundName name (Set.member name (scopeKeys scope))
+                                             [ n | n <- inScope, not ("%" `T.isPrefixOf` n) ]))
     where
     inScope = Map.keys (scopeLocals scope) <> Map.keys (scopeFunctions scope)
 
@@ -1111,15 +1113,18 @@ branch target = \case
             -> id
 
 
--- A record's attribute pairs see each other, but never themselves (see 'frame'), "@context"
--- among them. Its inlays are read inside it; an inlay of an array literal is the evaluator's error.
+-- A record's attribute pairs are data: each value is read in the scope around the record, never
+-- naming a sibling, and its inlays too; an inlay of an array literal is the evaluator's error.
+-- Its keys bind nothing, but are known inside it, so a name that is one is refused saying so.
 record :: [S.Expr] -> Walk
-record items = case collectBindings items of
+record items = case recordValues items of
     Left _rejected -> mempty
-    Right entries  -> frame entries
-                   <> entering (framing entries) (withScope $ \inner ->
+    Right values   -> entering withKeys (foldMap names values)
+                   <> withScope (\here ->
                           mconcat [ names e | S.Form _ inlay@[S.Symbol _ (S.formName -> "inlay"), e] <- items
-                                            , not (shadowsForm (bound inner) inlay), not (literal TargetList e) ])
+                                            , not (shadowsForm (bound here) inlay), not (literal TargetList e) ])
+    where
+    withKeys scope = scope { scopeKeys = scopeKeys scope <> Set.fromList [ key | Just (key, _, _) <- map bindableAttr items ] }
 
 
 -- An array's elements; an attribute pair in it is erased, and an inlay of a record literal

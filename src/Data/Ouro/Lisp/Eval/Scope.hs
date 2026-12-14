@@ -220,7 +220,7 @@ lookupPrelude evaluator pos name env =
     case (env ^. L.modulePrelude >>= (`L.definedIn` name), kernelBuiltin name) of
         (Just found, _)      -> definedThere evaluator pos name found
         (Nothing, Just op)   -> pure (L.PrimitiveOp name op)
-        (Nothing, Nothing)   -> unboundName name (Set.toList (allEnvKeys env))
+        (Nothing, Nothing)   -> unboundName name False (Set.toList (allEnvKeys env))
                                 & OuroError pos
                                 & L.EvalError
                                 & pure

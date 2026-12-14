@@ -110,6 +110,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   its doc, a doc too long for its line as a prose, as the printer writes one, at its snake_case
   path; the modules regenerated are the same but for each naming itself in snake_case,
   `aat/statement_type`. It knows a file it wrote by its whole opening comment. <!-- rwpylwuw -->
+- **Breaking**: a record is data, with no scope: its pairs' keys bind nothing, so a pair never
+  names its sibling, `b = a + 1` beside `a = 1`, nor a pair of a record around it; each value
+  is read in the scope around the record. Such a name is unbound (`SCP0000`), the message saying
+  it is a key of a record around it and to bind the value once with `where`. A key may be any
+  key, a `/` in it included, no longer checked as a name. A cycle is a `where`'s or a `let`'s
+  alone. <!-- nrlxymss -->
 - **Breaking**: a code only the Lisp raises is never met building with `ouro`: `SYN0001`,
   `SYN0006`, `SYN0008`, `SYN0009`, `SYN0011`, `WRN0001`, `WRN0002`, `WRN0006`, `WRN0008`,
   `WRN0009`, and `BLD0020`, a document's name in ML having one case. They go with the Lisp. <!-- mywlzmyq -->

@@ -19,7 +19,7 @@ import qualified Hedgehog.Gen      as Gen
 import qualified Hedgehog.Range    as Range
 import           System.Timeout    (timeout)
 import           Utils             (compileG, compiledLike, compilesLike,
-                                    failsToCompile, tshow)
+                                    failsToCompile, failsWith, tshow)
 
 
 -- Each step of the scoping redesign registers its group in Main.hs once it lands.
@@ -27,10 +27,8 @@ import           Utils             (compileG, compiledLike, compilesLike,
 
 baseline :: Group
 baseline = Group "Scoping: baseline (must keep passing)"
-    [ ("forward references within a record",      compilesLike "(document g (:a b :b 1))"
-                                                               "(document g (:a 1 :b 1))")
-    , ("nested records see outer bindings",       compilesLike "(document g (:x 1 :inner (:y x)))"
-                                                               "(document g (:x 1 :inner (:y 1)))")
+    [ ("a pair never names its sibling",          failsWith "is a key of a record around it" "(document g (:a b :b 1))")
+    , ("nor a pair of a record around it",        failsWith "is a key of a record around it" "(document g (:x 1 :inner (:y x)))")
     , ("function defines shadow without leaking", compilesLike (T.unlines
                                                                  [ "(define/procedure sandbox! () (let ($env \"dev\") (:fenv env)))"
                                                                  , "(document g (let ($env \"prod\") (:genv env (inlay (sandbox!)))))" ])
@@ -40,17 +38,17 @@ baseline = Group "Scoping: baseline (must keep passing)"
                                                                  , "(define/procedure call! (make) ((inlay (make 1)) :d 2))"
                                                                  , "(document g (:r (call! mk!)))" ])
                                                                "(document g (:r (:v 1 :d 2)))")
-    , ("arguments from a local call-site scope",  compilesLike "(define/procedure f! (a) (:out a)) (document g (:rec (:loc \"local\" :res (f! loc))))"
+    , ("arguments from a local call-site scope",  compilesLike "(define/procedure f! (a) (:out a)) (document g (:rec (let ($loc \"local\") (:loc loc :res (f! loc)))))"
                                                                "(document g (:rec (:loc \"local\" :res (:out \"local\"))))")
     , ("functions calling functions",             compilesLike "(define/procedure inner! (b) b) (define/procedure outer! (a) (inner! a)) (document g (:r (outer! 7)))"
                                                                "(document g (:r 7))")
-    , ("unused arguments are not forced early",   compilesLike "(define/procedure k! (a b) a) (document g (:a (k! 1 b) :b a))"
+    , ("unused arguments are not forced early",   compilesLike "(define/procedure k! (a b) a) (document g (let ($a (k! 1 b) $b a) (:a a :b b)))"
                                                                "(document g (:a 1 :b 1))")
-    , ("case alternatives sugar",                 compilesLike "(document g (:n \"Proust\" :r (case n ((\"Manet\" \"Proust\") \"person\") (otherwise \"other\"))))"
+    , ("case alternatives sugar",                 compilesLike "(document g (let ($n \"Proust\") (:n n :r (case n ((\"Manet\" \"Proust\") \"person\") (otherwise \"other\")))))"
                                                                "(document g (:n \"Proust\" :r \"person\"))")
-    , ("case guards",                             compilesLike "(document g (:n 150 :r (case n ((gt 100) \"big\") (otherwise \"small\"))))"
+    , ("case guards",                             compilesLike "(document g (let ($n 150) (:n n :r (case n ((gt 100) \"big\") (otherwise \"small\")))))"
                                                                "(document g (:n 150 :r \"big\"))")
-    , ("cyclic bindings are an error",            failsToCompile "(document g (:a b :b a))")
+    , ("cyclic bindings are an error",            failsToCompile "(document g (let ($a b $b a) (:a a)))")
     , ("wrong arity is an error",                 failsToCompile "(define/procedure id! (a) a) (document g (:r (id! 1 2)))")
     , ("direct recursion is an error",            failsToCompile "(define/procedure f! (n) (f! n)) (document g (:r (f! 1)))")
     , ("let values stay private to get",          failsToCompile "(document g (:rec (let ($hidden 5) (:a 1)) :r (get rec hidden)))")
@@ -63,9 +61,9 @@ baseline = Group "Scoping: baseline (must keep passing)"
     ]
 
 lexicalRecords :: Group
-lexicalRecords = Group "Scoping: lexical records, shared bindings"
-    [ ("bindings evaluate in their own scope",    compilesLike "(document g (:x \"outer\" :y x :inner (:x \"inner\" :z y)))"
-                                                               "(document g (:x \"outer\" :y \"outer\" :inner (:x \"inner\" :z \"outer\")))")
+lexicalRecords = Group "Scoping: records are data, bindings shared"
+    [ ("bindings evaluate in their own scope",    compilesLike "(document g (let ($x \"outer\") (:y x :inner (let ($x \"inner\") (:x x :z x)))))"
+                                                               "(document g (:y \"outer\" :inner (:x \"inner\" :z \"inner\")))")
     , ("each binding is evaluated once",          prop_sharedChain)
     ]
 
@@ -73,9 +71,9 @@ callSiteArguments :: Group
 callSiteArguments = Group "Scoping: arguments evaluate at the call site"
     [ ("callee defines do not capture arguments", compilesLike (T.unlines
                                                                  [ "(define/procedure f! (a) (let ($x \"inside\") (:out a)))"
-                                                                 , "(document g (:x \"outside\" :res (f! x)))" ])
+                                                                 , "(document g (let ($x \"outside\") (:x x :res (f! x))))" ])
                                                                "(document g (:x \"outside\" :res (:out \"outside\")))")
-    , ("callee parameters do not capture arguments", compilesLike "(define/procedure f! (a b) b) (document g (:a \"caller\" :r (f! 1 a)))"
+    , ("callee parameters do not capture arguments", compilesLike "(define/procedure f! (a b) b) (document g (let ($a \"caller\") (:a a :r (f! 1 a))))"
                                                                "(document g (:a \"caller\" :r \"caller\"))")
     , ("nesting a call is not recursion",         compilesLike "(define/procedure id! (a) a) (document g (:r (id! (id! 1))))"
                                                                "(document g (:r 1))")
@@ -93,11 +91,11 @@ lexicalFunctions = Group "Scoping: functions resolve names where they are define
 
 valuePatterns :: Group
 valuePatterns = Group "Scoping: value patterns, no quoting"
-    [ ("array head and rest",                     compilesLike "(document g (:t (1 2 3) :r (case t ((?head ?..rest) rest) (otherwise t))))"
+    [ ("array head and rest",                     compilesLike "(document g (let ($t (1 2 3)) (:t t :r (case t ((?head ?..rest) rest) (otherwise t)))))"
                                                                "(document g (:t (1 2 3) :r (2 3)))")
-    , ("patterns see values, not code",           compilesLike "(document g (:t ((+ 2 4) 3) :r (case t ((6 ?x) x) (otherwise 0))))"
+    , ("patterns see values, not code",           compilesLike "(document g (let ($t ((+ 2 4) 3)) (:t t :r (case t ((6 ?x) x) (otherwise 0)))))"
                                                                "(document g (:t (6 3) :r 3))")
-    , ("nested literal arrays match exactly",     compilesLike "(document g (:t ((1 2) 3) :r (case t (((1 2) ?x) x) (otherwise 0))))"
+    , ("nested literal arrays match exactly",     compilesLike "(document g (let ($t ((1 2) 3)) (:t t :r (case t (((1 2) ?x) x) (otherwise 0)))))"
                                                                "(document g (:t ((1 2) 3) :r 3))")
     , ("record patterns match by key",            compilesLike (person "(case p ((:type \"Person\" :_label ?l) l) (otherwise \"none\"))")
                                                                (personWith "\"Manet\""))
@@ -105,7 +103,7 @@ valuePatterns = Group "Scoping: value patterns, no quoting"
                                                                (personWith "\"person\""))
     , ("record rest binds unmentioned attribute pairs", compilesLike (person "(case p ((:type ? ?..rest) rest) (otherwise p))")
                                                                (personWith "(:_label \"Manet\" :id \"https://linked.art/example/person/manet\")"))
-    , ("symbols in patterns compare by value",    compilesLike "(document g (:pt \"Person\" :p (:type \"Person\") :r (case p ((:type pt) \"yes\") (otherwise \"no\"))))"
+    , ("symbols in patterns compare by value",    compilesLike "(document g (let ($pt \"Person\" $p (:type \"Person\")) (:pt pt :p p :r (case p ((:type pt) \"yes\") (otherwise \"no\")))))"
                                                                "(document g (:pt \"Person\" :p (:type \"Person\") :r \"yes\"))")
     , ("patterns work on function results",       compilesLike "(define/procedure mk! (n) (:a n)) (document g (:r (case (mk! 1) ((:a ?v) v) (otherwise 0))))"
                                                                "(document g (:r 1))")
@@ -117,11 +115,11 @@ valuePatterns = Group "Scoping: value patterns, no quoting"
 
 valueGetAndErrors :: Group
 valueGetAndErrors = Group "Scoping: value-based get, no hidden errors"
-    [ ("get through a function result",           compilesLike "(define/procedure mk! (n) (:a n)) (document g (:rec (mk! 1) :r (get rec a)))"
+    [ ("get through a function result",           compilesLike "(define/procedure mk! (n) (:a n)) (document g (let ($rec (mk! 1)) (:rec rec :r (get rec a))))"
                                                                "(document g (:rec (:a 1) :r 1))")
-    , ("get through a case result",               compilesLike "(document g (:f 1 :rec (case f (1 (:a \"one\")) (otherwise (:a \"other\"))) :r (get rec a)))"
+    , ("get through a case result",               compilesLike "(document g (let ($f 1 $rec (case f (1 (:a \"one\")) (otherwise (:a \"other\")))) (:f f :rec rec :r (get rec a))))"
                                                                "(document g (:f 1 :rec (:a \"one\") :r \"one\"))")
-    , ("get through an inlay",                    compilesLike "(define/procedure mk! (n) (:a n)) (document g (:rec (:inner (:x 0 (inlay (mk! 1)))) :r (get rec inner a)))"
+    , ("get through an inlay",                    compilesLike "(define/procedure mk! (n) (:a n)) (document g (let ($rec (:inner (:x 0 (inlay (mk! 1))))) (:rec rec :r (get rec inner a))))"
                                                                "(document g (:rec (:inner (:x 0 :a 1)) :r 1))")
     , ("errors in unused let bindings are reported", failsToCompile "(document g (let ($unused (/ 1 0)) (:a 1)))")
     , ("errors in unused arguments are reported", failsToCompile "(define/procedure k! (a b) a) (document g (:a (k! 1 (/ 1 0))))")
@@ -156,8 +154,8 @@ prop_substitution = property $ do
 prop_sharedChain :: Property
 prop_sharedChain = withTests 1 . property $ do
     let n      = 40 :: Int
-        link i = ":a" <> tshow i <> " (+ a" <> tshow (i - 1) <> " a" <> tshow (i - 1) <> ") "
-        src    = "(document g (:a0 1 " <> T.concat (map link [1 .. n]) <> "))"
+        link i = "$a" <> tshow i <> " (+ a" <> tshow (i - 1) <> " a" <> tshow (i - 1) <> ") "
+        src    = "(document g (let ($a0 1 " <> T.concat (map link [1 .. n]) <> ") (:r a" <> tshow n <> ")))"
 
     result <- evalIO . timeout 5000000 $
                   case compileG src of
@@ -173,7 +171,7 @@ prop_sharedChain = withTests 1 . property $ do
 -- Helpers
 -- A Manet record bound to 'p', with 'r' computed by the given expression
 person :: Text -> Text
-person rExpr = "(document g (:p " <> manet <> " :r " <> rExpr <> "))"
+person rExpr = "(document g (let ($p " <> manet <> ") (:p p :r " <> rExpr <> ")))"
 
 personWith :: Text -> Text
 personWith rValue = "(document g (:p " <> manet <> " :r " <> rValue <> "))"

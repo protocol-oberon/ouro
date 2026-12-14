@@ -53,8 +53,8 @@ names = Group "Static analysis: names are checked where they are written"
                                                                 "(define/procedure f () (:label label)) (document g (:r 1))")
     , ("but sees the names around its record",    compilesToJSON "(define/procedure f (label) (:label label)) (document g (:r 1))"
                                                                  "{\"r\": 1}")
-    , ("and its siblings, in any order",          compilesToJSON "(define/procedure f () (:a b :b 1)) (document g (:r 1))"
-                                                                 "{\"r\": 1}")
+    , ("nor its siblings",                        importsFailAt "SCP0000" ("inline-test", 1, 28) ["variableName = \"b\"", "is a key of a record around it"] []
+                                                                "(define/procedure f () (:a b :b 1)) (document g (:r 1))")
     , ("a let binding never sees itself",         importsFailAt "SCP0000" ("inline-test", 1, 33) ["variableName = \"x\""] []
                                                                 "(define/procedure f () (let ($x x) x)) (document g (:r 1))")
     , ("a path's keys are not names",             compilesToJSON "(define/procedure f (r) (get r nope)) (document g (:r 1))"

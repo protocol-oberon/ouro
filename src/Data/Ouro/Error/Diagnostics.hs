@@ -157,17 +157,25 @@ notInPrelude name prelude =
               (unboundIdentifier name)
 
 
-unboundName :: Text -> [Text] -> ErrorContext
-unboundName name inScope =
-    withBlurb ( "'" <> valueName name <> "' is not bound here: no attribute pair, let binding or parameter around it, "
+-- A name that is a key of a record around it says so: a record's pairs are data, and name nothing.
+unboundName :: Text -> Bool -> [Text] -> ErrorContext
+unboundName name aKey inScope =
+    withBlurb ( "'" <> valueName name <> "' is not bound here: no binding of a where or a let, parameter around it, "
              <> "function of this module or built-in has that name." <> suggestion
               )
               (unboundIdentifier name)
     where
-    suggestion = case (lookup name renamed, rankBySimilarity name inScope) of
-                     (Just example, _)                        -> "\n\n'" <> name <> "' is now " <> example <> "."
-                     (_, (bestMatch, score) : _) | score <= 3 -> "\n\nPerhaps you meant: '" <> valueName bestMatch <> "'?"
-                     _noneNear                                -> ""
+    suggestion = case (aKey, lookup name renamed, rankBySimilarity name inScope) of
+                     (True, _, _)
+                         -> "\n\n'" <> valueName name <> "' is a key of a record around it, and a record's pairs are data: "
+                            <> "a pair never names another. Perhaps bind the value once, with where, and write it in each "
+                            <> "pair that needs it."
+                     (False, Just example, _)
+                         -> "\n\n'" <> name <> "' is now " <> example <> "."
+                     (False, _, (bestMatch, score) : _) | score <= 3
+                         -> "\n\nPerhaps you meant: '" <> valueName bestMatch <> "'?"
+                     _noneNear
+                         -> ""
 
     renamed = [ ("list", "'array': (array 1 2 3)")
               , ("=",    "'eq': (eq a b)")

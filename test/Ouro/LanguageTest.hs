@@ -60,8 +60,8 @@ serialisation = Group "Serialisation: only values reach the output"
                                                                    "{\"r\": 1}")
     , ("a fn as an attribute value is an error",    failsWith "a procedure"
                                                               "(document g (:f (fn (x) x)))")
-    , ("a fn bound by an attribute pair is still output", failsWith "a procedure"
-                                                              "(document g (:f (fn (x) x) :r (f 1)))")
+    , ("a fn bound and output is still an error",   failsWith "a procedure"
+                                                              "(document g (let ($f (fn (x) x)) (:f f :r (f 1))))")
     , ("a returned fn is an error",                 failsWith "a procedure"
                                                               "(define/procedure mk () (fn (x) x)) (document g (:r (mk)))")
     , ("a named function as a value is an error",   failsWith "a procedure"
@@ -106,7 +106,7 @@ serialisation = Group "Serialisation: only values reach the output"
 
       -- The rest of gap 10's stale wording, fixed
     , ("get's missing key: the record has no such attribute", failsWith "The Record has no attribute 'b'.\""
-                                                              "(document g (:p (:a 1) :r (get p b)))")
+                                                              "(document g (let ($p (:a 1)) (:r (get p b))))")
     , ("+ joins its operands of one kind",          failsWith "expectedType = \"two numbers, two strings or two arrays\""
                                                               "(document g (:r (+ \"Type \" 1)))")
     , ("and joining a number to a text, a hint",    failsWith "Perhaps make the number a text first, to_string n."
@@ -147,7 +147,7 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"r\": 3, \"s\": 1}")
     , ("nth is replaced by get",                    failsWith "has been replaced by get"
                                                               "(document g (:r (nth 0 (1 2))))")
-    , ("get walks a path of keys",                  compilesToJSON "(document g (:p (:q (:r 5)) :v (get p q r)))"
+    , ("get walks a path of keys",                  compilesToJSON "(document g (let ($p (:q (:r 5))) (:p p :v (get p q r))))"
                                                                    "{\"p\": {\"q\": {\"r\": 5}}, \"v\": 5}")
     , ("a record pattern binds the rest",           compilesToJSON "(document g (:r (case (:a 1 :b 2 :c 3) ((:a ?first ?..others) (:x first :y others)) (otherwise 0))))"
                                                                    "{\"r\": {\"x\": 1, \"y\": {\"b\": 2, \"c\": 3}}}")
@@ -359,8 +359,8 @@ recordKeys = Group "Records: each key once"
                                                                    "{\"type\": \"Mine\", \"id\": \"1\"}")
     , ("whatever the order",                        compilesToJSON (base <> "(document g ((inlay (base)) :type \"Mine\"))")
                                                                    "{\"id\": \"1\", \"type\": \"Mine\"}")
-    , ("a lookup sees the written attribute pair",  compilesToJSON (base <> "(document g (:type \"Mine\" :r type (inlay (base))))")
-                                                                   "{\"type\": \"Mine\", \"r\": \"Mine\", \"id\": \"1\"}")
+    , ("a key is never looked up, written or inlaid", failsWith "is a key of a record around it"
+                                                                   (base <> "(document g (:type \"Mine\" :r type (inlay (base))))"))
     , ("a later inlay overrides an earlier one",    compilesToJSON "(define/procedure a () (:k 1 :j 1)) (define/procedure b () (:k 2)) (document g (:x 0 (inlay (a)) (inlay (b))))"
                                                                    "{\"x\": 0, \"j\": 1, \"k\": 2}")
     , ("a written attribute pair settles two inlays", compilesToJSON "(define/procedure a () (:k 1)) (define/procedure b () (:k 2)) (document g (:k 3 (inlay (a)) (inlay (b))))"
@@ -381,8 +381,8 @@ recordKeys = Group "Records: each key once"
                                                                   "(document g (:a))")
     , ("a compact IRI is one key",                  compilesToJSON "(document g (:crm:P2_has_type \"x\" :y 2))"
                                                                    "{\"crm:P2_has_type\": \"x\", \"y\": 2}")
-    , ("a compact IRI key is a binding too",        compilesToJSON "(document g (:crm:P2_has_type \"x\" :v crm:P2_has_type))"
-                                                                   "{\"crm:P2_has_type\": \"x\", \"v\": \"x\"}")
+    , ("a compact IRI key is no binding either",    failsWith "is a key of a record around it"
+                                                                   "(document g (:crm:P2_has_type \"x\" :v crm:P2_has_type))")
     , ("a path can name a compact IRI key",         compilesToJSON "(document g (let ($r (:crm:P2_has_type \"x\")) (:v (get r crm:P2_has_type))))"
                                                                    "{\"v\": \"x\"}")
     , ("a keyword key still starts with @",         compilesToJSON "(document g (:context (:@vocab \"https://example.org/\") :a 1))"
@@ -1700,8 +1700,8 @@ specialFormsAreBindings = Group "Special forms are bindings, as in Scheme"
                                                               "(define/procedure array (x) (+ x 1)) (document g (:r (array 1)))")
     , ("and its calls have its arity",              failsWith "IncorrectArity"
                                                               "(define/procedure array (x) x) (define/procedure h () (array 1 2)) (document g (:r 1))")
-    , ("a key, whose value is no function",         failsWith "'image' is also a special form, which a binding of the same name shadows"
-                                                              "(document g (:image \"x\" :r (image \"a\" 1)))")
+    , ("a binding, whose value is no function",     failsWith "'image' is also a special form, which a binding of the same name shadows"
+                                                              "(document g (let ($image \"x\") (:r (image \"a\" 1))))")
     , ("only where the binding is",                 compilesToJSON "(document g (:a (let ($array 1) array) :b (array 1 2)))"
                                                                    "{\"a\": 1, \"b\": [1, 2]}")
     , ("an inlay is shadowed too",                  compilesToJSON "(document g (let ($inlay (fn (x) x)) (:r ((inlay 1) 2))))"
@@ -1721,7 +1721,7 @@ knownGaps = Group "Known gaps: current and fixed"
     [ ("gap 9 (fixed): no suggestion for a local name", fixedGap $ failsWithout "Perhaps you meant"
                                                                  "(document g (let ($artist 1) (:r artst)))")
     , ("gap 10 (fixed): get's missing-key hint mentions define", fixedGap $ failsWith "'define'"
-                                                              "(document g (:p (:a 1) :r (get p b)))")
+                                                              "(document g (let ($p (:a 1)) (:r (get p b))))")
     , ("gap 10 (fixed): subtraction's hint names L.Duration", fixedGap $ failsWith "L.Duration"
                                                               "(document g (:r (- \"a\" 1)))")
     , ("gap 10 (fixed): a reserved $ name is called an attribute key", fixedGap $ failsWith "for your attribute"

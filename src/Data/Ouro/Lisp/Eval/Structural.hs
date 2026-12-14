@@ -14,8 +14,8 @@ import           Data.Ouro.Error.Diagnostics (incorrectArity, lexicalError,
                                               withBlurb)
 import           Data.Ouro.Error.Types       (OuroError (..))
 import           Data.Ouro.Lisp.Analysis.Forms (BlockTarget (..), FrameEntry (..),
-                                              bindableAttr, collectBindings,
-                                              determineBlockTarget, shadowsForm)
+                                              bindableAttr, determineBlockTarget,
+                                              recordValues, shadowsForm)
 import           Data.Ouro.Lisp.Eval.Pattern (matchPattern, mismatchError)
 import           Data.Ouro.Lisp.Eval.Scope   (allocFrame, allocValues, boundIn, force)
 import           Data.Ouro.Lisp.Eval.Types   (Binding (..), Env (..), EvalM, Expr (..),
@@ -39,52 +39,28 @@ import           Text.Megaparsec             (SourcePos)
 
 -- compileRecord.
 --
--- Compiles a physical Lisp block into a self-contained, knot-tied lexical environment frame.
--- Manages local symbol mapping, dynamic property lazy evaluation, and JSON-LD schema context routing.
---
--- This worker serves as the critical transition boundary between surface form expressions and structural,
--- type-safe graph layers. Rather than applying standard top-down sequential evaluation, it operates in three distinct,
--- highly deliberate stages to enforce declarative order-independence within the local block:
---
---   1. Sweeping & Binding: It passes over the attribute pairs using 'collectBindings' to harvest their
---      un-evaluated expressions.
---   2. Environment Isolation: Every attribute pair becomes a promise in a fresh lexical 'Env' frame, whose parent
---      is the ambient env. The promises close over the frame itself, so attribute pairs can reference their
---      siblings in any order.
---   3. Semantic Extraction & Context Lowering: It evaluates the properties into a core GADT structural list.
+-- A record is its attribute pairs and nothing else: data, with no scope. Each pair's value is
+-- evaluated in the scope around the record, so a pair never names its sibling; a value needed
+-- twice is bound around it, by a let or a where. A local definition or a '$name' binding among
+-- the pairs is reported where it is.
 compileRecord
     :: (Env -> S.Expr -> EvalM L.Expr)
     -> Env
     -> [S.Expr]
     -> EvalM L.Expr
 compileRecord evaluator env items =
-    case collectBindings items of
-        -- Dynamic environment allocation failures represent a catastrophic scope break
-        Left err
-            -> pure (EvalError err)
-
-        Right entries
-            -> do
-               -- Every binding becomes a promise in a new frame, whose parent is the ambient env
-               (frame, addrs) <- allocFrame (\names -> env
-                                                       & L.localScope       .~ names
-                                                       & L.functionRegistry .~ Map.empty
-                                                       & L.parentEnv        .~ Just env)
-                                            entries
-               -- Each output attribute pair is evaluated through its own promise, found by its position
-               let attrAddrs = Map.fromList [ (entryPos entry, addr) | (entry, addr) <- zip entries addrs, entryIsAttr entry ]
-               emitProps evaluator frame attrAddrs items
+    case recordValues items of
+        Left err -> pure (EvalError err)
+        Right _  -> emitProps evaluator env items
 
 
--- Iterates through a stream of tokens to filter and evaluate physical properties into a L.Expr superset tree.
--- Iterates through a stream of tokens to filter and evaluate physical properties into a L.Expr superset tree.
+-- A record's items evaluated into its pairs, in order: its attribute pairs and its inlays
 emitProps
     :: (Env -> S.Expr -> EvalM L.Expr)
     -> Env
-    -> Map.Map SourcePos L.Addr     -- The promise of each output attribute pair, by the position of its ':key'
     -> [S.Expr]
     -> EvalM L.Expr
-emitProps evaluator env attrAddrs expressions = go expressions
+emitProps evaluator env expressions = go expressions
     where
     -- The keys written in this record. A key can be written once: a later attribute pair with the
     -- same key is an error, "@context" as any other. Inlays are layers: a later inlay overrides
@@ -165,12 +141,12 @@ emitProps evaluator env attrAddrs expressions = go expressions
                              otherVal         -> otherVal
 
                   attrExpr : rest
-                      | Just (key, attrPos, valExpr) <- bindableAttr attrExpr
+                      | Just (key, _, valExpr) <- bindableAttr attrExpr
                       -> go rest >>= \case
                              -- A record holds any value, an error kept where it is, as an array
                              -- does; only what a document writes must be data
                              Record nextPairs
-                                 -> attrValue attrPos valExpr <&> \value -> Record ((key, value) : nextPairs)
+                                 -> evaluator env valExpr <&> \value -> Record ((key, value) : nextPairs)
 
                              otherVal -> pure otherVal
 
@@ -188,19 +164,6 @@ emitProps evaluator env attrAddrs expressions = go expressions
                                               <> "or, if an array was meant, put the attribute pair in a record of its own, (1 (:a 2))." )
                                    & OuroError (S.exprPos expr)
                          in keptError err (go rest)
-
-
-    -- Forces the attribute pair's promise. Every bindable attribute pair is given one by compileRecord,
-    -- so evaluating the expression directly is only a fallback.
-    attrValue :: SourcePos -> S.Expr -> EvalM L.Expr
-    attrValue attrPos valExpr =
-        case Map.lookup attrPos attrAddrs of
-            Just addr -> force inCurrentEnv attrPos addr
-            Nothing   -> evaluator env valExpr
-
-    -- 'force' switches to the promise's env; evaluate in whatever env is current
-    inCurrentEnv :: S.Expr -> EvalM L.Expr
-    inCurrentEnv expr' = ask >>= \current -> evaluator current expr'
 
 
 -- A key can appear once in a record
@@ -404,7 +367,7 @@ evalFunction evaluator closureEnv pos site fnId@(name, _) params resultType body
         callerEnv <- ask
         (_, given) <- allocFrame (const (callerEnv & L.signatureScope  .~ earlier
                                                    & L.signatureFrames .~ Just closureEnv))
-                                 [ FrameEntry (S.paramName param) (S.exprPos arg) (requiredArgument (callee name) index param arg) False ]
+                                 [ FrameEntry (S.paramName param) (S.exprPos arg) (requiredArgument (callee name) index param arg) ]
         let scope = Map.fromList [ (S.paramName param, Promised addr) | addr <- given ] <> earlier
         case (given, any (`Set.member` namedInTypes) (bindersIn param)) of
             ([addr], True)

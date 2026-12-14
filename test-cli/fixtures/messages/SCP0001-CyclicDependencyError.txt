@@ -1,11 +1,11 @@
 Error [SCP0001]: Circular Reference
-  ┌── │SCP0001-CyclicDependencyError.ouro:3:7│
+  ┌── │SCP0001-CyclicDependencyError.ouro:5:13│
   │
-3 │   a = b
-  │       ^
-  │       Expected: an independent expression or an outer-scope identifier
-  │       Got:      b
+5 │         b = a
+  │             ^
+  │             Expected: an independent expression or an outer-scope identifier
+  │             Got:      a
   │ 
 
-An infinite lookup loop was detected. The identifier 'b' directly or indirectly references itself during
+An infinite lookup loop was detected. The identifier 'a' directly or indirectly references itself during
 evaluation.
