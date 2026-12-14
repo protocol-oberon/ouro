@@ -3785,6 +3785,14 @@ The Lisp read =1e308=; ML reads digits and a fraction only, so =1e308= is refuse
 :END:
 The Lisp's =(import aat/currency/iso as currency-iso)= has no ML spelling: ML's grammar reads =import= and a path, no =as=, and the converter lists such an import as unspelt. So two modules whose paths end alike, =aat/language/iso= and =aat/currency/iso=, both qualified =iso=, cannot be imported by one ML program. Found converting the =aat= tests (2026-12-14).
 
+** OPEN The conversion writes (has r _label) as a call ML refuses
+:PROPERTIES:
+:ID:       91
+:FOUND:    2026-12-14
+:PINNED:   =gap 91= in =knownMLGaps=
+:END:
+The Lisp's =(has r _label)= is converted to =has r _label=, which ML refuses at =_label=: a key that begins with =_= is no value's name. ML asks it as a type, =r ∈ Has _label=, which the body-less analysis reads as the Lisp's form was read, as =Has _label=. Found converting the lattice tests (2026-12-14); the conversion goes with the Lisp.
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE

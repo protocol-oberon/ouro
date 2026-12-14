@@ -352,6 +352,10 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  one = f (id = \"x\")" ]) ["names it"])
     , ("gap 89: a number has no exponent, 1e308",  mlFailsToParse "let g : Document =\n  big = 1e308\n")
     , ("gap 90: an import has no other name, as",  mlFailsToParse "import aat/currency/iso as currency_iso\nlet g : Document =\n  r = 1\n")
+    , ("gap 91: has r _label, as the converter writes the Lisp's, is refused", mlFailsToParse (ml
+          [ "refinement Labelled = <r ∈ Record : has r _label>"
+          , "let out : Document ="
+          , "  ok = 1" ]))
     , ("gap 87 (fixed): an export cannot name a refinement as a type", fixedGap $ mlFailsToParse exportsTitled)
     , ("an export names a refinement as a type",  mlCompiles exportsTitled "{\"titled\": true}")
     , ("and the conversion writes it so",         withTests 1 . property $

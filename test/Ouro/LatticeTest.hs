@@ -18,7 +18,7 @@ import           Hedgehog
 import qualified Hedgehog.Gen                 as Gen
 import qualified Hedgehog.Range               as Range
 import           Ouro.Generators              (genData, inType)
-import           Utils                        (compilesWithoutWarnings, warnsWith, warnsWithout)
+import           MLUtils                      (compilesWithoutWarnings, warnsWith, warnsWithout)
 
 
 -- What the lattice decides is decided from what is written, and must never be wrong, only
@@ -86,87 +86,87 @@ soundness = Group "The lattice: sound, never claiming what is not so"
 checks :: Group
 checks = Group "The lattice: empty types, branches never taken, bodies that add nothing"
     [ ("a type of kinds that share no value",        warnsWith "The type Number ∩ Text holds no value"
-                                                              "(define/procedure f (<x ⊢ (∩ number text)>) x) (document g (:ok 1))")
+                                                              "let f (x : Number ∩ Text) = x\nlet g : Document =\n  ok = 1\n")
     , ("as is one of two values",                    warnsWith "The type \"a\" ∩ \"b\" holds no value"
-                                                              "(document g (:r <\"a\" ∈ (∩ \"a\" \"b\")>))")
+                                                              "let g : Document =\n  r = \"a\" ∈ \"a\" ∩ \"b\"\n")
     , ("and a key no record can have",               warnsWith "holds no value"
-                                                              "(define/procedure f (<r ⊢ (record <k ↦ (∩ number boolean)>)>) r) (document g (:ok 1))")
+                                                              "let f (r : Record k -> (Number ∩ Boolean) ..) = r\nlet g : Document =\n  ok = 1\n")
     , ("and a refinement's domain met with a kind",  warnsWith "holds no value"
-                                                              (person <> "(define/procedure f (<x ⊢ (∩ person text)>) x) (document g (:ok 1))"))
+                                                              (person <> "let f (x : Person ∩ Text) = x\nlet g : Document =\n  ok = 1\n"))
     , ("a value in a refinement is kept",            warnsWithout "holds no value"
-                                                              "(document g (:r <\"https://a.org\" ⊢ (∩ uri \"https://a.org\")>))")
-    , ("as is what is not known",                    compilesWithoutWarnings "(define/procedure f (<x ⊢ (∩ uri date)>) 1) (document g (:ok 1))")
+                                                              "let g : Document =\n  r = \"https://a.org\" :: Uri ∩ \"https://a.org\"\n")
+    , ("as is what is not known",                    compilesWithoutWarnings "let f (x : Uri ∩ Date) = 1\nlet g : Document =\n  ok = 1\n")
     , ("an array type is never empty",               warnsWithout "holds no value"
-                                                              "(document g (:r <(make array) ⊢ (array (∩ number text))>))")
+                                                              "let g : Document =\n  r = [ ] :: Array (Number ∩ Text)\n")
 
       -- Branches
     , ("a branch within an earlier one",             warnsWith "an earlier branch, asking Record, takes every value it would"
-                                                              (person <> "(define/procedure k ⊢ text (<r ⊢ record>) (case r ((∈ record) \"r\") ((∈ person) \"p\") (otherwise \"o\"))) (document g (:r (k (:x 1))))"))
+                                                              (person <> "let k (r : Record) : Text =\n  r\n    | Record = \"r\"\n    | Person = \"p\"\n    | otherwise = \"o\"\nlet g : Document =\n  r = k (x = 1)\n"))
     , ("a value written twice",                      warnsWith "an earlier branch, asking 3, takes every value it would"
-                                                              "(document g (:r (case 3 (3 \"a\") (3 \"b\") (otherwise \"c\"))))")
+                                                              "let g : Document =\n  r = 3\n        | 3 = \"a\"\n        | 3 = \"b\"\n        | otherwise = \"c\"\n")
     , ("a branch the subject's type never meets",    warnsWith "the subject is in Number, which shares no value with Text"
-                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((∈ text) \"t\") (otherwise \"n\"))) (document g (:r (k 1)))")
+                                                              "let k (n : Number) : Text =\n  n\n    | Text = \"t\"\n    | otherwise = \"n\"\nlet g : Document =\n  r = k 1\n")
     , ("a call's declared result is the subject's",  warnsWith "the subject is in \"painting\" ∪ \"print\", which shares no value with \"drawing\""
-                                                              "(define/procedure kind-of ⊢ (∪ \"painting\" \"print\") (<w ⊢ record>) \"print\") (document g (:r (case (kind-of (:x 1)) (\"painting\" \"p\") (\"drawing\" \"d\") (otherwise \"o\"))))")
+                                                              "let kind_of (w : Record) : \"painting\" ∪ \"print\" = \"print\"\nlet g : Document =\n  r = kind_of (x = 1)\n        | \"painting\" = \"p\"\n        | \"drawing\" = \"d\"\n        | otherwise = \"o\"\n")
     , ("as is a built-in's",                         warnsWith "the subject is in Text, which shares no value with Number"
-                                                              "(document g (:r (case (to-string 1) (number \"n\") (otherwise \"o\"))))")
+                                                              "let g : Document =\n  r = to_string 1\n        | Number = \"n\"\n        | otherwise = \"o\"\n")
     , ("and an assertion's",                         warnsWith "the subject is in Number, which shares no value with Text"
-                                                              "(define/procedure k (x) (case <x ⊢ number> (text \"t\") (otherwise \"o\"))) (document g (:r (k 1)))")
+                                                              "let k x =\n  x :: Number\n    | Text = \"t\"\n    | otherwise = \"o\"\nlet g : Document =\n  r = k 1\n")
     , ("an untyped call says nothing",               warnsWithout "the subject is in"
-                                                              "(define/procedure k (x) x) (document g (:r (case (k 1) (text \"t\") (otherwise \"o\"))))")
+                                                              "let k x = x\nlet g : Document =\n  r = k 1\n        | Text = \"t\"\n        | otherwise = \"o\"\n")
     , ("a parameter bound again is not read",        warnsWithout "the subject is in"
-                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (let ($n \"a\") (case n ((∈ text) \"t\") (otherwise \"n\")))) (document g (:r (k 1)))")
+                                                              "let k (n : Number) : Text =\n  n\n    | Text = \"t\"\n    | otherwise = \"n\"\n  where n = \"a\"\nlet g : Document =\n  r = k 1\n")
     , ("branches that may each be taken are not",    compilesWithoutWarnings
-                                                              (person <> "(define/procedure k ⊢ text (<r ⊢ record>) (case r (person \"p\") (record \"r\") (otherwise \"o\"))) (document g (:r (k (:x 1))))"))
+                                                              (person <> "let k (r : Record) : Text =\n  r\n    | Person = \"p\"\n    | Record = \"r\"\n    | otherwise = \"o\"\nlet g : Document =\n  r = k (x = 1)\n"))
 
       -- Bodies
     , ("a body its domain lies within adds nothing", warnsWith "The body of the refinement 'Always' adds nothing to its signature"
-                                                              (person <> "(define/refinement always (<r ⊢ person>) (doc \"Always.\") (has r _label)) (document g (:ok 1))"))
+                                                              (person <> "refinement Always =\n  doc \"Always.\"\n  <r ∈ Person : r ∈ Has _label>\nlet g : Document =\n  ok = 1\n"))
     , ("a body meeting its domain in nothing",       warnsWith "The type Number ∩ Text holds no value"
-                                                              "(define/refinement nothing (<x ⊢ number>) (doc \"Never.\") <x ∈ text>) (document g (:ok 1))")
+                                                              "refinement Nothing =\n  doc \"Never.\"\n  <x ∈ Number : x ∈ Text>\nlet g : Document =\n  ok = 1\n")
 
       -- Bounds: comparisons with a number written are intervals
     , ("bounds that leave no number",                warnsWith "The type Gt 5 ∩ Lt 3 holds no value"
-                                                              "(define/procedure f (<x ⊢ (∩ (gt 5) (lt 3))>) x) (document g (:ok 1))")
+                                                              "let f (x : Gt 5 ∩ Lt 3) = x\nlet g : Document =\n  ok = 1\n")
     , ("as does a value outside its bound",          warnsWith "holds no value"
-                                                              "(define/procedure f (<x ⊢ (∩ 2 (gt 3))>) x) (document g (:ok 1))")
+                                                              "let f (x : 2 ∩ Gt 3) = x\nlet g : Document =\n  ok = 1\n")
     , ("bounds that leave one are kept",             warnsWithout "holds no value"
-                                                              "(define/procedure f (<x ⊢ (∩ (geq 3) (leq 3))>) x) (document g (:ok 1))")
+                                                              "let f (x : Geq 3 ∩ Leq 3) = x\nlet g : Document =\n  ok = 1\n")
     , ("a branch within an earlier bound",           warnsWith "an earlier branch, asking Gt 1, takes every value it would"
-                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((∈ (gt 1)) \"a\") ((∈ (gt 3)) \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
+                                                              "let k (n : Number) : Text =\n  n\n    | Gt 1 = \"a\"\n    | Gt 3 = \"b\"\n    | otherwise = \"c\"\nlet g : Document =\n  r = k 2\n")
     , ("a comparison heading a branch, too",         warnsWith "an earlier branch, asking Gt 3, takes every value it would"
-                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((gt 3) \"a\") (5 \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
+                                                              "let k (n : Number) : Text =\n  n\n    | Gt 3 = \"a\"\n    | 5 = \"b\"\n    | otherwise = \"c\"\nlet g : Document =\n  r = k 2\n")
     , ("and against the subject's type",             warnsWith "the subject is in Text, which shares no value with Gt 3"
-                                                              "(define/procedure k ⊢ text (<s ⊢ text>) (case s ((gt 3) \"a\") (otherwise \"c\"))) (document g (:r (k \"x\")))")
+                                                              "let k (s : Text) : Text =\n  s\n    | Gt 3 = \"a\"\n    | otherwise = \"c\"\nlet g : Document =\n  r = k \"x\"\n")
     , ("a body that is a comparison is a type",      warnsWith "Gt 1600"
-                                                              "(define/refinement late (<x ⊢ number>) (doc \"Late.\") (gt x 1600)) (document g (:ok 1))")
+                                                              "refinement Late =\n  doc \"Late.\"\n  <x ∈ Number : x > 1600>\nlet g : Document =\n  ok = 1\n")
     , ("written infix too",                          warnsWith "Gt 1600 ∩ Lt 1900"
-                                                              "(define/refinement period (<x ⊢ number>) (doc \"A period.\") (and <x gt 1600> <x lt 1900>)) (document g (:ok 1))")
+                                                              "refinement Period =\n  doc \"A period.\"\n  <x ∈ Number : x > 1600 and x < 1900>\nlet g : Document =\n  ok = 1\n")
     , ("covered by several earlier branches",        warnsWith "the earlier branches, asking \"painting\", \"print\", take every value it would between them"
-                                                              "(define/procedure k (x) (case x (\"painting\" \"a\") (\"print\" \"b\") ((∪ \"painting\" \"print\") \"c\") (otherwise \"d\"))) (document g (:r (k \"x\")))")
+                                                              "let k x =\n  x\n    | \"painting\" = \"a\"\n    | \"print\" = \"b\"\n    | \"painting\" ∪ \"print\" = \"c\"\n    | otherwise = \"d\"\nlet g : Document =\n  r = k \"x\"\n")
     , ("NaN alone still reaches a branch",           warnsWithout "never taken"
-                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((> 3) \"a\") ((≤ 3) \"b\") (number \"c\") (otherwise \"d\"))) (document g (:r (k 1)))")
+                                                              "let k (n : Number) : Text =\n  n\n    | Gt 3 = \"a\"\n    | Leq 3 = \"b\"\n    | Number = \"c\"\n    | otherwise = \"d\"\nlet g : Document =\n  r = k 1\n")
     , ("heads that cross are warned of",             warnsWith "This head crosses an earlier one, Gt 1"
-                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((> 1) \"a\") ((< 5) \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
+                                                              "let k (n : Number) : Text =\n  n\n    | Gt 1 = \"a\"\n    | Lt 5 = \"b\"\n    | otherwise = \"c\"\nlet g : Document =\n  r = k 2\n")
     , ("with what they share",                       warnsWith "a value in Gt 1 ∩ Lt 5 takes the earlier branch"
-                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((> 1) \"a\") ((< 5) \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
+                                                              "let k (n : Number) : Text =\n  n\n    | Gt 1 = \"a\"\n    | Lt 5 = \"b\"\n    | otherwise = \"c\"\nlet g : Document =\n  r = k 2\n")
     , ("heads nested narrower first are not",        warnsWithout "crosses"
-                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((> 3) \"a\") ((> 1) \"b\") (otherwise \"c\"))) (document g (:r (k 2)))")
+                                                              "let k (n : Number) : Text =\n  n\n    | Gt 3 = \"a\"\n    | Gt 1 = \"b\"\n    | otherwise = \"c\"\nlet g : Document =\n  r = k 2\n")
     , ("nor heads the lattice cannot relate",        warnsWithout "crosses"
-                                                              "(define/refinement titled <r ⊢ (has _label)> (doc \"t\")) (define/refinement dated <r ⊢ (has timespan)> (doc \"d\")) (define/procedure k ⊢ text (<r ⊢ record>) (case r (titled \"t\") (dated \"d\") (otherwise \"o\"))) (document g (:r (k (:x 1))))")
+                                                              "refinement Titled =\n  doc \"t\"\n  Has _label\nrefinement Dated =\n  doc \"d\"\n  Has timespan\nlet k (r : Record) : Text =\n  r\n    | Titled = \"t\"\n    | Dated = \"d\"\n    | otherwise = \"o\"\nlet g : Document =\n  r = k (x = 1)\n")
     , ("a bound within a union of bounds",           warnsWith "an earlier branch, asking Gt 3 ∪ Leq 3, takes every value it would"
-                                                              "(define/procedure k ⊢ text (<n ⊢ number>) (case n ((∪ (> 3) (≤ 3)) \"a\") ((≥ 0) \"b\") (otherwise \"c\"))) (document g (:r (k 1)))")
+                                                              "let k (n : Number) : Text =\n  n\n    | Gt 3 ∪ Leq 3 = \"a\"\n    | Geq 0 = \"b\"\n    | otherwise = \"c\"\nlet g : Document =\n  r = k 1\n")
     , ("a type within a union of its kinds",         warnsWith "an earlier branch, asking Number ∪ Text, takes every value it would"
-                                                              "(define/procedure k ⊢ text (x) (case x ((∪ number text) \"a\") ((> 3) \"b\") (otherwise \"c\"))) (document g (:r (k 1)))")
+                                                              "let k x : Text =\n  x\n    | Number ∪ Text = \"a\"\n    | Gt 3 = \"b\"\n    | otherwise = \"c\"\nlet g : Document =\n  r = k 1\n")
     , ("a bound its domain lies within adds nothing", warnsWith "adds nothing to its signature"
-                                                              "(define/refinement big (<x ⊢ (gt 10)>) (doc \"Big.\") (gt x 5)) (document g (:ok 1))")
+                                                              "refinement Big =\n  doc \"Big.\"\n  <x ∈ Gt 10 : x > 5>\nlet g : Document =\n  ok = 1\n")
 
       -- Messages write types as simply as the built-ins allow
     , ("a key asked alone is written has",           warnsWith "Has _label"
-                                                              "(define/refinement labelled (<r ⊢ record>) (doc \"Labelled.\") (has r _label)) (document g (:ok 1))")
+                                                              "refinement Labelled =\n  doc \"Labelled.\"\n  <r ∈ Record : r ∈ Has _label>\nlet g : Document =\n  ok = 1\n")
     ]
     where
-    person = "(define/refinement person <p ⊢ (record <type ↦ \"Person\"> <_label ↦ text>)> (doc \"A person.\")) "
+    person = "refinement Person =\n  doc \"A person.\"\n  Record type -> \"Person\" _label -> Text ..\n"
 
 
 -- A refinement applied to its arguments names its subject's type with each put in place, by name,
