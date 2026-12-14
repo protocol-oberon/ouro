@@ -5,11 +5,10 @@ import linked_art/vocab
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Line) (label : Line)
-  : Record
-  = id     = example ("object/" ++ slug)
-    type   = "HumanMadeObject"
-    _label = label
+let object (slug : Line) (label : Line) : Record =
+  id     = example ("object/" ++ slug)
+  type   = "HumanMadeObject"
+  _label = label
 
 (* An item of a cultural heritage collection, as Linked Art requires one be classified *)
 

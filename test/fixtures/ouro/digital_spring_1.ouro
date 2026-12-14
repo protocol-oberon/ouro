@@ -3,11 +3,10 @@
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let digital (slug : Line) (label : Line)
-  : Record
-  = id     = example ("digital/" ++ slug)
-    type   = "DigitalObject"
-    _label = label
+let digital (slug : Line) (label : Line) : Record =
+  id     = example ("digital/" ++ slug)
+  type   = "DigitalObject"
+  _label = label
 
 
 let digital_spring_1 : Document =

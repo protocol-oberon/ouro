@@ -3,6 +3,7 @@
    part types that describe them. Units are Linked Art's recommended ones, and those its
    examples use, typed MeasurementUnit; a material is typed Material, with no meta-type. *)
 import linked_art/base
+
 import std/record
 
 export dimension
@@ -29,47 +30,41 @@ export dimension
 
 (* Dimensions *)
 
-let dimension (kind : Record) (value : Number) (unit : Record)
-  : Record
-  = doc prose | A Dimension of a kind, with its value and unit: (dimension (base/aat "300055642" "Unknown Physical
-              | Dimension") 12 centimeters).
-    type          = "Dimension"
-    classified_as = [ kind ]
-    value         = value
-    unit          = unit
+let dimension (kind : Record) (value : Number) (unit : Record) : Record =
+  doc prose | A Dimension of a kind, with its value and unit: (dimension (base/aat "300055642" "Unknown Physical
+            | Dimension") 12 centimeters).
+  type          = "Dimension"
+  classified_as = [ kind ]
+  value         = value
+  unit          = unit
 
 
-let height (value : Number) (unit : Record)
-  : Record
-  = doc "A height: (height 379.5 centimeters)."
-    dimension (base/aat "300055644" "Height") value unit
+let height (value : Number) (unit : Record) : Record =
+  doc "A height: (height 379.5 centimeters)."
+  dimension (base/aat "300055644" "Height") value unit
 
 
-let width (value : Number) (unit : Record)
-  : Record
-  = doc "A width: (width 453.5 centimeters)."
-    dimension (base/aat "300055647" "Width") value unit
+let width (value : Number) (unit : Record) : Record =
+  doc "A width: (width 453.5 centimeters)."
+  dimension (base/aat "300055647" "Width") value unit
 
 
-let depth (value : Number) (unit : Record)
-  : Record
-  = doc "A depth: (depth 3 centimeters)."
-    dimension (base/aat "300072633" "Depth") value unit
+let depth (value : Number) (unit : Record) : Record =
+  doc "A depth: (depth 3 centimeters)."
+  dimension (base/aat "300072633" "Depth") value unit
 
 
-let weight (value : Number) (unit : Record)
-  : Record
-  = doc "A weight: (weight 337 kilograms)."
-    dimension (base/aat "300056240" "Weight") value unit
+let weight (value : Number) (unit : Record) : Record =
+  doc "A weight: (weight 337 kilograms)."
+  dimension (base/aat "300056240" "Weight") value unit
 
 (* Units of measurement *)
 
-let unit (id : Line) (label : Line)
-  : Record
-  = doc "A MeasurementUnit from the Getty AAT, by its number: (unit \"300379098\" \"centimeters\")."
-    id     = "http://vocab.getty.edu/aat/" ++ id :: Uri
-    type   = "MeasurementUnit"
-    _label = label
+let unit (id : Line) (label : Line) : Record =
+  doc "A MeasurementUnit from the Getty AAT, by its number: (unit \"300379098\" \"centimeters\")."
+  id     = "http://vocab.getty.edu/aat/" ++ id :: Uri
+  type   = "MeasurementUnit"
+  _label = label
 
 
 let centimeters =
@@ -128,27 +123,23 @@ let kilobytes =
 
 (* Materials, statements and parts *)
 
-let material (id : Line) (label : Line)
-  : Record
-  = doc "A Material from the Getty AAT, by its number, for made_of: (material \"300014078\" \"canvas\")."
-    id     = "http://vocab.getty.edu/aat/" ++ id :: Uri
-    type   = "Material"
-    _label = label
+let material (id : Line) (label : Line) : Record =
+  doc "A Material from the Getty AAT, by its number, for made_of: (material \"300014078\" \"canvas\")."
+  id     = "http://vocab.getty.edu/aat/" ++ id :: Uri
+  type   = "Material"
+  _label = label
 
 
-let dimension_statement (content : Text)
-  : Record
-  = doc "A statement of an object's dimensions, as text: (dimension-statement \"379.5 cm x 453.5 cm\")."
-    base/statement (base/statement_kind "300435430" "Dimensions Statement") content
+let dimension_statement (content : Text) : Record =
+  doc "A statement of an object's dimensions, as text: (dimension-statement \"379.5 cm x 453.5 cm\")."
+  base/statement (base/statement_kind "300435430" "Dimensions Statement") content
 
 
-let material_statement (content : Text)
-  : Record
-  = doc "A statement of an object's materials, as text: (material-statement \"Oil on canvas\")."
-    base/statement (base/statement_kind "300435429" "Materials Statement") content
+let material_statement (content : Text) : Record =
+  doc "A statement of an object's materials, as text: (material-statement \"Oil on canvas\")."
+  base/statement (base/statement_kind "300435429" "Materials Statement") content
 
 
-let part_type (id : Line) (label : Line)
-  : Record
-  = doc "A type of part, classified as Part Type, for a part of an object: (part-type \"300014844\" \"Support\")."
-    record/adjoin (base/aat id label) (classified_as = base/aat "300241583" "Part Type")
+let part_type (id : Line) (label : Line) : Record =
+  doc "A type of part, classified as Part Type, for a part of an object: (part-type \"300014844\" \"Support\")."
+  record/adjoin (base/aat id label) (classified_as = base/aat "300241583" "Part Type")

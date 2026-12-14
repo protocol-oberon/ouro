@@ -1,16 +1,16 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/person/wiley/1 *)
 import linked_art/base
+
 import std/record
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let person (slug : Line) (label : Line)
-  : Record
-  = id     = example ("person/" ++ slug)
-    type   = "Person"
-    _label = label
+let person (slug : Line) (label : Line) : Record =
+  id     = example ("person/" ++ slug)
+  type   = "Person"
+  _label = label
 
 (* A term from outside the Getty vocabularies, Wikidata's, classified by an AAT meta-type *)
 

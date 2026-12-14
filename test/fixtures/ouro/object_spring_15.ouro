@@ -5,29 +5,26 @@ import linked_art/time
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Line) (label : Line)
-  : Record
-  = id     = example ("object/" ++ slug)
-    type   = "HumanMadeObject"
-    _label = label
+let object (slug : Line) (label : Line) : Record =
+  id     = example ("object/" ++ slug)
+  type   = "HumanMadeObject"
+  _label = label
 
 
-let node (path : Line) (type : Line) (label : Line)
-  : Record
-  = id     = example path
-    type   = type
-    _label = label
+let node (path : Line) (type : Line) (label : Line) : Record =
+  id     = example path
+  type   = type
+  _label = label
 
 (* A change of ownership, seen from the object: from whom, to whom, when, and in which provenance event *)
 
-let owned (label : Line) (span : Record) (event : Line) (from : Record) (to : Record)
-  : Record
-  = type                   = "Acquisition"
-    _label                 = label
-    timespan               = span
-    part_of                = [ node ("event/" ++ event) "Activity" "Full Provenance Activity" ]
-    transferred_title_from = [ from ]
-    transferred_title_to   = [ to ]
+let owned (label : Line) (span : Record) (event : Line) (from : Record) (to : Record) : Record =
+  type                   = "Acquisition"
+  _label                 = label
+  timespan               = span
+  part_of                = [ node ("event/" ++ event) "Activity" "Full Provenance Activity" ]
+  transferred_title_from = [ from ]
+  transferred_title_to   = [ to ]
 
 
 let object_spring_15 : Document =

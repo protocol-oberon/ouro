@@ -7,11 +7,10 @@ import aat/group_type
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let group (slug : Line) (label : Line)
-  : Record
-  = id     = example ("group/" ++ slug)
-    type   = "Group"
-    _label = label
+let group (slug : Line) (label : Line) : Record =
+  id     = example ("group/" ++ slug)
+  type   = "Group"
+  _label = label
 
 (* A studio, formed under the influence of its master *)
 

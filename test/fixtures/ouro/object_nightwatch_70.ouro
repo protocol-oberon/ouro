@@ -1,18 +1,17 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/70 *)
 import linked_art/base
-
 import linked_art/time
+
 import std/record
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Line) (label : Line)
-  : Record
-  = id     = example ("object/" ++ slug)
-    type   = "HumanMadeObject"
-    _label = label
+let object (slug : Line) (label : Line) : Record =
+  id     = example ("object/" ++ slug)
+  type   = "HumanMadeObject"
+  _label = label
 
 (* A generated description: classified as generated, made at one instant by a technique, and
    licensed. linked.art gives the two AAT terms for that no labels. *)

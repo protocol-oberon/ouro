@@ -1,17 +1,15 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/11 *)
 import aat/object_type
-
 import aat/shape
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Line) (label : Line)
-  : Record
-  = id     = example ("object/" ++ slug)
-    type   = "HumanMadeObject"
-    _label = label
+let object (slug : Line) (label : Line) : Record =
+  id     = example ("object/" ++ slug)
+  type   = "HumanMadeObject"
+  _label = label
 
 
 let object_nightwatch_11 : Document =

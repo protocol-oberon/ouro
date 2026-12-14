@@ -1,26 +1,21 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/provenance/fixme/1 *)
 import linked_art/provenance
-
 import linked_art/vocab
 
 import aat/currency
-
 import aat/currency/iso
-
 import aat/group_type
-
 import aat/provenance_type
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let provenance (slug : Line) (label : Line)
-  : Record
-  = id            = example ("provenance/" ++ slug)
-    type          = "Activity"
-    _label        = label
-    classified_as = [ vocab/provenance_activity ]
+let provenance (slug : Line) (label : Line) : Record =
+  id            = example ("provenance/" ++ slug)
+  type          = "Activity"
+  _label        = label
+  classified_as = [ vocab/provenance_activity ]
 
 
 let buyer =

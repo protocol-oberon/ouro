@@ -1,25 +1,20 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/event/christies_24477/1 *)
 import linked_art/base
-
 import linked_art/time
-
 import linked_art/vocab
 
 import aat/activity_type
-
 import aat/group_type
-
 import aat/place_type
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let activity (slug : Line) (label : Line)
-  : Record
-  = id     = example ("event/" ++ slug)
-    type   = "Activity"
-    _label = label
+let activity (slug : Line) (label : Line) : Record =
+  id     = example ("event/" ++ slug)
+  type   = "Activity"
+  _label = label
 
 (* An evening sale: it begins at five, so its span is written out *)
 

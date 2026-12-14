@@ -7,15 +7,10 @@
    are std/text's and std/array's. Dates, durations and their shifts are the compiler's, in scope
    beside the prelude, until where they belong is decided. *)
 import ouro/prim/number
-
 import ouro/prim/value
-
 import ouro/prim/boolean
-
 import ouro/prim/text
-
 import ouro/prim/array
-
 import ouro/prim/legacy
 
 export asks
@@ -57,6 +52,6 @@ export asks
        array/intersections
 
 
-let asks (p : Refinement)
-  = doc "The question of p as a procedure, true of a value in p: (forall xs (asks titled))."
-    fn x => x ∈ P
+let asks (p : Refinement) =
+  doc "The question of p as a procedure, true of a value in p: (forall xs (asks titled))."
+  fn x => x ∈ P

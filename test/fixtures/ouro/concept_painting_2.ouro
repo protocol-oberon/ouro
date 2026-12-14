@@ -6,11 +6,10 @@ import linked_art/vocab
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let concept (slug : Line) (label : Line)
-  : Record
-  = id     = example ("concept/" ++ slug)
-    type   = "Type"
-    _label = label
+let concept (slug : Line) (label : Line) : Record =
+  id     = example ("concept/" ++ slug)
+  type   = "Type"
+  _label = label
 
 (* A local copy of a Getty term, equivalent to it *)
 

@@ -1,6 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/visual/0 *)
 import linked_art/base
-
 import linked_art/time
 
 import aat/style
@@ -9,11 +8,10 @@ import aat/style
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let visual (slug : Line) (label : Line)
-  : Record
-  = id     = example ("visual/" ++ slug)
-    type   = "VisualItem"
-    _label = label
+let visual (slug : Line) (label : Line) : Record =
+  id     = example ("visual/" ++ slug)
+  type   = "VisualItem"
+  _label = label
 
 (* A painting's appearance: its style, what it shows, a place and a kind of thing, and who made it when *)
 

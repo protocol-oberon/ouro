@@ -7,11 +7,10 @@ import aat/object_type
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let set (slug : Line) (label : Line)
-  : Record
-  = id     = example ("set/" ++ slug)
-    type   = "Set"
-    _label = label
+let set (slug : Line) (label : Line) : Record =
+  id     = example ("set/" ++ slug)
+  type   = "Set"
+  _label = label
 
 (* A set described by what its members have in common: paintings by Manet *)
 

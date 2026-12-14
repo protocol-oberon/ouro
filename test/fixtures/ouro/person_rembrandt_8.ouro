@@ -7,11 +7,10 @@ import aat/statement_type
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let person (slug : Line) (label : Line)
-  : Record
-  = id     = example ("person/" ++ slug)
-    type   = "Person"
-    _label = label
+let person (slug : Line) (label : Line) : Record =
+  id     = example ("person/" ++ slug)
+  type   = "Person"
+  _label = label
 
 
 let person_rembrandt_8 : Document =

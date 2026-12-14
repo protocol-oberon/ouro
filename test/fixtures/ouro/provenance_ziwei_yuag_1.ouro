@@ -1,30 +1,27 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/provenance/ziwei_yuag/1 *)
 import linked_art/provenance
-
 import linked_art/time
-
 import linked_art/vocab
 
 import aat/provenance_type
+
 import std/record
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let provenance (slug : Line) (label : Line)
-  : Record
-  = id            = example ("provenance/" ++ slug)
-    type          = "Activity"
-    _label        = label
-    classified_as = [ vocab/provenance_activity ]
+let provenance (slug : Line) (label : Line) : Record =
+  id            = example ("provenance/" ++ slug)
+  type          = "Activity"
+  _label        = label
+  classified_as = [ vocab/provenance_activity ]
 
 
-let node (path : Line) (type : Line) (label : Line)
-  : Record
-  = id     = example path
-    type   = type
-    _label = label
+let node (path : Line) (type : Line) (label : Line) : Record =
+  id     = example path
+  type   = type
+  _label = label
 
 (* A gift: title passes, and nothing is paid *)
 

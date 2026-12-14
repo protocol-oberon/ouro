@@ -13,13 +13,12 @@ export span
        year_range
 
 
-let span (begin : Date) (end : Date)
-  : Record
-  = doc prose | A TimeSpan from the beginning of its beginning to the end of its end, both included: (span
-              | "1881-01-01T00:00:00Z" "1881-12-31T23:59:59Z").
-    type               = "TimeSpan"
-    begin_of_the_begin = begin
-    end_of_the_end     = end
+let span (begin : Date) (end : Date) : Record =
+  doc prose | A TimeSpan from the beginning of its beginning to the end of its end, both included: (span
+            | "1881-01-01T00:00:00Z" "1881-12-31T23:59:59Z").
+  type               = "TimeSpan"
+  begin_of_the_begin = begin
+  end_of_the_end     = end
 
 
 let between (beginning : Record begin_of_the_begin -> (?earliest : Date) end_of_the_end -> (?latest_start : Date) ..) (ending : Record begin_of_the_begin -> (?earliest_end : Date) end_of_the_end -> (?latest : Date) ..)
@@ -33,32 +32,27 @@ let between (beginning : Record begin_of_the_begin -> (?earliest : Date) end_of_
     end_of_the_end     = latest
 
 
-let day (date : Line)
-  : Record
-  = doc "A day, from its first second to its last: (day \"1832-01-23\")."
-    span (date ++ "T00:00:00Z") (date ++ "T23:59:59Z")
+let day (date : Line) : Record =
+  doc "A day, from its first second to its last: (day \"1832-01-23\")."
+  span (date ++ "T00:00:00Z") (date ++ "T23:59:59Z")
 
 
-let day_range (from : Line) (to : Line)
-  : Record
-  = doc "The days from one to another, both included: (day-range \"1848-08-01\" \"1848-08-20\")."
-    span (from ++ "T00:00:00Z") (to ++ "T23:59:59Z")
+let day_range (from : Line) (to : Line) : Record =
+  doc "The days from one to another, both included: (day-range \"1848-08-01\" \"1848-08-20\")."
+  span (from ++ "T00:00:00Z") (to ++ "T23:59:59Z")
 
 
-let month (date : Line)
-  : Record
-  = doc "A month, to the last second of its last day, leap years included: (month \"1880-02\")."
-    span begin (shift/forward_through begin (months 0))
-    where begin = date ++ "-01T00:00:00Z" :: Date
+let month (date : Line) : Record =
+  doc "A month, to the last second of its last day, leap years included: (month \"1880-02\")."
+  span begin (shift/forward_through begin (months 0))
+  where begin = date ++ "-01T00:00:00Z" :: Date
 
 
-let year (date : Line)
-  : Record
-  = doc "A year, to the last second of the 31st of December: (year \"1881\")."
-    span (date ++ "-01-01T00:00:00Z") (date ++ "-12-31T23:59:59Z")
+let year (date : Line) : Record =
+  doc "A year, to the last second of the 31st of December: (year \"1881\")."
+  span (date ++ "-01-01T00:00:00Z") (date ++ "-12-31T23:59:59Z")
 
 
-let year_range (from : Line) (to : Line)
-  : Record
-  = doc "The years from one to another, both included: (year-range \"1880\" \"1885\")."
-    span (from ++ "-01-01T00:00:00Z") (to ++ "-12-31T23:59:59Z")
+let year_range (from : Line) (to : Line) : Record =
+  doc "The years from one to another, both included: (year-range \"1880\" \"1885\")."
+  span (from ++ "-01-01T00:00:00Z") (to ++ "-12-31T23:59:59Z")

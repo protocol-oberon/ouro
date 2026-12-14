@@ -2,20 +2,17 @@
 import linked_art/provenance
 
 import aat/currency/iso
-
 import aat/price_type
-
 import aat/set_type
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let set (slug : Line) (label : Line)
-  : Record
-  = id     = example ("set/" ++ slug)
-    type   = "Set"
-    _label = label
+let set (slug : Line) (label : Line) : Record =
+  id     = example ("set/" ++ slug)
+  type   = "Set"
+  _label = label
 
 (* An auction lot's estimate, as a dimension of the lot *)
 

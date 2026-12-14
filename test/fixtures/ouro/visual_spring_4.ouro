@@ -5,11 +5,10 @@ import aat/visual_type
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let visual (slug : Line) (label : Line)
-  : Record
-  = id     = example ("visual/" ++ slug)
-    type   = "VisualItem"
-    _label = label
+let visual (slug : Line) (label : Line) : Record =
+  id     = example ("visual/" ++ slug)
+  type   = "VisualItem"
+  _label = label
 
 
 let visual_spring_4 : Document =

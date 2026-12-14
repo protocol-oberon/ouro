@@ -1,6 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/nightwatch/47 *)
 import linked_art/object
-
 import linked_art/vocab
 
 import aat/unit
@@ -9,11 +8,10 @@ import aat/unit
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Line) (label : Line)
-  : Record
-  = id     = example ("object/" ++ slug)
-    type   = "HumanMadeObject"
-    _label = label
+let object (slug : Line) (label : Line) : Record =
+  id     = example ("object/" ++ slug)
+  type   = "HumanMadeObject"
+  _label = label
 
 (* A colour, as a dimension: its RGB value as a number *)
 

@@ -7,26 +7,23 @@ import aat/role_type
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let text (slug : Line) (label : Line)
-  : Record
-  = id     = example ("text/" ++ slug)
-    type   = "LinguisticObject"
-    _label = label
+let text (slug : Line) (label : Line) : Record =
+  id     = example ("text/" ++ slug)
+  type   = "LinguisticObject"
+  _label = label
 
 
-let person (slug : Line) (label : Line)
-  : Record
-  = id     = example ("person/" ++ slug)
-    type   = "Person"
-    _label = label
+let person (slug : Line) (label : Line) : Record =
+  id     = example ("person/" ++ slug)
+  type   = "Person"
+  _label = label
 
 (* A part of a creation, by the role of who carried it out *)
 
-let role (kind : Record) (who : Record)
-  : Record
-  = type           = "Creation"
-    classified_as  = [ kind ]
-    carried_out_by = [ who ]
+let role (kind : Record) (who : Record) : Record =
+  type           = "Creation"
+  classified_as  = [ kind ]
+  carried_out_by = [ who ]
 
 (* A film's creation, in its parts: directed by one person, produced by another *)
 

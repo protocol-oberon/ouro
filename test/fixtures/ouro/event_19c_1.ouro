@@ -1,19 +1,16 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/event/19c/1 *)
 import linked_art/base
-
 import linked_art/time
-
 import linked_art/vocab
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let period (slug : Line) (label : Line)
-  : Record
-  = id     = example ("event/" ++ slug)
-    type   = "Period"
-    _label = label
+let period (slug : Line) (label : Line) : Record =
+  id     = example ("event/" ++ slug)
+  type   = "Period"
+  _label = label
 
 
 let event_19c_1 : Document =

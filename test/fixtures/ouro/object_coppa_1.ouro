@@ -1,17 +1,15 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/coppa/1 *)
 import linked_art/base
-
 import linked_art/vocab
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Line) (label : Line)
-  : Record
-  = id     = example ("object/" ++ slug)
-    type   = "HumanMadeObject"
-    _label = label
+let object (slug : Line) (label : Line) : Record =
+  id     = example ("object/" ++ slug)
+  type   = "HumanMadeObject"
+  _label = label
 
 (* An object by an unknown maker, known only as a group: an unidentified Italian workshop *)
 

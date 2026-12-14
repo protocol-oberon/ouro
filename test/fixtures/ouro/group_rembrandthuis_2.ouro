@@ -5,11 +5,10 @@ import linked_art/time
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let group (slug : Line) (label : Line)
-  : Record
-  = id     = example ("group/" ++ slug)
-    type   = "Group"
-    _label = label
+let group (slug : Line) (label : Line) : Record =
+  id     = example ("group/" ++ slug)
+  type   = "Group"
+  _label = label
 
 (* Formed on a day: linked-art/time's day runs from its first second to its last *)
 

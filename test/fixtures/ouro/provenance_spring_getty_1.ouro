@@ -7,19 +7,17 @@ import aat/provenance_type
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let provenance (slug : Line) (label : Line)
-  : Record
-  = id            = example ("provenance/" ++ slug)
-    type          = "Activity"
-    _label        = label
-    classified_as = [ vocab/provenance_activity ]
+let provenance (slug : Line) (label : Line) : Record =
+  id            = example ("provenance/" ++ slug)
+  type          = "Activity"
+  _label        = label
+  classified_as = [ vocab/provenance_activity ]
 
 
-let node (path : Line) (type : Line) (label : Line)
-  : Record
-  = id     = example path
-    type   = type
-    _label = label
+let node (path : Line) (type : Line) (label : Line) : Record =
+  id     = example path
+  type   = type
+  _label = label
 
 (* The loan's return: custody passes back *)
 

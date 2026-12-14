@@ -2,19 +2,17 @@
 import linked_art/vocab
 
 import aat/object_type
-
 import aat/right_type
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let provenance (slug : Line) (label : Line)
-  : Record
-  = id            = example ("provenance/" ++ slug)
-    type          = "Activity"
-    _label        = label
-    classified_as = [ vocab/provenance_activity ]
+let provenance (slug : Line) (label : Line) : Record =
+  id            = example ("provenance/" ++ slug)
+  type          = "Activity"
+  _label        = label
+  classified_as = [ vocab/provenance_activity ]
 
 
 let percent =
@@ -23,22 +21,20 @@ let percent =
   _label = "Percent"
 
 
-let ownership (label : Line)
-  : Record
-  = type          = "Right"
-    _label        = label
-    classified_as = [ right_type/ownership_right ]
+let ownership (label : Line) : Record =
+  type          = "Right"
+  _label        = label
+  classified_as = [ right_type/ownership_right ]
 
 (* A share of ownership: a Right measured in percent, possessed by its owner *)
 
-let share (label : Line) (part : Number) (owner : Line)
-  : Record
-  = include ownership label
-    dimension    = [ type  = "Dimension"
-                     value = part
-                     unit  = percent ]
-    possessed_by = [ type   = "Group"
-                     _label = owner ]
+let share (label : Line) (part : Number) (owner : Line) : Record =
+  include ownership label
+  dimension    = [ type  = "Dimension"
+                   value = part
+                   unit  = percent ]
+  possessed_by = [ type   = "Group"
+                   _label = owner ]
 
 (* Two dealers trade shares: each new share establishes a right and invalidates the old one.
    linked.art gives the 60% share the value 70, kept here as it publishes it. *)

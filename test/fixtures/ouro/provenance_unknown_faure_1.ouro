@@ -5,12 +5,11 @@ import linked_art/vocab
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let provenance (slug : Line) (label : Line)
-  : Record
-  = id            = example ("provenance/" ++ slug)
-    type          = "Activity"
-    _label        = label
-    classified_as = [ vocab/provenance_activity ]
+let provenance (slug : Line) (label : Line) : Record =
+  id            = example ("provenance/" ++ slug)
+  type          = "Activity"
+  _label        = label
+  classified_as = [ vocab/provenance_activity ]
 
 (* An acquisition whose date is unknown, placed between the events before and after it *)
 

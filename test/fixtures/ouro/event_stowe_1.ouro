@@ -1,6 +1,5 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/event/stowe/1 *)
 import linked_art/object
-
 import linked_art/time
 
 import aat/activity_type
@@ -9,11 +8,10 @@ import aat/activity_type
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let activity (slug : Line) (label : Line)
-  : Record
-  = id     = example ("event/" ++ slug)
-    type   = "Activity"
-    _label = label
+let activity (slug : Line) (label : Line) : Record =
+  id     = example ("event/" ++ slug)
+  type   = "Activity"
+  _label = label
 
 (* Three days of auction, begun some day in the first twenty of August and ended some day in
    the last three weeks of September *)

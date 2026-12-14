@@ -1,23 +1,19 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/yul_10801219/1 *)
 import linked_art/base
-
 import linked_art/vocab
 
 import aat/identifier_type
-
 import aat/object_type
-
 import aat/statement_type
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Line) (label : Line)
-  : Record
-  = id     = example ("object/" ++ slug)
-    type   = "HumanMadeObject"
-    _label = label
+let object (slug : Line) (label : Line) : Record =
+  id     = example ("object/" ++ slug)
+  type   = "HumanMadeObject"
+  _label = label
 
 (* A library's copy of a book: its catalogue number, its physical description, and the text it
    carries, shared by every copy *)

@@ -1,17 +1,15 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/spring/9 *)
 import aat/digital_type
-
 import aat/object_type
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Line) (label : Line)
-  : Record
-  = id     = example ("object/" ++ slug)
-    type   = "HumanMadeObject"
-    _label = label
+let object (slug : Line) (label : Line) : Record =
+  id     = example ("object/" ++ slug)
+  type   = "HumanMadeObject"
+  _label = label
 
 (* The museum's web page about the painting: a text, carried by a digital object at a URL *)
 

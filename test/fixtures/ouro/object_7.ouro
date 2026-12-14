@@ -1,10 +1,8 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/7 *)
 import linked_art/base
-
 import linked_art/vocab
 
 import aat/digital_type
-
 import aat/language/iso
 
 

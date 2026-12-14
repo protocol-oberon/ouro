@@ -5,11 +5,10 @@ import aat/object_type
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let text (slug : Line) (label : Line)
-  : Record
-  = id     = example ("text/" ++ slug)
-    type   = "LinguisticObject"
-    _label = label
+let text (slug : Line) (label : Line) : Record =
+  id     = example ("text/" ++ slug)
+  type   = "LinguisticObject"
+  _label = label
 
 
 let text_koot_nightwatch_3 : Document =

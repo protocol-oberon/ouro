@@ -1,10 +1,7 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/set/exhset/1 *)
 import linked_art/base
-
 import linked_art/exhibition
-
 import linked_art/time
-
 import linked_art/vocab
 
 

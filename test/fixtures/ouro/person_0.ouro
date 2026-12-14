@@ -1,40 +1,33 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/person/0 *)
 import linked_art/actor
-
 import linked_art/base
-
 import linked_art/time
 
 import aat/gender
-
 import aat/nationality
-
 import aat/statement_type
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let person (slug : Line) (label : Line)
-  : Record
-  = id     = example ("person/" ++ slug)
-    type   = "Person"
-    _label = label
+let person (slug : Line) (label : Line) : Record =
+  id     = example ("person/" ++ slug)
+  type   = "Person"
+  _label = label
 
 
-let place (label : Line)
-  : Record
-  = type   = "Place"
-    _label = label
+let place (label : Line) : Record =
+  type   = "Place"
+  _label = label
 
 (* Born and died over a day, from midnight to midnight, at a place *)
 
-let life_event (type : Line) (label : Line) (day : Date) (at : Line)
-  : Record
-  = type          = type
-    _label        = label
-    timespan      = time/span day (day + days 1)
-    took_place_at = [ place at ]
+let life_event (type : Line) (label : Line) (day : Date) (at : Line) : Record =
+  type          = type
+  _label        = label
+  timespan      = time/span day (day + days 1)
+  took_place_at = [ place at ]
 
 (* A person's life: gender and nationality, birth and death, working life, home and address *)
 

@@ -6,12 +6,11 @@ let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 (* An event of provenance: an Activity classified as one, whatever its parts *)
 
-let provenance (slug : Line) (label : Line)
-  : Record
-  = id            = example ("provenance/" ++ slug)
-    type          = "Activity"
-    _label        = label
-    classified_as = [ vocab/provenance_activity ]
+let provenance (slug : Line) (label : Line) : Record =
+  id            = example ("provenance/" ++ slug)
+  type          = "Activity"
+  _label        = label
+  classified_as = [ vocab/provenance_activity ]
 
 
 let provenance_0 : Document =

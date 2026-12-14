@@ -24,12 +24,11 @@ export primary_name
 
 (* A term of the Getty AAT, by its number *)
 
-let term (id : Line) (label : Line)
-  : Record
-  = doc "A Getty AAT term: a Type identified by its AAT number."
-    id     = "http://vocab.getty.edu/aat/" ++ id :: Uri
-    type   = "Type"
-    _label = label
+let term (id : Line) (label : Line) : Record =
+  doc "A Getty AAT term: a Type identified by its AAT number."
+  id     = "http://vocab.getty.edu/aat/" ++ id :: Uri
+  type   = "Type"
+  _label = label
 
 (* Names and sorting *)
 

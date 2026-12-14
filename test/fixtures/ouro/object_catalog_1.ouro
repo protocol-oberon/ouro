@@ -5,18 +5,16 @@ import aat/object_type
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Line) (label : Line)
-  : Record
-  = id     = example ("object/" ++ slug)
-    type   = "HumanMadeObject"
-    _label = label
+let object (slug : Line) (label : Line) : Record =
+  id     = example ("object/" ++ slug)
+  type   = "HumanMadeObject"
+  _label = label
 
 
-let visual (slug : Line) (label : Line)
-  : Record
-  = id     = example ("visual/" ++ slug)
-    type   = "VisualItem"
-    _label = label
+let visual (slug : Line) (label : Line) : Record =
+  id     = example ("visual/" ++ slug)
+  type   = "VisualItem"
+  _label = label
 
 (* A copy of an exhibition catalogue: the object shows the images printed in it and carries
    its text *)

@@ -1,8 +1,6 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/event/operation_nightwatch/1 *)
 import linked_art/base
-
 import linked_art/time
-
 import linked_art/vocab
 
 import aat/activity_type
@@ -11,18 +9,16 @@ import aat/activity_type
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let activity (slug : Line) (label : Line)
-  : Record
-  = id     = example ("event/" ++ slug)
-    type   = "Activity"
-    _label = label
+let activity (slug : Line) (label : Line) : Record =
+  id     = example ("event/" ++ slug)
+  type   = "Activity"
+  _label = label
 
 
-let group (slug : Line) (label : Line)
-  : Record
-  = id     = example ("group/" ++ slug)
-    type   = "Group"
-    _label = label
+let group (slug : Line) (label : Line) : Record =
+  id     = example ("group/" ++ slug)
+  type   = "Group"
+  _label = label
 
 
 let event_operation_nightwatch_1 : Document =

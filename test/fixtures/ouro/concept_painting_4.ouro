@@ -3,11 +3,10 @@
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let concept (slug : Line) (label : Line)
-  : Record
-  = id     = example ("concept/" ++ slug)
-    type   = "Type"
-    _label = label
+let concept (slug : Line) (label : Line) : Record =
+  id     = example ("concept/" ++ slug)
+  type   = "Type"
+  _label = label
 
 
 let concept_painting_4 : Document =

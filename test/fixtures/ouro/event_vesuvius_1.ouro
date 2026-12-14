@@ -1,19 +1,16 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/event/vesuvius/1 *)
 import linked_art/base
-
 import linked_art/time
-
 import linked_art/vocab
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let event (slug : Line) (label : Line)
-  : Record
-  = id     = example ("event/" ++ slug)
-    type   = "Event"
-    _label = label
+let event (slug : Line) (label : Line) : Record =
+  id     = example ("event/" ++ slug)
+  type   = "Event"
+  _label = label
 
 (* An event that is no one's activity: from noon on 24 August 79 to the end of the 26th *)
 

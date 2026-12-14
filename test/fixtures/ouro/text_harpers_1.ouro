@@ -3,11 +3,10 @@
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let text (slug : Line) (label : Line)
-  : Record
-  = id     = example ("text/" ++ slug)
-    type   = "LinguisticObject"
-    _label = label
+let text (slug : Line) (label : Line) : Record =
+  id     = example ("text/" ++ slug)
+  type   = "LinguisticObject"
+  _label = label
 
 (* The words of a poster, part of what it shows *)
 

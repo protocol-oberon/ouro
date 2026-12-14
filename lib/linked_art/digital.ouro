@@ -8,24 +8,22 @@ export picture
        web_page
 
 
-let picture (url : Uri) (format : Line)
-  : Record
-  = doc prose | An image of an object, at a URL in a media type, for representation: (picture "https://a.org/spring.jpg"
-              | "image/jpeg").
-    type               = "VisualItem"
-    digitally_shown_by = [ type          = "DigitalObject"
-                           classified_as = [ base/aat "300215302" "Digital Image" ]
-                           format        = format
+let picture (url : Uri) (format : Line) : Record =
+  doc prose | An image of an object, at a URL in a media type, for representation: (picture "https://a.org/spring.jpg"
+            | "image/jpeg").
+  type               = "VisualItem"
+  digitally_shown_by = [ type          = "DigitalObject"
+                         classified_as = [ base/aat "300215302" "Digital Image" ]
+                         format        = format
+                         access_point  = [ id   = url
+                                           type = "DigitalObject" ] ]
+
+
+let web_page (url : Uri) : Record =
+  doc "A web page about an object, at a URL, for subject_of: (web-page \"https://a.org/spring\")."
+  type                 = "LinguisticObject"
+  digitally_carried_by = [ type          = "DigitalObject"
+                           classified_as = [ base/aat "300264578" "Web Page" ]
+                           format        = "text/html"
                            access_point  = [ id   = url
                                              type = "DigitalObject" ] ]
-
-
-let web_page (url : Uri)
-  : Record
-  = doc "A web page about an object, at a URL, for subject_of: (web-page \"https://a.org/spring\")."
-    type                 = "LinguisticObject"
-    digitally_carried_by = [ type          = "DigitalObject"
-                             classified_as = [ base/aat "300264578" "Web Page" ]
-                             format        = "text/html"
-                             access_point  = [ id   = url
-                                               type = "DigitalObject" ] ]

@@ -3,7 +3,6 @@
    run opposite ways: title goes from the seller to the buyer, money from the buyer to the
    seller. A record that is a purchase writes its own id and _label beside one. *)
 import linked_art/base
-
 import linked_art/vocab
 
 export purchase
@@ -29,39 +28,35 @@ let purchase (object : Record) (seller : Record) (buyer : Record) (amount : Reco
     part          = [ acquisition object seller buyer | payment amount buyer seller ]
 
 
-let acquisition (object : Record) (from : Record) (to : Record)
-  : Record
-  = doc "An Acquisition: the title of an object passes from one owner to another."
-    type                   = "Acquisition"
-    transferred_title_of   = [ object ]
-    transferred_title_from = [ from ]
-    transferred_title_to   = [ to ]
+let acquisition (object : Record) (from : Record) (to : Record) : Record =
+  doc "An Acquisition: the title of an object passes from one owner to another."
+  type                   = "Acquisition"
+  transferred_title_of   = [ object ]
+  transferred_title_from = [ from ]
+  transferred_title_to   = [ to ]
 
 
-let payment (amount : Record) (from : Record) (to : Record)
-  : Record
-  = doc "A Payment of an amount from one party to another."
-    type        = "Payment"
-    paid_amount = amount
-    paid_from   = [ from ]
-    paid_to     = [ to ]
+let payment (amount : Record) (from : Record) (to : Record) : Record =
+  doc "A Payment of an amount from one party to another."
+  type        = "Payment"
+  paid_amount = amount
+  paid_from   = [ from ]
+  paid_to     = [ to ]
 
 
-let money (value : Number) (currency : Record)
-  : Record
-  = doc "A MonetaryAmount: (money 3000 euros)."
-    type     = "MonetaryAmount"
-    value    = value
-    currency = currency
+let money (value : Number) (currency : Record) : Record =
+  doc "A MonetaryAmount: (money 3000 euros)."
+  type     = "MonetaryAmount"
+  value    = value
+  currency = currency
 
 (* Currencies *)
 
-let currency (id : Line) (label : Line)
-  : Record
-  = doc "A Currency from the Getty AAT, by its number: (currency \"300412016\" \"French Francs\")."
-    id     = "http://vocab.getty.edu/aat/" ++ id :: Uri
-    type   = "Currency"
-    _label = label
+let currency (id : Line) (label : Line) : Record =
+  doc "A Currency from the Getty AAT, by its number: (currency \"300412016\" \"French Francs\")."
+  id     = "http://vocab.getty.edu/aat/" ++ id :: Uri
+  type   = "Currency"
+  _label = label
 
 
 let british_pounds =

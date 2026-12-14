@@ -5,11 +5,10 @@ import aat/place_type
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let place (slug : Line) (label : Line)
-  : Record
-  = id     = example ("place/" ++ slug)
-    type   = "Place"
-    _label = label
+let place (slug : Line) (label : Line) : Record =
+  id     = example ("place/" ++ slug)
+  type   = "Place"
+  _label = label
 
 
 let place_paris_1 : Document =

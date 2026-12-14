@@ -3,18 +3,16 @@
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Line) (label : Line)
-  : Record
-  = id     = example ("object/" ++ slug)
-    type   = "HumanMadeObject"
-    _label = label
+let object (slug : Line) (label : Line) : Record =
+  id     = example ("object/" ++ slug)
+  type   = "HumanMadeObject"
+  _label = label
 
 
-let place (slug : Line) (label : Line)
-  : Record
-  = id     = example ("place/" ++ slug)
-    type   = "Place"
-    _label = label
+let place (slug : Line) (label : Line) : Record =
+  id     = example ("place/" ++ slug)
+  type   = "Place"
+  _label = label
 
 (* On show away from its usual gallery: where it belongs, and where it is now *)
 

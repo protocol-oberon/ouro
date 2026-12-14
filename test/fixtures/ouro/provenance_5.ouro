@@ -1,22 +1,19 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/provenance/5 *)
 import linked_art/base
-
 import linked_art/vocab
 
 import aat/object_type
-
 import aat/right_type
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let provenance (slug : Line) (label : Line)
-  : Record
-  = id            = example ("provenance/" ++ slug)
-    type          = "Activity"
-    _label        = label
-    classified_as = [ vocab/provenance_activity ]
+let provenance (slug : Line) (label : Line) : Record =
+  id            = example ("provenance/" ++ slug)
+  type          = "Activity"
+  _label        = label
+  classified_as = [ vocab/provenance_activity ]
 
 (* A copyright established, for an association, in a painting *)
 

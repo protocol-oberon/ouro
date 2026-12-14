@@ -762,7 +762,7 @@ sourceFrames = Group "Modules: each diagnostic is shown in its own file"
                                                        -- core's line is found, not written, so reformatting base.ouro keeps the test
                                                        source <- maybe (fail "linked_art/base is not bundled") pure (bundledFile "lib/linked_art/base.ouro")
                                                        line   <- maybe (fail "linked_art/base has no core") (pure . (+ 1)) (findIndex ("let core " `T.isPrefixOf`) (T.lines source))
-                                                       sourceFrame bundledFile (at "lib/linked_art/base.ouro" line 1) === SourceFrame "lib/linked_art/base.ouro" line 1 "let core (id : Uri) (type : Line) (label : Line)")
+                                                       sourceFrame bundledFile (at "lib/linked_art/base.ouro" line 1) === SourceFrame "lib/linked_art/base.ouro" line 1 "let core (id : Uri) (type : Line) (label : Line) : Record =")
     , ("a line past the end is empty",             withTests 1 . property $
                                                        sourceFrame (const (Just "one line")) (at "f.ouro" 3 1) === SourceFrame "f.ouro" 3 1 "")
     , ("an unknown file is empty",                 withTests 1 . property $

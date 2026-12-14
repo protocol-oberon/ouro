@@ -5,11 +5,10 @@ import aat/digital_type
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let person (slug : Line) (label : Line)
-  : Record
-  = id     = example ("person/" ++ slug)
-    type   = "Person"
-    _label = label
+let person (slug : Line) (label : Line) : Record =
+  id     = example ("person/" ++ slug)
+  type   = "Person"
+  _label = label
 
 (* A picture of a person: a visual item, shown digitally by an image at a URL *)
 

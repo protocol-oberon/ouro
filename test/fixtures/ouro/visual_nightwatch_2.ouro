@@ -3,11 +3,10 @@
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let visual (slug : Line) (label : Line)
-  : Record
-  = id     = example ("visual/" ++ slug)
-    type   = "VisualItem"
-    _label = label
+let visual (slug : Line) (label : Line) : Record =
+  id     = example ("visual/" ++ slug)
+  type   = "VisualItem"
+  _label = label
 
 (* An image's rights, as a Right, classified by Creative Commons' own term *)
 

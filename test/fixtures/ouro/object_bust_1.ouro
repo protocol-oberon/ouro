@@ -2,18 +2,16 @@
 import linked_art/base
 
 import aat/object_type
-
 import aat/technique
 
 
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Line) (label : Line)
-  : Record
-  = id     = example ("object/" ++ slug)
-    type   = "HumanMadeObject"
-    _label = label
+let object (slug : Line) (label : Line) : Record =
+  id     = example ("object/" ++ slug)
+  type   = "HumanMadeObject"
+  _label = label
 
 (* A sculpture, made by sculpting, by an artist known to the Getty ULAN *)
 

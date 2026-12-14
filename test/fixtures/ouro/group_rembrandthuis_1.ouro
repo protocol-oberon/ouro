@@ -5,11 +5,10 @@ import linked_art/actor
 let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let group (slug : Line) (label : Line)
-  : Record
-  = id     = example ("group/" ++ slug)
-    type   = "Group"
-    _label = label
+let group (slug : Line) (label : Line) : Record =
+  id     = example ("group/" ++ slug)
+  type   = "Group"
+  _label = label
 
 (* A museum's contact points, each an Identifier linked-art/actor builds *)
 
