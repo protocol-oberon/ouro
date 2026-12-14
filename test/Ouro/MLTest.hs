@@ -334,6 +334,16 @@ knownMLGaps = Group "ML Ouro: known gaps"
           "let f (xs : Array (Number ∩ α)) : α = xs")
     , ("gap 82 (fixed): an error in a parameter's type is reported at its (", fixedGap $ refusedWith "line 1, col 7" "unexpected '('"
           "let f (x : Array ]) = x")
+    , ("gap 83: a lone maplet type converts closed, its record type without ..", withTests 1 . property $
+          case convertLisp "p.ouro" "(define/refinement p <r ⊢ <k ↦ number>>)" of
+              Right (Conversion converted _) -> do
+                                                annotate (T.unpack converted)
+                                                assert ("Record k -> Number" `T.isInfixOf` converted)
+                                                assert (not (".." `T.isInfixOf` converted))
+              Left err                       -> annotateShow err >> failure)
+    , ("gap 84 (fixed): a boolean has no spelling in a type", fixedGap $ mlFailsToParse "let f (x : true) = x")
+    , ("gap 85: in a set-builder, x ∈ Has k and x ∈ ( … ) is refused", mlFailsToParse (ml
+          [ "refinement P = <w ∈ Record : w ∈ Has a and w ∈ (Record a -> Number ..)>" ]))
     ]
 
 -- Keys are data: a key holds hyphens, sitter-null, and Has takes a key, never a value's name

@@ -1,2 +1,5 @@
-(import a)
-(document g (:r (a/f)))
+import a
+
+
+let g : Document =
+  r = a/f

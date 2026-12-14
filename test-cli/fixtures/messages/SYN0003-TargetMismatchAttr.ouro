@@ -1,1 +1,3 @@
-(document g (:r (get (1 2) 1.5)))
+
+let g : Document =
+  r = get [ 1 | 2 ] 1.5

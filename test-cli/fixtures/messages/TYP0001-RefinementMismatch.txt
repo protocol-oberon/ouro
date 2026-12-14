@@ -1,9 +1,9 @@
 Error [TYP0001]: Refinement Mismatch
-  ┌── │TYP0001-RefinementMismatch.ouro:1:25│
+  ┌── │TYP0001-RefinementMismatch.ouro:3:14│
   │
-1 │ (document g (:a (filter (make array 1 2) (fn (x) x))))
-  │                         ^
-  │                         Expected data to have the refinement Boolean, got Number instead.
+3 │   a = filter [ 1 | 2 ] (fn x => x)
+  │              ^
+  │              Expected data to have the refinement Boolean, got Number instead.
   │ 
 
 filter's function must answer true or false for each element.

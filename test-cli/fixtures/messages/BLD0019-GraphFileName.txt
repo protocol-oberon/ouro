@@ -1,7 +1,7 @@
 Error [BLD0019]: Document File Name
-  ┌── │test-cli/fixtures/messages/BLD0019-GraphFileName/main.ouro:1:1│
+  ┌── │test-cli/fixtures/messages/BLD0019-GraphFileName/main.ouro:2:1│
   │
-1 │ (document con
+2 │ let con : Document =
   │ ^
   │ Document: con
   │ Problem:  is a name Windows keeps for a device

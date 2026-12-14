@@ -1,4 +1,6 @@
-(define/refinement painting (<w ⊢ record>)
-  (doc "A painting: a HumanMadeObject, classified.")
-  (and <w ∈ (has classified_as)> <w ∈ <type ↦ "HumanMadeObject">>))
-(document g (:r <(:type "HumanMadeObject" :classified_as (array "painting")) ⊢ painting>))
+refinement Painting =
+  doc "A painting: a HumanMadeObject, classified."
+  <w ∈ Record : w ∈ (Record type -> "HumanMadeObject" ..) and w ∈ Has classified_as>
+
+let g : Document =
+  r = (type = "HumanMadeObject" classified_as = [ "painting" ]) :: Painting

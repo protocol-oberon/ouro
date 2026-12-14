@@ -3715,6 +3715,41 @@ The cleanup, names kept as ML writes them, removes the translation and the gap w
 
 /Fixed/ (2026-12-14): a parameter is committed once =( name := is read, so an error in its type is reported in the type (=ML.Parser.parameter=).
 
+** OPEN The conversion writes a lone maplet type closed
+:PROPERTIES:
+:ID:       83
+:FOUND:    2026-12-14
+:PINNED:   =gap 83= in =knownMLGaps=
+:END:
+The Lisp's lone maplet type, ~<k ↦ number>~, the records whose =k= is a number, any other keys allowed, is converted to =Record k -> Number=, which in ML is closed: its meaning narrows. A maplet inside a record type, ~(record <k ↦ p>)~, converts with =..=, as it should. No converted file holds a lone one, the corpus having been checked; found converting the CLI's message fixtures (2026-12-14). The conversion goes with the Lisp.
+
+** FIXED In ML, a boolean has no spelling in a type
+:PROPERTIES:
+:ID:       84
+:FOUND:    2026-12-14
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 84 (fixed)= in =knownMLGaps=
+:END:
+=let painted (work : Record) (framed : true)= is refused at =true=: a type reads a text or a number written in it, its singleton, but not a boolean, though a boolean is a value as they are. Found converting the fixture of =WRN0015=, which warns of just this (2026-12-14).
+
+/Fixed/ (2026-12-14): =true= and =false= are read in a type, as an argument or alone (=ML.Parser.typeBoolean=).
+
+** OPEN In ML, a set-builder's x ∈ Has k and x ∈ ( … ) is refused
+:PROPERTIES:
+:ID:       85
+:FOUND:    2026-12-14
+:PINNED:   =gap 85= in =knownMLGaps=
+:END:
+~refinement P = <w ∈ Record : w ∈ Has a and w ∈ (Record a -> Number ..)>~ is refused at the second =∈=. The same condition parses outside a set-builder, and inside one with its two questions swapped, or with a type unparenthesised after the second =∈=. Found writing =WRN0012='s fixture in ML (2026-12-14), which asks them the other way round.
+
+** OPEN An import's case hint writes an import ML cannot spell
+:PROPERTIES:
+:ID:       86
+:FOUND:    2026-12-14
+:PINNED:   the golden file =BLD0014-ImportCase.txt=
+:END:
+=import people= for the file =People.ouro= is refused (=BLD0014=), rightly, with the hint "perhaps write import People", which ML refuses, a module's name being snake_case. The hint should say to rename the file. Found converting the message fixtures (2026-12-14).
+
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE
 :END:

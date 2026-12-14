@@ -1,2 +1,8 @@
-(define/refinement person (<p ⊢ (record <type ↦ "Person">)>) (doc "A Linked Art Person.") true)
-(document g (:r <(:type "Person") ⊢ person>))
+
+refinement Person =
+  doc "A Linked Art Person."
+  <p ∈ Record type -> "Person" .. : true>
+
+
+let g : Document =
+  r = (type = "Person") :: Person

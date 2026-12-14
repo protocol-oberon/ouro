@@ -9,10 +9,9 @@ import qualified Data.ByteString     as BS
 import           Data.Foldable       (toList)
 import           Data.List           (nub, sort)
 import           Data.String         (fromString)
-import qualified Data.Map.Strict     as Map
 import           Data.Ouro           (CompilationResult (..), OuroError (..),
                                       OuroWarning (..), bundledFile,
-                                      compileWith)
+                                      compileML)
 import           Data.Ouro.Build     (BuildResult (..))
 import           Data.Text           (Text)
 import qualified Data.Text           as T
@@ -34,6 +33,9 @@ import           Text.Megaparsec     (sourceName)
 -- Never raised, so without a fixture: SYN0002, SYN0005 and the retired SYN0004, SCP0011 (only a host with several
 -- roots raises it), the internal errors, the retired BLD0001, BLD0003, BLD0004, and BLD0002, and
 -- the warnings ElidedPropertyAssign and UnboundTypeReference, and the retired WRN0000 and WRN0005.
+-- The fixtures are ML; a code only the Lisp raises has none, to go with the Lisp: SYN0001,
+-- SYN0006, SYN0008, SYN0009, SYN0011, WRN0001, WRN0002, WRN0006, WRN0008, WRN0009 and BLD0020,
+-- names in ML having one case. TYP0000's Russell waits for a refinement written as a value.
 messages :: IO Group
 messages = do
     fixtures <- sort . filter isFixture <$> listDirectory messagesDir
@@ -77,7 +79,7 @@ render path = doesDirectoryExist path >>= \case
     False -> do
              source <- either (error . T.unpack) id <$> readSource path
              let file = takeFileName path
-             pure $ case compileWith Map.empty file "g" source of
+             pure $ case compileML file "g" source of
                         CompilationSuccess warnings _  -> diagnostics (known file source) warnings []
                         CompilationFailure warnings es -> diagnostics (known file source) warnings (toList es)
     True  -> buildProject path [] >>= \case

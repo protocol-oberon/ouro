@@ -1,2 +1,4 @@
-(import latin)
-(document g (:r (latin/f)))
+import latin
+
+let g : Document =
+  r = latin/f

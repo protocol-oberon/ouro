@@ -1,2 +1,4 @@
-(export person)
-(define/procedure person (n) n)
+export person
+
+
+let person n = n

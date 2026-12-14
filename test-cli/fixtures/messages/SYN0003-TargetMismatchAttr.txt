@@ -1,22 +1,22 @@
 Warning [WRN0001]: 'get' is now written 'a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)'
-  ┌── │SYN0003-TargetMismatchAttr.ouro:1:18│
+  ┌── │SYN0003-TargetMismatchAttr.ouro:3:7│
   │
-1 │ (document g (:r (get (1 2) 1.5)))
-  │                  ^
-  │                  Instead: a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)
+3 │   r = get [ 1 | 2 ] 1.5
+  │       ^
+  │       Instead: a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)
   │ 
 
-'get' still works, as 'a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)' does, and will be an
-error in a later version.
+'get' still works, as 'a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)' does, and
+will be an error in a later version.
 
 Perhaps write 'a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)' in its place.
 Error [SYN0003]: Target Mismatch
-  ┌── │SYN0003-TargetMismatchAttr.ouro:1:28│
+  ┌── │SYN0003-TargetMismatchAttr.ouro:3:21│
   │
-1 │ (document g (:r (get (1 2) 1.5)))
-  │                            ^
-  │                            Expected: a whole number to index an Array with
-  │                            Got:      1.5
+3 │   r = get [ 1 | 2 ] 1.5
+  │                     ^
+  │                     Expected: a whole number to index an Array with
+  │                     Got:      1.5
   │ 
 
 An index in a path counts the elements of an Array: (get r part 0) is the first part.

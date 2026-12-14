@@ -1,3 +1,6 @@
-(import a)
-(export f)
-(define/constant f 2)
+import a
+
+export f
+
+
+let f = 2

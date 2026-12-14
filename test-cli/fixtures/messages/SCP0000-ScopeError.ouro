@@ -1,1 +1,3 @@
-(document g (:r nope))
+
+let g : Document =
+  r = nope

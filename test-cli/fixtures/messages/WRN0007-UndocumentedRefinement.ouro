@@ -1,2 +1,7 @@
-(define/refinement titled <r ⊢ (record <_label ↦ value>)>)
-(document g (:r <(:_label "A") ∈ titled>))
+
+refinement Titled =
+  Has _label
+
+
+let g : Document =
+  r = (_label = "A") ∈ Titled

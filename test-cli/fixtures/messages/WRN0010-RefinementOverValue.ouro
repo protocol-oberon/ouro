@@ -1,2 +1,8 @@
-(define/refinement catalogued <x ⊢ value> (doc "Anything a catalogue entry may hold."))
-(document g (:r <1 ⊢ catalogued>))
+
+refinement Catalogued =
+  doc "Anything a catalogue entry may hold."
+  Value
+
+
+let g : Document =
+  r = 1 :: Catalogued

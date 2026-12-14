@@ -1,2 +1,0 @@
-(define/procedure f ((?a (g ?b))) a)
-(document g (:r (f (1 2))))

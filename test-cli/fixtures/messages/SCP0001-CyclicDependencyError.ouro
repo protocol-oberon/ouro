@@ -1,1 +1,4 @@
-(document g (:a b :b a))
+
+let g : Document =
+  a = b
+  b = a

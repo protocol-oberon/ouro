@@ -1,13 +1,13 @@
 Warning [WRN0018]: This case gives a text or a number, stated nowhere
-  ┌── │WRN0018-UnstatedResult.ouro:2:3│
+  ┌── │WRN0018-UnstatedResult.ouro:3:5│
   │
-2 │   (case kind
-  │   ^
-  │   Gives: a text or a number
+3 │   = kind
+  │     ^
+  │     Gives: a text or a number
   │ 
 
 This case gives a text or a number, and nothing states what it gives: the model has not said what the
 value holds, and nothing after it can rely on it.
 
-Perhaps state it as the function's result type, : T, or assert it around the case, (x | … ) :: T; a
-union if more than one kind is meant.
+Perhaps state it as the function's result type, : T, or assert it around the case, (x | … ) :: T; a union
+if more than one kind is meant.

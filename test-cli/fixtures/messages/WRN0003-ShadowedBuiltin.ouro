@@ -1,2 +1,6 @@
-(define/procedure max (x) x)
-(document g (:r (max 1)))
+
+let max x = x
+
+
+let g : Document =
+  r = max 1

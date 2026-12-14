@@ -1,2 +1,0 @@
-(define/procedure label-of ⊢ text (<r ⊢ (record)>) "a")
-(document g (:r (label-of (make record))))

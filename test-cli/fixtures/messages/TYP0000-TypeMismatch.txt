@@ -1,10 +1,10 @@
 Error [TYP0000]: Type Mismatch
-  ┌── │TYP0000-TypeMismatch.ouro:1:17│
+  ┌── │TYP0000-TypeMismatch.ouro:3:9│
   │
-1 │ (document g (:r (- 1 "a")))
-  │                 ^
-  │                 Expected: two numbers
-  │                 Got:      a Number - a String
+3 │   r = 1 - "a"
+  │         ^
+  │         Expected: two numbers
+  │         Got:      a Number - a String
   │ 
 
 - takes two numbers.

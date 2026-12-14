@@ -1,2 +1,6 @@
-(define/procedure year ⊢ number (<y ⊢ (∩ number text)>) y)
-(document g (:ok 1))
+
+let year (y : Number ∩ Text) : Number = y
+
+
+let g : Document =
+  ok = 1

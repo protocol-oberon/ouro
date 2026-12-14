@@ -1,1 +1,3 @@
-(document g (:r (base/name "A")))
+
+let g : Document =
+  r = base/name "A"

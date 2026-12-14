@@ -1,7 +1,7 @@
 Warning [WRN0003]: The procedure 'max' replaces ouro/prelude's 'max'
-  ┌── │WRN0003-ShadowedBuiltin.ouro:1:1│
+  ┌── │WRN0003-ShadowedBuiltin.ouro:2:1│
   │
-1 │ (define/procedure max (x) x)
+2 │ let max x = x
   │ ^
   │ Replaced: max
   │ From:     ouro/prelude

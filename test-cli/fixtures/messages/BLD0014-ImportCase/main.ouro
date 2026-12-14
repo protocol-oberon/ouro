@@ -1,2 +1,5 @@
-(import People)
-(document g (:r (People/person "A")))
+import people
+
+
+let g : Document =
+  r = people/person "A"

@@ -1,9 +1,15 @@
-(define/refinement year <y ⊢ (∩ number (geq 1000) (leq 2100))> (doc "A year a work can be dated to."))
 
-(define/procedure first ⊢ a (<xs ⊢ (array a)>)
-  (doc "The first of an array, wrongly: always 3000.")
-  3000)
+refinement Year =
+  doc "A year a work can be dated to."
+  Number ∩ Geq 1000 ∩ Leq 2100
 
-(document g
-  (:earliest <(min (make array 2210 3000)) ⊢ year>
-   :first    <(first (make array 1990 2000)) ⊢ year>))
+
+let first (xs : Array A)
+  : A
+  = doc "The first of an array, wrongly: always 3000."
+    3000
+
+
+let g : Document =
+  earliest = min [ 2210 | 3000 ] :: Year
+  first    = first [ 1990 | 2000 ] :: Year

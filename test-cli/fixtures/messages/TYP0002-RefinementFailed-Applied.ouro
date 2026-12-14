@@ -1,10 +1,15 @@
-(define/refinement vector <xs ⊢ (∩ (array p) (size n))> (<p ⊢ refinement> <n ⊢ number>)
-  (doc "A sequence of exactly n elements, each in p."))
 
-(define/procedure rgb (<channels ⊢ (vector number 3)>) channels)
+refinement Vector (p : Refinement) (n : Number) =
+  doc "A sequence of exactly n elements, each in p."
+  Array P ∩ Size N
 
-(define/constant two ⊢ text "two")
 
-(document g
-  (:short (rgb (make array 1 "x" 3))
-   :wrong <(make array 1 2) ∈ (vector number two)>))
+let rgb (channels : Vector Number 3) = channels
+
+
+let two : Text = "two"
+
+
+let g : Document =
+  short = rgb [ 1 | "x" | 3 ]
+  wrong = [ 1 | 2 ] ∈ Vector Number Two

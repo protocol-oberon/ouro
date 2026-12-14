@@ -1,1 +1,3 @@
-(document g (:r 1))
+
+let g : Document =
+  r = 1

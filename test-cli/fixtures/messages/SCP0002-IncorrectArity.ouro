@@ -1,2 +1,6 @@
-(define/procedure f (x) x)
-(document g (:r (f 1 2)))
+
+let f x = x
+
+
+let g : Document =
+  r = f 1 2

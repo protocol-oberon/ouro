@@ -1,7 +1,7 @@
 Error [SCP0004]: Non Existent Document
-  ┌── │SCP0004-NonExistentGraph.ouro:1:1│
+  ┌── │SCP0004-NonExistentGraph.ouro:2:1│
   │
-1 │ (document h (:r 1))
+2 │ let h : Document =
   │ ^
   │ Compilation target document: 'g' cannot be found
   │ Perhaps you meant to target the document: 'h'

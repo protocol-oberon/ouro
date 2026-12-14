@@ -1,5 +1,9 @@
-(define/procedure dimension (kind)
-  (case kind
-    ("height"  "in centimetres")
-    (otherwise 0)))
-(document g (:r (dimension "height")))
+
+let dimension kind
+  = kind
+      | "height" = "in centimetres"
+      | otherwise = 0
+
+
+let g : Document =
+  r = dimension "height"

@@ -1,5 +1,0 @@
-(document Hoard
-  (:r 1))
-
-(document hoard
-  (:r 2))

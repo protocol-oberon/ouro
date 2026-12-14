@@ -1,5 +1,10 @@
-(define/procedure label ⊢ text (<x ⊢ (∪ text number)>)
-  (case x
-    (text      x)
-    (otherwise 0)))
-(document g (:r (label "Manet")))
+
+let label (x : Text ∪ Number)
+  : Text
+  = x
+      | Text = x
+      | otherwise = 0
+
+
+let g : Document =
+  r = label "Manet"

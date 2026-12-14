@@ -1,7 +1,7 @@
 Warning [WRN0020]: The type variable 'a' of 'same_kind' is in no result
-  ┌── │WRN0020-ConservesNothing.ouro:1:1│
+  ┌── │WRN0020-ConservesNothing.ouro:2:1│
   │
-1 │ (define/procedure same-kind ⊢ boolean (<x ⊢ a> <y ⊢ a>)
+2 │ let same_kind (x : A) (y : A)
   │ ^
   │ Variable: a
   │ 

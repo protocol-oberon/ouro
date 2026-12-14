@@ -1,32 +1,30 @@
 Error [TYP0002]: Refinement Failed
-  ┌── │TYP0002-RefinementFailed-Conserved.ouro:8:15│
-  │
-8 │   (:earliest <(min (make array 2210 3000)) ⊢ year>
-  │               ^
-  │               required:  Year
-  │               given:     2210
-  │               in:        an assertion
-  │               blaming:   the assertion
-  │               conserves: min keeps what its arguments share, and an element of its argument 'xs' is not Year
-  │               └─ Year asks: Geq 1000 ∩ Leq 2100
-  │                 └─ the value: Geq 1000 ∩ Leq 2100
-  │                   └─ the value: Leq 2100, given a number
-  │ 
+   ┌── │TYP0002-RefinementFailed-Conserved.ouro:14:14│
+   │
+14 │   earliest = min [ 2210 | 3000 ] :: Year
+   │              ^
+   │              required:  Year
+   │              given:     2210
+   │              in:        an assertion
+   │              blaming:   the assertion
+   │              conserves: min keeps what its arguments share, and an element of its argument 'xs' is not Year
+   │              └─ Year asks: Geq 1000 ∩ Leq 2100
+   │                └─ the value: Leq 2100, given a number
+   │ 
 
 Year: A year a work can be dated to.
 Error [TYP0002]: Refinement Failed
-  ┌── │TYP0002-RefinementFailed-Conserved.ouro:9:15│
-  │
-9 │    :first    <(first (make array 1990 2000)) ⊢ year>))
-  │               ^
-  │               required:  Year
-  │               given:     3000
-  │               in:        an assertion
-  │               blaming:   the assertion
-  │               conserves: first keeps what its arguments share; they are Year, so its result should be too
-  │               └─ Year asks: Geq 1000 ∩ Leq 2100
-  │                 └─ the value: Geq 1000 ∩ Leq 2100
-  │                   └─ the value: Leq 2100, given a number
-  │ 
+   ┌── │TYP0002-RefinementFailed-Conserved.ouro:15:14│
+   │
+15 │   first    = first [ 1990 | 2000 ] :: Year
+   │              ^
+   │              required:  Year
+   │              given:     3000
+   │              in:        an assertion
+   │              blaming:   the assertion
+   │              conserves: first keeps what its arguments share; they are Year, so its result should be too
+   │              └─ Year asks: Geq 1000 ∩ Leq 2100
+   │                └─ the value: Leq 2100, given a number
+   │ 
 
 Year: A year a work can be dated to.

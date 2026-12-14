@@ -1,2 +1,0 @@
-(define/procedure museum ⊢ text () "Rijksmuseum")
-(document g (:r museum))

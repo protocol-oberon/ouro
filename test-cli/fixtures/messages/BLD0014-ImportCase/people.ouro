@@ -1,2 +1,0 @@
-(export person)
-(define/procedure person (n) n)

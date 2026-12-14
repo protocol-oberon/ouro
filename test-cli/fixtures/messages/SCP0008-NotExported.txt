@@ -1,10 +1,10 @@
 Error [SCP0008]: Not Exported
-  ┌── │SCP0008-NotExported.ouro:2:18│
+  ┌── │SCP0008-NotExported.ouro:5:7│
   │
-2 │ (document g (:r (base/nam "A")))
-  │                  ^
-  │                  Function: base/nam
+5 │   r = base/nam "A"
+  │       ^
+  │       Function: base/nam
   │ 
 
-The module imported as 'base' exports: aat, core, description, identifier, language, name, nationality, occupation,
-shape, statement, statement_kind, style, tgn, ulan, work_type. Perhaps you meant 'name'.
+The module imported as 'base' exports: aat, core, description, identifier, language, name, nationality,
+occupation, shape, statement, statement_kind, style, tgn, ulan, work_type. Perhaps you meant 'name'.

@@ -1,20 +1,20 @@
 Warning [WRN0001]: 'get' is now written 'a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)'
-  ┌── │SCP0003-IndexOutOfBoundsError.ouro:1:18│
+  ┌── │SCP0003-IndexOutOfBoundsError.ouro:3:7│
   │
-1 │ (document g (:r (get () 5)))
-  │                  ^
-  │                  Instead: a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)
+3 │   r = get [ ] 5
+  │       ^
+  │       Instead: a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)
   │ 
 
-'get' still works, as 'a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)' does, and will be an
-error in a later version.
+'get' still works, as 'a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)' does, and
+will be an error in a later version.
 
 Perhaps write 'a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)' in its place.
 Error [SCP0003]: Index Out of Bounds
-  ┌── │SCP0003-IndexOutOfBoundsError.ouro:1:25│
+  ┌── │SCP0003-IndexOutOfBoundsError.ouro:3:15│
   │
-1 │ (document g (:r (get () 5)))
-  │                         ^
-  │                         The function 'get' attempted to look up an element with an index: 5
-  │                         But it was out of bounds as the target Array has a length of: 0
+3 │   r = get [ ] 5
+  │               ^
+  │               The function 'get' attempted to look up an element with an index: 5
+  │               But it was out of bounds as the target Array has a length of: 0
   │ 

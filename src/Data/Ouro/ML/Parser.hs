@@ -975,8 +975,15 @@ appliedType = do
         [ uncurry S.Symbol <$> typeName
         , do p <- here; S.Literal p . S.Str <$> stringLiteral
         , do p <- here; S.Literal p . S.Num <$> number
+        , typeBoolean
         , uncurry S.Symbol <$> valueName
         , try (sym "(" *> typeExpr <* sym ")") ]
+
+-- A boolean, its singleton, as any value written in a type is
+typeBoolean :: Parser S.Expr
+typeBoolean = choice
+    [ do p <- here; S.Literal p (S.Bool True)  <$ keyword "true"
+    , do p <- here; S.Literal p (S.Bool False) <$ keyword "false" ]
 
 typeAtom :: Parser S.Expr
 typeAtom = choice
@@ -984,6 +991,7 @@ typeAtom = choice
     , uncurry S.Symbol <$> typeName
     , do p <- here; S.Literal p . S.Str <$> stringLiteral
     , do p <- here; S.Literal p . S.Num <$> number
+    , typeBoolean
     , binderHole
     , typedBinder
     , try (sym "(" *> typeExpr <* sym ")") ]

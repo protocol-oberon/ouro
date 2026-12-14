@@ -1,10 +1,10 @@
 Error [TYP0002]: Refinement Failed
-  ┌── │TYP0002-RefinementFailed.ouro:1:18│
+  ┌── │TYP0002-RefinementFailed.ouro:3:7│
   │
-1 │ (document g (:a <1 ⊢ text>))
-  │                  ^
-  │                  required:  Text
-  │                  given:     1
-  │                  in:        an assertion
-  │                  blaming:   the assertion
+3 │   a = 1 :: Text
+  │       ^
+  │       required:  Text
+  │       given:     1
+  │       in:        an assertion
+  │       blaming:   the assertion
   │ 

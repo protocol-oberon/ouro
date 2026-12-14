@@ -1,2 +1,0 @@
-(define/constant with 1)
-(document g (:r 1))

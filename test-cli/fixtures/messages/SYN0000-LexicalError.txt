@@ -1,7 +1,7 @@
 Error [SYN0000]: Lexical Error
-  ┌── │SYN0000-LexicalError.ouro:2:1│
+  ┌── │SYN0000-LexicalError.ouro:4:1│
   │
-2 │ (import linked-art/base)
+4 │ import linked_art/base
   │ ^
   │ Imports and exports come first in a file, before any definition or document.
   │ 

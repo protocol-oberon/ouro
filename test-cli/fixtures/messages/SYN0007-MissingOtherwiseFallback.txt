@@ -1,13 +1,25 @@
-Error [SYN0007]: Missing Case Fallback
-  ┌── │SYN0007-MissingOtherwiseFallback.ouro:1:18│
+Warning [WRN0014]: This branch is never taken
+  ┌── │SYN0007-MissingOtherwiseFallback.ouro:2:12│
   │
-1 │ (document g (:r (case 3 ((= 1) "a"))))
-  │                  ^
-  │                  Structural Rule: All case statements must end with an 'otherwise' branch.
+2 │   r = (3 | 1 = "a") :: Text
+  │            ^
+  │            Because: the subject is in 3, which shares no value with 1
   │ 
 
-Ouro enforces strict determinism at compile time. A 'case' statement was detected without a terminal 'otherwise'
-branch. To guarantee that the compiled output never silently drops data due to an unhandled state, you must explicitly
-declare a fallback behavior.
+A case takes the first branch whose question its subject answers, so this branch is never taken: the subject is
+in 3, which shares no value with 1.
+
+Perhaps remove it, or move it before the branch that takes its values.
+Error [SYN0007]: Missing Case Fallback
+  ┌── │SYN0007-MissingOtherwiseFallback.ouro:2:8│
+  │
+2 │   r = (3 | 1 = "a") :: Text
+  │        ^
+  │        Structural Rule: All case statements must end with an 'otherwise' branch.
+  │ 
+
+Ouro enforces strict determinism at compile time. A 'case' statement was detected without a terminal
+'otherwise' branch. To guarantee that the compiled output never silently drops data due to an unhandled
+state, you must explicitly declare a fallback behavior.
 
 Perhaps append '(otherwise <fallback-expr>)' as the final branch.

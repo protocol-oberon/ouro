@@ -1,2 +1,5 @@
-(import linked-art/base)
-(document g (:r (base/nam "A")))
+import linked_art/base
+
+
+let g : Document =
+  r = base/nam "A"

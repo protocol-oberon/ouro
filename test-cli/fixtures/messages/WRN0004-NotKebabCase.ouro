@@ -1,3 +1,8 @@
-(export badName)
-(define/constant badName 1)
-(document g (:r (badName)))
+export badName
+
+
+let badName = 1
+
+
+let g : Document =
+  r = badName

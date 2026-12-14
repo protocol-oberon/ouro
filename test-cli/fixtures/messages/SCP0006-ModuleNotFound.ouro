@@ -1,2 +1,5 @@
-(import nope)
-(document g (:r 1))
+import nope
+
+
+let g : Document =
+  r = 1

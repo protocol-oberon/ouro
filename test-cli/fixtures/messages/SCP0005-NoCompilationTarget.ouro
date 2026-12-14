@@ -1,2 +1,4 @@
-(export f)
-(define/constant f 1)
+export f
+
+
+let f = 1

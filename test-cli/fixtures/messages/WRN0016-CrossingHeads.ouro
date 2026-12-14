@@ -1,6 +1,11 @@
-(define/procedure period ⊢ text (<year ⊢ number>)
-  (case year
-    ((> 1850)  "late")
-    ((< 1900)  "early")
-    (otherwise "unknown")))
-(document g (:r (period 1870)))
+
+let period (year : Number)
+  : Text
+  = year
+      | Gt 1850 = "late"
+      | Lt 1900 = "early"
+      | otherwise = "unknown"
+
+
+let g : Document =
+  r = period 1870

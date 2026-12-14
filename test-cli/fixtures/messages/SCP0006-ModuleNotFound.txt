@@ -1,7 +1,7 @@
 Error [SCP0006]: Module Not Found
   ┌── │SCP0006-ModuleNotFound.ouro:1:1│
   │
-1 │ (import nope)
+1 │ import nope
   │ ^
   │ Module: nope
   │ 

@@ -1,7 +1,7 @@
 Warning [WRN0019]: The refinement 'P' takes a type variable's name
-  ┌── │WRN0019-RefinementNamedAsVariable.ouro:1:1│
+  ┌── │WRN0019-RefinementNamedAsVariable.ouro:2:1│
   │
-1 │ (define/refinement p <x ⊢ (∩ number (gt 0))> (doc "A positive number."))
+2 │ refinement P =
   │ ^
   │ Refinement: P
   │ 
