@@ -428,6 +428,14 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 101 (fixed): a type applied, given as a value, is a call, asks (Gt 1)", fixedGap $ mlFails (ml
           [ "let out : Document ="
           , "  r = forall [ 2 ] (asks (Gt 1))" ]) ["gt takes two operands"])
+    , ("gap 105: a document of several lines is refused with a hint in the Lisp's syntax", mlFails (ml
+          [ "let f r = r"
+          , "let out : Document ="
+          , "  f"
+          , "  a = 1" ]) ["(document out (:key value ...))"])
+    , ("gap 105: and date + duration is warned of as the Lisp's (+ date duration)", mlWarns (ml
+          [ "let out : Document ="
+          , "  r = (\"2019-07-19T00:00:00Z\" :: Date) + days 2" ]) "(+ date duration)")
     , ("gap 104: a type naming the caller's refinement, given to another module's function, is not found there", mlFails (ml
           [ "refinement Big = Gt 10"
           , "let out : Document ="

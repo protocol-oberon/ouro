@@ -3929,6 +3929,14 @@ A type's name is read in a type's place only, so a refinement cannot be given to
 :END:
 =filter xs (asks (Big ∪ Text))=, =Big= the caller's, is refused inside the prelude's =asks=, at its =x ∈ P=: no refinement of that module is named =Big=. A type given as a value carries its refinements' names, read where it is written, but is asked where the function taking it is; =Big= alone is passed as its closure, asked where it is defined, and holds. Found building gap 101's fix (2026-12-14).
 
+** OPEN Messages written in the Lisp's syntax reach ML programs
+:PROPERTIES:
+:ID:       105
+:FOUND:    2026-12-14
+:PINNED:   =gap 105= in =knownMLGaps=
+:END:
+A document of several lines, a call and then pairs, is refused as =must be one expression= with the hint =(document out (:key value ...))= and a =let ($name value)=; =date + days 2= is warned of as =(+ date duration)=. Each message was written for the Lisp, and an ML program is shown it as is. Found reading a fixture realigned by hand (2026-12-14); the Lisp's messages are reworded or go with it in stage 6.
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE
