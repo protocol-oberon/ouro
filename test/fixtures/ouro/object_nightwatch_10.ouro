@@ -11,10 +11,10 @@ import aat/unit
 import std/record
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Text) (label : Text)
+let object (slug : Line) (label : Line)
   : Record
   = id     = example ("object/" ++ slug)
     type   = "HumanMadeObject"

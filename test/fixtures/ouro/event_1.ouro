@@ -6,7 +6,7 @@ import linked_art/object
 import linked_art/time
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 (* One day, some time around 1750: begun within one span and ended within another, with its
    duration and the estimate it rests on *)

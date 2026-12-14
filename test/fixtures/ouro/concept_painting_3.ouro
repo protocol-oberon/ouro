@@ -4,10 +4,10 @@ import linked_art/base
 import linked_art/vocab
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let concept (slug : Text) (label : Text)
+let concept (slug : Line) (label : Line)
   : Record
   = id     = example ("concept/" ++ slug)
     type   = "Type"

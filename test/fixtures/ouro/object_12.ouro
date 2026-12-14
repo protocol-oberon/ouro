@@ -6,7 +6,7 @@ import linked_art/vocab
 import aat/language/iso
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 (* A description with its heading, its source, its language and its licence. linked.art gives
    the object and the licence no label. *)

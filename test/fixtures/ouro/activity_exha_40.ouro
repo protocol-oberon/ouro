@@ -2,7 +2,7 @@
 import linked_art/exhibition
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
 let activity_exha_40 : Document =

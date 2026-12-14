@@ -6,10 +6,10 @@ import linked_art/time
 import aat/set_type
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let set (slug : Text) (label : Text)
+let set (slug : Line) (label : Line)
   : Record
   = id     = example ("set/" ++ slug)
     type   = "Set"

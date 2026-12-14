@@ -6,10 +6,10 @@ import linked_art/vocab
 import aat/language/iso
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Text) (label : Text)
+let object (slug : Line) (label : Line)
   : Record
   = id     = example ("object/" ++ slug)
     type   = "HumanMadeObject"
@@ -17,7 +17,7 @@ let object (slug : Text) (label : Text)
 
 (* A primary name in each of two languages *)
 
-let named (content : Text) (language : Record)
+let named (content : Line) (language : Record)
   : Record
   = include base/name vocab/primary_name content
     language = [ language ]

@@ -14,10 +14,10 @@ import aat/nationality
 import aat/statement_type
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let group (slug : Text) (label : Text)
+let group (slug : Line) (label : Line)
   : Record
   = id     = example ("group/" ++ slug)
     type   = "Group"
@@ -25,7 +25,7 @@ let group (slug : Text) (label : Text)
 
 (* Formed and dissolved in London, in a year each *)
 
-let event (type : Text) (label : Text) (year : Text)
+let event (type : Line) (label : Line) (year : Line)
   : Record
   = type          = type
     _label        = label

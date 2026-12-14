@@ -4,7 +4,7 @@ import linked_art/vocab
 import aat/right_type
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
 let painting =

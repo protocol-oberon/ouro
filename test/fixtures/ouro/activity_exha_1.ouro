@@ -10,7 +10,7 @@ import aat/place_type
 import std/record
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 (* One venue of an exhibition: the exhibiting, at a museum in a city, of a set of objects, by an idea *)
 
@@ -22,7 +22,8 @@ let activity_exha_1 : Document =
                              prose | The great painter of modern Paris Edouard Manet famously shocked contemporary
                                    | audiences with his provocative pictures. The first exhibition ever to explore the
                                    | last years of his short life, Manet and Modern Beauty highlights a less familiar
-                                   | and more intimate side of this celebrated artist's work. ]
+                                   | and more intimate side of this celebrated artist's work.
+                         ]
   timespan             = time/day_range "2019-10-08" "2020-01-12"
   took_place_at        = [ record/adjoin (base/tgn "7023900" "Los Angeles")             (classified_as = place_type/city)   ]
   carried_out_by       = [ record/adjoin (base/ulan "500115988" "Group" "Getty Museum") (classified_as = group_type/museum) ]

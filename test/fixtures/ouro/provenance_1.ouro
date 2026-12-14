@@ -10,10 +10,10 @@ import linked_art/vocab
 import aat/currency/iso
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let provenance (slug : Text) (label : Text)
+let provenance (slug : Line) (label : Line)
   : Record
   = id            = example ("provenance/" ++ slug)
     type          = "Activity"
@@ -22,7 +22,7 @@ let provenance (slug : Text) (label : Text)
 
 (* A museum's own records, at its own URIs *)
 
-let museum (path : Text) (type : Text) (label : Text)
+let museum (path : Line) (type : Line) (label : Line)
   : Record
   = id     = "http://example.museum/" ++ path :: Uri
     type   = type

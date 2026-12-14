@@ -2,17 +2,17 @@
 import linked_art/time
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Text) (label : Text)
+let object (slug : Line) (label : Line)
   : Record
   = id     = example ("object/" ++ slug)
     type   = "HumanMadeObject"
     _label = label
 
 
-let node (path : Text) (type : Text) (label : Text)
+let node (path : Line) (type : Line) (label : Line)
   : Record
   = id     = example path
     type   = type
@@ -20,7 +20,7 @@ let node (path : Text) (type : Text) (label : Text)
 
 (* A change of ownership, seen from the object: from whom, to whom, when, and in which provenance event *)
 
-let owned (label : Text) (span : Record) (event : Text) (from : Record) (to : Record)
+let owned (label : Line) (span : Record) (event : Line) (from : Record) (to : Record)
   : Record
   = type                   = "Acquisition"
     _label                 = label

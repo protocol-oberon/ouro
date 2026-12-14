@@ -5,10 +5,10 @@ import aat/place_type
 
 (* A project's own URIs stay in the project: std builds Linked Art's nodes, not their ids *)
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let place (slug : Text) (label : Text)
+let place (slug : Line) (label : Line)
   : Record
   = id     = example ("place/" ++ slug)
     type   = "Place"

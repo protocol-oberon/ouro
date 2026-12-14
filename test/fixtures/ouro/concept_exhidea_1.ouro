@@ -4,9 +4,9 @@ import linked_art/exhibition
 import linked_art/vocab
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
-let person (slug : Text) (label : Text) : Record =
+let person (slug : Line) (label : Line) : Record =
   id     = example ("person/" ++ slug)
   type   = "Person"
   _label = label

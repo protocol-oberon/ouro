@@ -12,7 +12,7 @@ import aat/name_type
 import aat/statement_type
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 (* A title in two languages, with its subtitle as a part; linked.art writes English without its
    code in the subtitle, and gives the object no label *)

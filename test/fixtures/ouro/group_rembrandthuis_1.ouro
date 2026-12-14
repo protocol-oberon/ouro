@@ -2,10 +2,10 @@
 import linked_art/actor
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let group (slug : Text) (label : Text)
+let group (slug : Line) (label : Line)
   : Record
   = id     = example ("group/" ++ slug)
     type   = "Group"

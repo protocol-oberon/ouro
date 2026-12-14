@@ -14,10 +14,10 @@ import aat/statement_type
 import aat/unit
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let text (slug : Text) (label : Text)
+let text (slug : Line) (label : Line)
   : Record
   = id     = example ("text/" ++ slug)
     type   = "LinguisticObject"

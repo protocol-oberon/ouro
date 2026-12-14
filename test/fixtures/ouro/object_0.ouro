@@ -16,17 +16,17 @@ import aat/material
 import aat/object_type
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Text) (label : Text)
+let object (slug : Line) (label : Line)
   : Record
   = id     = example ("object/" ++ slug)
     type   = "HumanMadeObject"
     _label = label
 
 
-let named (content : Text) (language : Record)
+let named (content : Line) (language : Record)
   : Record
   = include base/name vocab/primary_name content
     language = [ language ]

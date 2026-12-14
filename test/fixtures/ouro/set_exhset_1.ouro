@@ -8,7 +8,7 @@ import linked_art/time
 import linked_art/vocab
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 (* The objects an exhibition shows, which linked-art/exhibition builds as an Exhibition Collection *)
 

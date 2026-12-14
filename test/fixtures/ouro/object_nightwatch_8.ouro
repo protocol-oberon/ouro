@@ -8,10 +8,10 @@ import linked_art/vocab
 import aat/object_type
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Text) (label : Text)
+let object (slug : Line) (label : Line)
   : Record
   = id     = example ("object/" ++ slug)
     type   = "HumanMadeObject"
@@ -19,7 +19,7 @@ let object (slug : Text) (label : Text)
 
 (* A dimension with the words it is shown in *)
 
-let shown (dimension : Record) (as : Text)
+let shown (dimension : Record) (as : Line)
   : Record
   = include dimension
     identified_by = [ base/name vocab/display_name as ]

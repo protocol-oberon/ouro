@@ -10,10 +10,10 @@ import aat/activity_type
 import aat/identifier_type
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let activity (slug : Text) (label : Text)
+let activity (slug : Line) (label : Line)
   : Record
   = id     = example ("event/" ++ slug)
     type   = "Activity"

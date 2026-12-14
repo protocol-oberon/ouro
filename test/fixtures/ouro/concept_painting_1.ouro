@@ -1,8 +1,8 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/concept/painting/1 *)
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
-let concept (slug : Text) (label : Text) : Record =
+let concept (slug : Line) (label : Line) : Record =
   id     = example ("concept/" ++ slug)
   type   = "Type"
   _label = label

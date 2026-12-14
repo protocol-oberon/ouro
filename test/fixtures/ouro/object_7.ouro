@@ -8,7 +8,7 @@ import aat/digital_type
 import aat/language/iso
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 (* A home page about the object: an English text, carried by a named web page at a URL.
    linked.art gives the object no label. *)

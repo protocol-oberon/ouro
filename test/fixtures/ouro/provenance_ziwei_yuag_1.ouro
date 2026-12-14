@@ -9,10 +9,10 @@ import aat/provenance_type
 import std/record
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let provenance (slug : Text) (label : Text)
+let provenance (slug : Line) (label : Line)
   : Record
   = id            = example ("provenance/" ++ slug)
     type          = "Activity"
@@ -20,7 +20,7 @@ let provenance (slug : Text) (label : Text)
     classified_as = [ vocab/provenance_activity ]
 
 
-let node (path : Text) (type : Text) (label : Text)
+let node (path : Line) (type : Line) (label : Line)
   : Record
   = id     = example path
     type   = type

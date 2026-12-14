@@ -8,10 +8,10 @@ import aat/digital_type
 import aat/dimension_type
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let digital (slug : Text) (label : Text)
+let digital (slug : Line) (label : Line)
   : Record
   = id     = example ("digital/" ++ slug)
     type   = "DigitalObject"

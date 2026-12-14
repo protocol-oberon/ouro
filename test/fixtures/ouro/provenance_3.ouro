@@ -6,10 +6,10 @@ import aat/object_type
 import aat/right_type
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let provenance (slug : Text) (label : Text)
+let provenance (slug : Line) (label : Line)
   : Record
   = id            = example ("provenance/" ++ slug)
     type          = "Activity"
@@ -24,7 +24,7 @@ let percent =
 
 (* A share of ownership: a Right measured in percent, possessed by its owner *)
 
-let share (label : Text) (part : Number) (owner : Text)
+let share (label : Line) (part : Number) (owner : Line)
   : Record
   = type          = "Right"
     _label        = label

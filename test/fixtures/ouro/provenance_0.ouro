@@ -2,11 +2,11 @@
 import linked_art/vocab
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 (* An event of provenance: an Activity classified as one, whatever its parts *)
 
-let provenance (slug : Text) (label : Text)
+let provenance (slug : Line) (label : Line)
   : Record
   = id            = example ("provenance/" ++ slug)
     type          = "Activity"

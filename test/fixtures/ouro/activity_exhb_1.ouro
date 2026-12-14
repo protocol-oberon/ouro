@@ -10,7 +10,7 @@ import aat/place_type
 import std/record
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 (* The exhibition's second venue, part of the exhibition as a whole *)
 

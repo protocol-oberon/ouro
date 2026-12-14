@@ -1,16 +1,16 @@
 (* linked.art's example, written in Ouro: https://linked.art/example/object/spring/14 *)
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Text) (label : Text)
+let object (slug : Line) (label : Line)
   : Record
   = id     = example ("object/" ++ slug)
     type   = "HumanMadeObject"
     _label = label
 
 
-let place (slug : Text) (label : Text)
+let place (slug : Line) (label : Line)
   : Record
   = id     = example ("place/" ++ slug)
     type   = "Place"

@@ -6,10 +6,10 @@ import linked_art/time
 import aat/style
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let visual (slug : Text) (label : Text)
+let visual (slug : Line) (label : Line)
   : Record
   = id     = example ("visual/" ++ slug)
     type   = "VisualItem"

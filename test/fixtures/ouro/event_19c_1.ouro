@@ -6,10 +6,10 @@ import linked_art/time
 import linked_art/vocab
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let period (slug : Text) (label : Text)
+let period (slug : Line) (label : Line)
   : Record
   = id     = example ("event/" ++ slug)
     type   = "Period"

@@ -4,7 +4,7 @@ import linked_art/exhibition
 import linked_art/vocab
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 let concept_exhidea_2 : Document =
   include exhibition/concept (example "concept/exhidea/2") "Idea for Manet and Modern Beauty"

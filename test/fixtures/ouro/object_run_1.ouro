@@ -4,17 +4,17 @@ import aat/object_type
 import aat/technique
 
 
-let example (path : Text) : Uri = "https://linked.art/example/" ++ path
+let example (path : Line) : Uri = "https://linked.art/example/" ++ path
 
 
-let object (slug : Text) (label : Text)
+let object (slug : Line) (label : Line)
   : Record
   = id     = example ("object/" ++ slug)
     type   = "HumanMadeObject"
     _label = label
 
 
-let person (slug : Text) (label : Text)
+let person (slug : Line) (label : Line)
   : Record
   = id     = example ("person/" ++ slug)
     type   = "Person"
