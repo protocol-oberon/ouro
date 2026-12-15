@@ -3992,13 +3992,16 @@ A record whose last pair is =a == with nothing after it is refused as =unknown p
 
 /Fixed/ (2026-12-14): a line after an export's names, right of column 1 and not at theirs, is refused as a line out of their block, naming their column.
 
-** OPEN In ML, pairs between bars in an array are read as a case on the first's value
+** FIXED In ML, pairs between bars in an array are read as a case on the first's value
 :PROPERTIES:
 :ID:       111
 :FOUND:    2026-12-15
-:PINNED:   =gap 111= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 111 (fixed)= in =knownMLGaps=
 :END:
 =[key = 1 | key2 = 2]= reads =key ='s value as a case, =1= its subject and =| key2 = 2= its branch, and is refused for the case's missing =otherwise=: the =|= separating an array's elements is taken by the pair's value. The parser guesses where it should either read two records or refuse, saying to group each in =( )=. Found updating the scratch file (2026-12-15).
+
+/Fixed/ (2026-12-15): inside brackets a =|= outside =( )= separates elements, so a value there takes no branches, and =[key = 1 | key2 = 2]= is two records; a case in an array is written in =( )=, as one inside an expression is.
 
 ** OPEN A module whose file name has a hyphen cannot be targeted
 :PROPERTIES:

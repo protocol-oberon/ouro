@@ -52,6 +52,8 @@ data Offside = Offside
     , itemStart  :: Int
     , pairsAhead :: Bool   -- whether a record's pair may follow a type on its line, ending it at
                            -- key = ; never in a definition's header, its = the body's
+    , inBrackets :: Bool   -- whether a | separates an array's elements, so no case takes it as a
+                           -- branch: inside [ ], but not inside ( ) within them
     }
 
 type Parser = ReaderT Offside (Parsec Layout Text)
@@ -125,7 +127,7 @@ parseModule file source = do
 -- The declarations alone, each definition checked as the Lisp's parser checks its own
 parseText :: FilePath -> Text -> Either OuroError [ParsedDecl]
 parseText file source =
-    case M.parse (runReaderT topLevel (Offside (mkPos 1) 0 True)) file source of
+    case M.parse (runReaderT topLevel (Offside (mkPos 1) 0 True False)) file source of
         Right written -> traverse declared written
         Left bundle   -> Left (firstError bundle)
 
@@ -245,7 +247,7 @@ line   = sourceLine <$> here
 -- A token: right of its item's column, or its item's first
 token' :: Parsec Layout Text a -> Parser a
 token' p = do
-    Offside ref start _ <- ask
+    Offside ref start _ _ <- ask
     offset <- lift getOffset
     c <- column
     -- At the input's end there is no line, only what was expected, which the token's own failure says
@@ -260,7 +262,7 @@ token' p = do
 -- read two ways.
 infixToken' :: Parsec Layout Text a -> Parser a
 infixToken' p = do
-    Offside ref start _ <- ask
+    Offside ref start _ _ <- ask
     offset <- lift getOffset
     c <- column
     end <- lift atEnd
@@ -430,7 +432,7 @@ topLevel = do
     declaration = do
         column >>= guard . (== pos1)
         offset <- lift getOffset
-        local (const (Offside pos1 offset True)) top
+        local (const (Offside pos1 offset True False)) top
 
     indented source = do
         c <- column
@@ -671,7 +673,11 @@ caseOrExpression :: Parser S.Expr
 caseOrExpression = do
     pos <- here
     subject  <- expression
-    branches <- many branch
+    -- In brackets a | is the next element's, never a branch: a case there is written in ( )
+    bracketed <- asks inBrackets
+    branches <- case bracketed of
+                    True  -> pure []
+                    False -> many branch
     pure $ case branches of
         [] -> subject
         bs -> S.Form pos (S.Symbol pos "case" : subject : bs)
@@ -952,7 +958,7 @@ atom = choice
     -- which an assertion around it states the type of
     -- Once ( is read here it is a group: an error inside it is the group's, never taken back to
     -- the ( as no atom
-    , sym "(" *> (caseOrExpression >>= whereClause) <* sym ")"
+    , sym "(" *> local (\o -> o { inBrackets = False }) (caseOrExpression >>= whereClause) <* sym ")"
     , uncurry S.Symbol <$> valueName
     , givenAsValue . uncurry S.Symbol <$> typeName ]
 
@@ -970,7 +976,7 @@ inlineRecord :: Parser S.Expr
 inlineRecord = do
     pos <- here
     _ <- try (sym "(" <* lookAhead (try (key >> sym "=") <|> keyword "include"))
-    items <- some (inlinePair <|> included)
+    items <- local (\o -> o { inBrackets = False }) (some (inlinePair <|> included))
     sym ")"
     pure (S.Form pos items)
     where
@@ -1003,7 +1009,7 @@ array :: Parser S.Expr
 array = range <|> do
     pos <- here
     sym "["
-    elements <- concat <$> (element `sepBy` (sym "---" <|> sym "|"))
+    elements <- local (\o -> o { inBrackets = True }) (concat <$> (element `sepBy` (sym "---" <|> sym "|")))
     sym "]"
     pure (S.Form pos (S.Symbol pos "make" : S.Symbol pos "array" : elements))
     where

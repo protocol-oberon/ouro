@@ -184,6 +184,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- In ML, a `|` inside brackets separates elements, so `[key = 1 | key2 = 2]` is two records,
+  where the first pair's value was read as a case and refused for its missing `otherwise`; a
+  case in an array is written in `( )` (gap 111). <!-- wlxvwoxw -->
 - In ML, input ending inside a form, `(1 + 2` or `fn x x`, is refused saying the input ended and
   what was expected, `)` or `=>`, where it was a line offside that is not there (gap 106).
   <!-- puunsvus -->

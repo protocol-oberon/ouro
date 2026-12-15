@@ -233,7 +233,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           fixedGap $ refusedWith "line 1, col 12" "unexpected 'b'\"" "refinement big = Gt 10")
     , ("gap 110 (fixed): an export's name left of the first is refused as a definition right of column 1",
           fixedGap $ refusedWith "line 2, col 3" "a module's definitions begin at column 1" (ml [ "export a", "  b", "let a = 1", "let b = 2" ]))
-    , ("gap 111: pairs between bars in an array are read as a case on the first's value", mlFails (ml
+    , ("gap 111 (fixed): pairs between bars in an array are read as a case on the first's value", fixedGap $ mlFails (ml
           [ "let out : Document ="
           , "  r = [key = 1 | key2 = 2]" ]) ["terminal 'otherwise'"])
     , ("gap 113: a let bound to a fn is a constant, and a call of it refused", mlFails (ml
