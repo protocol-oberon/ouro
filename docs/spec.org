@@ -4039,13 +4039,16 @@ A record whose last pair is =a == with nothing after it is refused as =unknown p
 
 /Fixed/ (2026-12-15): only a sign of an operator's characters is held from running into another; a bracket closes whatever follows it. Gap 85 was this.
 
-** OPEN A built-in given a record holding an error reports a type failure, not the error
+** FIXED A built-in given a record holding an error reports a type failure, not the error
 :PROPERTIES:
 :ID:       115
 :FOUND:    2026-12-15
-:PINNED:   =gap 115= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 115 (fixed)= in =knownMLGaps=
 :END:
 =record/adjoin (k = 1) (k = 2 k = 3)= and =record/adjoin (k = 1) (k = 1 + "a")= are refused as =Data ∩ Record= given a =Record=, and the record's own error, the key written twice or the sum of a number and a text, is never shown. A function of the program given the same record reports the record's error. Found writing the function tests in ML (2026-12-15), where the Lisp's =adjoin=, a form, reported it.
+
+/Fixed/ (2026-12-15): a built-in's argument holding an error is that error, read once where the check begins, as a function's argument is (=Engine.errorWithin=).
 
 ** OPEN A refinement asking itself on parts read by a case's value is refused as recursion
 :PROPERTIES:

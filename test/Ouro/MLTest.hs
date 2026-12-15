@@ -244,7 +244,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "refinement R = <r ∈ Number : (r == 2)>"
           , "let out : Document ="
           , "  r = 1" ]))
-    , ("gap 115: a built-in given a record holding an error reports a type failure, not the error", mlFails (ml
+    , ("gap 115 (fixed): a built-in given a record holding an error reports a type failure, not the error", fixedGap $ mlFails (ml
           [ "import std/record"
           , "let out : Document ="
           , "  r = record/adjoin (k = 1) (k = 2 k = 3)" ]) ["expectedRefinement = \"Data \\8745 Record\", actualRefinement = \"Record\""])

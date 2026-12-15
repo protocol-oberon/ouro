@@ -316,6 +316,10 @@ adjoining = Group "Functions: adjoin adds to a property's set of values"
                                                             "import std/record\nlet g : Document =\n  r = record/adjoin (k = 1) 5\n")
     , ("a function cannot be compared",           failsWith "values adjoin can compare"
                                                             "let g : Document =\n  r = len (adjoin [ (fn x => x) ] 1)\n")
+    , ("an error in a value is reported",         failsWith "a Number + a String"
+                                                            "import std/record\nlet g : Document =\n  r = record/adjoin (k = 1) (k = 1 + \"a\")\n")
+    , ("a key is written once, as in a record",   failsWith "The key 'k' is written twice"
+                                                            "import std/record\nlet g : Document =\n  r = record/adjoin (k = 1) (k = 2 k = 3)\n")
     , ("record/adjoin takes two records",         failsWith "IncorrectArity"
                                                             "import std/record\nlet g : Document =\n  r = record/adjoin (k = 1)\n")
     , ("adjoin cannot be a function name",        failsWith "'adjoin' is read by its syntax before any name is bound"

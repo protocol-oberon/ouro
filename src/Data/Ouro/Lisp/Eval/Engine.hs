@@ -1486,8 +1486,10 @@ primitiveArguments name at argumentExprs values =
     case Map.lookup name builtinSignatures of
         Just signature
             | length (signatureParams signature) == length values
+            -- A value holding an error is that error, as a function's argument is (see 'errorWithin'),
+            -- never a type failure in its place
             -> sequence [ checkRefinement builtInSide (ArgumentOf (R.Primitive name) i) (R.eraseVariables ty) at
-                                          (S.exprPos argumentExpr) value
+                                          (S.exprPos argumentExpr) (errorWithin value)
                         | (i, (_, ty), argumentExpr, value) <- zip4 [1 ..] (signatureParams signature) argumentExprs values ]
 
         _unchecked

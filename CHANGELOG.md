@@ -186,6 +186,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- A built-in given a value holding an error, `record/adjoin (k = 1) (k = 2 k = 3)`, reports that
+  error, the key written twice, as a function of the program does, where it reported only that
+  the value was not in the argument's type (gap 115). <!-- snsuuwly -->
 - In ML, a `)` before an operator's character is read, so a set-builder's condition may end in
   `( )`, `<r ∈ Refinement : not (r ∈ R)>`, where it was refused, the closing `>` an operator's
   character (gaps 114, 85). <!-- lmsuxwkw -->
