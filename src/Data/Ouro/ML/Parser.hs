@@ -244,7 +244,9 @@ token' p = do
     Offside ref start _ <- ask
     offset <- lift getOffset
     c <- column
-    when (c <= ref && offset /= start) (lift (customFailure (OffsideLine c ref)))
+    -- At the input's end there is no line, only what was expected, which the token's own failure says
+    end <- lift atEnd
+    when (c <= ref && offset /= start && not end) (lift (customFailure (OffsideLine c ref)))
     lift (p <* sc)
 
 -- An infix operator's token: as any token, or at its item's own column, F#'s exception, so a
@@ -257,7 +259,8 @@ infixToken' p = do
     Offside ref start _ <- ask
     offset <- lift getOffset
     c <- column
-    when (c < ref && offset /= start) (lift (customFailure (OffsideLine c ref)))
+    end <- lift atEnd
+    when (c < ref && offset /= start && not end) (lift (customFailure (OffsideLine c ref)))
     case c == ref && offset /= start of
         True  -> lift (p <* lookAhead spaceChar <* sc)
         False -> lift (p <* sc)
@@ -923,7 +926,9 @@ atom = choice
     , givenAsValue <$> (try (sym "(" *> lookAhead typeName) *> typeExpr <* sym ")")
     -- ( e ), ( e where a = 1  b = 2 ): a where after any expression; or a case, ( x | 1 = "one" … ),
     -- which an assertion around it states the type of
-    , try (sym "(" *> (caseOrExpression >>= whereClause) <* sym ")")
+    -- Once ( is read here it is a group: an error inside it is the group's, never taken back to
+    -- the ( as no atom
+    , sym "(" *> (caseOrExpression >>= whereClause) <* sym ")"
     , uncurry S.Symbol <$> valueName
     , givenAsValue . uncurry S.Symbol <$> typeName ]
 
