@@ -3970,21 +3970,27 @@ A record whose last pair is =a == with nothing after it is refused as =unknown p
 
 /Fixed/ (2026-12-14): a key's === with nothing on its line and nothing deeper below it, the input's end or the next item, is refused at the ===, saying a value is written on its line or as a record's lines below it.
 
-** OPEN In ML, a refinement named in lower case is refused naming nothing expected
+** FIXED In ML, a refinement named in lower case is refused naming nothing expected
 :PROPERTIES:
 :ID:       109
 :FOUND:    2026-12-14
-:PINNED:   =gap 109= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 109 (fixed)= in =knownMLGaps=
 :END:
 =refinement big = Gt 10= is refused at =big= as =unexpected 'b'=, with nothing expected after it: not that a refinement's name is a type's, Big-Kebab-Case. Found tightening the parser's refusals (2026-12-14).
 
-** OPEN In ML, an export's name left of the first is refused as a definition right of column 1
+/Fixed/ (2026-12-14): what is expected is named, the refinement's name, a type's, in Big-Kebab-Case.
+
+** FIXED In ML, an export's name left of the first is refused as a definition right of column 1
 :PROPERTIES:
 :ID:       110
 :FOUND:    2026-12-14
-:PINNED:   =gap 110= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 110 (fixed)= in =knownMLGaps=
 :END:
 =export a= with =  b= below it, left of =a=, is refused as =a module's definitions begin at column 1=, where the line is the export's, out of its names' column. Found tightening the parser's refusals (2026-12-14).
+
+/Fixed/ (2026-12-14): a line after an export's names, right of column 1 and not at theirs, is refused as a line out of their block, naming their column.
 
 * Appendix C: Benchmarks
 :PROPERTIES:

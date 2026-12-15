@@ -190,6 +190,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - In ML, a key's `=` with no value, nothing on its line and nothing deeper below, is refused at
   the `=` saying where a value is written, where it was an unknown parse error (gap 108).
   <!-- orptopwm -->
+- In ML, a refinement named in lower case, `refinement big`, is refused naming what is expected,
+  a type's name in Big-Kebab-Case (gap 109); an export's name out of its names' column is refused
+  as a line out of their block, where it was refused as a definition right of column 1 (gap 110).
+  <!-- nrtlyvvq -->
 - In ML, a refinement is given as an argument by its type's name, `filter xs (asks Big)`, or as a
   type in `( )` beginning with one, where a type's name was read in a type's place only and the
   call refused. A built-in's, `asks Number`, and any type, `asks (Gt n)`, `(Number ∪ Text)`, is

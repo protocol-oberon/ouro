@@ -25,7 +25,7 @@ import           Data.Char                   (GeneralCategory (MathSymbol), chr,
 import           Numeric                     (readHex)
 import           Data.Foldable               (traverse_)
 import           Data.List.NonEmpty          (NonEmpty (..))
-import           Data.Maybe                  (isNothing)
+import           Data.Maybe                  (isNothing, listToMaybe)
 import           Data.Ouro.Error.Diagnostics (lexicalError)
 import           Data.Ouro.Error.Types       (OuroError (..))
 import           Data.Ouro.Lisp.Function     (checkParams, functionBody, functionDoc, graphBody,
@@ -492,7 +492,14 @@ exportDecl :: Parser Written
 exportDecl = do
     pos <- here
     keyword "export"
+    c0    <- column
     names <- block (operatorRef <|> typeName <|> valueName)
+    -- A line after the names, right of column 1 but not at theirs, is a name out of their column
+    l   <- line
+    c   <- column
+    end <- lift atEnd
+    let lastLine = maybe l (sourceLine . fst) (listToMaybe (reverse names))
+    when (not end && l /= lastLine && c /= pos1 && c /= c0) (lift (customFailure (Misaligned c c0)))
     pure (WrittenDecl (PExport pos [ (name, at') | (at', name) <- names ]))
 
 -- let name params : Type = body
@@ -513,7 +520,7 @@ refinementDecl :: Parser Written
 refinementDecl = do
     pos <- here
     keyword "refinement"
-    (_, name) <- typeName
+    (_, name) <- typeName <?> "the refinement's name, a type's, in Big-Kebab-Case: Titled, Aat-Term"
     params <- many parameter
     eqLine <- line
     sym "="
