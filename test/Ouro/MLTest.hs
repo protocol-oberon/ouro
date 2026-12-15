@@ -229,6 +229,10 @@ knownMLGaps = Group "ML Ouro: known gaps"
           fixedGap $ refusedWith "line 1, col 9" "a module's definitions begin at column 1" "import a//b")
     , ("gap 108 (fixed): a pair with no value, at the input's end, is an unknown parse error",
           fixedGap $ refusedWith "line 3, col 1" "unknown parse error" (ml [ "let r =", "  a =" ]))
+    , ("gap 109: a refinement named in lower case is refused naming nothing expected",
+          refusedWith "line 1, col 12" "unexpected 'b'\"" "refinement big = Gt 10")
+    , ("gap 110: an export's name left of the first is refused as a definition right of column 1",
+          refusedWith "line 2, col 3" "a module's definitions begin at column 1" (ml [ "export a", "  b", "let a = 1", "let b = 2" ]))
     , ("gap 105: a document of several lines is refused with a hint in the Lisp's syntax", mlFails (ml
           [ "let f r = r"
           , "let out : Document ="

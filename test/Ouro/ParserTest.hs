@@ -74,7 +74,7 @@ offside = Group "ML parser: the offside rule"
     , ("two pairs on one line, outside ( )",      refused "line 1, col 15" "A record's pairs on one line are written in ( )" "let r = a = 1 b = 2")
     , ("and in an array",                         refused "line 2, col 15" "A record's pairs on one line are written in ( )" (ml [ "let out : Document =", "  r = [ a = 1 b = 2 ]" ]))
     , ("a definition right of column 1",          refused "line 2, col 3" "a module's definitions begin at column 1" (ml [ "let a = 1", "  let b = 2" ]))
-    , ("a line left of its block, inside an item", refusedAny (ml [ "let r =", "  a = f 1", " 2" ]))
+    , ("a line left of its block, inside an item", refused "line 3, col 2" "a module's definitions begin at column 1" (ml [ "let r =", "  a = f 1", " 2" ]))
     , ("a bar at its block's column, offside",    refused "line 2, col 9" "it goes on the item above it, which begins at column 9" (ml [ "let r = [ 1", "        | 2 ]" ]))
     ]
 
@@ -275,23 +275,23 @@ refusals = Group "ML parser: what is refused, where"
     [ ("a literal applied",                       refused "line 1, col 9" "A literal is never applied" "let n = 1 2")
     , ("two operators of no order, at the second", refused "line 1, col 27" "no order between them" "let t (a : Text) = a ++ b + c")
     , ("a comparison chained, at the second",     refused "line 1, col 17" "does not chain" "let b x = 1 < x < 3")
-    , ("an unknown escape",                       refusedAny "let t = \"a\\qb\"")
-    , ("a text never closed",                     refusedAny "let t = \"open")
+    , ("an unknown escape, the escapes listed",   refused "line 1, col 12" "expecting an escape" "let t = \"a\\qb\"")
+    , ("a text never closed",                     refused "line 2, col 1" "unexpected end of input" (ml [ "let t = \"open" ]))
     , ("a parenthesis never closed",              refused "line 2, col 1" "unexpected end of input" (ml [ "let n = (1 + 2" ]))
     , ("its ) among what was expected",           refused "line 2, col 1" "')'" (ml [ "let n = (1 + 2" ]))
     , ("so without a line's end",                 refused "line 1, col 15" "')'" "let n = (1 + 2")
     , ("a bracket never closed",                  refused "line 2, col 1" "']'" (ml [ "let n = [ 1 | 2" ]))
-    , ("a let without its =",                     refusedAny "let n 1")
-    , ("a let without a name",                    refusedAny "let = 1")
-    , ("a bar with nothing after it",             refusedAny "let n = [ 1 | ]")
-    , ("a case branch without its =",             refusedAny (ml [ "let n =", "  1", "    | otherwise 2" ]))
+    , ("a let without its =",                     refused "line 1, col 7" "unexpected '1'" "let n 1")
+    , ("a let without a name",                    refused "line 1, col 5" "unexpected '='" "let = 1")
+    , ("a bar with nothing after it",             refused "line 1, col 15" "unexpected ']'" "let n = [ 1 | ]")
+    , ("a case branch without its =",             refused "line 3, col 17" "expecting '='" (ml [ "let n =", "  1", "    | otherwise 2" ]))
     , ("fn without =>",                           refused "line 2, col 1" "expecting \\\"=>\\\"" (ml [ "let f = fn x x" ]))
     , ("a pair without its value, at its =",      refused "line 2, col 5" "This = has no value after it" (ml [ "let r =", "  a =" ]))
     , ("so with the next pair below it",          refused "line 2, col 5" "This = has no value after it" (ml [ "let r =", "  a =", "  b = 2" ]))
-    , ("an expression at the top level",          refusedAny "1 + 2")
+    , ("an expression at the top level",          refused "line 1, col 1" "expecting \\\"export\\\", \\\"import\\\", \\\"infix\\\", \\\"let\\\", \\\"refinement\\\"" "1 + 2")
     , ("a type's part not capitalised",           refused "line 1, col 12" "'Aat-term' is no type's name" "let f (x : Aat-term) = x")
-    , ("a value's name in a type's place",        refusedAny "refinement big = Gt 10")
-    , ("an export's names misaligned",            refusedAny (ml [ "export a", "  b", "let a = 1", "let b = 2" ]))
+    , ("a value's name in a type's place",        refused "line 1, col 12" "unexpected 'b'" "refinement big = Gt 10")
+    , ("an export's names misaligned",            refused "line 2, col 3" "This line is at column 3" (ml [ "export a", "  b", "let a = 1", "let b = 2" ]))
     , ("an import path with an empty part",       refused "line 1, col 9" "unexpected '/'" "import a//b")
     , ("a token left mid-line, at its place",     refused "line 1, col 11" "unexpected ')'" "let a = 1 )")
     , ("a case without otherwise",                fails (ml [ "let out : Document =", "  r = 3", "        | Gt 2 = \"big\"" ]) ["otherwise"])
@@ -329,13 +329,6 @@ refused place message source = withTests 1 . property $
         Left err -> do
                     annotateShow err
                     assert (place `T.isInfixOf` T.pack (show err) && message `T.isInfixOf` T.pack (show err))
-        Right _  -> annotate "read" >> failure
-
--- A program refused as it is read, anywhere, for any reason
-refusedAny :: Text -> Property
-refusedAny source = withTests 1 . property $
-    case readML "parser.ouro" source of
-        Left err -> annotateShow err >> success
         Right _  -> annotate "read" >> failure
 
 -- An ML module read as the compiler reads one: parsed, then its operator chains grouped by the
