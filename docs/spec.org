@@ -3937,6 +3937,30 @@ A type's name is read in a type's place only, so a refinement cannot be given to
 :END:
 A document of several lines, a call and then pairs, is refused as =must be one expression= with the hint =(document out (:key value ...))= and a =let ($name value)=; =date + days 2= is warned of as =(+ date duration)=. Each message was written for the Lisp, and an ML program is shown it as is. Found reading a fixture realigned by hand (2026-12-14); the Lisp's messages are reworded or go with it in stage 6.
 
+** OPEN In ML, input ending inside a form is refused as a line offside
+:PROPERTIES:
+:ID:       106
+:FOUND:    2026-12-14
+:PINNED:   =gap 106= in =knownMLGaps=
+:END:
+=let n = (1 + 2=, =[ 1 | 2= and =fn x x=, the input ending before the form does, are refused at the line after the last as =This line is at column 1, but it goes on the item above it=, of a line that is not there, where the input's end and the =)=, =]= or === expected would say what is wrong. Before gap 103's fix it was Megaparsec's =not right of 9=. Found tightening the parser's refusals (2026-12-14).
+
+** OPEN In ML, a token left over mid-line is refused as a definition right of column 1
+:PROPERTIES:
+:ID:       107
+:FOUND:    2026-12-14
+:PINNED:   =gap 107= in =knownMLGaps=
+:END:
+=import a//b= is refused at the second =/= as =a module's definitions begin at column 1=: gap 100's check reads any token the declarations left, not only one beginning a line. Found tightening the parser's refusals (2026-12-14).
+
+** OPEN In ML, a pair with no value at the input's end is an unknown parse error
+:PROPERTIES:
+:ID:       108
+:FOUND:    2026-12-14
+:PINNED:   =gap 108= in =knownMLGaps=
+:END:
+A record whose last pair is =a == with nothing after it is refused as =unknown parse error=, naming nothing expected. Found tightening the parser's refusals (2026-12-14).
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE
