@@ -3948,13 +3948,16 @@ A document of several lines, a call and then pairs, is refused as =must be one e
 
 /Fixed/ (2026-12-14): at the input's end no token is offside, so the token's own failure says the input ended and what was expected, the =)= among it; and a group, once its =(= is read, keeps an error inside it as its own.
 
-** OPEN In ML, a token left over mid-line is refused as a definition right of column 1
+** FIXED In ML, a token left over mid-line is refused as a definition right of column 1
 :PROPERTIES:
 :ID:       107
 :FOUND:    2026-12-14
-:PINNED:   =gap 107= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 107 (fixed)= in =knownMLGaps=
 :END:
 =import a//b= is refused at the second =/= as =a module's definitions begin at column 1=: gap 100's check reads any token the declarations left, not only one beginning a line. Found tightening the parser's refusals (2026-12-14).
+
+/Fixed/ (2026-12-14): only a token beginning its line is refused as a definition right of column 1; one left mid-line is refused as unexpected there, with what was expected.
 
 ** OPEN In ML, a pair with no value at the input's end is an unknown parse error
 :PROPERTIES:

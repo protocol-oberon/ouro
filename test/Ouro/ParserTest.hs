@@ -291,7 +291,8 @@ refusals = Group "ML parser: what is refused, where"
     , ("a type's part not capitalised",           refused "line 1, col 12" "'Aat-term' is no type's name" "let f (x : Aat-term) = x")
     , ("a value's name in a type's place",        refusedAny "refinement big = Gt 10")
     , ("an export's names misaligned",            refusedAny (ml [ "export a", "  b", "let a = 1", "let b = 2" ]))
-    , ("an import path with an empty part",       refusedAny "import a//b")
+    , ("an import path with an empty part",       refused "line 1, col 9" "unexpected '/'" "import a//b")
+    , ("a token left mid-line, at its place",     refused "line 1, col 11" "unexpected ')'" "let a = 1 )")
     , ("a case without otherwise",                fails (ml [ "let out : Document =", "  r = 3", "        | Gt 2 = \"big\"" ]) ["otherwise"])
     ]
 

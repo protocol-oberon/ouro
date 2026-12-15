@@ -416,19 +416,24 @@ number = token' . try $ do
 -- A module
 
 -- Each declaration at column 1. A line right of it that no declaration above took goes on none of
--- them, and is refused, never read as a declaration of its own.
+-- them, and is refused, never read as a declaration of its own. A token left mid-line is no line,
+-- and is the end of input's error, its declaration not reading it.
 topLevel :: Parser [Written]
-topLevel = lift sc *> many declaration <* indented <* lift eof
+topLevel = do
+    source <- lift getInput
+    lift sc *> many declaration <* indented source <* lift eof
     where
     declaration = do
         column >>= guard . (== pos1)
         offset <- lift getOffset
         local (const (Offside pos1 offset True)) top
 
-    indented = do
+    indented source = do
         c <- column
         end <- lift atEnd
-        when (not end && c /= pos1) (lift (customFailure (TopLevelIndented c)))
+        offset <- lift getOffset
+        let beginsLine = T.all (`elem` (" \t" :: String)) (T.takeWhileEnd (/= '\n') (T.take offset source))
+        when (not end && c /= pos1 && beginsLine) (lift (customFailure (TopLevelIndented c)))
 
 top :: Parser Written
 top = choice [importDecl, exportDecl, infixDecl, letDecl, refinementDecl]

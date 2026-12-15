@@ -196,7 +196,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `@` was read as an operator given `id` and the record refused (gap 99). <!-- smzktouy -->
 - In ML, a definition begins at column 1: one right of it, under another, is refused in layout's
   words, a local definition pointed to `where`, where it was silently a definition of the
-  module's own (gap 100). <!-- mxuyrsnu -->
+  module's own (gap 100); a token left mid-line, `import a//b`, is refused as unexpected there,
+  not as a definition (gap 107). <!-- mxuyrsnu vlpuuxus -->
 - In ML, a second pair on one line outside `( )`, `let r = a = 1 b = 2`, is refused saying a
   record on one line is written in `( )`, where the message spoke of its line as out of the block
   it began (gap 102). <!-- yvmpznsl -->
