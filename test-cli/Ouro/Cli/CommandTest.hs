@@ -99,6 +99,11 @@ builds = Group "CLI: ouro build"
                                                         exitCode run === ExitFailure 1
                                                         written <- evalIO (doesFileExist (dir </> "g.json"))
                                                         written === False)
+    , ("gap 112: a module whose file name has a hyphen cannot be targeted", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "build-hyphen-module" [ ("test-ml.ouro", "let g : Document =\n  r = 1") ])
+                                                        run <- evalIO (ouro dir ["build", "-t", "test_ml/g"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert ("Perhaps you meant 'test_ml'" `T.isInfixOf` plain (err run)))
     , ("gap 27: a renamed graph's old output is left", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "build-stale" [ ("main.ouro", "let g : Document =\n  r = 1") ])
                                                         _   <- evalIO (ouro dir ["build"])
