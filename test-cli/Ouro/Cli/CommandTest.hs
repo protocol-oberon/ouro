@@ -99,11 +99,28 @@ builds = Group "CLI: ouro build"
                                                         exitCode run === ExitFailure 1
                                                         written <- evalIO (doesFileExist (dir </> "g.json"))
                                                         written === False)
-    , ("gap 112: a module whose file name has a hyphen cannot be targeted", withTests 1 . property $ do
+    , ("gap 112 (fixed): a module whose file name has a hyphen cannot be targeted", fixedGap . withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "build-hyphen-module" [ ("test-ml.ouro", "let g : Document =\n  r = 1") ])
                                                         run <- evalIO (ouro dir ["build", "-t", "test_ml/g"])
                                                         exitCode run === ExitFailure 1
                                                         assert ("Perhaps you meant 'test_ml'" `T.isInfixOf` plain (err run)))
+    , ("a hyphen in a file's name is ML's _, test-ml.ouro the module test_ml", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "build-hyphen-target" [ ("test-ml.ouro", "let g : Document =\n  r = 1") ])
+                                                        run <- evalIO (ouro dir ["build", "-t", "test_ml/g"])
+                                                        exitCode run === ExitSuccess
+                                                        written <- evalIO (doesFileExist (dir </> "out" </> "test_ml" </> "g.json"))
+                                                        written === True)
+    , ("so it is imported as test_ml",              withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "build-hyphen-import" [ ("test-ml.ouro", "export n\nlet n = 1")
+                                                                                                         , ("main.ouro", "import test_ml\nlet g : Document =\n  r = test_ml/n") ])
+                                                        run <- evalIO (ouro dir ["build", "-t", "main/g"])
+                                                        exitCode run === ExitSuccess)
+    , ("and two files naming one module are refused", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "build-hyphen-twice" [ ("test-ml.ouro", "let g : Document =\n  r = 1")
+                                                                                                        , ("test_ml.ouro", "let g : Document =\n  r = 2") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert (squash "both name the module 'test_ml'" `T.isInfixOf` squash (plain (err run))))
     , ("gap 27: a renamed graph's old output is left", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "build-stale" [ ("main.ouro", "let g : Document =\n  r = 1") ])
                                                         _   <- evalIO (ouro dir ["build"])

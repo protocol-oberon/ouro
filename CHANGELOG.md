@@ -184,6 +184,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- A module whose file's name has a hyphen, `test-ml.ouro`, is the module `test_ml`, chosen by
+  `-t test_ml/g` and imported as `import test_ml`, where a project holding one failed to build;
+  two files naming one module, `test-ml.ouro` and `test_ml.ouro`, are refused (gap 112).
+  <!-- okpvlnvk -->
 - In ML, a `|` inside brackets separates elements, so `[key = 1 | key2 = 2]` is two records,
   where the first pair's value was read as a case and refused for its missing `otherwise`; a
   case in an array is written in `( )` (gap 111). <!-- wlxvwoxw -->

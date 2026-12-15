@@ -52,6 +52,7 @@ import           Data.Ouro.Error.Diagnostics  (buildSettings, collectionOverlap,
                                                reservedPackageName,
                                                reservedPackageNames, typeMismatch,
                                                unknownBuildSetting, unknownModule,
+                                               moduleSpeltTwice,
                                                withBlurb)
 import qualified Data.Ouro.Error.Linter       as LN
 import           Data.Ouro.Error.Types        (OuroError (..), OuroWarning (..))
@@ -277,7 +278,9 @@ discoverModules project = do
     files   <- case exists of
                    True  -> walk skipped root
                    False -> pure []
-    pure (sortOn fst [ (moduleName root file, file) | file <- files ])
+    -- A module is named as ML spells it, a hyphen in its file's name read as _: test-ml.ouro is
+    -- the module test_ml, as -t and an import write it
+    pure (sortOn fst [ (moduleFile (moduleName root file), file) | file <- files ])
     where
     walk skipped dir = do
         entries <- map (dir </>) . filter (not . hidden) <$> listDirectory dir
@@ -404,12 +407,14 @@ fromProject dir root collections prelude = do
     resolver home importer imported = do
         let path                 = moduleFile imported
             (base, prefix, rest) = locate importer path
-            written              = splitDirectories (T.unpack rest <.> "ouro")
-            file                 = normalise (joinPath (base : written))
-        exists <- doesFileExist file
-        case exists of
-            False -> pure (Missing [file])
-            True  -> do
+            -- The file as the module is named, test_ml.ouro, else with its hyphens, test-ml.ouro
+            spellings            = nub [ splitDirectories (T.unpack r <.> "ouro") | r <- [rest, T.replace "_" "-" rest] ]
+            fileOf written'      = normalise (joinPath (base : written'))
+        present <- filterM (doesFileExist . fileOf) spellings
+        case present of
+            []          -> pure (Missing (take 1 (map fileOf spellings)))
+            written : _ -> do
+                let file = fileOf written
                 canonical <- canonicalizePath file
                 let spelt = reverse (take (length written) (reverse (splitDirectories canonical)))
                 pure $ case spelt == written of
@@ -507,14 +512,19 @@ buildProject dir requested = doesDirectoryExist dir >>= \case
             isCollection name  = T.isInfixOf "/" name && firstSegment name `elem` map collectionName collections
             absent    = [ OuroError (packageAt package) (missingSourceFolder (T.pack (packageSources package)) (T.pack root)) | not rootExists ]
             reserved  = [ OuroError (initialPos file) (reservedModule name) | (name, file) <- found, isReserved name ]
-            buildable = [ (name, file) | (name, file) <- found, not (isReserved name), not (isCollection name) ]
+            -- Two files naming one module, test-ml.ouro and test_ml.ouro, are neither built
+            filesOf   = Map.fromListWith (flip (<>)) [ (name, [file]) | (name, file) <- found ]
+            twice     = [ OuroError (initialPos first) (moduleSpeltTwice name (map T.pack files))
+                        | (name, files@(first : _ : _)) <- Map.toList filesOf ]
+            spelt     = [ name | (name, _ : _ : _) <- Map.toList filesOf ]
+            buildable = [ (name, file) | (name, file) <- found, not (isReserved name), not (isCollection name), name `notElem` spelt ]
             (wrong, modules) = case (requested, packageGraphs package) of
                 (_ : _, _)       -> select buildable [ (initialPos ("-t " <> T.unpack g), g) | g <- requested ]
                 ([], Just names) -> select buildable [ (packageAt package, g) | g <- names ]
                 ([], Nothing)    -> ([], [ (initialPos file, name, AllGraphs) | (name, file) <- buildable ])
         built <- fmap (uncurry (outputFile (projectOut project)))
                      <$> buildModules loader modules
-        pure $ case (built, NE.nonEmpty (absent <> reserved <> cErrors <> overlapping <> wrong)) of
+        pure $ case (built, NE.nonEmpty (absent <> reserved <> twice <> cErrors <> overlapping <> wrong)) of
                    (BuildSuccess ws _, Just errs)     -> BuildFailure (warnings <> ws) errs
                    (BuildSuccess ws outputs, Nothing) -> BuildSuccess (warnings <> ws) outputs
                    (BuildFailure ws errs, extra)      -> BuildFailure (warnings <> ws) (maybe errs (<> errs) extra)

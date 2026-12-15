@@ -336,6 +336,15 @@ ambiguousModule path files =
               )
               (Scope (AmbiguousModule { ambiguousPath = valueName path, ambiguousFiles = files }))
 
+-- Two files naming one module as ML spells it, a hyphen in a file's name read as _: test-ml.ouro
+-- and test_ml.ouro, both the module test_ml
+moduleSpeltTwice :: Text -> [Text] -> ErrorContext
+moduleSpeltTwice path files =
+    withBlurb ( "The files " <> T.intercalate " and " files <> " both name the module '" <> valueName path <> "', a hyphen in "
+             <> "a file's name read as _. A module's name must name one file: perhaps rename one of them."
+              )
+              (Scope (AmbiguousModule { ambiguousPath = valueName path, ambiguousFiles = files }))
+
 
 -- Build errors: package.ouro and the modules under its :sources
 

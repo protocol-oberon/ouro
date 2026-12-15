@@ -4003,13 +4003,16 @@ A record whose last pair is =a == with nothing after it is refused as =unknown p
 
 /Fixed/ (2026-12-15): inside brackets a =|= outside =( )= separates elements, so a value there takes no branches, and =[key = 1 | key2 = 2]= is two records; a case in an array is written in =( )=, as one inside an expression is.
 
-** OPEN A module whose file name has a hyphen cannot be targeted
+** FIXED A module whose file name has a hyphen cannot be targeted
 :PROPERTIES:
 :ID:       112
 :FOUND:    2026-12-15
-:PINNED:   =gap 112= in =CommandTest.builds=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 112 (fixed)= in =CommandTest.builds=
 :END:
-=ouro build -t test_ml/g= and =-t test-ml/g=, the module =test-ml.ouro='s, are both refused as an unknown module, the hint suggesting =test_ml=, the very name given. A file's name is read into a module's name one way and =-t='s another; either the name should be refused when the project is read, a module's name being snake_case, or found. Found updating the scratch file (2026-12-15).
+=ouro build -t test_ml/g= and =-t test-ml/g=, the module =test-ml.ouro='s, are both refused as an unknown module, the hint suggesting =test_ml=, the very name given. A file's name is read into a module's name one way and =-t='s another; either the name should be refused when the project is read, a module's name being snake_case, or found. Building the project at all failed, its module looked for as =test_ml.ouro=. Found updating the scratch file (2026-12-15).
+
+/Fixed/ (2026-12-15): a module is named as ML spells it, a hyphen in its file's name read as =_=, so =test-ml.ouro= is the module =test_ml=, chosen by =-t test_ml/g= and imported as =import test_ml=, its file looked for as written and then with its hyphens. Two files naming one module, =test-ml.ouro= and =test_ml.ouro=, are refused, neither built.
 
 ** OPEN In ML, a let bound to a fn is a constant, and a call of it refused
 :PROPERTIES:
