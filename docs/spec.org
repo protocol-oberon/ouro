@@ -3959,13 +3959,16 @@ A document of several lines, a call and then pairs, is refused as =must be one e
 
 /Fixed/ (2026-12-14): only a token beginning its line is refused as a definition right of column 1; one left mid-line is refused as unexpected there, with what was expected.
 
-** OPEN In ML, a pair with no value at the input's end is an unknown parse error
+** FIXED In ML, a pair with no value at the input's end is an unknown parse error
 :PROPERTIES:
 :ID:       108
 :FOUND:    2026-12-14
-:PINNED:   =gap 108= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 108 (fixed)= in =knownMLGaps=
 :END:
 A record whose last pair is =a == with nothing after it is refused as =unknown parse error=, naming nothing expected. Found tightening the parser's refusals (2026-12-14).
+
+/Fixed/ (2026-12-14): a key's === with nothing on its line and nothing deeper below it, the input's end or the next item, is refused at the ===, saying a value is written on its line or as a record's lines below it.
 
 * Appendix C: Benchmarks
 :PROPERTIES:

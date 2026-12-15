@@ -65,6 +65,7 @@ data Layout
     | EmptyTagUnread
     | TopLevelIndented Pos
     | PairsOnOneLine
+    | ValueMissing
     | OffsideLine Pos Pos  -- last, so where another of these is raised at the same place, it is shown
     deriving (Eq, Ord, Show)
 
@@ -86,6 +87,9 @@ instance ShowErrorComponent Layout where
         PairsOnOneLine
             -> "A record's pairs on one line are written in ( ), ( a = 1  b = 2 ); down the page, each begins a line "
                    <> "of its own at the first's column."
+        ValueMissing
+            -> "This = has no value after it. A key's value is written on its line, a = 1, or as a record's lines "
+                   <> "below it, deeper than the key."
         OffsideLine found item
             -> "This line is at column " <> show (unPos found) <> ", but it goes on the item above it, which begins at column "
                    <> show (unPos item) <> ", and a line going on an item stands right of its column. Perhaps move it right of column "
@@ -616,11 +620,19 @@ pair = do
 valueOf :: Parser S.Expr
 valueOf = do
     eqLine <- line
+    eqOffset <- lift getOffset
     sym "="
     after <- line
     case after == eqLine of
         True  -> caseOrExpression >>= whereRightOf
-        False -> recordBelow
+        False -> do
+                 -- Nothing deeper below the key, the input's end or the next item: no value
+                 ref <- asks refCol
+                 c   <- column
+                 end <- lift atEnd
+                 case end || c <= ref of
+                     True  -> lift (refuseAt eqOffset ValueMissing)
+                     False -> recordBelow
     where
     whereRightOf e = do
         ref <- asks refCol

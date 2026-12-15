@@ -187,6 +187,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - In ML, input ending inside a form, `(1 + 2` or `fn x x`, is refused saying the input ended and
   what was expected, `)` or `=>`, where it was a line offside that is not there (gap 106).
   <!-- puunsvus -->
+- In ML, a key's `=` with no value, nothing on its line and nothing deeper below, is refused at
+  the `=` saying where a value is written, where it was an unknown parse error (gap 108).
+  <!-- orptopwm -->
 - In ML, a refinement is given as an argument by its type's name, `filter xs (asks Big)`, or as a
   type in `( )` beginning with one, where a type's name was read in a type's place only and the
   call refused. A built-in's, `asks Number`, and any type, `asks (Gt n)`, `(Number ∪ Text)`, is
