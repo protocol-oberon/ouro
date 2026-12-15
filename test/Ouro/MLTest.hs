@@ -140,7 +140,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
                                                 assert (not (".." `T.isInfixOf` converted))
               Left err                       -> annotateShow err >> failure)
     , ("gap 84 (fixed): a boolean has no spelling in a type", fixedGap $ mlFailsToParse "let f (x : true) = x")
-    , ("gap 85: in a set-builder, x ∈ Has k and x ∈ ( … ) is refused", mlFailsToParse (ml
+    , ("gap 85 (fixed, with gap 114): in a set-builder, x ∈ Has k and x ∈ ( … ) is refused", fixedGap $ mlFailsToParse (ml
           [ "refinement P = <w ∈ Record : w ∈ Has a and w ∈ (Record a -> Number ..)>" ]))
     , ("gap 88: a parameter typed by the type of its own name, (root : Root), is refused", mlFails (ml
           [ "refinement Root = Record id -> Text .."
@@ -240,7 +240,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "let add_one = fn n => n + 1"
           , "let out : Document ="
           , "  r = add_one 2" ]) ["IncorrectArity"])
-    , ("gap 114: a ) before an operator's character is refused, closing a set-builder", mlFailsToParse (ml
+    , ("gap 114 (fixed): a ) before an operator's character is refused, closing a set-builder", fixedGap $ mlFailsToParse (ml
           [ "refinement R = <r ∈ Number : (r == 2)>"
           , "let out : Document ="
           , "  r = 1" ]))

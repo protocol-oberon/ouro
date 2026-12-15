@@ -184,6 +184,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- In ML, a `)` before an operator's character is read, so a set-builder's condition may end in
+  `( )`, `<r ∈ Refinement : not (r ∈ R)>`, where it was refused, the closing `>` an operator's
+  character (gaps 114, 85). <!-- lmsuxwkw -->
 - A constant given arguments is its value called with them, so `let add_one = fn n => n + 1` is
   the function `let add_one n = n + 1` is, and `let plus = (+)` is `+`, where the call was refused
   as one of a function of no parameters; a constant whose value is plainly no function, a literal,

@@ -316,8 +316,14 @@ misaligned ref c0 lastBegun = do
 operatorChars :: [Char]
 operatorChars = "=:|<>+-*/!∩∪∖∈."
 
+-- A sign. One of operator's characters is never the start of a longer operator, = of ==; a
+-- bracket is no operator's, so ) closes whatever follows it, a set-builder's > among them
 sym :: Text -> Parser ()
-sym s = void (token' (try (string s <* notFollowedBy (oneOf operatorChars))))
+sym s = void (token' (try (string s <* whole)))
+    where
+    whole = case T.all (`elem` operatorChars) s of
+        True  -> notFollowedBy (oneOf operatorChars)
+        False -> pure ()
 
 keywords :: [Text]
 keywords = [ "let", "refinement", "import", "export", "include", "doc", "prose", "fn", "where", "with"

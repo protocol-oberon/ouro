@@ -114,6 +114,8 @@ declarations = Group "ML parser: declarations"
     , ("below, with its doc",                     same (ml [ "refinement Big =", "  doc \"Big.\"", "  Gt 10" ]) (ml [ "refinement Big =", "  doc prose | Big.", "  Gt 10" ]))
     , ("a set-builder",                           writes (ml [ "refinement Small = <n ∈ Number : n < 10>", "let out : Document =", "  r = 4 ∈ Small", "  s = 12 ∈ Small" ])
                                                          "{\"r\": true, \"s\": false}")
+    , ("its condition ending in ( )",             writes (ml [ "refinement Two = <r ∈ Number : not (r == 2)>", "let out : Document =", "  r = 3 ∈ Two", "  s = 2 ∈ Two" ])
+                                                         "{\"r\": true, \"s\": false}")
     , ("with in for ∈",                           same "refinement Small = <n in Number : n < 10>" "refinement Small = <n ∈ Number : n < 10>")
     , ("a refinement given an argument",          writes (ml [ "refinement Above (m : Number) = Gt m", "let out : Document =", "  r = 3 ∈ Above 2" ]) "{\"r\": true}")
 

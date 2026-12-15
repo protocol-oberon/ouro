@@ -3736,13 +3736,16 @@ The Lisp's lone maplet type, ~<k ↦ number>~, the records whose =k= is a number
 
 /Fixed/ (2026-12-14): =true= and =false= are read in a type, as an argument or alone (=ML.Parser.typeBoolean=).
 
-** OPEN In ML, a set-builder's x ∈ Has k and x ∈ ( … ) is refused
+** FIXED In ML, a set-builder's x ∈ Has k and x ∈ ( … ) is refused
 :PROPERTIES:
 :ID:       85
 :FOUND:    2026-12-14
-:PINNED:   =gap 85= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 85 (fixed, with gap 114)= in =knownMLGaps=
 :END:
 ~refinement P = <w ∈ Record : w ∈ Has a and w ∈ (Record a -> Number ..)>~ is refused at the second =∈=. The same condition parses outside a set-builder, and inside one with its two questions swapped, or with a type unparenthesised after the second =∈=. Found writing =WRN0012='s fixture in ML (2026-12-14), which asks them the other way round.
+
+/Fixed/ (2026-12-15) by gap 114's fix: the =)= before the set-builder's =>= was refused, an operator's character following it.
 
 ** OPEN An import's case hint writes an import ML cannot spell
 :PROPERTIES:
@@ -4025,13 +4028,16 @@ A record whose last pair is =a == with nothing after it is refused as =unknown p
 
 /Fixed/ (2026-12-15): a constant given arguments is its value called with them, so =let add_one = fn n => n + 1= is the function =let add_one n = n + 1= is, as in mathematics, and =let plus = (+)= is =+=. Its value is checked when called: a fn's arity, its parameters' types. A constant whose value is plainly no function, a literal, a record or an array, is still refused by the analysis where it is called.
 
-** OPEN In ML, a ) before an operator's character is refused
+** FIXED In ML, a ) before an operator's character is refused
 :PROPERTIES:
 :ID:       114
 :FOUND:    2026-12-15
-:PINNED:   =gap 114= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 114 (fixed)= in =knownMLGaps=
 :END:
 =<r ∈ Number : (r == 2)>=, =<r ∈ Refinement : not (r ∈ R)>= and =f (2)>= are refused at the =)=: a sign is read only where no operator's character follows it, so that === is never the start of =====, and =)= is held to it too, the set-builder's closing =>= an operator's character. Russell's refinement, written so, could not be read. Found writing the function tests in ML (2026-12-15).
+
+/Fixed/ (2026-12-15): only a sign of an operator's characters is held from running into another; a bracket closes whatever follows it. Gap 85 was this.
 
 * Appendix C: Benchmarks
 :PROPERTIES:
