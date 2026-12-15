@@ -236,7 +236,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 111 (fixed): pairs between bars in an array are read as a case on the first's value", fixedGap $ mlFails (ml
           [ "let out : Document ="
           , "  r = [key = 1 | key2 = 2]" ]) ["terminal 'otherwise'"])
-    , ("gap 113: a let bound to a fn is a constant, and a call of it refused", mlFails (ml
+    , ("gap 113 (fixed): a let bound to a fn is a constant, and a call of it refused", fixedGap $ mlFails (ml
           [ "let add_one = fn n => n + 1"
           , "let out : Document ="
           , "  r = add_one 2" ]) ["IncorrectArity"])

@@ -184,6 +184,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- A constant given arguments is its value called with them, so `let add_one = fn n => n + 1` is
+  the function `let add_one n = n + 1` is, and `let plus = (+)` is `+`, where the call was refused
+  as one of a function of no parameters; a constant whose value is plainly no function, a literal,
+  a record or an array, is still refused where it is called (gap 113). <!-- rpvzllso -->
 - A module whose file's name has a hyphen, `test-ml.ouro`, is the module `test_ml`, chosen by
   `-t test_ml/g` and imported as `import test_ml`, where a project holding one failed to build;
   two files naming one module, `test-ml.ouro` and `test_ml.ouro`, are refused (gap 112).

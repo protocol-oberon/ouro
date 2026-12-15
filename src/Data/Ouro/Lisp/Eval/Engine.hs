@@ -1110,7 +1110,16 @@ applyFunction pos exprs =
                                    S.Symbol namePos name -> ask >>= lookupVar evalExpr namePos name
                                    _notAName             -> evalExpr operatorExpr
 
-               case resolvedOp of
+               -- A constant given arguments is its value called with them: let add_one = fn n => …
+               -- is the function let add_one n = … is, as in mathematics, its name standing for it
+               called <- case resolvedOp of
+                             FunctionClosure closureEnv _ name [] resultType bodyExprs
+                                 | not (null argumentExprs)
+                                 -> constant closureEnv (S.exprPos operatorExpr) name resultType bodyExprs
+                             other
+                                 -> pure other
+
+               case called of
                    FunctionClosure closureEnv _ name params resultType bodyExprs
                        -> evalFunction evalExpr closureEnv pos (S.exprPos operatorExpr) name params resultType bodyExprs argumentExprs
 

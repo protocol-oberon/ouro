@@ -4014,13 +4014,16 @@ A record whose last pair is =a == with nothing after it is refused as =unknown p
 
 /Fixed/ (2026-12-15): a module is named as ML spells it, a hyphen in its file's name read as =_=, so =test-ml.ouro= is the module =test_ml=, chosen by =-t test_ml/g= and imported as =import test_ml=, its file looked for as written and then with its hyphens. Two files naming one module, =test-ml.ouro= and =test_ml.ouro=, are refused, neither built.
 
-** OPEN In ML, a let bound to a fn is a constant, and a call of it refused
+** FIXED In ML, a let bound to a fn is a constant, and a call of it refused
 :PROPERTIES:
 :ID:       113
 :FOUND:    2026-12-15
-:PINNED:   =gap 113= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 113 (fixed)= in =knownMLGaps=
 :END:
 =let add_one = fn n => n + 1= at the top level, called as =add_one 2=, is refused as a call of a function of no parameters with one argument: a =let= without parameters is a constant, a function of none, and a call names its parameters. The same =fn= bound by a =where= is a value, and called. Found updating the scratch file (2026-12-15).
+
+/Fixed/ (2026-12-15): a constant given arguments is its value called with them, so =let add_one = fn n => n + 1= is the function =let add_one n = n + 1= is, as in mathematics, and =let plus = (+)= is =+=. Its value is checked when called: a fn's arity, its parameters' types. A constant whose value is plainly no function, a literal, a record or an array, is still refused by the analysis where it is called.
 
 * Appendix C: Benchmarks
 :PROPERTIES:

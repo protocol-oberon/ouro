@@ -98,6 +98,12 @@ declarations = Group "ML parser: declarations"
     , ("nor a number",                            fails (ml [ "let f (x : Number) = x", "let out : Document =", "  r = f Number" ]) ["expectedRefinement = \"Number\", actualRefinement = \"Refinement\""])
     , ("an operator, defined and used",           writes (ml [ "infix left (<+>) above (+) below ( * )", "let (<+>) (a : Number) (b : Number) : Number = a + b"
                                                              , "let out : Document =", "  r = 1 <+> 2" ]) "{\"r\": 3}")
+    , ("a constant bound to a fn, called",        writes (ml [ "let add_one = fn n => n + 1", "let out : Document =", "  r = add_one 2", "  s = map [ 1 | 2 ] add_one" ])
+                                                         "{\"r\": 3, \"s\": [2, 3]}")
+    , ("and to an operator",                      writes (ml [ "let plus = (+)", "let out : Document =", "  r = plus 1 2" ]) "{\"r\": 3}")
+    , ("a constant plainly no function, called: stop", fails (ml [ "let n = 1", "let out : Document =", "  r = n 2" ]) ["IncorrectArity"])
+    , ("one that might be, refused when called",  fails (ml [ "let n = 1 + 1", "let out : Document =", "  r = n 2" ]) ["not a function, so it cannot be called"])
+    , ("its fn's arity, checked when called",     fails (ml [ "let add_one = fn n => n + 1", "let out : Document =", "  r = add_one 2 3" ]) ["IncorrectArity"])
     , ("a value's name with digits and '",        writes (ml [ "let a1' = 1", "let out : Document =", "  r = a1'" ]) "{\"r\": 1}")
     , ("a document, its type written",            writes (ml [ "let out : Document =", "  r = 1" ]) "{\"r\": 1}")
     , ("a doc, then the body",                    same (ml [ "let f x =", "  doc \"The same.\"", "  x" ]) (ml [ "let f x =", "  doc prose | The same.", "  x" ]))

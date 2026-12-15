@@ -953,11 +953,14 @@ form pos items = withScope $ \here -> case items of
 -- reported at the call with how the function is called, as the evaluator reports it, and a
 -- call of a built-in as many as it takes (its arity in the prelude). Only a call written with the
 -- function's name is known here: a function reached through a value, a parameter, a let
--- binding or map, is checked when it is called.
+-- binding or map, is checked when it is called. So is a constant given arguments whose value
+-- may be a function, a fn or a name, its value the function called; one whose value is plainly
+-- none, a literal, a record or an array, is refused here.
 arity :: SourcePos -> [S.Expr] -> Walk
 arity pos items = withScope $ \here -> case items of
     S.Symbol _ name : args
         | Just (called, params) <- known here name
+        , not (null params && not (null args) && mayBeFunction here name)
         , length params /= length args
         -> incorrectArity called (length params) (length args)
            & maybe id (\template -> withBlurb ("It is called " <> template <> ".")) (L.callTemplate called params)
@@ -1008,6 +1011,22 @@ builtinNamed scope name =
 -- The function a name at the head of a call names, by its own name, with its parameters: one
 -- of the module, unless a binding around the call has the name, or one an import exports, or
 -- one written in Ouro that the prelude puts in scope
+-- Whether a constant of the module may have a function for its value: any but one whose body
+-- ends in a literal, a record or an array. An import's is taken to, its body not read here.
+mayBeFunction :: Scope -> Text -> Bool
+mayBeFunction scope name =
+    case Map.lookup name (scopeFunctions scope) of
+        Just (SomeFunction (Function _ _ _ _ _ _ (S.Form _ body))) | value : _ <- reverse body
+            -> not (plainValue value)
+        _otherwise
+            -> True
+    where
+    plainValue = \case
+        S.Literal _ _                    -> True
+        S.Form _ (S.Symbol _ "make" : _) -> True
+        S.Form _ parts                   -> any S.isAttrForm parts
+        _other                           -> False
+
 known :: Scope -> Text -> Maybe (Text, [S.Param])
 known scope name =
     case splitQualified name of
