@@ -40,13 +40,12 @@ main = withUtf8Console $ do
         , Scoping.lexicalFunctions
         , Scoping.valueGetAndErrors
         , Scoping.cleanup
-        -- Functions: bodies are one result expression, names are plain symbols, signatures, placeholders, map, patterns, docs
+        -- Functions: bodies are one result expression, names are plain symbols, signatures, fn, map, patterns, docs
         , Function.expressionBodies
         , Function.plainNames
         , Function.signatures
-        , Function.placeholders
+        , Function.lambdas
         , Function.mapping
-        , Function.destructuring
         , Function.threading
         , Function.adjoining
         , Function.constants

@@ -116,6 +116,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   spellings to one tree, compiled to its JSON, or refused at its place. The ML programs tested
   against their Lisp twins' trees are tested so too, and the twins retired. <!-- vtkopywv wumoqnus
   umuqrykm -->
+- The tests the Lisp kept are written in ML where ML has the meaning, and deleted where only the
+  Lisp's syntax had it: the functions' first. <!-- yrlqlvkl -->
 - **Breaking**: `linked_art`'s constructors take a `Line` where they took a `Text`, an id, a
   label, a name's or an identifier's content, a date: a text holding a line break is refused at
   the call, blamed there. A statement's content alone stays a `Text`, `base/description`,

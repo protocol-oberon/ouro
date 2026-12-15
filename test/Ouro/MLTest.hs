@@ -244,6 +244,16 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "refinement R = <r ∈ Number : (r == 2)>"
           , "let out : Document ="
           , "  r = 1" ]))
+    , ("gap 115: a built-in given a record holding an error reports a type failure, not the error", mlFails (ml
+          [ "import std/record"
+          , "let out : Document ="
+          , "  r = record/adjoin (k = 1) (k = 2 k = 3)" ]) ["expectedRefinement = \"Data \\8745 Record\", actualRefinement = \"Record\""])
+    , ("gap 116: parts read by a case's value, an argument, are not seen to go down", mlFails (ml
+          [ "refinement Labelled ="
+          , "  doc \"d\""
+          , "  <r ∈ Record : forall (r | Record part -> ?ps .. = ps | otherwise = [ ]) (fn p => p ∈ Labelled)>"
+          , "let out : Document ="
+          , "  a = (part = [ ]) ∈ Labelled" ]) ["might never finish"])
     , ("gap 105: a document of several lines is refused with a hint in the Lisp's syntax", mlFails (ml
           [ "let f r = r"
           , "let out : Document ="

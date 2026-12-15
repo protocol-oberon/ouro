@@ -4039,6 +4039,22 @@ A record whose last pair is =a == with nothing after it is refused as =unknown p
 
 /Fixed/ (2026-12-15): only a sign of an operator's characters is held from running into another; a bracket closes whatever follows it. Gap 85 was this.
 
+** OPEN A built-in given a record holding an error reports a type failure, not the error
+:PROPERTIES:
+:ID:       115
+:FOUND:    2026-12-15
+:PINNED:   =gap 115= in =knownMLGaps=
+:END:
+=record/adjoin (k = 1) (k = 2 k = 3)= and =record/adjoin (k = 1) (k = 1 + "a")= are refused as =Data ∩ Record= given a =Record=, and the record's own error, the key written twice or the sum of a number and a text, is never shown. A function of the program given the same record reports the record's error. Found writing the function tests in ML (2026-12-15), where the Lisp's =adjoin=, a form, reported it.
+
+** OPEN A refinement asking itself on parts read by a case's value is refused as recursion
+:PROPERTIES:
+:ID:       116
+:FOUND:    2026-12-15
+:PINNED:   =gap 116= in =knownMLGaps=
+:END:
+~<r ∈ Record : forall (r | Record part -> ?ps .. = ps | otherwise = [ ]) (fn p => p ∈ Labelled)>~ is refused as recursion that might never finish: the descent analysis sees a part of =r= through a case branch's binder only within the branch, =(r | Record part -> ?ps .. = forall ps (fn p => p ∈ Labelled) | otherwise = true)=, which is read, and not through the case's value passed on. Found writing the function tests in ML (2026-12-15).
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE
