@@ -117,6 +117,9 @@ declarations = Group "ML parser: declarations"
     , ("an export, its names aligned",            same (ml [ "export a", "       b", "let a = 1", "let b = 2" ]) (ml [ "export a", "       b", "let a = 1", "let b = 2" ]))
     , ("an export of an operator and a type",     same (ml [ "export (<+>)", "       Big", "infix left (<+>)", "let (<+>) a b = a", "refinement Big = Gt 10" ])
                                                        (ml [ "export (<+>)", "       Big", "infix left (<+>)", "let (<+>) a b = a", "refinement Big = Gt 10" ]))
+    , ("an export of an import's name, re-exported", writes (ml [ "import std/text", "export join_with", "       text/upper_case"
+                                                                , "let join_with (xs : Array Text) = xs", "let out : Document =", "  r = join_with [ \"a\" ]" ])
+                                                            "{\"r\": [\"a\"]}")
     , ("a definition twice: stop",                fails (ml [ "let a = 1", "let a = 2", "let out : Document =", "  r = a" ]) ["defined more than once"])
     ]
 
@@ -129,6 +132,14 @@ expressions = Group "ML parser: expressions"
     , ("parentheses group an argument",           writes (ml [ "let f a = a * 2", "let out : Document =", "  r = f (f 2)" ]) "{\"r\": 8}")
     , ("* before +",                              writes (ml [ "let out : Document =", "  r = 1 + 2 * 3" ]) "{\"r\": 7}")
     , ("parentheses before *",                    writes (ml [ "let out : Document =", "  r = (1 + 2) * 3" ]) "{\"r\": 9}")
+    , ("arithmetic, as it is parenthesised",      same "let n = 1 + 2 * 3 - 4" "let n = (1 + (2 * 3)) - 4")
+    , ("++ looser than + and a call",             same "let t = \"a\" ++ to_string (1 + 2)" "let t = \"a\" ++ (to_string (1 + 2))")
+    , ("comparisons, then and, then or",          same "let ok (x : Number) = x == 1 or x < 2 and not true" "let ok (x : Number) = (x == 1) or ((x < 2) and (not true))")
+    , ("∈ and :: among and and ==",               same "let b = 1 ∈ Number and (\"u\" :: Uri) == \"u\"" "let b = (1 ∈ Number) and ((\"u\" :: Uri) == \"u\")")
+    , ("a snake_case name, defined and called",   writes (ml [ "let to_text (n : Number) : Text = to_string n", "let out : Document =", "  r = to_text 1" ]) "{\"r\": \"1\"}")
+    , ("a where inside an expression",            writes (ml [ "let f a b = a - b", "let out : Document =", "  r = f (a + b where a = 5 b = 2) 3" ]) "{\"r\": 4}")
+    , ("a record below a name, its argument",     writes (ml [ "let wrapped (r : Record) = (inner = r)", "let out : Document =", "  w = wrapped", "        a = 1", "        b = 2" ])
+                                                         "{\"w\": {\"inner\": {\"a\": 1, \"b\": 2}}}")
     , ("- and + left to right",                   writes (ml [ "let out : Document =", "  r = 10 - 3 - 2" ]) "{\"r\": 5}")
     , ("a comparison after arithmetic",           writes (ml [ "let out : Document =", "  r = 1 + 1 == 2" ]) "{\"r\": true}")
     , ("and before or",                           writes (ml [ "let out : Document =", "  r = false and true or true" ]) "{\"r\": true}")
@@ -140,6 +151,7 @@ expressions = Group "ML parser: expressions"
     , ("|> gives its value first",                writes (ml [ "import std/array", "let out : Document =", "  r = [ 1 | 2 | 3 ] |> array/length" ]) "{\"r\": 3}")
     , ("|> to a call, its value first",           writes (ml [ "let f a b = a - b", "let out : Document =", "  r = 5 |> f 2" ]) "{\"r\": 3}")
     , ("with adds a pair",                        writes (ml [ "let out : Document =", "  r = (a = 1) with b = 2" ]) "{\"r\": {\"a\": 1, \"b\": 2}}")
+    , ("|> threads, a with among its steps",      writes (ml [ "let f r = r", "let out : Document =", "  r = (a = 1) |> f with b = 2" ]) "{\"r\": {\"a\": 1, \"b\": 2}}")
     , ("with, again and again",                   writes (ml [ "let out : Document =", "  r = (a = 1) with b = 2 with c = 3" ]) "{\"r\": {\"a\": 1, \"b\": 2, \"c\": 3}}")
 
       -- fn
@@ -152,6 +164,10 @@ expressions = Group "ML parser: expressions"
     , ("a case in parentheses, on its line",      writes (ml [ "let out : Document =", "  r = (3 | Gt 2 = \"big\" | otherwise = \"small\")" ]) "{\"r\": \"big\"}")
     , ("a case as a function's body",             writes (ml [ "let size n =", "  n", "    | Gt 2 = \"big\"", "    | otherwise = \"small\"", "let out : Document =", "  r = size 1" ])
                                                          "{\"r\": \"small\"}")
+    , ("a type heads a branch, asked",            writes (ml [ "let kind (x : Value) : Text =", "  x", "    | Text      = \"text\"", "    | otherwise = \"other\""
+                                                             , "let out : Document =", "  a = kind \"s\"", "  b = kind 1" ]) "{\"a\": \"text\", \"b\": \"other\"}")
+    , ("a case in ( ), its branches down the page", same (ml [ "let name (x : Number) =", "  (x | 1 = \"one\"", "     | 2 = \"two\"", "     | otherwise = \"other\") :: Line" ])
+                                                         "let name (x : Number) = (x | 1 = \"one\" | 2 = \"two\" | otherwise = \"other\") :: Line")
     , ("a value heads a branch",                  writes (ml [ "let out : Document =", "  r = 2", "        | 1 = \"one\"", "        | 2 = \"two\"", "        | otherwise = \"many\"" ]) "{\"r\": \"two\"}")
     , ("a binder heads a branch",                 writes (ml [ "let out : Document =", "  r = 2", "        | Number ∩ ?n = n + 1", "        | otherwise = 0" ]) "{\"r\": 3}")
     , ("an array pattern, its rest",              writes (ml [ "let out : Document =", "  r = [ 1 | 2 | 3 ]", "        | [ ?h | ?..t ] = t", "        | otherwise = [ ]" ]) "{\"r\": [2, 3]}")
@@ -160,6 +176,7 @@ expressions = Group "ML parser: expressions"
 
       -- Ranges, assertions, questions
     , ("a range",                                 writes (ml [ "let out : Document =", "  r = [1 .. 3]" ]) "{\"r\": [1, 2, 3]}")
+    , ("its ends any expressions, unspaced",      writes (ml [ "let out : Document =", "  r = [2..1 + 2]" ]) "{\"r\": [2, 3]}")
     , ("an assertion",                            writes (ml [ "let out : Document =", "  r = 1 :: Number" ]) "{\"r\": 1}")
     , ("an assertion refused",                    fails (ml [ "let out : Document =", "  r = 1 :: Text" ]) ["RefinementFailed"])
     , ("∈ asks",                                  writes (ml [ "let out : Document =", "  r = 1 ∈ Number", "  s = 1 in Text" ]) "{\"r\": true, \"s\": false}")
@@ -186,6 +203,9 @@ recordsAndArrays = Group "ML parser: records and arrays"
     , ("pairs alone, one record",                 writes (ml [ "let out : Document =", "  r = [ a = 1", "        b = 2 ]" ]) "{\"r\": [{\"a\": 1, \"b\": 2}]}")
     , ("records down the page, between ---",      writes (ml [ "let out : Document =", "  r = [ a = 1", "        b = 2", "        ---", "        a = 3 ]" ])
                                                          "{\"r\": [{\"a\": 1, \"b\": 2}, {\"a\": 3}]}")
+    , ("calls between ---, down the page",        same (ml [ "let xs =", "  [ f 1", "    ---", "    f 2 ]" ]) "let xs = [ f 1 | f 2 ]")
+    , ("an assertion's type ends at the next key", writes (ml [ "let out : Document =", "  r = (id = \"https://e.org/x\" :: Uri type = \"Type\")" ])
+                                                          "{\"r\": {\"id\": \"https://e.org/x\", \"type\": \"Type\"}}")
     , ("records across, between |",               writes (ml [ "let out : Document =", "  r = [ (a = 1) | (a = 2) ]" ]) "{\"r\": [{\"a\": 1}, {\"a\": 2}]}")
     , ("elements down the page, a bar beginning each", same (ml [ "let r =", "  [ 1", "    | 2", "    | 3 ]" ]) "let r = [ 1 | 2 | 3 ]")
     , ("empty :: Array",                          writes (ml [ "let out : Document =", "  r = empty :: Array" ]) "{\"r\": []}")
@@ -217,6 +237,20 @@ types = Group "ML parser: types"
                                                          "{\"r\": 1, \"s\": 2}")
     , ("a qualified type",                        writes (ml [ "let out : Document =", "  r = \"Amsterdam\" ∈ text/Contains \"dam\"" ]) "{\"r\": true}")
     , ("a type's name in Big-Kebab-Case",         writes (ml [ "refinement Non-Empty-Text = <t ∈ Text : t != \"\">", "let out : Document =", "  r = \"a\" ∈ Non-Empty-Text" ])
+                                                         "{\"r\": true}")
+    , ("a type applied, then met",                same "let f (xs : Array Text ∩ Array Line) = xs" "let f (xs : (Array Text) ∩ (Array Line)) = xs")
+    , ("a result's type runs to the body's =",    writes (ml [ "let same (xs : Array a) : Array a = xs", "let out : Document =", "  r = same [ 1 ]" ]) "{\"r\": [1]}")
+    , ("a relation met with a refinement",        writes (ml [ "refinement Small = Lt 10", "let f (x : Small ∩ Gt 3) = x", "let out : Document =", "  r = f 5" ]) "{\"r\": 5}")
+    , ("a refinement's arguments after its subject", writes (ml [ "refinement Sized (n : Natural) = <xs ∈ Array : xs ∈ Size n>", "let out : Document ="
+                                                                , "  r = [ 1 | 2 ] ∈ Sized 2", "  s = [ 1 ] ∈ Sized 2" ]) "{\"r\": true, \"s\": false}")
+    , ("a type as a refinement's argument",       writes (ml [ "refinement Vector (p : Refinement) (n : Natural) = Array p ∩ Size n", "let out : Document ="
+                                                             , "  r = [ 1 | 2 ] ∈ Vector Number 2", "  s = [ \"a\" ] ∈ Vector Number 1" ]) "{\"r\": true, \"s\": false}")
+    , ("a record type's maplets one a line, a doc first", writes (ml [ "refinement Named =", "  doc \"A name.\"", "  Record type    -> \"Name\""
+                                                                     , "         content -> Line", "         ..", "let out : Document ="
+                                                                     , "  r = (type = \"Name\" content = \"x\") ∈ Named" ]) "{\"r\": true}")
+    , ("a binder in a set-builder's record type", writes (ml [ "import std/text", "refinement Aat-Term =", "  <t ∈ Record id   -> (?i : Uri)"
+                                                             , "              type -> \"Type\" ..", "     : text/starts_with i \"http://vocab.getty.edu/aat/\">"
+                                                             , "let out : Document =", "  r = (id = \"http://vocab.getty.edu/aat/300033618\" type = \"Type\") ∈ Aat-Term" ])
                                                          "{\"r\": true}")
     , ("parentheses group a type",                writes (ml [ "let out : Document =", "  r = [ 1 ] ∈ Array (Number ∪ Text)" ]) "{\"r\": true}")
     ]

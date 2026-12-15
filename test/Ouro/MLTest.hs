@@ -236,8 +236,8 @@ layout = Group "ML Ouro: a line out of its block"
                                                               (production "          took_place_at  = 1" "            carried_out_by = 2"))
     , ("moved out mid-block, a line late",        refusedWith "line 6, col 13" "at column 13, but the lines of the block above it are at column 9"
                                                               (production "        took_place_at  = 1" "            carried_out_by = 2"))
-    , ("the last moved out, a sibling, silently", sameTree (production "            took_place_at  = 1" "        carried_out_by = 2")
-                                                           "(document o (wrapped (:produced_by (:type \"Production\" :took_place_at 1) :carried_out_by 2)))")
+    , ("the last moved out, a sibling, silently", sameML (production "            took_place_at  = 1" "        carried_out_by = 2")
+                                                         "let o : Document = wrapped (produced_by = (type = \"Production\" took_place_at = 1) carried_out_by = 2)")
     ]
     where
     production third fourth = ml [ "let o : Document ="
@@ -251,14 +251,11 @@ layout = Group "ML Ouro: a line out of its block"
 -- a partial order. Where a reading is unclear the parser stops, saying where ( ) or | goes.
 noGuessing :: Group
 noGuessing = Group "ML Ouro: a space is application, and the parser never guesses"
-    [ ("a run of literals is elements",           sameTree "let xs = [ 1 2 3 4 ]"
-                                                           "(define/constant xs (make array 1 2 3 4))")
-    , ("texts too, beside a bar",                 sameTree "let xs (x : Text) = [ \"en\" \"fr\" | x ]"
-                                                           "(define/procedure xs (<x ⊢ text>) (make array \"en\" \"fr\" x))")
-    , ("a call in an array, no parentheses",      sameTree "let xs = [ f 1 2 | g 3 ]"
-                                                           "(define/constant xs (make array (f 1 2) (g 3)))")
-    , ("operators across orders, grouped",        sameTree "let b (x : Number) (y : Text) = x + 1 * 2 == 3 and y ++ \"a\" != \"b\""
-                                                           "(define/procedure b (<x ⊢ number> <y ⊢ text>) (and <(+ x (* 1 2)) eq 3> <(++ y \"a\") neq \"b\">))")
+    [ ("a run of literals is elements",           sameML "let xs = [ 1 2 3 4 ]" "let xs = [ 1 | 2 | 3 | 4 ]")
+    , ("texts too, beside a bar",                 sameML "let xs (x : Text) = [ \"en\" \"fr\" | x ]" "let xs (x : Text) = [ \"en\" | \"fr\" | x ]")
+    , ("a call in an array, no parentheses",      sameML "let xs = [ f 1 2 | g 3 ]" "let xs = [ (f 1 2) | (g 3) ]")
+    , ("operators across orders, grouped",        sameML "let b (x : Number) (y : Text) = x + 1 * 2 == 3 and y ++ \"a\" != \"b\""
+                                                         "let b (x : Number) (y : Text) = ((x + (1 * 2)) == 3) and ((y ++ \"a\") != \"b\")")
     , ("a literal and a name: stop",              refusedWith "line 1, col 12" "A literal is never applied"
                                                               "let xs = [ 1 x 2 ]")
     , ("a literal applied anywhere: stop",        refusedWith "line 1, col 9" "A literal is never applied"
@@ -271,23 +268,20 @@ noGuessing = Group "ML Ouro: a space is application, and the parser never guesse
                                                               "let b (x : Number) = 1 < x < 3")
 
     -- A key may be any word, a keyword among them; a value's name never one
-    , ("keywords as keys",                        sameTree (ml [ "let r : Record ="
-                                                               , "    where   = \"Amsterdam\""
-                                                               , "    doc     = 1"
-                                                               , "    include = 2" ])
-                                                           "(define/constant r ⊢ record (:where \"Amsterdam\" :doc 1 :include 2))")
-    , ("a keyword as a key on one line",          sameTree "let r = f (where = 1 with = 2)"
-                                                           "(define/constant r (f (:where 1 :with 2)))")
+    , ("keywords as keys",                        mlCompiles (ml [ "let out : Document ="
+                                                                 , "    where   = \"Amsterdam\""
+                                                                 , "    doc     = 1"
+                                                                 , "    include = 2" ])
+                                                             "{\"where\": \"Amsterdam\", \"doc\": 1, \"include\": 2}")
+    , ("a keyword as a key on one line",          mlCompiles (ml [ "let out : Document ="
+                                                                 , "    r = (where = 1 with = 2)" ])
+                                                             "{\"r\": {\"where\": 1, \"with\": 2}}")
 
     -- empty, its kind written beside it
-    , ("empty, a definition's type its kind",     sameTree "let r : Record = empty"
-                                                           "(define/constant r ⊢ record (make record))")
-    , ("empty :: Array, the empty array",         sameTree "let r = (xs = empty :: Array)"
-                                                           "(define/constant r (:xs (make array)))")
-    , ("empty :: Record, the empty record",       sameTree "let r = [ empty :: Record ]"
-                                                           "(define/constant r (make array (make record)))")
-    , ("empty under a record type, asserted",     sameTree "let r = empty :: Record a -> Text .."
-                                                           "(define/constant r <(make record) ⊢ (record <a ↦ text>)>)")
+    , ("empty, a definition's type its kind",     mlCompiles (ml [ "let r : Record = empty", "let out : Document =", "    a = r" ]) "{\"a\": {}}")
+    , ("empty :: Array, the empty array",         mlCompiles (ml [ "let out : Document =", "    r = (xs = empty :: Array)" ]) "{\"r\": {\"xs\": []}}")
+    , ("empty :: Record, the empty record",       mlCompiles (ml [ "let out : Document =", "    r = [ empty :: Record ]" ]) "{\"r\": [{}]}")
+    , ("empty under a record type, asserted",     mlFails (ml [ "let out : Document =", "    r = empty :: Record a -> Text .." ]) ["a record without a"])
     , ("empty with no type: stop",                refusedWith "line 1, col 9" "empty takes its kind from a type written beside it"
                                                               "let r = empty")
     , ("empty under a refinement: not yet",       refusedWith "line 1, col 15" "A refinement as its type"
@@ -473,10 +467,11 @@ keysAsData = Group "ML Ouro: keys as data"
           [ "let out : Document ="
           , "  sitter-null = true"
           , "  dealer-null = false" ]) "{\"sitter-null\": true, \"dealer-null\": false}")
-    , ("inline too, and as a maplet's key",       sameTree "let f (r : Record sitter-null -> Boolean ..) = (sitter-null = true)"
-                                                           "(define/procedure f (<r ⊢ (record <sitter-null ↦ boolean>)>) (:sitter-null true))")
-    , ("a value's name still subtracts",          sameTree "let f (x : Number) = x-1"
-                                                           "(define/procedure f (<x ⊢ number>) (- x 1))")
+    , ("inline too, and as a maplet's key",       mlCompiles (ml
+          [ "let f (r : Record sitter-null -> Boolean ..) = (sitter-null = true)"
+          , "let out : Document ="
+          , "  r = f (sitter-null = false)" ]) "{\"r\": {\"sitter-null\": true}}")
+    , ("a value's name still subtracts",          sameML "let f (x : Number) = x-1" "let f (x : Number) = x - 1")
     , ("Has takes a key as written",              mlCompiles (ml
           [ "let r = (classified_as = 1)"
           , "let out : Document ="
@@ -490,12 +485,14 @@ keysAsData = Group "ML Ouro: keys as data"
 -- A name's case says its kind: a type's in Big-Kebab-Case, one spelling; a type variable Lean's
 typeNames :: Group
 typeNames = Group "ML Ouro: type names and type variables"
-    [ ("a type's name, every part capitalised",   sameBodyless "x" "refinement Non-Empty-Text = Text" "(define/refinement non-empty-text <x ⊢ text>)")
+    [ ("a type's name, every part capitalised",   mlCompiles (ml
+          [ "refinement Non-Empty-Text = Text"
+          , "let out : Document ="
+          , "  r = \"a\" ∈ Non-Empty-Text" ]) "{\"r\": true}")
     , ("a part lowercase is refused",             refusedWith "line 1, col 12" "'Non-empty' is no type's name: a type's name is Big-Kebab-Case, every part capitalised, 'Non-Empty'"
                                                               "refinement Non-empty = Text")
     , ("in a type as well",                       refusedWith "line 1, col 12" "'Aat-term'" "let f (x : Aat-term) = x")
-    , ("a variable alone a whole type",           sameTree "let f (xs : Array (Number ∩ α)) : α = xs"
-                                                           "(define/procedure f ⊢ α (<xs ⊢ (array (∩ number α))>) xs)")
+    , ("a variable alone a whole type",           sameML "let f (xs : Array (Number ∩ α)) : α = xs" "let f (xs : Array ((Number) ∩ (α))) : (α) = xs")
     , ("a variable with digits and _ and '",      mlCompiles (ml
           [ "let f (x : a_1) (y : b') : a_1 = x"
           , "let out : Document ="
@@ -623,8 +620,9 @@ operators = Group "ML Ouro: operators, ordered by infix lines"
                                                           (withPlus "let n = (1 <+> 2) <+> 3"))
     , ("an edge undeclared: stop",                 refusedWith "line 3, col 17" "<+> and ++ have no order between them"
                                                                (withPlus "let n = 1 <+> 2 ++ 3"))
-    , ("an operator as a value, in ( )",           sameTree "let n (xs : Array Number) = fold xs 0 (+)"
-                                                            "(define/procedure n (<xs ⊢ (array number)>) (fold xs 0 +))")
+    , ("an operator as a value, in ( )",           mlCompiles (ml
+          [ "let out : Document ="
+          , "  r = fold [ 1 | 2 ] 0 (+)" ]) "{\"r\": 3}")
     , ("a built-in's declared again: stop",        refusedWith "line 1, col 1" "The operator + is declared twice"
                                                                "infix left (+)")
     , ("another module's operator: stop",          refusedWith "line 1, col 1" "which this module does not define"
