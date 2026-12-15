@@ -4025,6 +4025,14 @@ A record whose last pair is =a == with nothing after it is refused as =unknown p
 
 /Fixed/ (2026-12-15): a constant given arguments is its value called with them, so =let add_one = fn n => n + 1= is the function =let add_one n = n + 1= is, as in mathematics, and =let plus = (+)= is =+=. Its value is checked when called: a fn's arity, its parameters' types. A constant whose value is plainly no function, a literal, a record or an array, is still refused by the analysis where it is called.
 
+** OPEN In ML, a ) before an operator's character is refused
+:PROPERTIES:
+:ID:       114
+:FOUND:    2026-12-15
+:PINNED:   =gap 114= in =knownMLGaps=
+:END:
+=<r ∈ Number : (r == 2)>=, =<r ∈ Refinement : not (r ∈ R)>= and =f (2)>= are refused at the =)=: a sign is read only where no operator's character follows it, so that === is never the start of =====, and =)= is held to it too, the set-builder's closing =>= an operator's character. Russell's refinement, written so, could not be read. Found writing the function tests in ML (2026-12-15).
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE

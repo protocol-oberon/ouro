@@ -240,6 +240,10 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "let add_one = fn n => n + 1"
           , "let out : Document ="
           , "  r = add_one 2" ]) ["IncorrectArity"])
+    , ("gap 114: a ) before an operator's character is refused, closing a set-builder", mlFailsToParse (ml
+          [ "refinement R = <r ∈ Number : (r == 2)>"
+          , "let out : Document ="
+          , "  r = 1" ]))
     , ("gap 105: a document of several lines is refused with a hint in the Lisp's syntax", mlFails (ml
           [ "let f r = r"
           , "let out : Document ="
