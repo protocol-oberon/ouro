@@ -113,7 +113,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   ssoulqot towttsnv znvorvoz rykztvms -->
 - The ML parser has a suite of its own, needing no Lisp: the offside rule, each declaration,
   expression, record and array, type and text form, and what is refused where, each read as two
-  spellings to one tree, compiled to its JSON, or refused at its place. <!-- vtkopywv -->
+  spellings to one tree, compiled to its JSON, or refused at its place. The ML programs tested
+  against their Lisp twins' trees are tested so too, and the twins retired. <!-- vtkopywv wumoqnus
+  umuqrykm -->
 - **Breaking**: `linked_art`'s constructors take a `Line` where they took a `Text`, an id, a
   label, a name's or an identifier's content, a date: a text holding a line break is refused at
   the call, blamed there. A statement's content alone stays a `Text`, `base/description`,

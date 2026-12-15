@@ -117,7 +117,6 @@ main = withUtf8Console $ do
         , Signature.generators
         , Signature.results
         -- ML Ouro: each program the tree of its Lisp twin, and fixtures compiled through it
-        , ML.twins
         , ML.layout
         , ML.noGuessing
         , ML.operators
