@@ -21,7 +21,7 @@ let span (begin : Date) (end : Date) : Record =
   end_of_the_end     = end
 
 
-let between (beginning : Record begin_of_the_begin -> (?earliest : Date) end_of_the_end -> (?latest_start : Date) ..) (ending : Record begin_of_the_begin -> (?earliest_end : Date) end_of_the_end -> (?latest : Date) ..)
+let between (beginning : Record begin_of_the_begin -> (?earliest : Date); end_of_the_end -> (?latest_start : Date) ..) (ending : Record begin_of_the_begin -> (?earliest_end : Date); end_of_the_end -> (?latest : Date) ..)
   : Record
   = doc prose | An uncertain span, begun at some time within one span and ended within another: (between (day
               | "1848-08-01") (day "1848-09-30")).

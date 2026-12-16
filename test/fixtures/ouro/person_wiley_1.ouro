@@ -18,4 +18,4 @@ let person (slug : Line) (label : Line) : Record =
 let person_wiley_1 : Document =
   linked_art/document
     include person "wiley/1" "Kehinde Wiley"
-    classified_as = [ record/adjoin (id = "http://www.wikidata.org/entity/Q3007177" :: Uri type = "Type" _label = "African-American") (classified_as = base/aat "300250435" "Ethnicity") ]
+    classified_as = [ record/adjoin (id = "http://www.wikidata.org/entity/Q3007177" :: Uri; type = "Type"; _label = "African-American") (classified_as = base/aat "300250435" "Ethnicity") ]

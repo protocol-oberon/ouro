@@ -90,6 +90,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   is; a procedure an import exports is refused there as no refinement. <!-- pnorpwwt -->
 
 ### Changed
+- **Breaking**: in ML, items written on one line are separated by `;`: a record's pairs,
+  `(a = 1; b = 2)`, a record type's maplets, `Record a -> Number; b -> Text ..`, and a `where`'s
+  bindings, `where a = 1; b = 2`, the offside rule's block written flat. A value ends at its `;`,
+  where the parser found the next `key =`; a missing `;` is refused with the rule. A block on one
+  line needs no `( )`, `let r = a = 1; b = 2`; a record nested in a value on its line does,
+  `x = (a = 1; b = 2)`. Messages and hints write record types so. <!-- qzwyzulr pqqmrxuz -->
 - The bundled modules are written in ML Ouro, converted from the Lisp and read back as the same
   tree, and their files and folders named in snake_case, `lib/linked_art/base.ouro`,
   `lib/aat/activity_type.ouro`; a program imports them as before, the loader alone translating

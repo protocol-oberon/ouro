@@ -545,10 +545,10 @@ expr context e =
         S.Form _ [S.Symbol _ "%range", start, end]
             -> (10, "[" <> expr 1 start <> " .. " <> expr 1 end <> "]")
 
-        -- a let inside an expression: ( body where a = 1  b = 2 )
+        -- a let inside an expression: ( body where a = 1; b = 2 )
         S.Form _ [S.Symbol _ "let", S.Form _ bindings, body]
             | Just written <- bindingsOf bindings
-            -> (10, "(" <> expr 0 body <> " where " <> T.unwords [ mlName n <> " = " <> expr 1 v | (n, v) <- written ] <> ")")
+            -> (10, "(" <> expr 0 body <> " where " <> T.intercalate "; " [ mlName n <> " = " <> expr 1 v | (n, v) <- written ] <> ")")
 
         S.Form _ [S.Symbol _ "fn", S.Form _ params, body]
             -> (0, "fn " <> T.unwords (map fnParam params) <> " => " <> expr 0 body)
@@ -560,10 +560,10 @@ expr context e =
             | Just written <- traverse withPair pairs'
             -> (2, expr 2 base <> foldMap (" with " <>) written)
 
-        -- a record inside an expression, on one line: ( k = v  l = w )
+        -- a record inside an expression, on one line: ( k = v; l = w )
         S.Form _ items@(_ : _)
             | Just written <- traverse inlineItem items
-            -> (10, "(" <> T.unwords written <> ")")
+            -> (10, "(" <> T.intercalate "; " written <> ")")
 
         -- a call
         S.Form _ (f : args@(_ : _))

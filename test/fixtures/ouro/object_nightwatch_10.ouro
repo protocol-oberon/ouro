@@ -24,4 +24,4 @@ let object_nightwatch_10 : Document =
   linked_art/document
     include object "nightwatch/10" "Night Watch by Rembrandt"
     classified_as = [ object_type/painting ]
-    dimension     = [ object/dimension vocab/color 11754015 unit/rgb with _label = "brown" |> record/adjoin (classified_as = base/aat "300127490" "Brown") with identified_by = [ (type = "Identifier" content = "#B35A1F") ] ]
+    dimension     = [ object/dimension vocab/color 11754015 unit/rgb with _label = "brown" |> record/adjoin (classified_as = base/aat "300127490" "Brown") with identified_by = [ (type = "Identifier"; content = "#B35A1F") ] ]

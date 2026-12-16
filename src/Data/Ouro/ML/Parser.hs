@@ -67,6 +67,7 @@ data Layout
     | EmptyTagUnread
     | TopLevelIndented Pos
     | PairsOnOneLine
+    | RecordNestedOnLine
     | ValueMissing
     | OffsideLine Pos Pos  -- last, so where another of these is raised at the same place, it is shown
     deriving (Eq, Ord, Show)
@@ -87,8 +88,11 @@ instance ShowErrorComponent Layout where
                    <> "and it goes on no line above it. Perhaps move it to column 1; a definition local to another "
                    <> "is written in its where."
         PairsOnOneLine
-            -> "A record's pairs on one line are written in ( ), ( a = 1  b = 2 ); down the page, each begins a line "
-                   <> "of its own at the first's column."
+            -> "Items on one line are separated by ;, a = 1; b = 2, as a record's pairs, a record type's maplets and "
+                   <> "a where's bindings are; down the page, each begins a line of its own at the first's column."
+        RecordNestedOnLine
+            -> "A record in a value on its line is written in ( ), x = (a = 1; b = 2), so each ; is plainly the "
+                   <> "block's it is written in; or below its key, deeper."
         ValueMissing
             -> "This = has no value after it. A key's value is written on its line, a = 1, or as a record's lines "
                    <> "below it, deeper than the key."
@@ -296,19 +300,44 @@ block item = do
 
 -- After a block: a line beginning an item, right of the item around the block but not at the
 -- block's column, belongs to no block, and is an error in layout's terms. An item begun on the
--- line the last one began on is a second pair on one line, written in ( ).
+-- line the last ones were written on, with no ; before it, is the ; forgotten.
 misaligned :: Pos -> Pos -> Pos -> Parser ()
 misaligned ref c0 lastBegun = do
     c <- column
     l <- line
-    startsItem <- lift (succeeds itemStart')
+    startsItem <- lift (succeeds beginsItem)
     when (c > ref && c /= c0 && startsItem) $ case l == lastBegun of
         True  -> lift (customFailure PairsOnOneLine)
         False -> lift (customFailure (Misaligned c c0))
     where
     succeeds p = (True <$ lookAhead (try p)) <|> pure False
-    itemStart' = void (string "include" <* notFollowedBy (satisfy identChar))
-             <|> void (takeWhile1P Nothing (\x -> identChar x || x == '@' || x == ':') *> sc *> char '=' *> notFollowedBy (oneOf ("=>" :: String)))
+
+-- What begins an item: include, a pair's key =, or a maplet's key ->
+beginsItem :: Parsec Layout Text ()
+beginsItem = void (string "include" <* notFollowedBy (satisfy identChar))
+         <|> try beginsPair
+         <|> void (keyWritten *> sc *> string "->")
+
+-- A pair's key =, but not ==, nor =>
+beginsPair :: Parsec Layout Text ()
+beginsPair = keyWritten *> sc *> char '=' *> notFollowedBy (oneOf ("=>" :: String))
+
+-- A key as it is written, before what follows it
+keyWritten :: Parsec Layout Text Text
+keyWritten = takeWhile1P Nothing (\x -> identChar x || x == '@' || x == ':')
+
+-- Items on one line, ; between them: the offside rule's block written flat, as Haskell's layout
+-- reads a ; where a line begins
+onOneLine :: Parser a -> Parser [a]
+onOneLine item = (:) <$> item <*> many (sym ";" *> item)
+
+-- After a line's items, before what closes them: an item begun with no ; before it is the ;
+-- forgotten, refused where it begins
+semicolonForgotten :: Parser ()
+semicolonForgotten = do
+    offset <- lift getOffset
+    begins <- lift ((True <$ lookAhead (try beginsItem)) <|> pure False)
+    when begins (lift (refuseAt offset PairsOnOneLine))
 
 
 -- Words and signs
@@ -588,7 +617,8 @@ definitionBody = sym "=" *> blockLines
 blockLines :: Parser [S.Expr]
 blockLines = do
     pos <- here
-    items <- block blockLine
+    -- A block's lines, each of items separated by ;, so a block may be written on one line
+    items <- concat <$> block (onOneLine blockLine)
     let (docs, rest) = (filter isDoc items, filter (not . isDoc) items)
     case all isRecordLine rest of
         -- A record's lines, and a where at their column after them, which scopes over them all
@@ -639,7 +669,12 @@ valueOf = do
     sym "="
     after <- line
     case after == eqLine of
-        True  -> caseOrExpression >>= whereRightOf
+        -- A pair after the = on its line is a record nested there, which ( ) must hold
+        True  -> do
+                 nestedAt <- lift getOffset
+                 nested   <- lift ((True <$ lookAhead (try beginsPair)) <|> pure False)
+                 when nested (lift (refuseAt nestedAt RecordNestedOnLine))
+                 caseOrExpression >>= whereRightOf
         False -> do
                  -- Nothing deeper below the key, the input's end or the next item: no value
                  ref <- asks refCol
@@ -659,7 +694,7 @@ valueOf = do
 recordBelow :: Parser S.Expr
 recordBelow = do
     pos <- here
-    S.Form pos <$> block recordLine
+    S.Form pos . concat <$> block (onOneLine recordLine)
 
 recordLine :: Parser S.Expr
 recordLine = choice
@@ -694,8 +729,8 @@ whereClause e = do
     clause <- optional $ do
         pos <- here
         whereKeyword
-        -- One or more bindings a line, each ended where the next name = begins; the lines aligned
-        bindings <- block (some binding)
+        -- One or more bindings a line, ; between them; the lines aligned
+        bindings <- block (onOneLine binding)
         pure (pos, concat (concat bindings))
     pure $ case clause of
         Nothing            -> e
@@ -982,7 +1017,8 @@ inlineRecord :: Parser S.Expr
 inlineRecord = do
     pos <- here
     _ <- try (sym "(" <* lookAhead (try (key >> sym "=") <|> keyword "include"))
-    items <- local (\o -> o { inBrackets = False }) (some (inlinePair <|> included))
+    items <- local (\o -> o { inBrackets = False }) (onOneLine (inlinePair <|> included))
+    semicolonForgotten
     sym ")"
     pure (S.Form pos items)
     where
@@ -1045,7 +1081,7 @@ array = range <|> do
     recordElement = do
         pos <- here
         _ <- try (lookAhead (try (key >> sym "=") <|> keyword "include"))
-        S.Form pos <$> block recordLine
+        S.Form pos . concat <$> block (onOneLine recordLine)
 
 
 -- Types, written as the Lisp writes them, for S.readType
@@ -1129,14 +1165,20 @@ recordType :: Parser S.Expr
 recordType = do
     pos <- here
     _ <- token' (try (string "Record" <* notFollowedBy (satisfy (\c -> isAlphaNum c || c == '-'))))
-    -- One or more maplets a line, each ended where the next key -> begins; the lines aligned
-    maplets <- concat <$> option [] (block (some (maplet <|> openEnd)))
+    -- One or more maplets a line, ; between them, .. last if it is open; the lines aligned
+    maplets <- concat <$> option [] (block mapletLine)
     let open = any isNothing maplets
     pure $ case ([ m | Just m <- maplets ], open) of
         ([], _)          -> S.Symbol pos "record"
         (written, True)  -> S.Form pos (S.Symbol pos "record" : written)
         (written, False) -> S.Form pos [S.Symbol pos "%closed", S.Form pos (S.Symbol pos "record" : written)]
     where
+    mapletLine = choice
+        [ do written <- onOneLine maplet
+             end     <- optional openEnd
+             pure (written <> maybe [] pure end)
+        , pure <$> openEnd ]
+
     maplet = do
         (pos, k) <- try (key <* lookAhead (sym "->"))
         sym "->"

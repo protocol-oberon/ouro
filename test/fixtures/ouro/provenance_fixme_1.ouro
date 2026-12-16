@@ -29,7 +29,7 @@ let buyer =
 let provenance_fixme_1 : Document =
   linked_art/document
     include provenance "fixme/1" "Purchase of Sculpture with Commission"
-    part    = [ provenance/payment (provenance/money 900 iso/us_dollars) buyer (type = "Person" _label = "Seller")
+    part    = [ provenance/payment (provenance/money 900 iso/us_dollars) buyer (type = "Person"; _label = "Seller")
                 ---
-                include provenance/payment (provenance/money 100 currency/us_dollars) buyer (type = "Group" _label = "Auction House" classified_as = [ group_type/auction_house ])
+                include provenance/payment (provenance/money 100 currency/us_dollars) buyer (type = "Group"; _label = "Auction House"; classified_as = [ group_type/auction_house ])
                 classified_as = [ provenance_type/commissioning ] ]

@@ -203,7 +203,8 @@ renderType = typeAt 0
         -- the empty record alone, which ML never writes as a type, Record being every record
         RecordOf Closed []             -> (3, "(* the record with no keys *)")
         RecordOf Open [(key, Named RValue)] -> (2, "Has " <> key)
-        RecordOf o maplets             -> (2, "Record " <> T.unwords [ key <> " -> " <> typeAt 3 x | (key, x) <- maplets ]
+        -- its maplets on one line, ; between them, as ML writes them
+        RecordOf o maplets             -> (2, "Record " <> T.intercalate "; " [ key <> " -> " <> typeAt 3 x | (key, x) <- maplets ]
                                               <> case o of
                                                      Open   -> " .."
                                                      Closed -> "")
