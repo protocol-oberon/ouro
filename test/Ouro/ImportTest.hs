@@ -38,7 +38,6 @@ import           Hedgehog
 import           System.Directory              (doesDirectoryExist,
                                                 listDirectory)
 import           Text.Megaparsec               (SourcePos (..), initialPos, mkPos)
-import qualified Utils                         as Lisp
 import           MLUtils                       (compileG, compileWithModules,
                                                 compilesToJSON,
                                                 compilesWithoutWarnings,
@@ -339,16 +338,14 @@ imports = Group "Modules: import, export and the bundled libraries"
                                                              "let f = 1\nimport linked_art/base\nlet g : Document =\n  r = 1\n")
     , ("two imports need two qualifiers",          failsWith "Perhaps name one with as"
                                                              "import linked_art/base\nimport linked_art/base\nlet g : Document =\n  r = 1\n")
-    , ("an alias is one name",                     Lisp.failsWith "has a '/' in it"
-                                                             "(import linked-art/base as a/b) (document g (:r 1))")
     , ("no import is qualified defn",              failsWith "would be qualified 'defn', which begins the keywords defn/const and defn/property"
                                                              "import lib/defn\nlet g : Document =\n  r = 1\n")
     , ("nor is one qualified define",              failsWith "would be qualified 'define', which begins the keywords define/procedure, define/refinement and define/constant"
                                                              "import lib/define\nlet g : Document =\n  r = 1\n")
-    , ("as defn is a retired keyword",             Lisp.failsWith "defn is now define/procedure"
-                                                             "(import linked-art/base as defn) (document g (:r 1))")
-    , ("and as define is no definition",           Lisp.failsWith "'define' is not a definition"
-                                                             "(import linked-art/base as define) (document g (:r 1))")
+    , ("as defn is a retired keyword",             failsWith "would be qualified 'defn'"
+                                                             "import linked_art/base as defn\nlet g : Document =\n  r = 1\n")
+    , ("and as define is no definition",           failsWith "would be qualified 'define'"
+                                                             "import linked_art/base as define\nlet g : Document =\n  r = 1\n")
     , ("an export names a defn of the module",     failsWith "defines no function by that name"
                                                              "export nope\nlet g : Document =\n  r = 1\n")
     , ("and suggests a close one",                 failsWith "Perhaps you meant 'mine'"
@@ -357,8 +354,6 @@ imports = Group "Modules: import, export and the bundled libraries"
                                                              "export f\nexport h\nlet f = 1\nlet h = 2\nlet g : Document =\n  r = 1\n")
     , ("an export names a function once",          failsWith "exported twice"
                                                              "export f\n       f\nlet f = 1\nlet g : Document =\n  r = 1\n")
-    , ("an export names at least one",             Lisp.failsWith "An export names at least one function"
-                                                             "(export) (document g (:r 1))")
 
       -- A '/' qualifies an imported name, so no other name has one
     , ("a defn's name has no /",                   failsWith "has a '/' in its name"
@@ -467,7 +462,7 @@ importedModules = Group "Modules: imported modules, in memory"
       -- Imported functions are values like any other
     , ("an imported function as a value",          compilesToJSON "import linked_art/base\nlet g : Document =\n  f \"1\" \"A\"\n  where f = base/aat\n"
                                                                   "{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}")
-    , ("with a hole",                              Lisp.compilesToJSON "(import linked-art/base) (document g (:r (map (\"1\" \"2\") (base/aat ? \"A\"))))"
+    , ("with a fn",                                compilesToJSON "import linked_art/base\nlet g : Document =\n  r = map [ \"1\" | \"2\" ] (fn n => base/aat n \"A\")\n"
                                                                   "{\"r\": [{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}, {\"id\": \"http://vocab.getty.edu/aat/2\", \"type\": \"Type\", \"_label\": \"A\"}]}")
     , ("passed to map",                            compilesToJSON "import linked_art/base\nlet g : Document =\n  r = len (map [ \"A\" | \"B\" ] base/description)\n"
                                                                   "{\"r\": 2}")
@@ -494,30 +489,24 @@ importedModules = Group "Modules: imported modules, in memory"
                                                                    "import needy\nlet g : Document =\n  r = 1\n")
     , ("every missing import in a module",         importsFailWithEach ["\"nope\"", "\"nada\""] [("needy", "import nope\nimport nada\nexport f\nlet f = 1\n")]
                                                                        "import needy\nlet g : Document =\n  r = 1\n")
-    , ("a missing module and a broken one",        Lisp.importsFailWithEach ["missingModule = \"nope\"", "Expected argument list"] [unparsed]
-                                                                       "(import nope) (import unparsed) (document g (:r 1))")
+    , ("a missing module and a broken one",        importsFailWithEach ["missingModule = \"nope\"", "unexpected '+'"] [unparsed]
+                                                                       "import nope\nimport unparsed\nlet g : Document =\n  r = 1\n")
     , ("a module's warnings reach the importer",   importsWarnTimes 1 "The procedure 'badName' is not named in kebab-case" [badlyNamed]
                                                                     "import badly_named\nlet g : Document =\n  r = badly_named/badName\n")
 
       -- Names
     , ("a binding named like a qualifier",         compilesToJSON "import linked_art/base\nlet g : Document =\n  a = base\n  b = base/aat \"1\" \"A\"\n  where base = 1\n"
                                                                   "{\"a\": 1, \"b\": {\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}}")
-    , ("a parameter's name has no /",              Lisp.failsWith "The parameter 'a/b' has a '/' in it"
-                                                             "(define/procedure f (a/b) 1) (document g (:r (f 1)))")
+    , ("a parameter's name has no /",              failsWith "The parameter 'a/b' has a '/' in it"
+                                                             "let f a/b = 1\nlet g : Document =\n  r = f 1\n")
     , ("nor a fn's",                               failsWith "The parameter 'a/b' has a '/' in it"
                                                              "let g : Document =\n  r = [ (fn a/b => 1) | 1 ]\n")
 
       -- Writing imports and exports
-    , ("an import names a module",                 Lisp.failsWith "An import is written (import path) or (import path as name)"
-                                                             "(import) (document g (:r 1))")
-    , ("as needs a name after it",                 Lisp.failsWith "An import is written (import path) or (import path as name)"
-                                                             "(import linked-art/base as) (document g (:r 1))")
-    , ("an import names one module",               Lisp.failsWith "An import is written (import path) or (import path as name)"
-                                                             "(import linked-art/base extra) (document g (:r 1))")
-    , ("a path has no empty part",                 Lisp.failsWith "has an empty part"
-                                                             "(import a//b) (document g (:r 1))")
-    , ("an export names functions",                Lisp.failsWith "An export names the module's functions"
-                                                             "(export 1) (document g (:r 1))")
+    , ("an import names one module",               failsWith "unexpected 'e'"
+                                                             "import linked_art/base extra\nlet g : Document =\n  r = 1\n")
+    , ("an export names functions",                failsWith "unexpected '1'"
+                                                             "export 1\nlet g : Document =\n  r = 1\n")
     , ("an export may come before imports",        compilesToJSON "export f\nimport linked_art/base\nlet f = 1\nlet g : Document =\n  r = f\n"
                                                                   "{\"r\": 1}")
 
@@ -543,7 +532,7 @@ importedModules = Group "Modules: imported modules, in memory"
     right       = ("right", "import base\nexport f\nlet f = base/one + 20\n")
     badlyNamed  = ("badly-named", "export badName\nlet badName = 1\n")
     usesBadly n = (n, "import badly_named\nexport f\nlet f = badly_named/badName\n")
-    unparsed    = ("unparsed", "(export f)\n(define/procedure f)")
+    unparsed    = ("unparsed", "export f\nlet f = (1 +\n")
 
 
 -- The host keys each module: here a library's imports are its own, as a vendored library's
@@ -625,22 +614,16 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "let g : Document =\n  r = 1\nexport f\nlet f = 1\n")
 
       -- Writing an import
-    , ("an import with no module",                 Lisp.importsFailAt "SYN0000" ("inline-test", 1, 8) ["An import is written (import path) or (import path as name)"] []
-                                                                 "(import) (document g (:r 1))")
-    , ("an import with as and no name",            Lisp.importsFailAt "SYN0000" ("inline-test", 1, 25) ["An import is written (import path) or (import path as name)"] []
-                                                                 "(import linked-art/base as) (document g (:r 1))")
-    , ("an import of two modules",                 Lisp.importsFailAt "SYN0000" ("inline-test", 1, 25) ["An import is written (import path) or (import path as name)"] []
-                                                                 "(import linked-art/base extra) (document g (:r 1))")
-    , ("a path with an empty part inside",         Lisp.importsFailAt "SYN0000" ("inline-test", 1, 1) ["The module path 'a//b' has an empty part", "names joined by '/'"] []
-                                                                 "(import a//b) (document g (:r 1))")
-    , ("a path ending in /",                       Lisp.importsFailAt "SYN0000" ("inline-test", 1, 1) ["The module path 'a/' has an empty part"] []
-                                                                 "(import a/) (document g (:r 1))")
-    , ("a path starting with /",                   Lisp.importsFailAt "SYN0000" ("inline-test", 1, 1) ["The module path '/a' has an empty part"] []
-                                                                 "(import /a) (document g (:r 1))")
-    , ("a path is written with /, never \\",       Lisp.importsFailAt "SYN0000" ("inline-test", 1, 12) ["Unexpected token"] []
-                                                                 "(import std\\base) (document g (:r 1))")
-    , ("an alias with a /",                        Lisp.importsFailAt "SYN0000" ("inline-test", 1, 28) ["The import's name 'a/b' has a '/' in it", "so it is one name"] []
-                                                                 "(import linked-art/base as a/b) (document g (:r 1))")
+    , ("an import of two modules",                 importsFailAt "SYN0000" ("inline-test", 1, 24) ["unexpected 'e'"] []
+                                                                 "import linked_art/base extra\nlet g : Document =\n  r = 1\n")
+    , ("a path with an empty part inside",         importsFailAt "SYN0000" ("inline-test", 1, 9) ["unexpected '/'"] []
+                                                                 "import a//b\nlet g : Document =\n  r = 1\n")
+    , ("a path ending in /",                       importsFailAt "SYN0000" ("inline-test", 1, 9) ["unexpected '/'"] []
+                                                                 "import a/\nlet g : Document =\n  r = 1\n")
+    , ("a path starting with /",                   importsFailAt "SYN0000" ("inline-test", 1, 8) ["unexpected '/'"] []
+                                                                 "import /a\nlet g : Document =\n  r = 1\n")
+    , ("a path is written with /, never \\",       importsFailAt "SYN0000" ("inline-test", 1, 11) ["unexpected"] []
+                                                                 "import std\\base\nlet g : Document =\n  r = 1\n")
     , ("one module imported twice",                importsFailAt "SYN0000" ("inline-test", 2, 1) ["Two imports are both qualified 'base': linked-art/base and linked-art/base.", "import linked_art/base as another_name."] []
                                                                  "import linked_art/base\nimport linked_art/base\nlet g : Document =\n  r = 1\n")
     , ("two modules with one last part",           importsFailAt "SYN0000" ("inline-test", 2, 1) ["Two imports are both qualified 'people': a/people and b/people."] [peopleA, peopleB]
@@ -649,10 +632,8 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
       -- Writing an export
     , ("a second export",                          importsFailAt "SYN0000" ("inline-test", 2, 1) ["A module has one export", "Perhaps join them into one: (export f g)"] []
                                                                  "export f\nexport h\nlet f = 1\nlet h = 2\nlet g : Document =\n  r = 1\n")
-    , ("an empty export",                          Lisp.importsFailAt "SYN0000" ("inline-test", 1, 1) ["An export names at least one function"] []
-                                                                 "(export) (document g (:r 1))")
-    , ("an export of a value",                     Lisp.importsFailAt "SYN0000" ("inline-test", 1, 9) ["An export names the module's functions"] []
-                                                                 "(export 1) (document g (:r 1))")
+    , ("an export of a value",                     importsFailAt "SYN0000" ("inline-test", 1, 8) ["unexpected '1'"] []
+                                                                 "export 1\nlet g : Document =\n  r = 1\n")
     , ("an export of nothing defined",             importsFailAt "SYN0000" ("inline-test", 1, 8) ["The module exports 'nope', but defines no function by that name", "A module exports its own functions only"] []
                                                                  "export nope\nlet g : Document =\n  r = 1\n")
     , ("an export of a near name",                 importsFailAt "SYN0000" ("inline-test", 1, 8) ["The module exports 'mien'", "Perhaps you meant 'mine'"] []
@@ -667,12 +648,10 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "let std/inc n = n\nlet g : Document =\n  r = 1\n")
     , ("a let binding named with a /",             importsFailAt "SYN0000" ("inline-test", 3, 9) ["The name 'std/x' has a '/' in it", "Perhaps use '-' instead"] []
                                                                  "let g : Document =\n  r = 1\n  where std/x = 1\n")
-    , ("a parameter named with a /",               Lisp.importsFailAt "SYN0000" ("inline-test", 1, 1) ["The parameter 'a/b' has a '/' in it", "Perhaps use '-' instead"] []
-                                                                 "(define/procedure f (a/b) 1) (document g (:r (f 1)))")
+    , ("a parameter named with a /",               importsFailAt "SYN0000" ("inline-test", 1, 1) ["The parameter 'a/b' has a '/' in it", "Perhaps use '-' instead"] []
+                                                                 "let f a/b = 1\nlet g : Document =\n  r = f 1\n")
     , ("a fn's parameter named with a /",          importsFailAt "SYN0000" ("inline-test", 2, 10) ["The parameter 'a/b' has a '/' in it"] []
                                                                  "let g : Document =\n  r = [ (fn a/b => 1) | 1 ]\n")
-    , ("a pattern's hole named with a /",          Lisp.importsFailAt "SYN0000" ("inline-test", 1, 1) ["The parameter 'a/b' has a '/' in it"] []
-                                                                 "(define/procedure f ((?a/b)) 1) (document g (:r 1))")
 
       -- Finding a module
     , ("a module that does not exist",             importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"nope\"", "The bundled modules are in the folders aat, linked-art, ouro and std, and importing a folder, as import aat, lists its modules."] []
@@ -698,10 +677,10 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
 
       -- Errors inside a module are reported at their own line and column. An unterminated
       -- string is reported where the input ends, not at its opening quote: pinned as it is
-    , ("a lexical error inside a module",          Lisp.importsFailAt "SYN0000" ("unterminated.ouro", 2, 24) ["This string is never closed"] [("unterminated", "(export f)\n(define/procedure f () \"open)")]
-                                                                 "(import unterminated) (document g (:r 1))")
-    , ("a parse error inside a module",            Lisp.importsFailAt "SYN0000" ("unparsed.ouro", 2, 20) ["Expected argument list"] [unparsed]
-                                                                 "(import unparsed) (document g (:r 1))")
+    , ("a text left open inside a module",         importsFailAt "SYN0000" ("unterminated.ouro", 3, 1) ["unexpected end of input"] [("unterminated", "export f\nlet f = \"open\n")]
+                                                                 "import unterminated\nlet g : Document =\n  r = 1\n")
+    , ("a parse error inside a module",            importsFailAt "SYN0000" ("unparsed.ouro", 2, 12) ["unexpected '+'"] [unparsed]
+                                                                 "import unparsed\nlet g : Document =\n  r = 1\n")
     , ("a bad export inside a module",             importsFailAt "SYN0000" ("misexported.ouro", 1, 8) ["The module exports 'g'"] [("misexported", "export g\nlet f = 1\n")]
                                                                  "import misexported\nlet g : Document =\n  r = 1\n")
     , ("an error in an imported function's body",  importsFailAt "SCP0003" ("broken-body.ouro", 2, 19) ["attemptedIndex = 5"] [("broken-body", "export bad\nlet bad = get [ ] 5\n")]
@@ -743,7 +722,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
     where
     peopleA  = ("a/people", "export f\nlet f = 1\n")
     peopleB  = ("b/people", "export f\nlet f = 2\n")
-    unparsed = ("unparsed", "(export f)\n(define/procedure f)")
+    unparsed = ("unparsed", "export f\nlet f = (1 +\n")
     mineStd  = ("linked-art/base", "export core\nlet core a b c = \"mine\"\n")
 
 

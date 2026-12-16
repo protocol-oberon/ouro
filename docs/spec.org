@@ -4117,6 +4117,38 @@ The Lisp's =(2 4 .. 10)=, a range whose first two numbers give its step, =[2, 4,
 :END:
 A guard's argument is read as a type, where a number is read bare, =| Eq 3 = …=, but =true= and =false= are not: =| When false = …= is refused, =unexpected 'f'=, and =| When (false) = …= is read. Found writing the language tests in ML (2026-12-17).
 
+** OPEN In ML, an import's name may hold a '/'
+:PROPERTIES:
+:ID:       124
+:FOUND:    2026-12-17
+:PINNED:   =gap 124= in =knownMLGaps=
+:END:
+=import linked_art/base as a/b= is read, where the Lisp refused an alias with a =/=, a =/= qualifying an imported name, so the name is one. Found writing the import tests in ML (2026-12-17).
+
+** OPEN In ML, a declaration left without its body is an unknown parse error
+:PROPERTIES:
+:ID:       125
+:FOUND:    2026-12-17
+:PINNED:   =gap 125= in =knownMLGaps=
+:END:
+An =export= naming nothing, and a =let f == with no value, are refused at the next line as =unknown parse error=, saying neither what is missing nor where; the Lisp said =An export names at least one function=. Found writing the import tests in ML (2026-12-17).
+
+** OPEN In ML, an import with no module, or with as and no name, is refused as a line out of its column
+:PROPERTIES:
+:ID:       126
+:FOUND:    2026-12-17
+:PINNED:   =gap 126= in =knownMLGaps=
+:END:
+=import= alone, and =import linked_art/base as=, read the next line as their continuation and refuse it as standing at column 1, not right of the import's, where the import is what is incomplete; the Lisp said =An import is written (import path) or (import path as name)=. Found writing the import tests in ML (2026-12-17).
+
+** OPEN In ML, a module path's empty part is refused as an unexpected '/'
+:PROPERTIES:
+:ID:       127
+:FOUND:    2026-12-17
+:PINNED:   =gap 127= in =knownMLGaps=
+:END:
+=import a//b=, =import a/= and =import /a= are refused as =unexpected '/'=, not naming the path or its empty part, as the Lisp's =The module path 'a//b' has an empty part= did. Found writing the import tests in ML (2026-12-17).
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE

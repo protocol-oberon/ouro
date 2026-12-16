@@ -275,6 +275,18 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  r = [2 | 4 .. 10]" ]))
     , ("gap 123: a guard takes a number bare but not a truth value, When false refused",
           refusedWith "line 2, col 16" "unexpected 'f'" (ml [ "let out : Document =", "  r = 1 | When false = \"a\"", "        | otherwise = \"c\"" ]))
+    , ("gap 124: an import's name may hold a '/'",
+          mlCompiles (ml [ "import linked_art/base as a/b", "let out : Document =", "  r = 1" ]) "{\"r\": 1}")
+    , ("gap 125: an empty export is refused as an unknown parse error",
+          refusedWith "line 2, col 1" "unknown parse error" (ml [ "export", "let out : Document =", "  r = 1" ]))
+    , ("gap 125: as is a let with no value",
+          refusedWith "line 2, col 1" "unknown parse error" (ml [ "let f =", "let out : Document =", "  r = 1" ]))
+    , ("gap 126: an import with no module is refused as a line out of its column",
+          refusedWith "line 2, col 1" "This line is at column 1" (ml [ "import", "let out : Document =", "  r = 1" ]))
+    , ("gap 126: and one with as and no name",
+          refusedWith "line 2, col 1" "This line is at column 1" (ml [ "import linked_art/base as", "let out : Document =", "  r = 1" ]))
+    , ("gap 127: a module path's empty part is refused as an unexpected '/', the empty part unnamed",
+          refusedWith "line 1, col 9" "unexpected '/'" (ml [ "import a//b", "let out : Document =", "  r = 1" ]))
     , ("gap 105: a document of several lines is refused with a hint in the Lisp's syntax", mlFails (ml
           [ "let f r = r"
           , "let out : Document ="
