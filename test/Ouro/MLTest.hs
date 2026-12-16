@@ -254,7 +254,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  <r ∈ Record : forall (r | Record part -> ?ps .. = ps | otherwise = [ ]) (fn p => p ∈ Labelled)>"
           , "let out : Document ="
           , "  a = (part = [ ]) ∈ Labelled" ]) ["might never finish"])
-    , ("gap 117: a where alone on its line, its bindings at its column, after an expression is refused", mlFailsToParse (ml
+    , ("gap 117 (fixed): a where alone on its line, its bindings at its column, after an expression is refused", fixedGap $ mlFailsToParse (ml
           [ "let f x ="
           , "  y + 1"
           , "  where"

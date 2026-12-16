@@ -59,6 +59,8 @@ offside = Group "ML parser: the offside rule"
     , ("a where right of a pair, over its value", writes (ml [ "let out : Document =", "  a = x", "      where x = 1", "  b = 2" ]) "{\"a\": 1, \"b\": 2}")
     , ("a where under an expression's body",      writes (ml [ "let n =", "  x + 1", "  where x = 1", "let out : Document =", "  r = n" ]) "{\"r\": 2}")
     , ("its bindings aligned, one a line",        same (ml [ "let n =", "  a + b", "  where a = 1", "        b = 2" ]) (ml [ "let n =", "  a + b", "  where a = 1; b = 2" ]))
+    , ("a where alone on its line, after an expression", writes (ml [ "let f x =", "  y + 1", "  where", "  y = x", "let out : Document =", "  r = f 1" ]) "{\"r\": 2}")
+    , ("and after a record",                      writes (ml [ "let out : Document =", "  r = y", "  where", "  y = 1" ]) "{\"r\": 1}")
     , ("a binding sees the others",               writes (ml [ "let out : Document =", "  r = b", "  where a = 1", "        b = a + 1" ]) "{\"r\": 2}")
 
       -- F*'s layout: the result type on a line of its own, and the body after =

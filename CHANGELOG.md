@@ -192,6 +192,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- In ML, a `where` alone on its line has its bindings at its column after an expression as after
+  a record, where it was an unknown parse error (gap 117). <!-- zqsrzqxo -->
 - A built-in given a value holding an error, `record/adjoin (k = 1) (k = 2 k = 3)`, reports that
   error, the key written twice, as a function of the program does, where it reported only that
   the value was not in the argument's type (gap 115). <!-- snsuuwly -->

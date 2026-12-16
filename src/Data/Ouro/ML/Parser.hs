@@ -728,9 +728,12 @@ whereClause :: S.Expr -> Parser S.Expr
 whereClause e = do
     clause <- optional $ do
         pos <- here
+        at  <- column
         whereKeyword
-        -- One or more bindings a line, ; between them; the lines aligned
-        bindings <- block (onOneLine binding)
+        -- One or more bindings a line, ; between them; the lines aligned at the where's column or
+        -- right of it, whatever the block around it, so a where alone on its line has them below
+        let whereCol = mkPos (max 1 (unPos at - 1))
+        bindings <- local (\o -> o { refCol = whereCol }) (block (onOneLine binding))
         pure (pos, concat (concat bindings))
     pure $ case clause of
         Nothing            -> e

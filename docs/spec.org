@@ -4058,13 +4058,16 @@ A record whose last pair is =a == with nothing after it is refused as =unknown p
 :END:
 ~<r ∈ Record : forall (r | Record part -> ?ps .. = ps | otherwise = [ ]) (fn p => p ∈ Labelled)>~ is refused as recursion that might never finish: the descent analysis sees a part of =r= through a case branch's binder only within the branch, =(r | Record part -> ?ps .. = forall ps (fn p => p ∈ Labelled) | otherwise = true)=, which is read, and not through the case's value passed on. Found writing the function tests in ML (2026-12-15).
 
-** OPEN In ML, a where alone on its line after an expression is an unknown parse error
+** FIXED In ML, a where alone on its line after an expression is an unknown parse error
 :PROPERTIES:
 :ID:       117
 :FOUND:    2026-12-17
-:PINNED:   =gap 117= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 117 (fixed)= in =knownMLGaps=
 :END:
 A =where= on a line of its own, its bindings below at its column, is read after a record's lines but refused after an expression, =let f x == then =y + 1=, =where=, =y = x=, as =unknown parse error=: an expression body's bindings must stand right of the body's column, a record's only right of the column around it. Found updating the scratch file (2026-12-17).
+
+/Fixed/ (2026-12-17): a =where='s bindings stand at its column or right of it, whatever the block around it.
 
 * Appendix C: Benchmarks
 :PROPERTIES:
