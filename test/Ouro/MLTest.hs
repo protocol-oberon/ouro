@@ -287,6 +287,17 @@ knownMLGaps = Group "ML Ouro: known gaps"
           refusedWith "line 2, col 1" "This line is at column 1" (ml [ "import linked_art/base as", "let out : Document =", "  r = 1" ]))
     , ("gap 127: a module path's empty part is refused as an unexpected '/', the empty part unnamed",
           refusedWith "line 1, col 9" "unexpected '/'" (ml [ "import a//b", "let out : Document =", "  r = 1" ]))
+    , ("gap 128: a closed record type's last key takes a ∪ after it, so the second record is no branch", mlCompiles (ml
+          [ "refinement Two ="
+          , "  Record leaf -> Number ∪ Record other -> Text"
+          , "let out : Document ="
+          , "  a = (other = \"x\") ∈ Two"
+          , "  b = (leaf = (other = \"x\")) ∈ Two" ]) "{\"a\": false, \"b\": true}")
+    , ("gap 128: in ( ), each record is a branch", mlCompiles (ml
+          [ "refinement Two ="
+          , "  (Record leaf -> Number) ∪ (Record other -> Text)"
+          , "let out : Document ="
+          , "  a = (other = \"x\") ∈ Two" ]) "{\"a\": true}")
     , ("gap 105: a document of several lines is refused with a hint in the Lisp's syntax", mlFails (ml
           [ "let f r = r"
           , "let out : Document ="
