@@ -43,7 +43,6 @@ import           MLUtils                   (compilesToJSON,
                                             warnsWith, warnsWithout)
 import           Utils                     (fixedGap, fixture, readSourceFile,
                                             shouldCompileTo)
-import qualified Utils                     as Lisp
 
 
 -- Only attribute pairs and elements reach the output. Functions, built-ins and other
@@ -51,7 +50,7 @@ import qualified Utils                     as Lisp
 serialisation :: Group
 serialisation = Group "Serialisation: only values reach the output"
     [ -- A Number is written as JavaScript writes it: whole, or in plain decimal, between 10^-7 and 10^21
-      ("a whole number is written whole",           Lisp.compilesToJSON "(document g (:a 9999999 :b 10000000 :c 123456789 :d -42))"
+      ("a whole number is written whole",           compilesToJSON "let g : Document =\n  a = 9999999\n  b = 10000000\n  c = 123456789\n  d = 0 - 42\n"
                                                                    "{\"a\": 9999999, \"b\": 10000000, \"c\": 123456789, \"d\": -42}")
     , ("a fraction in plain decimal",               compilesToJSON "let g : Document =\n  a = 0.00001\n  b = 0.1\n  c = 0.1 + 0.2\n  d = 2.5\n"
                                                                    "{\"a\": 0.00001, \"b\": 0.1, \"c\": 0.30000000000000004, \"d\": 2.5}")
@@ -75,8 +74,8 @@ serialisation = Group "Serialisation: only values reach the output"
                                                               "let g : Document =\n  r = (+)\n")
     , ("reported at the value",                     importsFailAt "TYP0000" ("inline-test", 2, 7) ["expectedType = \"data\""] []
                                                               "let g : Document =\n  f = (+)\n")
-    , ("in an array too",                           Lisp.importsFailAt "TYP0000" ("inline-test", 2, 12) ["expectedType = \"data\""] []
-                                                              "(document g\n  (:f (1 2 +)))")
+    , ("in an array too",                           importsFailAt "TYP0000" ("inline-test", 2, 7) ["expectedType = \"data\""] []
+                                                              "let g : Document =\n  f = [ 1 | 2 | (+) ]\n")
     , ("but bound, it is called as any function",   compilesToJSON "let g : Document =\n  r = add 1 2\n  where add = (+)\n"
                                                                    "{\"r\": 3}")
     , ("a fn spliced by inlay is an error",         failsWith "a procedure"
@@ -92,8 +91,6 @@ serialisation = Group "Serialisation: only values reach the output"
                                                               "let inc x = x + 1\nlet g : Document =\n  r = inc\n")
     , ("as an argument with a property",            failsWith "This value is a function: perhaps call it, (mk x)."
                                                               "let f (r : Record) : Record = r\nlet mk x =\n  a = x\nlet g : Document =\n  r = f mk\n")
-    , ("a pattern parameter is shown as (...)",     Lisp.failsWith "Perhaps call it: (f (...) c)."
-                                                              "(define/procedure f ((?a ?b) c) a) (document g (:r (array f)))")
     , ("a built-in has no names to show",           failsWith "Perhaps call it with its arguments."
                                                               "let g : Document =\n  r = [ len ]\n")
     , ("nor has an anonymous fn",                   failsWith "Perhaps call it with its arguments."
@@ -140,18 +137,12 @@ serialisation = Group "Serialisation: only values reach the output"
 -- The behaviour of the special forms and built-ins, as documented in the specification
 formsAndBuiltins :: Group
 formsAndBuiltins = Group "Special forms and built-ins"
-    [ ("insert an attribute pair into a record",    Lisp.compilesToJSON "(document g (:r (insert (:a 2) 0 :k 1)))"
-                                                                   "{\"r\": {\"k\": 1, \"a\": 2}}")
-    , ("insert counts negative indexes from the end", Lisp.compilesToJSON "(document g (:r (insert (1 2 3) -1 4)))"
+    [ ("insert counts negative indexes from the end", compilesToJSON "let g : Document =\n  r = insert [ 1 | 2 | 3 ] (0 - 1) 4\n"
                                                                    "{\"r\": [1, 2, 4, 3]}")
-    , ("get indexes an Array",                      Lisp.compilesToJSON "(document g (:r (get (1 2 3) -1) :s (get (1 2 3) 0)))"
-                                                                   "{\"r\": 3, \"s\": 1}")
     , ("nth is replaced by get",                    failsWith "has been replaced by get"
                                                               "let g : Document =\n  r = nth 0 [ 1 | 2 ]\n")
     , ("get walks a path of keys",                  compilesToJSON "let g : Document =\n  p = p\n  v = get p q r\n  where p = (q = (r = 5))\n"
                                                                    "{\"p\": {\"q\": {\"r\": 5}}, \"v\": 5}")
-    , ("a record pattern binds the rest",           Lisp.compilesToJSON "(document g (:r (case (:a 1 :b 2 :c 3) ((:a ?first ?..others) (:x first :y others)) (otherwise 0))))"
-                                                                   "{\"r\": {\"x\": 1, \"y\": {\"b\": 2, \"c\": 3}}}")
     , ("empty records and arrays",                  compilesToJSON "let g : Document =\n  r = (empty :: Record)\n  s = [ ]\n  t = [ ]\n"
                                                                    "{\"r\": {}, \"s\": [], \"t\": []}")
     , ("array makes an array headed by a variable",  compilesToJSON "let g : Document =\n  r = [ x | x ]\n  where x = 1\n"
@@ -214,21 +205,13 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                               "let g : Document =\n  r = w w\n  where w = fn x => x x\n")
     , ("and through map",                           failsWith "a recursive function call"
                                                               "let g : Document =\n  r = w w\n  where w = fn x => map [ x ] (fn y => y y)\n")
-    , ("Ouro has no brackets",                      Lisp.failsWith "Ouro has no brackets: an array is written in parentheses"
-                                                              "(document g (:a [1 2]))")
-    , ("nor a closing one",                         Lisp.failsWith "Ouro has no brackets: an array is written in parentheses"
-                                                              "(document g (:a 1]))")
 
     -- (attr key value) was removed: an attribute pair is written ':key value', and a key is
     -- never computed. This also removed gap 5, a computed key dropped inside a record.
     , ("attr is removed",                           failsWith "The (attr key value) form has been removed"
                                                               "let g : Document =\n  r = attr \"k\" 1\n")
-    , ("so is attr inside a record",                Lisp.failsWith "The (attr key value) form has been removed"
-                                                              "(document g (let ($k \"key\") (:a 1 (attr k 2))))")
     , ("and inside an array",                       failsWith "The (attr key value) form has been removed"
                                                               "let g : Document =\n  r = [ attr \"k\" 1 ]\n")
-    , ("insert takes a written attribute pair",     Lisp.compilesToJSON "(document g (:r (insert (:id \"1\" :type \"Person\") 2 :_label \"Proust\")))"
-                                                                   "{\"r\": {\"id\": \"1\", \"type\": \"Person\", \"_label\": \"Proust\"}}")
 
     -- (and a b) is true when both operands are, and (or a b) when one is; (all array) and
     -- (any array) are the n-ary and and or. Each stops at the operand that decides it, and
@@ -237,12 +220,6 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"a\": true, \"b\": false}")
     , ("or is true when one operand is",            compilesToJSON "let g : Document =\n  a = false or true\n  b = false or false\n"
                                                                    "{\"a\": true, \"b\": false}")
-    , ("and takes two operands",                    Lisp.failsWith "and takes two operands, (and a b), and was given 1."
-                                                              "(document g (:r (and true)))")
-    , ("with the n-ary form as the hint",           Lisp.failsWith "all [a | b | c] is true when every condition is"
-                                                              "(document g (:r (and true true true)))")
-    , ("and so does or",                            Lisp.failsWith "or takes two operands, (or a b), and was given 0."
-                                                              "(document g (:r (or)))")
     , ("all is true when every element is",         compilesToJSON "let g : Document =\n  a = all [ true | true | true ]\n  b = all [ true | false | true ]\n  c = all [ ]\n"
                                                                    "{\"a\": true, \"b\": false, \"c\": true}")
     , ("any is true when one element is",           compilesToJSON "let g : Document =\n  a = any [ false | true | false ]\n  b = any [ false | false ]\n  c = any [ ]\n"
@@ -253,7 +230,7 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                       "{\"r\": true}")
     , ("a list is written in place",                compilesToJSON "let g : Document =\n  r = all [ a | get [ ] 5 ]\n  where a = false\n"
                                                                    "{\"r\": false}")
-    , ("an Array given another way is read whole",  Lisp.compilesToJSON "(document g (let ($conds (true false)) (:a (all conds) :b (any conds) :c (any (map (1 2) (gt ? 1))))))"
+    , ("an Array given another way is read whole",  compilesToJSON "let g : Document =\n  a = all conds\n  b = any conds\n  c = any (map [ 1 | 2 ] (fn n => n > 1))\n  where conds = [ true | false ]\n"
                                                                    "{\"a\": false, \"b\": true, \"c\": true}")
     , ("its elements must be Booleans",             failsWith "expectedRefinement = \"Boolean\", actualRefinement = \"Number\""
                                                               "let g : Document =\n  r = all conds\n  where conds = [ true | 1 ]\n")
@@ -273,14 +250,6 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                               "let g : Document =\n  r = 1 or true\n")
     , ("and and or combine comparisons",            compilesToJSON "let g : Document =\n  r = 2 > 1 and (\"a\" == \"b\" or \"a\" == \"a\")\n"
                                                                    "{\"r\": true}")
-    , ("and and or take holes",                     Lisp.compilesToJSON "(document g (:r (let ($f (and ? true)) (f false)) :s (map (true false) (or ? false))))"
-                                                                   "{\"r\": false, \"s\": [true, false]}")
-    , ("and and or are threading steps",            Lisp.compilesToJSON "(document g (:r (-> true (and false)) :s (-> false (or true))))"
-                                                                   "{\"r\": false, \"s\": true}")
-    , ("and cannot name a function",                Lisp.failsWith "'and' is read by its syntax before any name is bound"
-                                                              "(define/procedure and (x) x) (document g (:r (and 1)))")
-    , ("nor can or",                                Lisp.failsWith "'or' is read by its syntax before any name is bound"
-                                                              "(define/procedure or (x) x) (document g (:r 1))")
     , ("and and or guard an index",                 compilesToJSON "let g : Document =\n  featured = len tags > 0 and get tags 0 == \"featured\"\n  listed   = len tags == 0 or get tags 0 == \"listed\"\n  where tags = [ ]\n"
                                                                    "{\"featured\": false, \"listed\": true}")
     , ("a chain of comparisons is all over its pairs", compilesToJSON "let g : Document =\n  r = all [ 2 < 1 | 1 < get [ ] 5 ]\n"
@@ -295,10 +264,8 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                      "{\"r\": \"ab\"}")
     , ("it builds a record",                        compilesToJSON "import std/record\nlet g : Document =\n  r = fold [ 1 | 2 ] (type = \"Set\") (fn set n => record/adjoin set (member = n))\n"
                                                                    "{\"r\": {\"type\": \"Set\", \"member\": [1, 2]}}")
-    , ("it is a threading step",                    Lisp.compilesToJSON "(document g (:r (-> (1 2 3) (map (* ? 2)) (fold 0 +))))"
+    , ("it is a threading step",                    compilesToJSON "let g : Document =\n  r = [ 1 | 2 | 3 ] |> map (fn n => n * 2) |> fold 0 (+)\n"
                                                                    "{\"r\": 12}")
-    , ("it takes a hole",                           Lisp.compilesToJSON "(document g (let ($sum (fold ? 0 +)) (:r (sum (4 5)))))"
-                                                                   "{\"r\": 9}")
     , ("its function takes two arguments",          failsWith "IncorrectArity"
                                                               "let g : Document =\n  r = fold [ 1 | 2 ] 0 (fn x => x)\n")
     , ("fold needs a function",                     failsWith "a function to fold with"
@@ -318,8 +285,8 @@ returnedFunctions :: Group
 returnedFunctions = Group "Functions: arity and returned functions"
     [ ("functions are not curried",                 failsWith "IncorrectArity"
                                                               "let add a b = a + b\nlet g : Document =\n  r = add 1\n")
-    , ("a returned fn is called through let",       Lisp.compilesToJSON "(define/procedure greet () (fn () \"hello\")) (document g (let ($f (greet)) (:r (f))))"
-                                                                   "{\"r\": \"hello\"}")
+    , ("a returned fn is called through where",     compilesToJSON "let greet who = fn greeting => greeting ++ \", \" ++ who\nlet g : Document =\n  r = f \"hello\"\n  where f = greet \"Manet\"\n"
+                                                                   "{\"r\": \"hello, Manet\"}")
     , ("currying by hand, through let",             compilesToJSON "let adder n = fn x => n + x\nlet g : Document =\n  r = inc 2\n  where inc = adder 1\n"
                                                                    "{\"r\": 3}")
     , ("a form headed by a call is an array",       compilesToJSON "let one = 1\nlet g : Document =\n  r = [ one ]\n"
@@ -333,8 +300,8 @@ returnedFunctions = Group "Functions: arity and returned functions"
                                                                    "{\"a\": 5}")
     , ("a record, a sequence, and no data",         compilesToJSON (handle <> "let g : Document =\n  a = ops 2 ∈ Record\n  b = ops 2 ∈ Sequence\n  c = ops 2 ∈ Data\n")
                                                                    "{\"a\": true, \"b\": true, \"c\": false}")
-    , ("which a document does not write",           Lisp.importsFailAt "TYP0000" ("inline-test", 3, 7) ["expectedType = \"data\""] []
-                                                              (handleLisp <> "\n(document g\n  (:a (ops 2)))"))
+    , ("which a document does not write",           importsFailAt "TYP0000" ("inline-test", 8, 7) ["expectedType = \"data\""] []
+                                                              (handle <> "let g : Document =\n  a = ops 2\n"))
     , ("an array holds one too",                    compilesToJSON "let g : Document =\n  a = fs ∈ Array\n  b = fs ∈ Data\n  where fs = [ 1 | not ]\n"
                                                                    "{\"a\": true, \"b\": false}")
     , ("a value holding an error is that error, asked", failsWithout "\"a\": true"
@@ -343,8 +310,6 @@ returnedFunctions = Group "Functions: arity and returned functions"
     where
     handle = "let ops (n : Number) =\n  doc \"d\"\n  inc = fn x => x + n\n"
           <> "let apply_inc (r : Record inc -> ?f ..) (x : Number) =\n  doc \"d\"\n  f x\n"
-    handleLisp = "(define/procedure ops (<n ⊢ number>) (doc \"d\") (make record :inc (fn (x) (+ x n)))) "
-          <> "(define/procedure apply-inc (<r ⊢ (record <inc ↦ ?f>)> <x ⊢ number>) (doc \"d\") (f x)) "
 
 
 -- A key appears once in a record. Inlays are layers: a later inlay overrides an earlier
@@ -368,26 +333,10 @@ recordKeys = Group "Records: each key once"
                                                                    "{\"x\": 0, \"j\": 1, \"k\": 2}")
     , ("a written attribute pair settles two inlays", compilesToJSON "let a =\n  k = 1\nlet b =\n  k = 2\nlet g : Document =\n  k = 3\n  include a\n  include b\n"
                                                                    "{\"k\": 3}")
-    , ("insert cannot add an existing key",         Lisp.failsWith "already has an attribute"
-                                                              "(document g (:r (insert (:a 1) 0 :a 9)))")
-    , ("replace-at can keep the attribute pair's own key", Lisp.compilesToJSON "(document g (:r (replace-at (:a 1 :b 2) 0 :a 9)))"
-                                                                   "{\"r\": {\"a\": 9, \"b\": 2}}")
-    , ("replace-at cannot duplicate another key",   Lisp.failsWith "already has an attribute"
-                                                              "(document g (:r (replace-at (:a 1 :b 2) 0 :b 9)))")
 
-      -- A key is its value's: a key with none is an error, and a compact IRI is one key
-    , ("a key followed by a key has no value",      Lisp.importsFailAt "SYN0011" ("inline-test", 1, 14) ["valuelessKey = \"a\"", "followedBy = \"the key ':b'\"", "The key ':a' has no value"] []
-                                                                  "(document g (:a :b 1 :y 2))")
-    , ("so does a key at the end of its form",      Lisp.importsFailAt "SYN0011" ("inline-test", 1, 19) ["valuelessKey = \"b\"", "the end of its form"] []
-                                                                  "(document g (:a 1 :b))")
-    , ("a key alone in its form",                   Lisp.importsFailAt "SYN0011" ("inline-test", 1, 14) ["valuelessKey = \"a\"", "the end of its form"] []
-                                                                  "(document g (:a))")
+      -- A compact IRI is one key
     , ("a compact IRI is one key",                  compilesToJSON "let g : Document =\n  crm:P2_has_type = \"x\"\n  y               = 2\n"
                                                                    "{\"crm:P2_has_type\": \"x\", \"y\": 2}")
-    , ("a compact IRI key is no binding either",    Lisp.failsWith "is a key of a record around it"
-                                                                   "(document g (:crm:P2_has_type \"x\" :v crm:P2_has_type))")
-    , ("a path can name a compact IRI key",         Lisp.compilesToJSON "(document g (let ($r (:crm:P2_has_type \"x\")) (:v (get r crm:P2_has_type))))"
-                                                                   "{\"v\": \"x\"}")
     , ("a keyword key still starts with @",         compilesToJSON "let g : Document =\n  @context =\n    @vocab = \"https://example.org/\"\n  a        = 1\n"
                                                                    "{\"@context\": {\"@vocab\": \"https://example.org/\"}, \"a\": 1}")
     ]
@@ -411,23 +360,11 @@ types = Group "Types: the rules as they are"
     , ("#rec is not a refinement: #record is",      failsWith "Unknown refinement: Rec"       "let g : Document =\n  r = (a = 1) :: Rec\n")
     , ("#arr is not a refinement: #array is",       failsWith "Unknown refinement: Arr"       "let g : Document =\n  r = [ 1 ] :: Arr\n")
     , ("#fn is not a refinement: #function is",     failsWith "Unknown refinement: Fn"        "let g : Document =\n  r = 1 :: Fn\n")
-      -- Ouro has no null: absence is a key left out, or a statement of why
-    , ("Ouro has no null",                          Lisp.failsWith "Ouro has no null: leave the attribute out, or state why the value is absent"
-                                                              "(document g (:r null))")
-    , ("it is reported where it is written",        Lisp.failsWith "line 1, col 17"
-                                                              "(document g (:r null))")
-    , ("in an array too",                           Lisp.failsWith "Ouro has no null"
-                                                              "(document g (:r (1 null)))")
-    , ("and null is no name",                       Lisp.failsWith "Ouro has no null"
-                                                              "(define/procedure null (x) x) (document g (:r 1))")
-    , ("#rec-empty is not a value: #record-empty is", Lisp.failsWith "Unknown refinement: Rec-Empty" "(document g (:r #rec-empty))")
-    , ("#arr-empty is not a value: #array-empty is", Lisp.failsWith "Unknown refinement: Arr-Empty" "(document g (:r #arr-empty))")
       -- A property defined in Ouro is read by its whole name, qualified or not; one the module does not define is unknown, at its tag
     , ("a refinement the module does not define is unknown", importsFailAt "SYN0000" ("inline-test", 2, 25) ["Unknown refinement: Titled"] []
                                                                      "let g : Document =\n  r = (_label = \"A\") :: Titled\n")
     , ("an imported one is read through its import", importsFailAt "SCP0007" ("inline-test", 2, 25) ["This file imports nothing"] []
                                                                      "let g : Document =\n  r = (_label = \"A\") :: people/Titled\n")
-    , ("a name that does not begin with a letter is no refinement", Lisp.failsWith "Unknown refinement: #1st" "(document g (:r #1st 1))")
       -- Arrays
     , ("an array may mix types",                    compilesToJSON "let g : Document =\n  r = [ 1 | \"a\" | true ]\n"
                                                                    "{\"r\": [1, \"a\", true]}")
@@ -443,8 +380,6 @@ types = Group "Types: the rules as they are"
                                                                    "let g : Document =\n  r = replace_at [ 1 | 2 ] 0.5 \"x\"\n")
     , ("a whole number written with a point is one", compilesToJSON "let g : Document =\n  r = insert [ 1 | 2 ] 1 \"x\"\n"
                                                                    "{\"r\": [1, \"x\", 2]}")
-    , ("an attribute pair cannot be inserted into an array", Lisp.failsWith "a datatype for insertion matching"
-                                                              "(document g (:r (insert (1 2) 0 :k 1)))")
     , ("a mixed array is described as mixed",       failsWith "an Array of mixed values"
                                                               "let g : Document =\n  r = 1 + [ 1 | \"a\" ]\n")
 
@@ -463,10 +398,10 @@ types = Group "Types: the rules as they are"
                                                                    "{\"r\": 2}")
 
       -- Ordering and arithmetic
-    , ("dates cannot be ordered: they are strings", Lisp.failsWith "role = ArgumentOf (Primitive \"gt\") 1"
-                                                              ("(document g (:r (gt " <> date <> " " <> date <> ")))"))
-    , ("nor subtracted",                            Lisp.failsWith "- takes two numbers."
-                                                              ("(document g (:r (- " <> date <> " " <> date <> ")))"))
+    , ("dates cannot be ordered: they are strings", failsWith "role = ArgumentOf (Primitive \"gt\") 1"
+                                                              ("let g : Document =\n  r = d > d\n  where d = " <> date <> "\n"))
+    , ("nor subtracted",                            failsWith "- takes two numbers."
+                                                              ("let g : Document =\n  r = d - d\n  where d = " <> date <> "\n"))
     , ("strings cannot be ordered",                 failsWith "role = ArgumentOf (Primitive \"lt\") 1"
                                                               "let g : Document =\n  r = \"a\" < \"b\"\n")
     , ("a URI joins as a string does",              compilesToJSON "let g : Document =\n  r = (\"https://a.org/\" :: Uri) + \"x\"\n"
@@ -477,8 +412,8 @@ types = Group "Types: the rules as they are"
       -- Assertions check, and only #uri and #date convert a String
     , ("#number does not convert a string",         failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
                                                               "let g : Document =\n  r = \"5\" :: Number\n")
-    , ("#uri does not accept a date",               Lisp.failsWith "expectedRefinement = \"Uri\", actualRefinement = \"a text"
-                                                              ("(document g (:r #uri " <> date <> "))"))
+    , ("a Uri does not accept a date",              failsWith "expectedRefinement = \"Uri\", actualRefinement = \"a text"
+                                                              ("let g : Document =\n  r = " <> date <> " :: Uri\n"))
 
       -- A failed property names both properties, and says why when the value's own is not enough
     , ("a URI needs a scheme",                      failsWith "actualRefinement = \"a text without a URI scheme\""
@@ -492,7 +427,6 @@ types = Group "Types: the rules as they are"
                                                                    "{\"a\": \"Spring\", \"b\": true, \"c\": false}")
     , ("string is text",                            compilesToJSON "let g : Document =\n  a = \"Spring\" :: Text\n  b = 1 ∈ Text\n"
                                                                    "{\"a\": \"Spring\", \"b\": false}")
-    , ("warned of, by text's name",                 Lisp.warnsWith "'string' is now written 'text'" "(document g (:a <\"Spring\" ⊢ string>))")
     , ("and named text in its errors",              failsWith "expectedRefinement = \"Text\"" "let g : Document =\n  a = 1 :: Text\n")
     , ("a line has no line break",                  compilesToJSON "let g : Document =\n  a = \"Spring\" :: Line\n  b = \"\" ∈ Line\n  c = \"a\\nb\" ∈ Line\n"
                                                                    "{\"a\": \"Spring\", \"b\": true, \"c\": false}")
@@ -500,7 +434,7 @@ types = Group "Types: the rules as they are"
                                                                    "{\"a\": false, \"b\": false, \"c\": false, \"d\": true}")
     , ("a text with one is refused",                failsWith "actualRefinement = \"a text with a line break\"" "let g : Document =\n  a = \"a\\nb\" :: Line\n")
     , ("a number is no line",                       failsWith "expectedRefinement = \"Line\", actualRefinement = \"Number\"" "let g : Document =\n  a = 1 :: Line\n")
-    , ("a uri, a date and a duration are lines",    Lisp.compilesToJSON ("(document g (:a <\"https://a.org/x\" ∈ line> :b <" <> date <> " ∈ line> :c <\"P19D\" ∈ line>))")
+    , ("a uri, a date and a duration are lines",    compilesToJSON ("let g : Document =\n  a = (\"https://a.org/x\" :: Uri) ∈ Line\n  b = " <> date <> " ∈ Line\n  c = (\"P19D\" :: Duration) ∈ Line\n")
                                                                    "{\"a\": true, \"b\": true, \"c\": true}")
 
       -- A URI is written as it was written: every slash of its path is kept
@@ -519,7 +453,7 @@ types = Group "Types: the rules as they are"
     ]
 
     where
-    date = "#date \"2020-01-01T00:00:00Z\""
+    date = "(\"2020-01-01T00:00:00Z\" :: Date)"
 
 
 -- Operators take two operands, as every built-in takes a fixed number of arguments: nothing
@@ -541,9 +475,7 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"a\": \"large\", \"b\": \"small\", \"c\": \"medium\"}")
     , ("a guard takes one operand",                 failsWith "IncorrectArity {nameOfFunc = \"lt\", expectNoArgs = 2, actualNoArgs = 3}"
                                                               "let g : Document =\n  r = 5\n        | Lt 10 20 = \"a\"\n        | otherwise = \"b\"\n")
-    , ("two bounds are a when over all",            Lisp.compilesToJSON "(document g (:r (case 5 ((when (all ((gt 5 1) (lt 5 10)))) \"a\") (otherwise \"b\")) :s (case 15 ((when (all ((gt 15 1) (lt 15 10)))) \"a\") (otherwise \"b\"))))"
-                                                                   "{\"r\": \"a\", \"s\": \"b\"}")
-    , ("a guard's operand is desugared",            Lisp.compilesToJSON "(document g (:r (case 5 ((lt (fold (1 2 3) 0 +)) \"a\") (otherwise \"b\"))))"
+    , ("a guard's argument is computed",            compilesToJSON "let g : Document =\n  r = 5 | Lt (fold [ 1 | 2 | 3 ] 0 (+)) = \"a\"\n        | otherwise = \"b\"\n"
                                                                    "{\"r\": \"a\"}")
     , ("an operator needs two operands",            failsWith "IncorrectArity"
                                                               "let g : Document =\n  r = (+) 1\n")
@@ -564,26 +496,14 @@ operators = Group "Operators: operands and desugaring"
                                                               "let g : Document =\n  r = \"a\" :: Number\n")
     , ("∈ asks",                                    compilesToJSON "let g : Document =\n  r = 1 ∈ Number\n  s = \"a\" ∈ Number\n"
                                                                    "{\"r\": true, \"s\": false}")
-    , ("a refinement of the module",                Lisp.compilesToJSON (titledLisp <> "(document g (:r <(:_label \"A\") ⊢ titled> :s <(:x 1) ∈ titled>))")
+    , ("a refinement of the module",                compilesToJSON (titled <> "let g : Document =\n  r = (_label = \"A\") :: Titled\n  s = (x = 1) ∈ Titled\n")
                                                                    "{\"r\": {\"_label\": \"A\"}, \"s\": false}")
-    , ("which a value without it fails",            Lisp.failsWith "expectedRefinement = \"Titled\""
-                                                              (titledLisp <> "(document g (:r <(:x 1) ⊢ titled>))"))
-    , ("∈ heads a case branch",                     Lisp.compilesToJSON "(document g (:r (case 1 ((∈ text) \"text\") (otherwise \"other\"))))"
-                                                                   "{\"r\": \"other\"}")
-    , ("a hole makes ∈ a function",                 Lisp.compilesToJSON "(document g (:r (filter (1 \"a\") <? ∈ text>)))"
-                                                                   "{\"r\": [\"a\"]}")
-    , ("⊢ chains, asserting each",                  Lisp.compilesToJSON (titledLisp <> "(document g (:r <(:_label \"A\") ⊢ record ⊢ titled>))")
-                                                                   "{\"r\": {\"_label\": \"A\"}}")
+    , ("which a value without it fails",            failsWith "expectedRefinement = \"Titled\""
+                                                              (titled <> "let g : Document =\n  r = (x = 1) :: Titled\n"))
     , ("the refinement is a name, not a value",     compilesToJSON "let g : Document =\n  r = \"a\" :: Text\n  where text = 1\n"
                                                                    "{\"r\": \"a\"}")
     , ("a binding of satisfies does not capture ∈", compilesToJSON "let g : Document =\n  r = 1 ∈ Number\n  where satisfies = fn a b => \"mine\"\n"
                                                                    "{\"r\": true}")
-    , ("one that is not a name is an error",        Lisp.failsWith " value refinement), or <value"
-                                                              "(document g (:r (⊢ 1 (array))))")
-    , ("as is ∈ of one operand outside a case",     Lisp.failsWith "as the head of a case branch"
-                                                              "(document g (:r (∈ 1)))")
-    , ("no function is named in",                   Lisp.failsWith "'in' is read by its syntax"
-                                                              "(define/procedure in (a b) a) (document g (:r 1))")
 
       -- ∪ ∩ ∖ of types, prefix or infix, wherever a type is written; the value never changes
     , ("⊢ a union, through either side",            compilesToJSON "let g : Document =\n  a = 1 :: Text ∪ Number\n  b = \"x\" :: Text ∪ Number\n"
@@ -600,7 +520,7 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"a\": true, \"b\": true}")
     , ("in a binder and a return type",             compilesToJSON "let f (x : Text ∪ Number) : Text ∪ Number = x\nlet g : Document =\n  r = f 1\n"
                                                                    "{\"r\": 1}")
-    , ("as a case head",                            Lisp.compilesToJSON "(document g (:r (case 1 ((∈ (∪ uri date)) \"when\") (otherwise \"other\"))))"
+    , ("as a case head",                            compilesToJSON "let g : Document =\n  r = 1 | Uri ∪ Date = \"when\"\n        | otherwise = \"other\"\n"
                                                                    "{\"r\": \"other\"}")
     , ("a union takes two types or more",           compilesToJSON "let f (x : Text ∪ Number ∪ Boolean) = x\nlet g : Document =\n  a = f true\n  b = \"x\" ∈ \"EUR\" ∪ \"GBP\" ∪ \"FRF\"\n"
                                                                    "{\"a\": true, \"b\": false}")
@@ -610,22 +530,12 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"a\": true}")
     , ("a chain is written as one set",             failsWith "expectedRefinement = \"\\\"EUR\\\" \\8746 \\\"GBP\\\" \\8746 \\\"FRF\\\"\""
                                                               "let f (c : \"EUR\" ∪ \"GBP\" ∪ \"FRF\") = c\nlet g : Document =\n  a = f \"USD\"\n")
-    , ("a union of one is refused",                 Lisp.failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<x ⊢ (∪ text)>) x) (document g (:r 1))")
-    , ("its hint writes types as they are written", Lisp.failsWith "<r \\8866 (record <label \\8614 text>)>"
-                                                              "(define/procedure f (<x ⊢ (∪ text)>) x) (document g (:r 1))")
-    , ("as does an assertion's",                    Lisp.failsWith "Perhaps write <x \\8866 text>, or"
-                                                              "(document g (:r <1 ⊢ (∪ 1)>))")
-    , ("a difference takes two",                    Lisp.failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<x ⊢ (∖ value text number)>) x) (document g (:r 1))")
-    , ("and does not chain",                        Lisp.failsWith "'setminus' does not chain."
-                                                              "(document g (:a <1 ∈ <value ∖ text ∖ number>>))")
-    , ("each of them a type",                       Lisp.failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<x ⊢ (∪ text (make array))>) x) (document g (:r 1))")
+    , ("a difference does not chain",               failsWith "unexpected '\\8726'"
+                                                              "let f (x : Value ∖ Text ∖ Number) = x\nlet g : Document =\n  ok = 1\n")
     , ("an unknown refinement inside is reported",  failsWith "Unknown refinement: Titeld"
                                                               "let g : Document =\n  r = 1 :: Number ∪ Titeld\n")
-    , ("an error inside a side stays that error",   Lisp.failsWith "expectedRefinement = \"Text\""
-                                                              (titledLisp <> "(define/refinement broken (<x ⊢ number>) (eq <x ⊢ text> \"s\")) (document g (:r <1 ⊢ (∪ broken number)>))"))
+    , ("an error inside a side stays that error",   failsWith "expectedRefinement = \"Text\""
+                                                              (broken <> "let g : Document =\n  r = 1 :: Broken ∪ Number\n"))
 
       -- (array p): an array whose every element is in p
     , ("every element in p",                        compilesToJSON "let g : Document =\n  a = [ 1 | 2 | 3 ] :: Array Number\n  b = [ ] :: Array Text\n"
@@ -638,15 +548,14 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"a\": [[1], [2, 3]], \"b\": true}")
     , ("in a binder",                               compilesToJSON "let total (xs : Array Number) : Number = fold xs 0 (+)\nlet g : Document =\n  r = total [ 1 | 2 | 3 ]\n"
                                                                    "{\"r\": 6}")
-    , ("as a case head",                            Lisp.compilesToJSON "(document g (:r (case (1 2) ((∈ (array text)) \"words\") (otherwise \"other\"))))"
+    , ("as a case head",                            compilesToJSON "let g : Document =\n  r = [ 1 | 2 ] | Array Text = \"words\"\n                | otherwise = \"other\"\n"
                                                                    "{\"r\": \"other\"}")
-    , ("(array) is no type",                        Lisp.failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<x ⊢ (array)>) x) (document g (:r 1))")
-    , ("nor is (array a b)",                        Lisp.failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<x ⊢ (array text number)>) x) (document g (:r 1))")
-    , ("an error inside an element's check stays",  Lisp.failsWith "expectedRefinement = \"Text\""
-                                                              (titledLisp <> "(define/refinement broken (<x ⊢ number>) (eq <x ⊢ text> \"s\")) (document g (:r <(1) ⊢ (array broken)>))"))
-    , ("a refinement over its own parts descends",  Lisp.compilesToJSON "(define/refinement tree (<n ⊢ record>) (doc \"Its parts are trees.\") <(get-or n () part) ∈ (array tree)>) (document g (:r <(:part ((:part ()))) ∈ tree>))"
+    , ("an error inside an element's check stays",  failsWith "expectedRefinement = \"Text\""
+                                                              (broken <> "let g : Document =\n  r = [ 1 ] :: Array Broken\n"))
+    , ("a refinement over its own parts descends",  compilesToJSON ( "refinement Tree =\n  doc \"Its parts are trees.\"\n"
+                                                                <> "  <n ∈ Record : (n | Record part -> ?p .. = p ∈ Array Tree\n"
+                                                                <> "                   | otherwise = true)>\n"
+                                                                <> "let g : Document =\n  r = (part = [ (part = [ ]) ]) ∈ Tree\n" )
                                                                    "{\"r\": true}")
 
       -- (record :k p …): a record with at least these keys, each value in its type
@@ -673,10 +582,6 @@ operators = Group "Operators: operands and desugaring"
                                                               "let g : Document =\n  r = (label = 1) :: Record label -> Text ..\n")
     , ("alone, the value at a key",                 compilesToJSON "let g : Document =\n  a = (x = 1) ∈ Record x -> Number\n  b = (x = 1) ∈ Record x -> Text\n  c = (y = 1) ∈ Record x -> Number\n  d = 1 ∈ Record x -> Number\n"
                                                                    "{\"a\": true, \"b\": false, \"c\": false, \"d\": false}")
-    , ("or the element at a position, from 0",      Lisp.compilesToJSON "(document g (:a <(make array 1 \"a\") ∈ <1 ↦ text>> :b <(make array 1 \"a\") ∈ <0 ↦ text>> :c <(make array 1) ∈ <3 ↦ text>>))"
-                                                                   "{\"a\": true, \"b\": false, \"c\": false}")
-    , ("beyond the end, the array's length is named", Lisp.failsWith "given = \"an array of 1 elements\""
-                                                              "(document g (:r <(make array 1) ⊢ <3 ↦ text>>))")
     , ("↦ is at",                                   compilesToJSON "let g : Document =\n  r = (x = 1) ∈ Record x -> Number\n"
                                                                    "{\"r\": true}")
     , ("(has k) is the records with the key",       compilesToJSON "let g : Document =\n  a = (x = 1) ∈ Has x\n  b = (y = 1) ∈ Has x\n  c = (x = 1) ∈ Has x\n"
@@ -700,19 +605,20 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": \"Manet\"}")
     , ("a part outside it is the caller's",         failsWith "role = ArgumentOf (Defined \"label-of\") 1"
                                                               "let label_of (r : Record _label -> ?l) = l\nlet g : Document =\n  r = label_of (name = \"Manet\")\n")
-    , ("a case branch names what it asks",          Lisp.compilesToJSON "(define/procedure describe (r) (case r ((∈ (record <type ↦ \"Person\"> <_label ↦ ?l>)) (++ \"a person: \" l)) ((∈ <_label ↦ ?l>) l) (otherwise \"nothing\"))) (document g (:a (describe (:type \"Person\" :_label \"M\")) :b (describe (:type \"Group\" :_label \"X\")) :c (describe 3)))"
+    , ("a case branch names what it asks",          compilesToJSON ( "let describe r =\n  r | Record type -> \"Person\"; _label -> ?l .. = \"a person: \" ++ l\n"
+                                                                <> "    | Record _label -> ?l .. = l\n    | otherwise = \"nothing\"\n"
+                                                                <> "let g : Document =\n  a = describe (type = \"Person\"; _label = \"M\")\n"
+                                                                <> "  b = describe (type = \"Group\"; _label = \"X\")\n  c = describe 3\n" )
                                                                    "{\"a\": \"a person: M\", \"b\": \"X\", \"c\": \"nothing\"}")
-    , ("binders nest, and name positions",          Lisp.compilesToJSON "(define/procedure first-name (xs) (case xs ((∈ <0 ↦ <name ↦ ?n>>) n) (otherwise \"none\"))) (document g (:a (first-name (make array (:name \"Spring\"))) :b (first-name (make array 1))))"
-                                                                   "{\"a\": \"Spring\", \"b\": \"none\"}")
-    , ("a binder's name is bound once",             Lisp.failsWith "The parameter 'r' is bound more than once."
-                                                              "(define/procedure f (<r ⊢ <a ↦ ?r>>) r) (document g (:r 1))")
-    , ("a binder under ∪ names no one value",       Lisp.failsWith "The binder ?x names no one value."
-                                                              "(define/procedure f (<r ⊢ (∪ <a ↦ ?x> <b ↦ ?y>)>) x) (document g (:r 1))")
-    , ("as under (array p)",                        Lisp.failsWith "The binder ?x names no one value."
-                                                              "(define/procedure f (<r ⊢ (array <a ↦ ?x>)>) r) (document g (:r 1))")
-    , ("a branch's binders are its own",            Lisp.failsWith "variableName = \"y\""
-                                                              "(define/procedure f (r) (case r ((∈ <a ↦ ?x>) y) (otherwise 1))) (document g (:r (f (:a 1))))")
-    , ("recursion through a binder descends",       Lisp.compilesToJSON "(define/procedure depth ⊢ number (n) (case n ((∈ <part ↦ ?p>) (+ 1 (depth p))) (otherwise 0))) (document g (:r (depth (:part (:part (:x 1))))))"
+    , ("a binder's name is bound once",             failsWith "The parameter 'r' is bound more than once."
+                                                              "let f (r : Record a -> ?r ..) = r\nlet g : Document =\n  r = 1\n")
+    , ("a binder under ∪ names no one value",       failsWith "The binder ?x names no one value."
+                                                              "let f (r : Record a -> ?x .. ∪ Record b -> ?y ..) = x\nlet g : Document =\n  r = 1\n")
+    , ("as under Array",                            failsWith "The binder ?x names no one value."
+                                                              "let f (r : Array (Record a -> ?x ..)) = r\nlet g : Document =\n  r = 1\n")
+    , ("a branch's binders are its own",            failsWith "variableName = \"y\""
+                                                              "let f r = (r | Record a -> ?x .. = y | otherwise = 1)\nlet g : Document =\n  r = f (a = 1)\n")
+    , ("recursion through a binder descends",       compilesToJSON "let depth n : Number =\n  n | Record part -> ?p .. = 1 + depth p\n    | otherwise = 0\nlet g : Document =\n  r = depth (part = (part = (x = 1)))\n"
                                                                    "{\"r\": 2}")
     , ("a hole ends where infix closes",            compilesToJSON "let f (r : Record a -> ?x) = x\nlet g : Document =\n  r = f (a = 1)\n"
                                                                    "{\"r\": 1}")
@@ -720,37 +626,19 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"a\": true, \"b\": true}")
     , ("in a binder",                               compilesToJSON "let label_of (r : Record label -> Text ..) : Text = get r label\nlet g : Document =\n  r = label_of (label = \"a\")\n"
                                                                    "{\"r\": \"a\"}")
-    , ("as a case head",                            Lisp.compilesToJSON "(document g (:r (case (:part ()) ((∈ (record :part array)) \"node\") (otherwise \"leaf\"))))"
+    , ("as a case head",                            compilesToJSON "let g : Document =\n  r = (part = [ ]) | Record part -> Array .. = \"node\"\n                   | otherwise = \"leaf\"\n"
                                                                    "{\"r\": \"node\"}")
-    , ("an error inside a key's check stays",       Lisp.failsWith "expectedRefinement = \"Text\""
-                                                              (titledLisp <> "(define/refinement broken (<x ⊢ number>) (eq <x ⊢ text> \"s\")) (document g (:r <(:k 1) ⊢ (record :k broken)>))"))
+    , ("an error inside a key's check stays",       failsWith "expectedRefinement = \"Text\""
+                                                              (broken <> "let g : Document =\n  r = (k = 1) :: Record k -> Broken ..\n"))
     , ("a refinement through its own keys descends", compilesToJSON "refinement Tree =\n  doc \"A leaf, or parts that are trees.\"\n  <n ∈ Record : n ∈ Record leaf -> Text .. ∪ Record part -> (Array Tree) ..>\nlet g : Document =\n  r = (part = [ (leaf = \"a\") ]) ∈ Tree\n"
                                                                    "{\"r\": true}")
     , ("a record type is read",                     compilesToJSON "let f (r : Record label -> Text; part -> (Array Record) ..) = r\nlet g : Document =\n  ok = 1\n"
                                                                    "{\"ok\": 1}")
     , ("(record) is read too",                      compilesToJSON "let f (r : Record) = r\nlet g : Document =\n  ok = 1\n"
                                                                    "{\"ok\": 1}")
-    , ("a key written twice is no type",            Lisp.failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<r ⊢ (record :k text :k number)>) r) (document g (:ok 1))")
-    , ("reported at the second pair",               Lisp.failsWith "line 1, col 43"
-                                                              "(define/procedure f (<r ⊢ (record :k text :k number)>) r) (document g (:ok 1))")
-    , ("a key's type is a type",                    Lisp.failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<r ⊢ (record :k (make array))>) r) (document g (:ok 1))")
-    , ("and every item is a pair",                  Lisp.failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<r ⊢ (record :k text number)>) r) (document g (:ok 1))")
-
-      -- (record) is every record, so it is a warning (WRN0008) that suggests record
-    , ("(record) in a binder warns",                Lisp.warnsWith "(record) is the type record"
-                                                              "(define/procedure f (<r ⊢ (record)>) r) (document g (:ok 1))")
-    , ("and as a return type",                      Lisp.warnsWith "(record) is the type record"
-                                                              "(define/procedure f ⊢ (record) () (make record)) (document g (:ok 1))")
-    , ("and in an assertion",                       Lisp.warnsWith "(record) is the type record"
-                                                              "(document g (:r <(make record) ⊢ (record)>))")
-    , ("and in a fn's binder",                      Lisp.warnsWith "(record) is the type record"
-                                                              "(document g (:r (map ((:k 1)) (fn (<r ⊢ (record)>) r))))")
-    , ("and nested in a type",                      Lisp.warnsWith "(record) is the type record"
-                                                              "(define/procedure f (<xs ⊢ (array (record))>) xs) (document g (:ok 1))")
-    , ("a record type with keys does not",          compilesWithoutWarnings "let f (r : Record k -> Text ..) = r\nlet g : Document =\n  ok = 1\n")
+    , ("a key written twice is no type",            failsWith "This is not a type."
+                                                              "let f (r : Record k -> Text; k -> Number) = r\nlet g : Document =\n  ok = 1\n")
+    , ("a record type with keys does not warn",          compilesWithoutWarnings "let f (r : Record k -> Text ..) = r\nlet g : Document =\n  ok = 1\n")
 
       -- prose: bar lines, a bar and a space or a bar alone at its line's end beginning each line of
       -- raw text, folded into one string where it is written
@@ -767,10 +655,6 @@ operators = Group "Operators: operands and desugaring"
     , ("Windows line endings too",                  compilesToJSON "let g : Document =\n  r = \"a b\"\n"
                                                                    "{\"r\": \"a b\"}")
     , ("prose is a string where it is written, a doc too", compilesWithoutWarnings "refinement Titled =\n  doc \"Has a label.\"\n  Has _label\nlet g : Document =\n  r = 1\n")
-    , ("bar lines are prose's alone",               Lisp.failsWith "Bar lines are written only in prose"
-                                                              "(document g (:r | a\n ))")
-    , ("and prose takes nothing else",              Lisp.failsWith "prose is written with bar lines"
-                                                              "(document g (:r (prose \"a\")))")
     , ("|- still asserts",                          compilesToJSON "let g : Document =\n  r = 1 :: Number\n"
                                                                    "{\"r\": 1}")
     , ("a bar in a string is text",                 compilesToJSON "let g : Document =\n  r = \"| a\"\n"
@@ -782,49 +666,19 @@ operators = Group "Operators: operands and desugaring"
     , ("a bar against text begins no bar line",     failsWith "|x"
                                                               "let g : Document =\n  r = |x\n")
 
-      -- graph, the old name of document, still works, with a warning (WRN0001) that names document
-    , ("graph still writes a document",            Lisp.compilesToJSON "(graph g (:r 1))"
-                                                                   "{\"r\": 1}")
-    , ("with a warning that names document",        Lisp.warnsWith "'graph' is now written 'document'"
-                                                              "(graph g (:r 1))")
     , ("document does not warn",                    compilesWithoutWarnings "let g : Document =\n  r = 1\n")
-
-      -- The old hash-marked spellings still work until 0.8.0.0, each with a warning (WRN0001)
-      -- that names what replaces it where it is written
-    , ("an old assertion warns",                    Lisp.warnsWith "'#string' is now written '<x ⊢ string>'"
-                                                              "(document g (:r #string \"a\"))")
-    , ("and still asserts",                         compilesToJSON "let g : Document =\n  r = \"a\" :: Text\n"
+    , ("an assertion asserts",                      compilesToJSON "let g : Document =\n  r = \"a\" :: Text\n"
                                                                    "{\"r\": \"a\"}")
-    , ("an old parameter type warns",               Lisp.warnsWith "'#number' is now written '<x ⊢ number>'"
-                                                              "(define/procedure f (#number n) n) (document g (:r (f 1)))")
-    , ("an old return type is now ⊢ p",             Lisp.warnsWith "'#record' is now written '⊢ record'"
-                                                              "(define/procedure f #record () (:a 1)) (document g (:r (f)))")
-    , ("and a constant's",                          Lisp.warnsWith "'#array' is now written '⊢ array'"
-                                                              "(define/constant c #array (1 2)) (document g (:r c))")
-    , ("and a fn's",                                Lisp.warnsWith "'#number' is now written '⊢ number'"
-                                                              "(document g (:r (let ($f (fn #number (n) n)) (f 1))))")
-    , ("an old question is now ∈",                  Lisp.warnsWith "'(satisfies x #number)' is now written '<x ∈ number>'"
-                                                              "(document g (:r (satisfies 1 #number)))")
-    , ("and an old case head (∈ p)",                Lisp.warnsWith "'(satisfies #number)' is now written '(∈ number)'"
-                                                              "(document g (:r (case 1 ((satisfies #number) \"n\") (otherwise \"o\"))))")
-    , ("the old empty record is now (make record)", Lisp.warnsWith "'#record-empty' is now written '(make record)'"
-                                                              "(document g (:r #record-empty))")
-    , ("and the old empty array (make array)",      Lisp.warnsWith "'#array-empty' is now written '(make array)'"
-                                                              "(document g (:r #array-empty))")
     , ("the current spellings do not warn",         compilesWithoutWarnings "let f (n : Number) : Record =\n  n = n\nlet g : Document =\n  r = f 1\n  q = 1 ∈ Number\n  e = empty :: Record\n")
 
-      -- Ouro has no triple-quoted strings: """Spring""" is three strings, which a warning (WRN0009) points to prose
-    , ("\"\"\"text\"\"\" warns",                     Lisp.warnsWith "Ouro has no triple-quoted strings"
-                                                              "(document g (:r (\"\"\"Spring\"\"\")))")
-    , ("and is three strings",                      compilesToJSON "let g : Document =\n  r = [ \"\" | \"Spring\" | \"\" ]\n"
+      -- Ouro has no triple-quoted strings: """Spring""" is three strings
+    , ("three strings, side by side",                      compilesToJSON "let g : Document =\n  r = [ \"\" | \"Spring\" | \"\" ]\n"
                                                                    "{\"r\": [\"\", \"Spring\", \"\"]}")
     , ("two strings written apart do not warn",     compilesWithoutWarnings "let g : Document =\n  r = [ \"\" | \"x\" ]\n")
     , ("nor does an empty string",                  compilesWithoutWarnings "let g : Document =\n  r = \"\"\n")
 
       -- '<' and '>' delimit an infix expression, its '<' written against the first operand and
       -- its '>' against the last; written apart, they are lt and gt. ≤ ≥ ≠ are leq geq neq
-    , ("< apart is lt",                             Lisp.compilesToJSON "(document g (:a (< 1 2) :b <2 < 1> :c (map (make array 1 3) (< ? 2))))"
-                                                                    "{\"a\": true, \"b\": false, \"c\": [true, false]}")
     , ("> apart is gt",                             compilesToJSON "let g : Document =\n  a = 1 > 2\n  b = 2 > 1\n"
                                                                     "{\"a\": false, \"b\": true}")
     , ("as a relation in a type",                   compilesToJSON "let g : Document =\n  a = 1700 :: Gt 1600\n  b = 5 ∈ Lt 3\n  c = 5\n        | Gt 3 = \"big\"\n        | otherwise = \"small\"\n"
@@ -833,14 +687,6 @@ operators = Group "Operators: operands and desugaring"
                                                                     "{\"r\": true}")
     , ("≤ ≥ ≠ are leq geq neq",                     compilesToJSON "let g : Document =\n  a = 2 <= 2\n  b = 3 >= 4\n  c = 1 != 2\n  d = 5 :: Geq 1 ∩ Leq 9\n"
                                                                     "{\"a\": true, \"b\": false, \"c\": true, \"d\": 5}")
-    , ("<= is now ≤",                               Lisp.failsWith "'<=' is now '\\8804': (\\8804 a b), or (leq a b)"
-                                                              "(document g (:r (<= 1 2)))")
-    , (">= is now ≥",                               Lisp.failsWith "'>=' is now '\\8805': (\\8805 a b), or (geq a b)"
-                                                              "(document g (:r (>= 1 2)))")
-    , ("a > against its operand closes no <",       Lisp.failsWith "As gt, '>' is written apart"
-                                                              "(document g (:r (1> 2)))")
-    , ("= is now eq",                               Lisp.failsWith "'=' is now 'eq': (eq a b)"
-                                                              "(document g (:r (= 1 2)))")
     , ("/= is now ≠",                               failsWith "'/=' is now '\\8800': (\\8800 a b), or (neq a b)"
                                                               "let g : Document =\n  r = (/=) 1 2\n")
 
@@ -854,34 +700,15 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": true, \"s\": 24}")
     , ("any name of two arguments is an operator",  compilesToJSON "let plus a b = a + b\nlet g : Document =\n  r = plus 1 2\n"
                                                                    "{\"r\": 3}")
-    , ("a hole makes it a function",                Lisp.compilesToJSON "(document g (:r (filter (1500 1700) <? gt 1600>)))"
-                                                                   "{\"r\": [1700]}")
-    , ("one element is not infix",                  Lisp.failsWith "An infix expression has an operator between each two operands"
-                                                              "(document g (:r <1>))")
-    , ("nor are two",                               Lisp.failsWith "An infix expression has an operator between each two operands"
-                                                              "(document g (:r <not true>))")
-    , ("nor an operand without its operator",       Lisp.failsWith "An infix expression has an operator between each two operands"
-                                                              "(document g (:r <1 + 2 3>))")
-    , ("an operator is a name",                     Lisp.failsWith "An infix operator is a name"
-                                                              "(document g (:r <1 (array) 2>))")
-    , ("mixed operators are nested by hand",        Lisp.failsWith "'+' and '-' are mixed in one infix expression."
-                                                              "(document g (:r <1 + 2 - 3>))")
-    , ("a relation does not chain",                 Lisp.failsWith "Write each pair: (all (<a lt b> <b lt c>))."
-                                                              "(document g (:r <1 lt 2 lt 3>))")
-    , ("nor does a function of the module",         Lisp.failsWith "Nest it: <<a plus b> plus c>."
-                                                              "(define/procedure plus (a b) (+ a b)) (document g (:r <1 plus 2 plus 3>))")
     , ("-> is a name of its own",                   compilesToJSON "let g : Document =\n  r = 1 |> (+) 2\n"
                                                                    "{\"r\": 3}")
-    , ("with a variant after a /, not yet a form",  Lisp.failsWith "A qualified name, module/function"
-                                                              "(document g (:r (->/or 1 0 (+ 2))))")
-    , ("written apart from what follows it",        Lisp.failsWith "'->' is written apart from what follows it"
-                                                              "(document g (:r (->x 1)))")
     , ("a bare thru is not a value",                failsWith "thru"
                                                               "let g : Document =\n  r = thru (days 1) :: Date\n")
     ]
     where
     titled = "refinement Titled =\n  <r ∈ Record : r ∈ Has _label>\n"
-    titledLisp = "(define/refinement titled (<r ⊢ record>) (has r _label)) "
+    -- A refinement whose body is itself refused, asserting its subject a text
+    broken = "refinement Broken =\n  <x ∈ Number : (x :: Text) == \"s\">\n"
 
 
 -- How a form is read, from its direct elements only, never their types: a call if it
@@ -903,12 +730,8 @@ classification = Group "Classification: records, arrays and calls"
                                                                    "{\"a\": [], \"b\": {}}")
     , ("make record takes a literal's items",       compilesToJSON "let g : Document =\n  r =\n    k = 1\n    j = 1 + 1\n"
                                                                    "{\"r\": {\"k\": 1, \"j\": 2}}")
-    , ("and its inlays alone",                      Lisp.compilesToJSON "(document g (:r (make record (inlay (:a 1)) (inlay (:b 2)))))"
-                                                                   "{\"r\": {\"a\": 1, \"b\": 2}}")
     , ("the kind is a record or an array",          failsWith "make makes a record or an array"
                                                               "let g : Document =\n  r = make string \"a\"\n")
-    , ("written by its name",                       Lisp.failsWith "make makes a record or an array"
-                                                              "(document g (:r (make)))")
     , ("its names are checked",                     failsWith "'nope' is not bound here"
                                                               "let g : Document =\n  r = [ nope ]\n")
     , ("no function is named make",                 failsWith "'make' is read by its syntax"
@@ -919,12 +742,6 @@ classification = Group "Classification: records, arrays and calls"
                                                                    "{\"r\": [{\"a\": 1}]}")
     , ("an attribute pair makes a record",          compilesToJSON "let g : Document =\n  r =\n    a = 1\n"
                                                                    "{\"r\": {\"a\": 1}}")
-    , ("a loose value in a record is an error",     Lisp.failsWith "a value without a key"
-                                                              "(document g (:r (:a 1 2)))")
-    , ("one attribute pair among values makes a record", Lisp.failsWith "a value without a key"
-                                                              "(document g (:r (1 :a 2)))")
-    , ("and the message says how to keep the array", Lisp.failsWith "if an array was meant, put the attribute pair in a record of its own, (1 (:a 2))"
-                                                              "(document g (:r (1 :a 2)))")
     , ("array builds an Array of computed values",  compilesToJSON "let g : Document =\n  r = [ 1 + 1 | \"a\" ]\n"
                                                                    "{\"r\": [2, \"a\"]}")
     , ("and of no values, an empty one",            compilesToJSON "let g : Document =\n  r = [ ]\n"
@@ -944,17 +761,17 @@ classification = Group "Classification: records, arrays and calls"
 -- rolling over into the next one, so a shift never skips past the month it lands in.
 dates :: Group
 dates = Group "Dates: calendar arithmetic"
-    [ ("a month after 31 January is 29 February",   Lisp.compilesToJSON ("(document g (:r (+ " <> date "2020-01-31" <> " (months 1))))")
+    [ ("a month after 31 January is 29 February",   compilesToJSON (doc' [ "r = shift/forward " <> date "2020-01-31" <> " (months 1)" ])
                                                                    "{\"r\": \"2020-02-29T00:00:00Z\"}")
-    , ("or 28 February outside a leap year",        Lisp.compilesToJSON ("(document g (:r (+ " <> date "2021-01-31" <> " (months 1))))")
+    , ("or 28 February outside a leap year",        compilesToJSON (doc' [ "r = shift/forward " <> date "2021-01-31" <> " (months 1)" ])
                                                                    "{\"r\": \"2021-02-28T00:00:00Z\"}")
-    , ("a month after 31 May is 30 June",           Lisp.compilesToJSON ("(document g (:r (+ " <> date "2020-05-31" <> " (months 1))))")
+    , ("a month after 31 May is 30 June",           compilesToJSON (doc' [ "r = shift/forward " <> date "2020-05-31" <> " (months 1)" ])
                                                                    "{\"r\": \"2020-06-30T00:00:00Z\"}")
-    , ("a month before 31 March is 29 February",    Lisp.compilesToJSON ("(document g (:r (- " <> date "2020-03-31" <> " (months 1))))")
+    , ("a month before 31 March is 29 February",    compilesToJSON (doc' [ "r = shift/backward " <> date "2020-03-31" <> " (months 1)" ])
                                                                    "{\"r\": \"2020-02-29T00:00:00Z\"}")
-    , ("a year after 29 February is 28 February",   Lisp.compilesToJSON ("(document g (:r (+ " <> date "2020-02-29" <> " (years 1)) :s (+ " <> date "2020-02-29" <> " (years 4))))")
+    , ("a year after 29 February is 28 February",   compilesToJSON (doc' [ "r = shift/forward " <> date "2020-02-29" <> " (years 1)", "s = shift/forward " <> date "2020-02-29" <> " (years 4)" ])
                                                                    "{\"r\": \"2021-02-28T00:00:00Z\", \"s\": \"2024-02-29T00:00:00Z\"}")
-    , ("thru a month ends that month",              Lisp.compilesToJSON ("(document g (:r (+ " <> date "2020-01-31" <> " (thru (months 1))) :s (+ " <> date "2020-01-31" <> " (thru (months 0)))))")
+    , ("through a month ends that month",           compilesToJSON (doc' [ "r = shift/forward_through " <> date "2020-01-31" <> " (months 1)", "s = shift/forward_through " <> date "2020-01-31" <> " (months 0)" ])
                                                                    "{\"r\": \"2020-02-29T23:59:59Z\", \"s\": \"2020-01-31T23:59:59Z\"}")
 
       -- A year has at least four digits, as ISO 8601 and xsd:dateTime require
@@ -966,9 +783,9 @@ dates = Group "Dates: calendar arithmetic"
                                                                    "let g : Document =\n  d = \"81-01-01T00:00:00Z\" :: Date\n")
     , ("nor through linked-art/time",                      failsWith "a text that is not a date"
                                                                    "import linked_art/time\nlet g : Document =\n  d = time/year \"81\"\n")
-    , ("thru a year ends that year",                Lisp.compilesToJSON ("(document g (:r (+ " <> date "2020-02-29" <> " (thru (years 1)))))")
+    , ("through a year ends that year",             compilesToJSON (doc' [ "r = shift/forward_through " <> date "2020-02-29" <> " (years 1)" ])
                                                                    "{\"r\": \"2021-12-31T23:59:59Z\"}")
-    , ("days do not clip",                          Lisp.compilesToJSON ("(document g (:r (+ " <> date "2020-01-31" <> " (days 30))))")
+    , ("days do not clip",                          compilesToJSON (doc' [ "r = shift/forward " <> date "2020-01-31" <> " (days 30)" ])
                                                                    "{\"r\": \"2020-03-01T00:00:00Z\"}")
     , ("validate reads a timespan's four dates",    withTests 1 . property $
                                                     fmap (\out -> all (\k -> T.isInfixOf ("\"" <> k <> "\": \"1881-01-01T00:00:00Z\"") (TL.toStrict out)) dateKeys)
@@ -986,20 +803,20 @@ dates = Group "Dates: calendar arithmetic"
       -- shift moves it, reading it where it is used
     , ("a date passes on as written",               compilesToJSON "let g : Document =\n  r = \"2020-01-31T00:00:00Z\" :: Date\n"
                                                                    "{\"r\": \"2020-01-31T00:00:00Z\"}")
-    , ("shift moves a date",                        Lisp.compilesToJSON ("(document g (:a (shift " <> date "2020-01-31" <> " (days 1)) :b (shift " <> date "2020-01-31" <> " (months 1))))")
+    , ("shift moves a date",                        compilesToJSON (doc' [ "a = shift " <> date "2020-01-31" <> " (days 1)", "b = shift " <> date "2020-01-31" <> " (months 1)" ])
                                                                    "{\"a\": \"2020-02-01T00:00:00Z\", \"b\": \"2020-02-29T00:00:00Z\"}")
-    , ("a negative duration moves it back",         Lisp.compilesToJSON ("(document g (:r (shift " <> date "2020-03-31" <> " (months -1))))")
+    , ("a negative duration moves it back",         compilesToJSON (doc' [ "r = shift " <> date "2020-03-31" <> " (months (0 - 1))" ])
                                                                    "{\"r\": \"2020-02-29T00:00:00Z\"}")
-    , ("through a thru, forwards",                  Lisp.compilesToJSON ("(document g (:r (shift " <> date "2020-01-31" <> " (thru (days 1)))))")
+    , ("through a thru, forwards",                  compilesToJSON (doc' [ "r = shift " <> date "2020-01-31" <> " (thru (days 1))" ])
                                                                    "{\"r\": \"2020-02-01T23:59:59Z\"}")
     , ("on a string, unasserted",                   compilesToJSON "let g : Document =\n  r = shift \"2020-01-31T00:00:00Z\" (days 1)\n"
                                                                    "{\"r\": \"2020-02-01T00:00:00Z\"}")
     , ("a string that is no date is refused",       failsWith "actualRefinement = \"a text that is not a date\""
                                                               "let g : Document =\n  r = shift \"tomorrow\" (days 1)\n")
-    , ("as is a value that is no duration",         Lisp.failsWith "role = ArgumentOf (Primitive \"shift\") 2"
-                                                              ("(document g (:r (shift " <> date "2020-01-31" <> " 1)))"))
-    , ("shift takes two operands",                  Lisp.failsWith "shift takes a date, then the duration"
-                                                              ("(document g (:r (shift " <> date "2020-01-31" <> ")))"))
+    , ("as is a value that is no duration",         failsWith "role = ArgumentOf (Primitive \"shift\") 2"
+                                                              (doc' [ "r = shift " <> date "2020-01-31" <> " 1" ]))
+    , ("shift takes two operands",                  failsWith "shift takes a date, then the duration"
+                                                              (doc' [ "r = shift " <> date "2020-01-31" ]))
 
       -- The four shifts, each taking the date, then the duration, a magnitude: the direction,
       -- and whether through the end or the start of the largest unit, is the operation's
@@ -1019,8 +836,8 @@ dates = Group "Dates: calendar arithmetic"
                                                               "let g : Document =\n  a = shift/forward \"2020-01-31T00:00:00Z\" \"-P1D\"\n")
     , ("a shift never leaves the year 0 behind",    failsWith "expectedRefinement = \"a date from the year 0 on\""
                                                               "let g : Document =\n  a = shift/backward \"0001-01-01T00:00:00Z\" (years 2)\n")
-    , ("nor does an old spelling's",                Lisp.failsWith "expectedRefinement = \"a date from the year 0 on\""
-                                                              "(document g (:a (shift \"0001-01-01T00:00:00Z\" (years -2))))")
+    , ("nor does an old spelling's",                failsWith "expectedRefinement = \"a date from the year 0 on\""
+                                                              (doc' [ "a = shift \"0001-01-01T00:00:00Z\" (years (0 - 2))" ]))
     , ("a string that is no date",                  failsWith "actualRefinement = \"a text that is not a date\""
                                                               "let g : Document =\n  a = shift/forward \"tomorrow\" (days 1)\n")
     , ("and a value that is no duration",           failsWith "expectedRefinement = \"Duration\", actualRefinement = \"Number\""
@@ -1040,11 +857,12 @@ dates = Group "Dates: calendar arithmetic"
                                                               "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" + thru (days 1)\n")
     , ("- of thru, backward",                       warnsWith "'(- date duration)' is now written 'shift/backward-through'"
                                                               "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" - thru (days 1)\n")
-    , ("the old shift, either way",                 Lisp.warnsWith "'shift' is now written 'shift/forward or shift/backward'"
-                                                              "(document g (:a (shift \"2020-01-03T00:00:00Z\" (days -1))))")
+    , ("the old shift, either way",                 warnsWith "'shift' is now written 'shift/forward or shift/backward'"
+                                                              (doc' [ "a = shift \"2020-01-03T00:00:00Z\" (days (0 - 1))" ]))
     , ("and through a thru, forward",               warnsWith "'shift' is now written 'shift/forward-through'"
                                                               "let g : Document =\n  a = shift \"2020-01-03T00:00:00Z\" (thru (days 1))\n")
-    , ("the old spellings shift as the new",        Lisp.compilesToJSON "(document g (:a (shift \"2020-01-03T00:00:00Z\" (days -1)) :b (shift \"2020-01-03T00:00:00Z\" (thru (days 1))) :c (+ \"2020-01-03T00:00:00Z\" (thru (days 1))) :d (- \"2020-01-03T00:00:00Z\" (thru (days 1)))))"
+    , ("the old spellings shift as the new",        compilesToJSON (doc' [ "a = shift \"2020-01-03T00:00:00Z\" (days (0 - 1))", "b = shift \"2020-01-03T00:00:00Z\" (thru (days 1))"
+                                                                         , "c = \"2020-01-03T00:00:00Z\" + thru (days 1)", "d = \"2020-01-03T00:00:00Z\" - thru (days 1)" ])
                                                                    "{\"a\": \"2020-01-02T00:00:00Z\", \"b\": \"2020-01-04T23:59:59Z\", \"c\": \"2020-01-04T23:59:59Z\", \"d\": \"2020-01-02T00:00:00Z\"}")
     , ("+ of strings that are no date joins them",  compilesToJSON "let g : Document =\n  a = \"abc\" + \"P1D\"\n"
                                                                    "{\"a\": \"abcP1D\"}")
@@ -1054,7 +872,9 @@ dates = Group "Dates: calendar arithmetic"
     ]
 
     where
-    date day = "#date \"" <> day <> "T00:00:00Z\""
+    date day = "(\"" <> day <> "T00:00:00Z\" :: Date)"
+    -- A document of these lines
+    doc' items = "let g : Document =\n" <> T.concat [ "  " <> item <> "\n" | item <- items ]
 
     dateKeys = ["begin_of_the_begin", "end_of_the_begin", "begin_of_the_end", "end_of_the_end"]
 
@@ -1124,24 +944,14 @@ encoding = Group "Encoding: source files are UTF-8"
                                                                  "{\"r\": \"x\", \"na\239ve\": 1}")
     , ("\955 is fn",                         compilesToJSON "let g : Document =\n  r = inc 1\n  where inc = fn x => x + 1\n"
                                                                  "{\"r\": 2}")
-    , ("with a signature and a pattern",     Lisp.compilesToJSON "(document g (:r (map ((1 2) (3 4)) (\955 #number ((?a ?b)) (+ a b)))))"
-                                                                 "{\"r\": [3, 7]}")
-    , ("\955 can name a function, as fn",     Lisp.compilesToJSON "(define/procedure \955 (x) x) (document g (:r (fn 1)))"
-                                                            "{\"r\": 1}")
     , ("\955x is an ordinary name",          compilesToJSON "let g : Document =\n  r = λx\n  where λx = 1\n"
                                                                  "{\"r\": 1}")
 
       -- The symbols of logic and sets are their names
     , ("\172 \8743 \8744 are not, and, or",  compilesToJSON "let g : Document =\n  a = not true\n  b = true and false\n  c = false or true\n"
                                                                  "{\"a\": false, \"b\": false, \"c\": true}")
-    , ("\8704 \8707 \8708 are the quantifiers", Lisp.compilesToJSON "(document g (:a (\8704 (1 2) (gt ? 0)) :b (\8707 (1 2) (gt ? 1)) :c (\8708 (1 2) (gt ? 5))))"
-                                                                    "{\"a\": true, \"b\": true, \"c\": true}")
     , ("\8746 \8745 \8726 \8838 are the set operations", compilesToJSON "let g : Document =\n  a = union [ 1 ] [ 2 ]\n  b = intersect [ 1 | 2 ] [ 2 ]\n  c = setminus [ 1 | 2 ] [ 2 ]\n  d = subset [ 1 ] [ 1 | 2 ]\n"
                                                                             "{\"a\": [1, 2], \"b\": [2], \"c\": [1], \"d\": true}")
-    , ("messages name the word",             Lisp.failsWith "'and' is read by its syntax before any name is bound"
-                                                            "(define/procedure \8743 (x) x) (document g (:r 1))")
-    , ("\8743x is an ordinary name",         Lisp.compilesToJSON "(document g (let ($\8743x 1) (:r \8743x)))"
-                                                                 "{\"r\": 1}")
     , ("= and /= are eq and neq",            compilesToJSON "let g : Document =\n  a = 1 == 1\n  b = 1 != 2\n  d = 3\n        | Eq 3 = \"three\"\n        | otherwise = \"other\"\n"
                                                                  "{\"a\": true, \"b\": true, \"d\": \"three\"}")
     , ("\8899 \8898 are unions and intersections", compilesToJSON "let g : Document =\n  a = unions [ [ 1 ] | [ 2 ] ]\n  b = intersections [ [ 1 | 2 ] | [ 2 ] ]\n"
@@ -1164,26 +974,13 @@ encoding = Group "Encoding: source files are UTF-8"
 -- once reported this as "unknown-source" 1:1, which the CLI then crashed trying to read.
 endOfFile :: Group
 endOfFile = Group "Unclosed delimiters: a file that ends early"
-    [ ("a graph left open",                  unclosedAt (1, 1)  "')'" "(document g (:r 1)")
-    , ("the innermost delimiter still open", unclosedAt (1, 13) "')'" "(document g (:r (array 1 2)")
-    , ("a key with no value",                unclosedAt (1, 13) "')'" "(document g (:r")
-    , ("a property with no subject",         unclosedAt (1, 13) "')'" "(document g (:r #string")
-    , ("a definition with no name",          unclosedAt (1, 1)  "')'" "(define/procedure")
-    , ("a parameter list left open",         unclosedAt (1, 21) "')'" "(define/procedure f (x y")
-    , ("an import left open",                unclosedAt (1, 1)  "')'" "(import linked-art/base")
-    , ("on its line, in a later form",       unclosedAt (3, 3)  "')'" "(document a (:r 1))\n(document b\n  (:r (array 1)")
-    , ("in an imported module, in its file", Lisp.importsFailAt "SYN0001" ("open.ouro", 2, 1) ["')' to close this", "the end of the file"] [("open", "(export f)\n(define/procedure f () 1")]
-                                                           "(import open) (document g (:r (open/f)))")
-    , ("a string left open, at its opening quote", Lisp.importsFailAt "SYN0000" ("inline-test", 1, 17) ["This string is never closed"] []
-                                                           "(document g (:r \"open))")
-    , ("on its own line",                    Lisp.importsFailAt "SYN0000" ("inline-test", 2, 7) ["the file ends before its closing"] []
-                                                           "(document g\n  (:r \"open\n more))")
+    [ ("in an imported module, in its file", importsFailAt "SYN0000" ("open.ouro", 3, 1) ["unexpected end of input", "')'"] [("open", "export f\nlet f = (1 + 2\n")]
+                                                           "import open\nlet g : Document =\n  r = open/f\n")
+    , ("a text left open, at the input's end", importsFailAt "SYN0000" ("inline-test", 3, 1) ["unexpected end of input"] []
+                                                           "let g : Document =\n  r = \"open\n")
     , ("a closed string is not affected",    compilesToJSON "let g : Document =\n  r = \"x\"\n  s = \"y\"\n"
                                                            "{\"r\": \"x\", \"s\": \"y\"}")
     ]
-    where
-    -- An unclosed delimiter is the Lisp's, going with it: ML's blocks close by their layout
-    unclosedAt (line, column) closer = Lisp.importsFailAt "SYN0001" ("inline-test", line, column) [closer <> " to close this", "the end of the file"] []
 
 
 -- A string is written as a JSON string: quotes, backslashes and control characters are
@@ -1232,7 +1029,7 @@ strings = Group "Strings: escaped in the output"
 stringBuiltins :: Group
 stringBuiltins = Group "Strings: built-ins, each taking the string first"
     [ -- to-string
-      ("to-string writes a Number as the output does", Lisp.compilesToJSON "(document g (:a (to-string 42) :b (to-string 4.9) :c (to-string 123456789) :d (to-string -0.5) :e (to-string (+ 0.1 0.2))))"
+      ("to-string writes a Number as the output does", compilesToJSON "let g : Document =\n  a = to_string 42\n  b = to_string 4.9\n  c = to_string 123456789\n  d = to_string (0 - 0.5)\n  e = to_string (0.1 + 0.2)\n"
                                                                    "{\"a\": \"42\", \"b\": \"4.9\", \"c\": \"123456789\", \"d\": \"-0.5\", \"e\": \"0.30000000000000004\"}")
     , ("and a Boolean, a String, a URI and a Date",   compilesToJSON "let g : Document =\n  a = to_string true\n  b = to_string \"x\"\n  c = to_string (\"https://a.org/1\" :: Uri)\n  d = to_string (\"1642-01-01T00:00:00Z\" :: Date)\n"
                                                                    "{\"a\": \"true\", \"b\": \"x\", \"c\": \"https://a.org/1\", \"d\": \"1642-01-01T00:00:00Z\"}")
@@ -1270,7 +1067,7 @@ stringBuiltins = Group "Strings: built-ins, each taking the string first"
                                                                    "{\"a\": true, \"b\": true, \"c\": false}")
 
       -- slice
-    , ("slice takes characters from start up to end", Lisp.compilesToJSON "(document g (:a (slice \"C-0042\" 2 6) :b (slice \"C-0042\" -4 6) :c (slice \"C-0042\" 2 -1) :d (slice \"C-0042\" 0 0)))"
+    , ("slice takes characters from start up to end", compilesToJSON "let g : Document =\n  a = slice \"C-0042\" 2 6\n  b = slice \"C-0042\" (0 - 4) 6\n  c = slice \"C-0042\" 2 (0 - 1)\n  d = slice \"C-0042\" 0 0\n"
                                                                    "{\"a\": \"0042\", \"b\": \"0042\", \"c\": \"004\", \"d\": \"\"}")
     , ("an index outside the String is an error",   failsWith "a start and an end within the String's 6 characters"
                                                               "let g : Document =\n  r = slice \"C-0042\" 2 9\n")
@@ -1290,7 +1087,7 @@ stringBuiltins = Group "Strings: built-ins, each taking the string first"
       -- Building strings: + joins two, -> threads the pieces in one by one
     , ("a string of many pieces is built with ->",  compilesToJSON "let g : Document =\n  r = \"https://example.org/\" |> (+) kind |> (+) \"/\" |> (+) slug\n  where kind = \"place\"\n        slug = \"amsterdam\"\n"
                                                                    "{\"r\": \"https://example.org/place/amsterdam\"}")
-    , ("a hole puts the value second",              Lisp.compilesToJSON "(document g (:r (-> 7 (to-string) (pad-start 4 \"0\") (+ \"C-\" ?))))"
+    , ("a fn puts the value anywhere",              compilesToJSON "import std/text\nlet g : Document =\n  r = 7 |> to_string |> text/pad_start 4 \"0\" |> (fn s => \"C-\" ++ s)\n"
                                                                    "{\"r\": \"C-0007\"}")
     , ("an Array of pieces is folded from \"\"",    compilesToJSON "let g : Document =\n  r = [ \"https://example.org/\" | kind ] |> fold \"\" (+)\n  where kind = \"place\"\n"
                                                                    "{\"r\": \"https://example.org/place\"}")
@@ -1298,7 +1095,7 @@ stringBuiltins = Group "Strings: built-ins, each taking the string first"
                                                                    "{\"r\": \"Manet, Proust\"}")
 
       -- ranges, Haskell's, both ends included
-    , ("a range counts from start to end",          Lisp.compilesToJSON "(document g (:a (1..5) :b (0..0) :c (5..1) :d (-2..2)))"
+    , ("a range counts from start to end",          compilesToJSON "let g : Document =\n  a = [1 .. 5]\n  b = [0 .. 0]\n  c = [5 .. 1]\n  d = [0 - 2 .. 2]\n"
                                                                    "{\"a\": [1, 2, 3, 4, 5], \"b\": [0], \"c\": [], \"d\": [-2, -1, 0, 1, 2]}")
     , ("its ends are expressions",                  compilesToJSON "let g : Document =\n  a = [1 .. n]\n  b = [1 .. len xs]\n  c = [1 .. 2]\n  where n  = 3\n        xs = [ \"a\" | \"b\" ]\n"
                                                                    "{\"a\": [1, 2, 3], \"b\": [1, 2], \"c\": [1, 2]}")
@@ -1306,23 +1103,11 @@ stringBuiltins = Group "Strings: built-ins, each taking the string first"
                                                                    "{\"r\": [\"C-0001\", \"C-0002\", \"C-0003\"]}")
     , ("an end is a whole number",                  failsWith "a whole number at each end of a range"
                                                               "let g : Document =\n  r = [1 .. 2.5]\n")
-    , ("a range is alone in its parentheses",       Lisp.failsWith "A range is written (start..end)"
-                                                              "(document g (:r (1..2..3)))")
-    , ("with an end on each side",                  Lisp.failsWith "A range is written (start..end)"
-                                                              "(document g (:r (..5)))")
-    , ("and is no item of a record",                Lisp.failsWith "A range is written (start..end)"
-                                                              "(document g (:r 1..5))")
-    , ("a lone dot is still no token",              Lisp.failsWith "Unexpected token: '.'"
-                                                              "(document g (:r (1.5.)))")
-    , ("two numbers before .. count in steps",      Lisp.compilesToJSON "(document g (:a (2 4 .. 10) :b (5 4 .. 1) :c (1 3 .. 6) :d (1 2 .. 0)))"
-                                                                   "{\"a\": [2, 4, 6, 8, 10], \"b\": [5, 4, 3, 2, 1], \"c\": [1, 3, 5], \"d\": []}")
-    , ("a step of 0 would never end",               Lisp.failsWith "a second number different from the first"
-                                                              "(document g (:r (1 1 .. 5)))")
 
       -- zip
     , ("zip pairs two Arrays",                      compilesToJSON "let g : Document =\n  a = zip [ 1 | 2 ] [ \"a\" | \"b\" ]\n  b = zip [ ] [ ]\n"
                                                                    "{\"a\": [[1, \"a\"], [2, \"b\"]], \"b\": []}")
-    , ("so a range numbers a list",                 Lisp.compilesToJSON "(document g (:r (map (zip (1..2) (3.72 3.36)) (fn ((?n ?grams)) (:n n :grams grams)))))"
+    , ("so a range numbers a list",                 compilesToJSON "let g : Document =\n  r = map (zip [1 .. 2] [ 3.72 | 3.36 ]) (fn pair => (pair | [ ?n | ?grams ] = (n = n; grams = grams) | otherwise = (n = 0; grams = 0)))\n"
                                                                    "{\"r\": [{\"n\": 1, \"grams\": 3.72}, {\"n\": 2, \"grams\": 3.36}]}")
     , ("Arrays of different lengths are an error",  failsWith "two Arrays of the same length"
                                                               "let g : Document =\n  r = zip [1 .. 3] [ \"a\" | \"b\" ]\n")
@@ -1351,46 +1136,44 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                            "let g : Document =\n  r = not true false\n")
 
       -- exists, forall and filter
-    , ("exists finds an element",                Lisp.compilesToJSON "(document g (:r (exists (1 2 3) (gt ? 2))))"
+    , ("exists finds an element",                compilesToJSON "let g : Document =\n  r = exists [ 1 | 2 | 3 ] (fn x => x > 2)\n"
                                                                 "{\"r\": true}")
-    , ("exists of nothing is false",             Lisp.compilesToJSON "(document g (:r (exists () (gt ? 2))))"
+    , ("exists of nothing is false",             compilesToJSON "let g : Document =\n  r = exists [ ] (fn x => x > 2)\n"
                                                                 "{\"r\": false}")
-    , ("forall checks each element",             Lisp.compilesToJSON "(document g (:a (forall (1 2 3) (gt ? 0)) :b (forall (1 2 3) (gt ? 1))))"
+    , ("forall checks each element",             compilesToJSON "let g : Document =\n  a = forall [ 1 | 2 | 3 ] (fn x => x > 0)\n  b = forall [ 1 | 2 | 3 ] (fn x => x > 1)\n"
                                                                 "{\"a\": true, \"b\": false}")
-    , ("forall of nothing is true",              Lisp.compilesToJSON "(document g (:r (forall () (gt ? 2))))"
+    , ("forall of nothing is true",              compilesToJSON "let g : Document =\n  r = forall [ ] (fn x => x > 2)\n"
                                                                 "{\"r\": true}")
     , ("exists stops at the deciding element",   compilesToJSON "let g : Document =\n  r = exists [ \"ab\" | 5 ] (fn x => len x > 1)\n"
                                                                 "{\"r\": true}")
     , ("forall stops at the deciding element",   compilesToJSON "let g : Document =\n  r = forall [ \"ab\" | 5 ] (fn x => len x > 5)\n"
                                                                 "{\"r\": false}")
-    , ("none is not exists",                     Lisp.compilesToJSON "(document g (:r (not (exists (1 2) (eq ? 3)))))"
+    , ("none is not exists",                     compilesToJSON "let g : Document =\n  r = not (exists [ 1 | 2 ] (fn x => x == 3))\n"
                                                                 "{\"r\": true}")
-    , ("omits is true when no element answers true", Lisp.compilesToJSON "(document g (:a (omits (1 2) (gt ? 2)) :b (omits (1 5) (gt ? 2))))"
+    , ("omits is true when no element answers true", compilesToJSON "let g : Document =\n  a = omits [ 1 | 2 ] (fn x => x > 2)\n  b = omits [ 1 | 5 ] (fn x => x > 2)\n"
                                                                     "{\"a\": true, \"b\": false}")
-    , ("omits of nothing is true",               Lisp.compilesToJSON "(document g (:r (omits () (gt ? 2))))"
+    , ("omits of nothing is true",               compilesToJSON "let g : Document =\n  r = omits [ ] (fn x => x > 2)\n"
                                                                 "{\"r\": true}")
     , ("omits stops at the deciding element",    compilesToJSON "let g : Document =\n  r = omits [ \"ab\" | 5 ] (fn x => len x > 1)\n"
                                                                 "{\"r\": false}")
-    , ("omits finds no contradiction",           Lisp.compilesToJSON "(document g (let ($book (:tp46 (\"a\" \"b\") :ntp46 (\"c\"))) (:r (omits (get-or book () tp46) (contains (get-or book () ntp46) ?)))))"
+    , ("omits finds no contradiction",           compilesToJSON "let g : Document =\n  r = omits tp46 (fn x => contains ntp46 x)\n  where\n    tp46 = [ \"a\" | \"b\" ]\n    ntp46 = [ \"c\" ]\n"
                                                                 "{\"r\": true}")
     , ("omits needs a function",                 failsWith "a function for omits to call"
                                                            "let g : Document =\n  r = omits [ 1 | 2 ] 1\n")
     , ("omits can name a function",              compilesToJSON "let omits x = x\nlet g : Document =\n  r = omits 1\n"
                                                            "{\"r\": 1}")
-    , ("filter keeps the matching elements",     Lisp.compilesToJSON "(document g (:r (filter (1 2 3) (gt ? 1))))"
+    , ("filter keeps the matching elements",     compilesToJSON "let g : Document =\n  r = filter [ 1 | 2 | 3 ] (fn x => x > 1)\n"
                                                                 "{\"r\": [2, 3]}")
     , ("filter with has",                        compilesToJSON "let g : Document =\n  r = filter [ (name = \"a\") | (id = 1) ] (fn p => has p name)\n"
                                                                 "{\"r\": [{\"name\": \"a\"}]}")
-    , ("a hole for the array",                   Lisp.compilesToJSON "(document g (let ($big (exists ? (gt ? 2))) (:r (big (1 5)))))"
+    , ("a fn for the array",                     compilesToJSON "let g : Document =\n  r = big [ 1 | 5 ]\n  where big = fn xs => exists xs (fn x => x > 2)\n"
                                                                 "{\"r\": true}")
-    , ("the answer must be a Boolean",           Lisp.failsWith "expectedRefinement = \"Boolean\""
-                                                           "(document g (:r (exists (1 2) (+ ? 1))))")
+    , ("the answer must be a Boolean",           failsWith "expectedRefinement = \"Boolean\""
+                                                           "let g : Document =\n  r = exists [ 1 | 2 ] (fn x => x + 1)\n")
     , ("exists needs a function",                failsWith "a function for exists to call"
                                                            "let g : Document =\n  r = exists [ 1 | 2 ] 1\n")
-    , ("forall needs an Array",                  Lisp.failsWith "an Array for forall to go through"
-                                                           "(document g (:r (forall 5 (gt ? 1))))")
-    , ("a malformed filter is an error",         Lisp.failsWith "filter is written (filter array f)"
-                                                           "(document g (:r (filter (gt ? 1))))")
+    , ("forall needs an Array",                  failsWith "an Array for forall to go through"
+                                                           "let g : Document =\n  r = forall 5 (fn x => x > 1)\n")
     , ("exists can name a function",             compilesToJSON "let exists x = x\nlet g : Document =\n  r = exists 1\n"
                                                            "{\"r\": 1}")
 
@@ -1449,25 +1232,14 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
 
       -- Retired until 0.10.0.0: (record :k p), and record patterns, which a refinement with
       -- binders asks; array patterns wait for size and slices, a record's rest for anything
-    , ("(record :k p) is warned of",             Lisp.warnsWith "'(record :k p)' is now written '(record <k \8614 p>)'"
-                                                           "(define/procedure f ⊢ number (<r ⊢ (record :x number)>) 1) (document g (:r (f (make record :x 1))))")
     , ("(record <k ↦ p>) is not",                compilesWithoutWarnings "let f (r : Record x -> Number ..) : Number = 1\nlet g : Document =\n  r = f (x = 1)\n")
-    , ("a record pattern in case is warned of",  Lisp.warnsWith "'a record pattern' is now written 'a refinement asked of the record: ((\8712 (record <k \8614 ?v>)) \8230)'"
-                                                           "(document g (:r (case (make record :x 1) ((:x ?v) v) (otherwise 0))))")
-    , ("as is a procedure's pattern parameter",  Lisp.warnsWith "'a record pattern' is now written 'a binder in the parameter's type: <r \8866 (record <k \8614 ?v>)>'"
-                                                           "(define/procedure f ((:x ?v)) v) (document g (:r (f (make record :x 1))))")
       -- A fn's record pattern is the Lisp's, going with it
-    , ("and a fn's",                             Lisp.warnsWith "'a record pattern' is now written 'a binder in the parameter's type"
-                                                           "(document g (:r (map (make array (make record :x 1)) (fn ((:x ?v)) v))))")
     , ("an array pattern is not, yet",           compilesWithoutWarnings "let g : Document =\n  r = [ 1 | 2 ]\n        | [?a | ?b] = a\n        | otherwise = 0\n")
-    , ("nor a record pattern with a rest",       Lisp.compilesWithoutWarnings "(document g (:r (case (make record :x 1 :y 2) ((:x ?v ?..rest) rest) (otherwise 0))))")
     , ("nor a branch asking a refinement",       compilesWithoutWarnings "let g : Document =\n  r = (x = 1)\n        | Record x -> ?v = v\n        | otherwise = 0\n")
 
       -- indexes in paths
     , ("get takes an index into an Array",       compilesToJSON "let g : Document =\n  r = get (k = [ (a = 1) | (a = 2) ]) k 1 a\n"
                                                                 "{\"r\": 2}")
-    , ("a negative index counts from the end",   Lisp.compilesToJSON "(document g (:r (get (:k (1 2 3)) k -1)))"
-                                                                "{\"r\": 3}")
     , ("an index past the end is an error",      failsWith "Index"
                                                            "let g : Document =\n  r = get (k = [ 1 | 2 ]) k 5\n")
     , ("an index needs an Array",                failsWith "an Array to take element 0 of"
@@ -1482,10 +1254,6 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                 "{\"r\": 0}")
     , ("image takes no index",                   failsWith "a set has no positions"
                                                            "let g : Document =\n  r = image (k = [ 1 | 2 ]) k 0\n")
-    , ("a hole cannot stand for an index",       Lisp.failsWith "a hole cannot stand for a key or an index"
-                                                           "(document g (let ($at (get (1 2) ?)) (:r (at 0))))")
-    , ("nor a named hole for a key",             Lisp.failsWith "a hole cannot stand for a key or an index"
-                                                           "(document g (let ($at (has (:a 1) ?k)) (:r (at 1))))")
 
       -- image reads a path as a set
     , ("image follows a path through Arrays",    compilesToJSON "let g : Document =\n  r = image (part = [ (k = [ 1 | 2 ]) | (k = [ 2 | 3 ]) ]) part k\n"
@@ -1500,7 +1268,7 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                 "{\"r\": [{\"id\": 1}]}")
     , ("image compares kinds by id",             compilesToJSON "let g : Document =\n  r = image (p = [ (t = [ (id = \"a\"; _label = \"x\") ]) | (t = [ (id = \"a\"; _label = \"y\") ]) ]) p t id\n"
                                                                 "{\"r\": [\"a\"]}")
-    , ("image takes a hole",                     Lisp.compilesToJSON "(document g (:r (map ((:k 1) (:k (2 3))) (image ? k))))"
+    , ("image takes a fn",                       compilesToJSON "let g : Document =\n  r = map [ (k = 1) | (k = [ 2 | 3 ]) ] (fn r => image r k)\n"
                                                                 "{\"r\": [[1], [2, 3]]}")
     , ("image reports a value on the way",       failsWith "a Record to follow 'j' from"
                                                            "let g : Document =\n  r = image (k = 1) k j\n")
@@ -1524,7 +1292,7 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                 "{\"a\": [1, 2, 3], \"b\": [3]}")
     , ("sets compare records by value",          compilesToJSON "let g : Document =\n  r = intersect [ (a = 1) | (b = 2) ] [ (a = 1) ]\n"
                                                                 "{\"r\": [{\"a\": 1}]}")
-    , ("set operations take holes",              Lisp.compilesToJSON "(document g (:r (map ((1 2) (2 3)) (setminus ? (2)))))"
+    , ("set operations take a fn",               compilesToJSON "import std/array\nlet g : Document =\n  r = map [ [ 1 | 2 ] | [ 2 | 3 ] ] (fn s => array/setminus s [ 2 ])\n"
                                                                 "{\"r\": [[1], [3]]}")
     , ("a set must be an Array",                 failsWith "role = ArgumentOf (Primitive \"union\") 2"
                                                            "let g : Document =\n  r = union [ 1 ] 2\n")
@@ -1539,8 +1307,6 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                             "let g : Document =\n  m = min [ 1 | \"x\" ]\n")
     , ("its signature conserving",                withTests 1 . property $
                                                   fmap signatureResult (Map.lookup "min" builtinSignatures) === Just (R.Named (R.RDefined "a")))
-    , ("a set operation needs an Array",         Lisp.failsWith "nameOfFunc = \"intersect\""
-                                                           "(document g (:r (intersect)))")
     , ("subset is true when all are in the other", compilesToJSON "let g : Document =\n  a = subset [ 1 | 2 ] [ 2 | 3 | 1 ]\n  b = subset [ 1 | 4 ] [ 1 | 2 ]\n  c = subset [ ] [ 1 ]\n  d = subset [ 1 | 1 ] [ 1 ]\n"
                                                                   "{\"a\": true, \"b\": false, \"c\": true, \"d\": true}")
     , ("subset compares records by value",       compilesToJSON "let g : Document =\n  r = subset [ (a = 1) ] [ (b = 2) | (a = 1) ]\n"
@@ -1551,7 +1317,7 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                 "{\"a\": [1, 2, 3, 4], \"b\": []}")
     , ("intersections of an Array of Arrays",    compilesToJSON "let g : Document =\n  r = intersections [ [ 1 | 2 | 3 ] | [ 2 | 3 ] | [ 3 | 2 ] ]\n"
                                                                 "{\"r\": [2, 3]}")
-    , ("unions of computed sets",                Lisp.compilesToJSON "(document g (:r (unions (map ((:k (1)) (:k (1 2))) (get ? k)))))"
+    , ("unions of computed sets",                compilesToJSON "let g : Document =\n  r = unions (map [ (k = [ 1 ]) | (k = [ 1 | 2 ]) ] (fn r => image r k))\n"
                                                                 "{\"r\": [1, 2]}")
     , ("intersections of nothing is an error",   failsWith "at least one Array to intersect"
                                                            "let g : Document =\n  r = intersections [ ]\n")
@@ -1566,13 +1332,13 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
 -- literal or a comparison guard. A condition must be a Boolean; true takes the branch.
 conditions :: Group
 conditions = Group "Case: conditions"
-    [ ("when takes a branch when true",          Lisp.compilesToJSON "(document g (:r (case 1 ((when false) \"a\") ((when (eq 1 1)) \"b\") (otherwise \"c\"))))"
+    [ ("when takes a branch when true",          compilesToJSON "let g : Document =\n  r = 1 | When (false) = \"a\"\n        | When (1 == 1) = \"b\"\n        | otherwise = \"c\"\n"
                                                                 "{\"r\": \"b\"}")
     , ("when can use other values",              compilesToJSON "let g : Document =\n  r = 5\n        | When Strict = \"strict\"\n        | otherwise = \"lenient\"\n  where strict = true\n"
                                                                 "{\"r\": \"strict\"}")
     , ("when takes and and or",                  compilesToJSON "let g : Document =\n  r = 5\n        | When (And (Gt 5 1) (Lt 5 9)) = \"in\"\n        | otherwise = \"out\"\n"
                                                                 "{\"r\": \"in\"}")
-    , ("when sits beside patterns and literals", Lisp.compilesToJSON "(document g (:r (case (:k 1) (2 \"two\") ((when false) \"no\") ((:k ?v) v) (otherwise \"other\"))))"
+    , ("when sits beside patterns and literals", compilesToJSON "let g : Document =\n  r = (k = 1) | 2 = \"two\"\n              | When (false) = \"no\"\n              | Record k -> ?v .. = v\n              | otherwise = \"other\"\n"
                                                                 "{\"r\": 1}")
     , ("a condition must be a Boolean",          failsWith "expectedRefinement = \"Boolean\""
                                                            "let g : Document =\n  r = 5\n        | When 1 = \"a\"\n        | otherwise = \"b\"\n")
@@ -1584,26 +1350,8 @@ conditions = Group "Case: conditions"
       -- Comparison guards become conditions on the case's target
     , ("a guard compares a computed target",     compilesToJSON "let g : Document =\n  r = 2 + 3\n        | Gt 4 = \"big\"\n        | otherwise = \"small\"\n"
                                                                 "{\"r\": \"big\"}")
-    , ("a when over all stops at the first false", Lisp.compilesToJSON "(document g (:r (case 5 ((when (all ((lt 5 1) (lt 5 (get () 9))))) \"x\") (otherwise \"y\"))))"
-                                                                  "{\"r\": \"y\"}")
 
       -- satisfies asks a property; in a branch head, of the case's target
-    , ("satisfies asks a property, the value first", Lisp.compilesToJSON "(document g (:a (satisfies \"x\" #string) :b (satisfies \"x\" #number) :c (satisfies \"https://a.org/x\" #uri) :d (satisfies \"nope\" #uri)))"
-                                                                "{\"a\": true, \"b\": false, \"c\": true, \"d\": false}")
-    , ("satisfies keeps errors",                 Lisp.failsWith "Index"
-                                                           "(document g (:r (satisfies (get () 5) #string)))")
-    , ("satisfies heads a branch",               Lisp.compilesToJSON "(document g (:r (map (array #uri \"https://a.org/1\" 3 \"x\") (fn (v) (case v ((satisfies #uri) \"an identifier\") ((satisfies #number) \"a number\") (otherwise \"other\"))))))"
-                                                                "{\"r\": [\"an identifier\", \"a number\", \"other\"]}")
-    , ("\8872 is satisfies",                     Lisp.compilesToJSON "(document g (:r (case 3 ((\8872 #number) \"n\") (otherwise \"o\"))))"
-                                                                "{\"r\": \"n\"}")
-    , ("a -> step can be satisfies",             Lisp.compilesToJSON "(document g (:a (-> 3 (satisfies #number)) :b (-> \"x\" (satisfies #number))))"
-                                                                "{\"a\": true, \"b\": false}")
-    , ("satisfies takes a hole for the value",   Lisp.compilesToJSON "(document g (:r (filter (1 \"x\" 2) (satisfies ? #number))))"
-                                                                "{\"r\": [1, 2]}")
-    , ("a subject-less satisfies needs a case",  Lisp.failsWith "satisfies is now "
-                                                           "(document g (:r (map (array 1) (satisfies #string))))")
-    , ("a refinement on its own is misplaced",   Lisp.failsWith "A refinement on its own"
-                                                           "(document g (:r (array #string)))")
     , ("satisfies can name a function",          compilesToJSON "let satisfies x = x\nlet g : Document =\n  r = satisfies 1\n"
                                                            "{\"r\": 1}")
     ]
@@ -1621,12 +1369,6 @@ contexts = Group "Contexts: a context is data, its key @context"
                                                                    "{\"@context\": {\"@vocab\": \"https://example.org/\", \"@language\": \"en\"}, \"a\": 1}")
     , ("an expanded term definition",               compilesToJSON "let g : Document =\n  @context =\n    condition =\n      @id        = \"ex:condition\"\n      @type      = \"@id\"\n      @container = [ \"@set\" ]\n  a        = 1\n"
                                                                    "{\"@context\": {\"condition\": {\"@id\": \"ex:condition\", \"@type\": \"@id\", \"@container\": [\"@set\"]}}, \"a\": 1}")
-    , ("Ouro has no null, so no context clears another", Lisp.failsWith "Ouro has no null"
-                                                              "(document g (:@context null :a 1))")
-    , ("nor sets a keyword to null",                Lisp.failsWith "Ouro has no null"
-                                                              "(document g (:@context (:@vocab null) :a 1))")
-    , ("nor maps a term to it",                     Lisp.failsWith "Ouro has no null"
-                                                              "(document g (:@context (:ex null) :a 1))")
     , ("a record can be only a context",            compilesToJSON "let g : Document =\n  r =\n    @context = \"https://a.org/c.json\"\n"
                                                                    "{\"r\": {\"@context\": \"https://a.org/c.json\"}}")
     , ("a context can be computed",                 compilesToJSON "let linked_art = \"https://linked.art/ns/v1/linked-art.json\"\nlet g : Document =\n  @context = [ linked_art\n               ---\n               ex = \"https://e.org/\" ]\n  a        = 1\n"
@@ -1681,28 +1423,22 @@ contexts = Group "Contexts: a context is data, its key @context"
 -- binding can capture them.
 specialFormsAreBindings :: Group
 specialFormsAreBindings = Group "Special forms are bindings, as in Scheme"
-    [ ("a let binding shadows a special form",      Lisp.compilesToJSON "(document g (let ($array (fn (x) (+ x 1))) (:r (array 1))))"
+    [ ("a where binding shadows a built-in",     compilesToJSON "let g : Document =\n  r = array 1\n  where array = fn x => x + 1\n"
                                                                    "{\"r\": 2}")
     , ("as does a bound map, which is called",      compilesToJSON "let g : Document =\n  r = map 1\n  where map = fn x => x\n"
                                                                    "{\"r\": 1}")
-    , ("a parameter, even one named fn",            Lisp.compilesToJSON "(define/procedure call (fn) (fn)) (document g (:r (call (fn () 1))))"
-                                                                   "{\"r\": 1}")
-    , ("a defn, throughout its module",             Lisp.compilesToJSON "(define/procedure array (x) (+ x 1)) (document g (:r (array 1)))"
+    , ("a let, throughout its module",           compilesToJSON "let array x = x + 1\nlet g : Document =\n  r = array 1\n"
                                                                    "{\"r\": 2}")
     , ("with a warning, as for a built-in",         warnsWith "or a special form replaces it throughout the file"
                                                               "let array x = x + 1\nlet g : Document =\n  r = [ 1 ]\n")
-    , ("and its calls have its arity",              Lisp.failsWith "IncorrectArity"
-                                                              "(define/procedure array (x) x) (define/procedure h () (array 1 2)) (document g (:r 1))")
+    , ("and its calls have its arity",           failsWith "IncorrectArity"
+                                                              "let array x = x\nlet h = array 1 2\nlet g : Document =\n  r = 1\n")
     , ("a binding, whose value is no function",     failsWith "'image' is also a special form, which a binding of the same name shadows"
                                                               "let g : Document =\n  r = image \"a\" 1\n  where image = \"x\"\n")
     , ("only where the binding is",                 compilesToJSON "let g : Document =\n  a = array\n      where array = 1\n  b = [ 1 | 2 ]\n"
                                                                    "{\"a\": 1, \"b\": [1, 2]}")
     , ("an inlay is shadowed too",                  compilesToJSON "let g : Document =\n  r = [ inlay 1 | 2 ]\n  where inlay = fn x => x\n"
                                                                    "{\"r\": [1, 2]}")
-    , ("Canon's forms are not captured",            Lisp.compilesToJSON "(document g (let ($case 1 $fn 2 $inlay 3) (:r (or false true) :s (map (1 2) (+ ? 1)) :t (with (:a 1) :b 2))))"
-                                                                   "{\"r\": true, \"s\": [2, 3], \"t\": {\"a\": 1, \"b\": 2}}")
-    , ("nor is a guard's",                          Lisp.compilesToJSON "(document g (let ($let 4) (:r (case 5 ((lt 3) \"small\") (otherwise \"big\")))))"
-                                                                   "{\"r\": \"big\"}")
     ]
 
 
@@ -1719,14 +1455,8 @@ knownGaps = Group "Known gaps: current and fixed"
                                                               "let g : Document =\n  r = \"a\" - 1\n")
     , ("gap 10 (fixed): a reserved $ name is called an attribute key", fixedGap $ failsWith "for your attribute"
                                                               "let g : Document =\n  r = get\n  where get = 1\n")
-    , ("gap 11 (fixed): a parameter named fn",      fixedGap $ Lisp.failsWith "A fn is written"
-                                                              "(define/procedure call (fn) (fn)) (document g (:r (call 1)))")
-    , ("gap 14 (fixed): a record of only inlays is made", Lisp.compilesToJSON "(define/procedure a () (:k 1)) (define/procedure b () (:j 2)) (document g (make record (inlay (a)) (inlay (b))))"
-                                                              "{\"k\": 1, \"j\": 2}")
     , ("gap 17 (fixed): a URI's empty root path is dropped", fixedGap $ compilesToJSON "let g : Document =\n  u = \"https://a.org/\" :: Uri\n"
                                                                    "{\"u\": \"https://a.org\"}")
-    , ("gap 18 (fixed): an attribute pair among values has no hint", fixedGap $ Lisp.failsWithout "(1 (:a 2))"
-                                                                 "(document g (:r (1 :a 2)))")
     , ("gap 21 (fixed): validate rejects a \\u escape", fixedGap . withTests 1 . property $
                                                     assert (either (const True) (const False)
                                                                    (validate "t.json" "{\"k\": \"\\u00e9\"}" defaultOptions)))
@@ -1741,8 +1471,6 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                       "{\"u\": \"https://a.org/x/y\"}")
     , ("gap 22 (fixed): so is a leading one",      fixedGap $ compilesToJSON "let g : Document =\n  u = \"https://a.org//x\" :: Uri\n"
                                                                    "{\"u\": \"https://a.org/x\"}")
-    , ("gap 23 (fixed): an unterminated string is reported where the input ends", fixedGap $ Lisp.importsFailAt "SYN0000" ("inline-test", 1, 21) ["Malformed or unrecognized lexical token sequence"] []
-                                                                                "(document g (:r \"open))")
     , ("gap 24 (fixed): #date accepts a year of fewer than four digits", fixedGap $ compilesToJSON "let g : Document =\n  d = \"81-01-01T00:00:00Z\" :: Date\n"
                                                                                 "{\"d\": \"81-01-01T00:00:00Z\"}")
     , ("gap 25: warning codes collide across categories", withTests 1 . property $
@@ -1752,10 +1480,10 @@ knownGaps = Group "Known gaps: current and fixed"
                                                     === ["WRN0000", "WRN0000", "WRN0000"])
     , ("gap 26: an unknown export is a lexical error", importsFailAt "SYN0000" ("inline-test", 1, 8) ["The module exports 'f', but defines no function by that name"] []
                                                                     "export f\nlet g : Document =\n  r = 1\n")
-    , ("gap 31: a key cannot hold a '.'",            Lisp.importsFailAt "SYN0000" ("inline-test", 1, 19) ["Unexpected token: '.'"] []
-                                                                     "(document g (:ex:a.b 1 :y 2))")
-    , ("gap 31: a '/' ends a key",                   Lisp.importsFailAt "SCP0000" ("inline-test", 1, 19) ["variableName = \"/b\""] []
-                                                                     "(document g (:ex:a/b 1 :y 2))")
+    , ("gap 31: a key cannot hold a '.'",            importsFailAt "SYN0000" ("inline-test", 2, 5) ["unexpected ':'"] []
+                                                                     "let g : Document =\n  ex:a.b = 1\n  y = 2\n")
+    , ("gap 31: nor a '/'",                          importsFailAt "SYN0000" ("inline-test", 2, 5) ["unexpected ':'"] []
+                                                                     "let g : Document =\n  ex:a/b = 1\n  y = 2\n")
     , ("gap 31: a '#' ends a key",                   compilesToJSON
                                                                      "let g : Document =\n  ex:a = 1 :: B\n  y    = 2\n"
                                                                      "{\"ex:a\": 1, \"y\": 2}")
@@ -1786,16 +1514,8 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "{\"r\": \"a\"}")
     , ("gap 44 (fixed): an uncalled function's recursion", fixedGap $ compilesToJSON "let f = f\nlet g : Document =\n  r = 1\n"
                                                                    "{\"r\": 1}")
-    , ("gap 45: a binding of and is ignored at a call", Lisp.compilesToJSON "(document g (let ($and (fn (a b) 1)) (:r (and true false))))"
-                                                                   "{\"r\": false}")
-    , ("gap 45: and of with",                        Lisp.compilesToJSON "(document g (let ($with (fn (a b) 1)) (:r (with (:a 1) :b 2))))"
-                                                                   "{\"r\": {\"a\": 1, \"b\": 2}}")
     , ("gap 46 (fixed): an unknown top-level form is named by its Haskell constructor", fixedGap $ importsFailAt "SYN0000" ("inline-test", 1, 2) ["Invalid top-level keyword: Symbol"] []
                                                                    "(foo f () 1)\n(document g (:r 1))")
-    , ("an unknown top-level form is named as written", Lisp.importsFailAt "SYN0000" ("inline-test", 1, 2) ["'foo' cannot begin a form at the top level", "A file's top level holds"] []
-                                                                   "(foo f () 1)\n(document g (:r 1))")
-    , ("and a top level that is not a form",       Lisp.importsFailAt "SYN0000" ("inline-test", 1, 1) ["A top-level form begins with '(', not ':k'"] []
-                                                                   ":k (document g (:r 1))")
     , ("gap 47 (fixed): a name that begins with null is read as null and a name", fixedGap $ failsWith "Expected a function name"
                                                                    "let null_result x = x\nlet g : Document =\n  r = null_result 1\n")
     , ("gap 47 (fixed): and one that begins with true", fixedGap $ failsWith "Expected a function name"
@@ -1808,14 +1528,6 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "{\"a\": 9999999, \"b\": 1.0e7, \"c\": 1.23456789e8}")
     , ("gap 48 (fixed): and so is a small fraction", fixedGap $ compilesToJSON "let g : Document =\n  r = 0.00001\n"
                                                                    "{\"r\": 1.0e-5}")
-    , ("gap 49 (fixed): a define/constant in an expression is an unknown qualifier define", fixedGap $ Lisp.failsWith "qualifierName = \"define\""
-                                                                   "(document g (:r (define/constant q 1)))")
-    , ("gap 49 (fixed): not the error a local definition is", fixedGap $ Lisp.failsWithout "can only appear at the top level of a file"
-                                                                   "(document g (:r (define/constant q 1)))")
-    , ("gap 49 (fixed): a define/constant in an expression is a local definition", Lisp.failsWith "A definition can only appear at the top level of a file."
-                                                                   "(document g (:r (define/constant q 1)))")
-    , ("gap 49 (fixed): and so is a define/refinement", Lisp.failsWith "A definition can only appear at the top level of a file."
-                                                                   "(document g (:r (define/refinement p (#record r) true)))")
     , ("gap 50 (fixed): satisfies is false when an assertion inside the refinement fails", fixedGap $ compilesToJSON "refinement Labelled =\n  <r ∈ Record : (get r label :: Text) == \"x\">\nlet g : Document =\n  r = satisfies (label = 1) (?%subject :: Labelled)\n"
                                                                    "{\"r\": false}")
     , ("gap 51: decimal arithmetic is binary floating point", compilesToJSON "let g : Document =\n  a = 0.1 + 0.2\n  b = 3 * 1.1\n  c = fold [ 3.72 | 3.36 | 3.4 ] 0 (+)\n"
@@ -1842,7 +1554,7 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "let g : Document =\n  f = (+)\n")
     , ("gap 63 (fixed): a unit of an infinite amount is a duration of 309 digits", fixedGap $ compilesToJSON "let g : Document =\n  r = days (100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0 * 10)\n"
                                                                    ("{\"r\": \"P17976931348623160" <> T.replicate 292 "0" <> "D\"}"))
-    , ("gap 64: a unit of a negative amount is no duration",  Lisp.compilesToJSON "(document g (:r (days -2)))"
+    , ("gap 64: a unit of a negative amount is no duration", compilesToJSON "let g : Document =\n  r = days (0 - 2)\n"
                                                                    "{\"r\": \"-P2D\"}")
     , ("gap 65 (fixed): arrays holding a function are never equal", fixedGap $ compilesToJSON "let g : Document =\n  r = xs == xs\n  where xs = map [ 1 ] (fn x => not)\n"
                                                                    "{\"r\": false}")
@@ -1854,8 +1566,6 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "let g : Document =\n  r = 20\n        | Number = \"a number\"\n        | otherwise = \"other\"\n")
     , ("gap 67 (fixed): a refinement recursive through its subject's type is refused", fixedGap $ failsWith "'name-tree' calls itself"
                                                                    "refinement Name-Tree =\n  doc \"A Name, whose parts are Names.\"\n  <n ∈ Record type -> \"Name\" content -> Text .. ∪ Record type -> \"Name\" part -> (Array Name-Tree) .. : true>\nlet g : Document =\n  r = (type = \"Name\" part = [ (type = \"Name\"; content = \"Manet\") ]) :: Name-Tree\n")
-    , ("gap 70 (fixed): a malformed type's hint writes record types and text by their old names", fixedGap $ Lisp.failsWith "(record :label string)"
-                                                                   "(define/refinement p <m ⊢ (∪ 1)> (doc \"d\")) (document g (:r 1))")
     , ("gap 70 (fixed): and so does an assertion's",               fixedGap $ failsWith "x string), or"
                                                                    "let g : Document =\n  r = 1 :: (union 1)\n")
     , ("gap 69 (fixed): a body asking its subject of itself is offered as a type naming the subject", fixedGap $ warnsWith "Refinement ∖ R"

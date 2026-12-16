@@ -4069,6 +4069,54 @@ A =where= on a line of its own, its bindings below at its column, is read after 
 
 /Fixed/ (2026-12-17): a =where='s bindings stand at its column or right of it, whatever the block around it.
 
+** OPEN In ML, a record type naming a key twice is refused as no type, the key unnamed
+:PROPERTIES:
+:ID:       118
+:FOUND:    2026-12-17
+:PINNED:   =gap 118= in =knownMLGaps=
+:END:
+=Record k -> Text; k -> Number= is refused, rightly, but as =This is not a type.= at the type's first column, naming neither the key nor where it is written again, as the Lisp's message did, at the second pair. Found writing the language tests in ML (2026-12-17).
+
+** OPEN In ML, a chained ∖ is refused as an unexpected sign, its rule unsaid
+:PROPERTIES:
+:ID:       119
+:FOUND:    2026-12-17
+:PINNED:   =gap 119= in =knownMLGaps=
+:END:
+=Value ∖ Text ∖ Number= is refused, rightly, but as =unexpected '∖'= among what was expected, not saying that =∖= does not chain and to group one side with =( )=, as the Lisp's =setminus does not chain= did; after =∈=, the leftover =∖= is read as an operator of no order with it. Found writing the language tests in ML (2026-12-17).
+
+** OPEN In ML, a record of includes alone is read as an array
+:PROPERTIES:
+:ID:       120
+:FOUND:    2026-12-17
+:PINNED:   =gap 120= in =knownMLGaps=
+:END:
+=(include (a = 1); include (b = 2))=, and a block of =include= lines alone, are read as an array of what they include spliced, the Lisp's rule that inlays alone are an array, and a record included is refused, =a valid Array … to inlay=. The Lisp wrote such a record =(make record (inlay …) …)=, which ML has no spelling of, so a record made of includes alone cannot be written. Found writing the language tests in ML (2026-12-17).
+
+** OPEN In ML, a text never closed runs to the input's end, reported there
+:PROPERTIES:
+:ID:       121
+:FOUND:    2026-12-17
+:PINNED:   =gap 121= in =knownMLGaps=
+:END:
+A text whose closing quote is missing, =r = "open=, takes the lines after it as its text, a line break being no end of a text, and is refused where the input ends as =unexpected end of input=, never at its opening quote; the Lisp said =This string is never closed= there. Several lines are written as =prose=, so a text might end at its line. Found writing the language tests in ML (2026-12-17).
+
+** OPEN In ML, a range in steps has no spelling
+:PROPERTIES:
+:ID:       122
+:FOUND:    2026-12-17
+:PINNED:   =gap 122= in =knownMLGaps=
+:END:
+The Lisp's =(2 4 .. 10)=, a range whose first two numbers give its step, =[2, 4, 6, 8, 10]=, and its refusal of a step of 0, cannot be written in ML: =[2 4 .. 10]= is a literal applied, =[2 | 4 .. 10]= and Haskell's =[2, 4 .. 10]= are refused. Only =[start .. end]= is read. Found writing the language tests in ML (2026-12-17).
+
+** OPEN In ML, a guard takes a number bare but not a truth value
+:PROPERTIES:
+:ID:       123
+:FOUND:    2026-12-17
+:PINNED:   =gap 123= in =knownMLGaps=
+:END:
+A guard's argument is read as a type, where a number is read bare, =| Eq 3 = …=, but =true= and =false= are not: =| When false = …= is refused, =unexpected 'f'=, and =| When (false) = …= is read. Found writing the language tests in ML (2026-12-17).
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE

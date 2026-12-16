@@ -261,6 +261,20 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  y = x"
           , "let out : Document ="
           , "  r = f 1" ]))
+    , ("gap 118: a record type naming a key twice is refused as no type, at its first column, the key unnamed",
+          refusedWith "line 1, col 12" "This is not a type." "let f (r : Record k -> Text; k -> Number) = r")
+    , ("gap 119: a chained ∖ is refused as an unexpected sign, its rule unsaid",
+          refusedWith "line 1, col 25" "unexpected '\\8726'" "let f (x : Value ∖ Text ∖ Number) = x")
+    , ("gap 120: a record of includes alone is read as an array, and a record included refused", mlFails (ml
+          [ "let out : Document ="
+          , "  r = (include (a = 1); include (b = 2))" ]) ["a valid Array (or Function resolving to an Array) to inlay"])
+    , ("gap 121: a text never closed runs to the input's end, reported there, not at its opening quote",
+          refusedWith "line 4, col 1" "unexpected end of input" (ml [ "let out : Document =", "  r = \"open", "  s = 1" ]))
+    , ("gap 122: a range in steps, the Lisp's (2 4 .. 10), has no ML spelling", mlFailsToParse (ml
+          [ "let out : Document ="
+          , "  r = [2 | 4 .. 10]" ]))
+    , ("gap 123: a guard takes a number bare but not a truth value, When false refused",
+          refusedWith "line 2, col 16" "unexpected 'f'" (ml [ "let out : Document =", "  r = 1 | When false = \"a\"", "        | otherwise = \"c\"" ]))
     , ("gap 105: a document of several lines is refused with a hint in the Lisp's syntax", mlFails (ml
           [ "let f r = r"
           , "let out : Document ="
