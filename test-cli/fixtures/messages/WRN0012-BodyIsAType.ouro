@@ -3,4 +3,4 @@ refinement Painting =
   <w ∈ Record : w ∈ (Record type -> "HumanMadeObject" ..) and w ∈ Has classified_as>
 
 let g : Document =
-  r = (type = "HumanMadeObject" classified_as = [ "painting" ]) :: Painting
+  r = (type = "HumanMadeObject"; classified_as = [ "painting" ]) :: Painting

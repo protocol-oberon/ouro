@@ -1,7 +1,7 @@
 
 refinement Person =
   doc "A Linked Art Person."
-  Record type -> "Person" _label -> Text ..
+  Record type -> "Person"; _label -> Text ..
 
 
 let credit (who : Record)
@@ -13,4 +13,4 @@ let credit (who : Record)
 
 
 let g : Document =
-  r = credit (type = "Person" _label = "Manet")
+  r = credit (type = "Person"; _label = "Manet")

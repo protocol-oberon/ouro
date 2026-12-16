@@ -60,7 +60,7 @@ heads = Group "Case: heads are types, asked of the subject"
       -- As it runs, what the earlier heads answered decides later ones, the branch taken the same
     , ("a head within one that failed is not asked", compilesToJSON (person <> "let g : Document =\n  r = (x = 1)\n        | Person = \"p\"\n        | Person ∩ Has x = \"px\"\n        | Record = \"r\"\n        | otherwise = \"o\"\n")
                                                                     "{\"r\": \"r\"}")
-    , ("a head the earlier ones leave open is",      compilesToJSON (person <> "let g : Document =\n  r = (type = \"Person\" x = 1)\n        | Has y = \"y\"\n        | Person ∩ Has x = \"px\"\n        | otherwise = \"o\"\n")
+    , ("a head the earlier ones leave open is",      compilesToJSON (person <> "let g : Document =\n  r = (type = \"Person\"; x = 1)\n        | Has y = \"y\"\n        | Person ∩ Has x = \"px\"\n        | otherwise = \"o\"\n")
                                                                     "{\"r\": \"px\"}")
 
       -- Results: judged against the type the model states the case gives
@@ -204,10 +204,10 @@ bodyless = Group "Refinements: body-less, true by their signature"
                                                                     "{\"r\": \"a person\"}")
     , ("asked, it is true in its domain",            compilesToJSON (person <> "let g : Document =\n  r = (type = \"Person\") ∈ Person\n")
                                                                     "{\"r\": true}")
-    , ("it may recurse through its domain",          compilesToJSON (nameTree <> "let g : Document =\n  r = (type = \"Name\" part = [ (type = \"Name\" content = \"Manet\") ]) :: Name-Tree\n")
+    , ("it may recurse through its domain",          compilesToJSON (nameTree <> "let g : Document =\n  r = (type = \"Name\"; part = [ (type = \"Name\"; content = \"Manet\") ]) :: Name-Tree\n")
                                                                     "{\"r\": {\"type\": \"Name\", \"part\": [{\"type\": \"Name\", \"content\": \"Manet\"}]}}")
     , ("and fails on a part outside it",             failsWith "rule = Just \"A Name, whose parts are Names.\""
-                                                              (nameTree <> "let g : Document =\n  r = (type = \"Name\" part = [ (type = \"Name\" contents = \"Manet\") ]) :: Name-Tree\n"))
+                                                              (nameTree <> "let g : Document =\n  r = (type = \"Name\"; part = [ (type = \"Name\"; contents = \"Manet\") ]) :: Name-Tree\n"))
     , ("an unknown refinement in its domain is named", failsWith "Titeld"
                                                               "refinement T =\n  doc \"t\"\n  Titeld\nlet g : Document =\n  ok = 1\n")
     , ("a procedure still needs a body",             Lisp.failsWith "has no result expression"
@@ -217,7 +217,7 @@ bodyless = Group "Refinements: body-less, true by their signature"
       -- A body that adds nothing to the signature
     , ("a body of true is warned of",                warnsWith "The body of the refinement 'Short' adds nothing to its signature"
                                                               "refinement Short =\n  doc \"Short.\"\n  <x ∈ Text : true>\nlet g : Document =\n  ok = 1\n")
-    , ("a body that is a type is too, as its binder", warnsWith "refinement Painting = Record classified_as -> Value type -> \"HumanMadeObject\""
+    , ("a body that is a type is too, as its binder", warnsWith "refinement Painting = Record classified_as -> Value; type -> \"HumanMadeObject\""
                                                               "refinement Painting =\n  doc \"A painting.\"\n  <w ∈ Record : w ∈ Has classified_as and w ∈ Record type -> \"HumanMadeObject\" ..>\nlet g : Document =\n  ok = 1\n")
       -- In the Lisp until gap 85 is fixed: ML refuses not ( … ) in a set-builder
     , ("has, eq, or and not read as their types",    Lisp.warnsWith "Record ∖ (Has a ∪ Record type -> \"Group\")"
@@ -231,7 +231,7 @@ bodyless = Group "Refinements: body-less, true by their signature"
     ]
     where
     person   = "refinement Person =\n  doc \"A person.\"\n  Record type -> \"Person\" ..\n"
-    nameTree = "refinement Name-Tree =\n  doc \"A Name, whose parts are Names.\"\n  Record type -> \"Name\" content -> Text .. ∪ Record type -> \"Name\" part -> (Array Name-Tree) ..\n"
+    nameTree = "refinement Name-Tree =\n  doc \"A Name, whose parts are Names.\"\n  Record type -> \"Name\"; content -> Text .. ∪ Record type -> \"Name\"; part -> (Array Name-Tree) ..\n"
 
 
 -- A value outside a requirement is a Refinement Failed, which keeps, as data, what was required,

@@ -38,7 +38,7 @@ layout = Group "ML Ouro: a line out of its block"
     , ("moved out mid-block, a line late",        refusedWith "line 6, col 13" "at column 13, but the lines of the block above it are at column 9"
                                                               (production "        took_place_at  = 1" "            carried_out_by = 2"))
     , ("the last moved out, a sibling, silently", sameML (production "            took_place_at  = 1" "        carried_out_by = 2")
-                                                         "let o : Document = wrapped (produced_by = (type = \"Production\" took_place_at = 1) carried_out_by = 2)")
+                                                         "let o : Document = wrapped (produced_by = (type = \"Production\"; took_place_at = 1); carried_out_by = 2)")
     ]
     where
     production third fourth = ml [ "let o : Document ="
@@ -75,7 +75,7 @@ noGuessing = Group "ML Ouro: a space is application, and the parser never guesse
                                                                  , "    include = 2" ])
                                                              "{\"where\": \"Amsterdam\", \"doc\": 1, \"include\": 2}")
     , ("a keyword as a key on one line",          mlCompiles (ml [ "let out : Document ="
-                                                                 , "    r = (where = 1 with = 2)" ])
+                                                                 , "    r = (where = 1; with = 2)" ])
                                                              "{\"r\": {\"where\": 1, \"with\": 2}}")
 
     -- empty, its kind written beside it
@@ -95,9 +95,9 @@ noGuessing = Group "ML Ouro: a space is application, and the parser never guesse
 closedRecords :: Group
 closedRecords = Group "ML Ouro: a record type closed unless it says .."
     [ ("closed, a record of exactly its keys",    mlCompiles (taking "Record a -> Number" "(a = 1)") "{\"out\": {\"a\": 1}}")
-    , ("closed, a key it does not list refused",  mlFails (taking "Record a -> Number" "(a = 1 b = 2)") ["stepPart = Extra \"b\""])
-    , ("and the type written without ..",         mlFails (taking "Record a -> Number" "(a = 1 b = 2)") ["expectedRefinement = \"Record a -> Number\""])
-    , ("open with .., a key more allowed",        mlCompiles (taking "Record a -> Number .." "(a = 1 b = 2)") "{\"out\": {\"a\": 1, \"b\": 2}}")
+    , ("closed, a key it does not list refused",  mlFails (taking "Record a -> Number" "(a = 1; b = 2)") ["stepPart = Extra \"b\""])
+    , ("and the type written without ..",         mlFails (taking "Record a -> Number" "(a = 1; b = 2)") ["expectedRefinement = \"Record a -> Number\""])
+    , ("open with .., a key more allowed",        mlCompiles (taking "Record a -> Number .." "(a = 1; b = 2)") "{\"out\": {\"a\": 1, \"b\": 2}}")
     , ("a missing key refused by either",         mlFails (taking "Record a -> Number .." "(b = 2)") ["stepPart = Missing \"a\""])
     , ("closed met with a key unlisted, empty",   mlWarns (ml [ "let f (r : (Record a -> Text) ∩ Has b) = r"
                                                               , "let out : Document ="
@@ -207,7 +207,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  ok = 1" ]))
     , ("gap 99 (fixed): a key beginning with @ after an inline record's first pair is refused", fixedGap $ mlFailsToParse (ml
           [ "let out : Document ="
-          , "  r = (a = 1 @id = 2)" ]))
+          , "  r = (a = 1; @id = 2)" ]))
     , ("gap 100 (fixed): a let right of column 1 is read as a definition of its own", fixedGap $ mlCompiles (ml
           [ "let a = 1"
           , "  let b = 2"
@@ -247,7 +247,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 115 (fixed): a built-in given a record holding an error reports a type failure, not the error", fixedGap $ mlFails (ml
           [ "import std/record"
           , "let out : Document ="
-          , "  r = record/adjoin (k = 1) (k = 2 k = 3)" ]) ["expectedRefinement = \"Data \\8745 Record\", actualRefinement = \"Record\""])
+          , "  r = record/adjoin (k = 1) (k = 2; k = 3)" ]) ["expectedRefinement = \"Data \\8745 Record\", actualRefinement = \"Record\""])
     , ("gap 116: parts read by a case's value, an argument, are not seen to go down", mlFails (ml
           [ "refinement Labelled ="
           , "  doc \"d\""

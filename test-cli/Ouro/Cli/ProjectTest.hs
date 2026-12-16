@@ -58,7 +58,7 @@ import qualified Utils                        as Lisp
 packageFiles :: Group
 packageFiles = Group "Builds: package.ouro"
     [ ("no setting is needed",                      readsAs "let package : Document = empty :: Record" (".", "out"))
-    , ("every setting it acts on",                  readsAs "let package : Document = (sources = \"src\" outputs = \"dist\")" ("src", "dist"))
+    , ("every setting it acts on",                  readsAs "let package : Document = (sources = \"src\"; outputs = \"dist\")" ("src", "dist"))
     , ("settings are Ouro values",                  readsAs "let package : Document = (outputs = (\"di\" ++ \"st\"))" (".", "dist"))
     , ("it can import the bundled modules",         readsAs "import linked_art/base\nlet package : Document = (sources = \"src\")" ("src", "out"))
     , ("and only them",                             packageFails "import helpers\nlet package : Document = (sources = \"src\")" "SCP0006" ["missingModule = \"helpers\""])
@@ -74,7 +74,7 @@ packageFiles = Group "Builds: package.ouro"
     , ("with a warning that names :documents",     withTests 1 . property $
                                                     assert (any (T.isInfixOf "replacement = \":documents\"" . T.pack . show)
                                                                 (fst (readPackage "package.ouro" "let package : Document = (graphs = [ \"people/person\" ])"))))
-    , (":documents is read before :graphs",         readsGraphs "let package : Document = (documents = [ \"a/x\" ] graphs = [ \"a/y\" ])" (Just ["a/x"]))
+    , (":documents is read before :graphs",         readsGraphs "let package : Document = (documents = [ \"a/x\" ]; graphs = [ \"a/y\" ])" (Just ["a/x"]))
     , (":documents is an Array, even of one",          packageFails "let package : Document = (documents = \"people/person\")" "TYP0000" ["even when it names one"])
     , (":ouro is the version needed",               readsAs "let package : Document = (ouro = \"0.5\")" (".", "out"))
     , ("no newer than this compiler",               packageFails "let package : Document = (ouro = \"99.0\")" "BLD0015" ["neededOuro = \"99.0\"", "compilerOuro = \"" <> ouroVersion <> "\""])
@@ -91,7 +91,7 @@ packageFiles = Group "Builds: package.ouro"
     , ("a setting of the wrong type",               packageFails "let package : Document = (sources = 1)" "TYP0000" ["The package setting :sources is a String", "a Number"])
     , (":sources is one folder, not an Array",      packageFails "let package : Document = (sources = [ \"src\" | \"lib\" ])" "TYP0000" ["The package setting :sources is a String", "Array"])
     , ("the value is a record of settings",         packageFails "let package : Document = \"src\"" "TYP0000" ["a record of settings"])
-    , ("every wrong setting is reported",           packageFailsTimes 3 "let package : Document = (sorces = \"src\" outputs = 1 ouro = \"1.0\")")
+    , ("every wrong setting is reported",           packageFailsTimes 3 "let package : Document = (sorces = \"src\"; outputs = 1; ouro = \"1.0\")")
     , ("every wrong declaration is reported",       packageFailsTimes 3 "let f = 1\nlet g : Document = (a = 1)\nlet build = 1\nlet package : Document = (sources = \"src\")")
     ]
 
@@ -314,7 +314,7 @@ projectPreludes = Group "Builds: a project's prelude"
                                                                                      , ("vendor/tate/people.ouro", "export twice\nlet twice n = n * 2")
                                                                                      , ("main.ouro", "import tate/people\nlet g : Document =\n  r = people/twice 3") ]
                                                                     [("out" </> "main" </> "g.json", "{\"r\":6}")])
-    , ("and package.ouro itself",                   projectBuildsTo "prelude-package" [ ("package.ouro", "let package : Document = (prelude = \"house\" outputs = (\"di\" ++ \"st\"))"), house, aaa
+    , ("and package.ouro itself",                   projectBuildsTo "prelude-package" [ ("package.ouro", "let package : Document = (prelude = \"house\"; outputs = (\"di\" ++ \"st\"))"), house, aaa
                                                                                       , ("main.ouro", "let g : Document =\n  r = 1") ]
                                                                     [("dist" </> "main" </> "g.json", "{\"r\":1}")])
     , ("a name it does not pass on is unbound",     projectFailsWith "prelude-unbound" [ package, house, aaa, ("main.ouro", "let g : Document =\n  r = 2 * 3") ]

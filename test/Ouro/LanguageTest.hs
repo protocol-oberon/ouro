@@ -455,11 +455,11 @@ types = Group "Types: the rules as they are"
                                                                    "{\"r\": true}")
     , ("a case literal of another type never matches", compilesToJSON "let g : Document =\n  r = 5\n        | \"5\" = \"string\"\n        | otherwise = \"number\"\n"
                                                                    "{\"r\": \"number\"}")
-    , ("records are eq only with their maplets in order", compilesToJSON "let g : Document =\n  r = (a = 1 b = 2) == (b = 2 a = 1)\n"
+    , ("records are eq only with their maplets in order", compilesToJSON "let g : Document =\n  r = (a = 1; b = 2) == (b = 2; a = 1)\n"
                                                                    "{\"r\": false}")
-    , ("and with them in order, they are",              compilesToJSON "let g : Document =\n  r = (a = 1 b = 2) == (a = 1 b = 2)\n"
+    , ("and with them in order, they are",              compilesToJSON "let g : Document =\n  r = (a = 1; b = 2) == (a = 1; b = 2)\n"
                                                                    "{\"r\": true}")
-    , ("distinct keeps records whose maplets differ only in order", compilesToJSON "let g : Document =\n  r = len (distinct [ (a = 1 b = 2) | (b = 2 a = 1) ])\n"
+    , ("distinct keeps records whose maplets differ only in order", compilesToJSON "let g : Document =\n  r = len (distinct [ (a = 1; b = 2) | (b = 2; a = 1) ])\n"
                                                                    "{\"r\": 2}")
 
       -- Ordering and arithmetic
@@ -650,9 +650,9 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": true}")
 
       -- (record :k p …): a record with at least these keys, each value in its type
-    , ("a record with the keys",                    compilesToJSON "let g : Document =\n  r = (label = \"a\" part = [ ]) :: Record label -> Text part -> Array ..\n"
+    , ("a record with the keys",                    compilesToJSON "let g : Document =\n  r = (label = \"a\"; part = [ ]) :: Record label -> Text; part -> Array ..\n"
                                                                    "{\"r\": {\"label\": \"a\", \"part\": []}}")
-    , ("other keys are left alone",                 compilesToJSON "let g : Document =\n  r = (label = \"a\" note = 1) :: Record label -> Text ..\n"
+    , ("other keys are left alone",                 compilesToJSON "let g : Document =\n  r = (label = \"a\"; note = 1) :: Record label -> Text ..\n"
                                                                    "{\"r\": {\"label\": \"a\", \"note\": 1}}")
     , ("a value that is no record is refused",      failsWith "expectedRefinement = \"Record label -> Text ..\""
                                                               "let g : Document =\n  r = \"x\" :: Record label -> Text ..\n")
@@ -661,13 +661,13 @@ operators = Group "Operators: operands and desugaring"
     , ("a value outside its key's type is named",   failsWith "a record whose label is Number"
                                                               "let g : Document =\n  r = (label = 1) :: Record label -> Text ..\n")
     , ("the keys are asked in the order written",   failsWith "a record without label"
-                                                              "let g : Document =\n  r = (part = 1) :: Record label -> Text part -> Array ..\n")
+                                                              "let g : Document =\n  r = (part = 1) :: Record label -> Text; part -> Array ..\n")
     , ("(record) is every record",                  compilesToJSON "let g : Document =\n  a = (empty :: Record) :: Record\n  b = (k = 1) ∈ Record\n  c = 1 ∈ Record\n"
                                                                    "{\"a\": {}, \"b\": true, \"c\": false}")
 
       -- Maplet types, <k ↦ p>: a record type is built from them, and alone one asks the value at
       -- its key, or the element at its position; |-> spells ↦, and both read as at
-    , ("a record type of maplet types",             compilesToJSON "let g : Document =\n  r = (label = \"a\" part = [ ]) :: Record label -> Text part -> Array ..\n"
+    , ("a record type of maplet types",             compilesToJSON "let g : Document =\n  r = (label = \"a\"; part = [ ]) :: Record label -> Text; part -> Array ..\n"
                                                                    "{\"r\": {\"label\": \"a\", \"part\": []}}")
     , ("and so is written in messages",             failsWith "expectedRefinement = \"Record label -> Text ..\""
                                                               "let g : Document =\n  r = (label = 1) :: Record label -> Text ..\n")
@@ -685,7 +685,7 @@ operators = Group "Operators: operands and desugaring"
       -- A text, a number or a boolean written in a type is that one value, its singleton
     , ("a value in a type is its singleton",        compilesToJSON "let g : Document =\n  a = 3 ∈ 3\n  b = 3 ∈ 4\n  c = true ∈ false\n  d = \"é\" ∈ \"é\"\n  e = \"3\" ∈ 3\n"
                                                                    "{\"a\": true, \"b\": false, \"c\": false, \"d\": true, \"e\": false}")
-    , ("so a maplet type can fix a key's value",    compilesToJSON "let g : Document =\n  a = (type = \"Person\" _label = \"M\") ∈ Record type -> \"Person\" ..\n  b = (type = \"Group\") ∈ Record type -> \"Person\" ..\n"
+    , ("so a maplet type can fix a key's value",    compilesToJSON "let g : Document =\n  a = (type = \"Person\"; _label = \"M\") ∈ Record type -> \"Person\" ..\n  b = (type = \"Group\") ∈ Record type -> \"Person\" ..\n"
                                                                    "{\"a\": true, \"b\": false}")
     , ("and a union of them is told apart by the data", compilesToJSON "let g : Document =\n  r = (type = \"Group\") ∈ Record type -> \"Person\" .. ∪ Record type -> \"Group\" ..\n"
                                                                    "{\"r\": true}")
@@ -694,7 +694,7 @@ operators = Group "Operators: operands and desugaring"
 
       -- Binders, ?x: a part named where the refinement holds, in a parameter's type or a case
       -- branch's, bound around the body; the subject keeps its own name
-    , ("a parameter's type names the parts it reads", compilesToJSON "let span (r : Record begin -> ?b end -> ?e ..) = [ b | e ]\nlet g : Document =\n  r = span (begin = \"a\" end = \"b\")\n"
+    , ("a parameter's type names the parts it reads", compilesToJSON "let span (r : Record begin -> ?b; end -> ?e ..) = [ b | e ]\nlet g : Document =\n  r = span (begin = \"a\"; end = \"b\")\n"
                                                                    "{\"r\": [\"a\", \"b\"]}")
     , ("a binder can hold a type",                  compilesToJSON "let label_of (r : Record _label -> (?l : Line)) = l\nlet g : Document =\n  r = label_of (_label = \"Manet\")\n"
                                                                    "{\"r\": \"Manet\"}")
@@ -726,7 +726,7 @@ operators = Group "Operators: operands and desugaring"
                                                               (titledLisp <> "(define/refinement broken (<x ⊢ number>) (eq <x ⊢ text> \"s\")) (document g (:r <(:k 1) ⊢ (record :k broken)>))"))
     , ("a refinement through its own keys descends", compilesToJSON "refinement Tree =\n  doc \"A leaf, or parts that are trees.\"\n  <n ∈ Record : n ∈ Record leaf -> Text .. ∪ Record part -> (Array Tree) ..>\nlet g : Document =\n  r = (part = [ (leaf = \"a\") ]) ∈ Tree\n"
                                                                    "{\"r\": true}")
-    , ("a record type is read",                     compilesToJSON "let f (r : Record label -> Text part -> (Array Record) ..) = r\nlet g : Document =\n  ok = 1\n"
+    , ("a record type is read",                     compilesToJSON "let f (r : Record label -> Text; part -> (Array Record) ..) = r\nlet g : Document =\n  ok = 1\n"
                                                                    "{\"ok\": 1}")
     , ("(record) is read too",                      compilesToJSON "let f (r : Record) = r\nlet g : Document =\n  ok = 1\n"
                                                                    "{\"ok\": 1}")
@@ -1498,7 +1498,7 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                 "{\"r\": [1, 2]}")
     , ("image compares records by value",        compilesToJSON "let g : Document =\n  r = image (p = [ (t = (id = 1)) | (t = (id = 1)) ]) p t\n"
                                                                 "{\"r\": [{\"id\": 1}]}")
-    , ("image compares kinds by id",             compilesToJSON "let g : Document =\n  r = image (p = [ (t = [ (id = \"a\" _label = \"x\") ]) | (t = [ (id = \"a\" _label = \"y\") ]) ]) p t id\n"
+    , ("image compares kinds by id",             compilesToJSON "let g : Document =\n  r = image (p = [ (t = [ (id = \"a\"; _label = \"x\") ]) | (t = [ (id = \"a\"; _label = \"y\") ]) ]) p t id\n"
                                                                 "{\"r\": [\"a\"]}")
     , ("image takes a hole",                     Lisp.compilesToJSON "(document g (:r (map ((:k 1) (:k (2 3))) (image ? k))))"
                                                                 "{\"r\": [[1], [2, 3]]}")
@@ -1853,7 +1853,7 @@ knownGaps = Group "Known gaps: current and fixed"
     , ("gap 68 (fixed): a name heading a case branch is an inexhaustive case", fixedGap $ failsWith "Guard condition operator missing from internal builtin registry"
                                                                    "let g : Document =\n  r = 20\n        | Number = \"a number\"\n        | otherwise = \"other\"\n")
     , ("gap 67 (fixed): a refinement recursive through its subject's type is refused", fixedGap $ failsWith "'name-tree' calls itself"
-                                                                   "refinement Name-Tree =\n  doc \"A Name, whose parts are Names.\"\n  <n ∈ Record type -> \"Name\" content -> Text .. ∪ Record type -> \"Name\" part -> (Array Name-Tree) .. : true>\nlet g : Document =\n  r = (type = \"Name\" part = [ (type = \"Name\" content = \"Manet\") ]) :: Name-Tree\n")
+                                                                   "refinement Name-Tree =\n  doc \"A Name, whose parts are Names.\"\n  <n ∈ Record type -> \"Name\" content -> Text .. ∪ Record type -> \"Name\" part -> (Array Name-Tree) .. : true>\nlet g : Document =\n  r = (type = \"Name\" part = [ (type = \"Name\"; content = \"Manet\") ]) :: Name-Tree\n")
     , ("gap 70 (fixed): a malformed type's hint writes record types and text by their old names", fixedGap $ Lisp.failsWith "(record :label string)"
                                                                    "(define/refinement p <m ⊢ (∪ 1)> (doc \"d\")) (document g (:r 1))")
     , ("gap 70 (fixed): and so does an assertion's",               fixedGap $ failsWith "x string), or"

@@ -100,7 +100,7 @@ valuePatterns = Group "Scoping: value patterns, no quoting"
                                                                "(document g (:t (6 3) :r 3))")
     , ("nested literal arrays match exactly",     Lisp.compilesLike "(document g (let ($t ((1 2) 3)) (:t t :r (case t (((1 2) ?x) x) (otherwise 0)))))"
                                                                "(document g (:t ((1 2) 3) :r 3))")
-    , ("record patterns match by key",            compilesLike (person "Record type -> \"Person\" _label -> ?l .. = l") (personWith "\"Manet\""))
+    , ("record patterns match by key",            compilesLike (person "Record type -> \"Person\"; _label -> ?l .. = l") (personWith "\"Manet\""))
     , ("record patterns are open",                compilesLike (person "Record type -> \"Person\" .. = \"person\"") (personWith "\"person\""))
     , ("symbols in patterns compare by value",    compilesLike "let g : Document =\n  pt = pt\n  p  = p\n  r  = p\n         | Record type -> pt .. = \"yes\"\n         | otherwise = \"no\"\n  where pt = \"Person\"\n        p  = (type = \"Person\")\n"
                                                                "let g : Document =\n  pt = \"Person\"\n  p  =\n    type = \"Person\"\n  r  = \"yes\"\n")
@@ -120,7 +120,7 @@ valueGetAndErrors = Group "Scoping: value-based get, no hidden errors"
                                                                "let g : Document =\n  rec =\n    a = 1\n  r   = 1\n")
     , ("get through a case result",               compilesLike "let g : Document =\n  f   = f\n  rec = rec\n  r   = get rec a\n  where f   = 1\n        rec = (f\n                 | 1 = (a = \"one\")\n                 | otherwise = (a = \"other\"))\n"
                                                                "let g : Document =\n  f   = 1\n  rec =\n    a = \"one\"\n  r   = \"one\"\n")
-    , ("get through an inlay",                    compilesLike "let mk n =\n  a = n\nlet g : Document =\n  rec = rec\n  r   = get rec inner a\n  where rec = (inner = (x = 0 include (mk 1)))\n"
+    , ("get through an inlay",                    compilesLike "let mk n =\n  a = n\nlet g : Document =\n  rec = rec\n  r   = get rec inner a\n  where rec = (inner = (x = 0; include (mk 1)))\n"
                                                                "let g : Document =\n  rec =\n    inner =\n      x = 0\n      a = 1\n  r   = 1\n")
     , ("errors in unused let bindings are reported", failsToCompile "let g : Document =\n  a = 1\n  where unused = 1 / 0\n")
     , ("errors in unused arguments are reported", failsToCompile "let k a b = a\nlet g : Document =\n  a = k 1 (1 / 0)\n")
@@ -184,7 +184,7 @@ personWith :: Text -> Text
 personWith rValue = "let g : Document =\n  p = " <> manet <> "\n  r = " <> rValue <> "\n"
 
 manet :: Text
-manet = "(id = \"https://linked.art/example/person/manet\" type = \"Person\" _label = \"Manet\")"
+manet = "(id = \"https://linked.art/example/person/manet\"; type = \"Person\"; _label = \"Manet\")"
 
 manetLisp :: Text
 manetLisp = "(:id \"https://linked.art/example/person/manet\" :type \"Person\" :_label \"Manet\")"

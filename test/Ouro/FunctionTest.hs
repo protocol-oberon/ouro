@@ -237,7 +237,7 @@ threading = Group "Functions: with and -> build a value step by step"
                                                                 <> "let core (id : Uri) type label =\n  id     = id\n  type   = type\n  _label = label\n"
                                                                 <> "let aat id label = core (\"http://vocab.getty.edu/aat/\" ++ id) \"Type\" label\n"
                                                                 <> "let classified r t = r with classified_as = [ t ]\n"
-                                                                <> "let named r n = r with identified_by = [ (type = \"Name\" content = n) ]\n"
+                                                                <> "let named r n = r with identified_by = [ (type = \"Name\"; content = n) ]\n"
                                                                 <> "let g : Document =\n"
                                                                 <> "  core \"https://linked.art/example/place/amsterdam/1\" \"Place\" \"Amsterdam\"\n"
                                                                 <> "  |> classified (aat \"300008389\" \"City\")\n  |> named \"Amsterdam\"\n  |> linked_art/document\n" )
@@ -271,15 +271,15 @@ adjoining = Group "Functions: adjoin adds to a property's set of values"
                                                                  "{\"r\": {\"k\": [1, 2]}}")
     , ("the values there are kept as they are",   compilesToJSON "import std/record\nlet g : Document =\n  r = record/adjoin (k = [ 1 | 1 ]) (k = [ 1 | 3 ])\n"
                                                                  "{\"r\": {\"k\": [1, 1, 3]}}")
-    , ("a key keeps its place, a new one is last", compilesToJSON "import std/record\nlet g : Document =\n  r = record/adjoin (a = 1 k = 2 z = 3) (k = 4 new = 5)\n"
+    , ("a key keeps its place, a new one is last", compilesToJSON "import std/record\nlet g : Document =\n  r = record/adjoin (a = 1; k = 2; z = 3) (k = 4; new = 5)\n"
                                                                  "{\"r\": {\"a\": 1, \"k\": [2, 4], \"z\": 3, \"new\": [5]}}")
-    , ("records are compared by value",           compilesToJSON "import std/record\nlet g : Document =\n  r = record/adjoin (k = [ (id = \"a\") ]) (k = (id = \"a\") k2 = 1)\n"
+    , ("records are compared by value",           compilesToJSON "import std/record\nlet g : Document =\n  r = record/adjoin (k = [ (id = \"a\") ]) (k = (id = \"a\"); k2 = 1)\n"
                                                                  "{\"r\": {\"k\": [{\"id\": \"a\"}], \"k2\": [1]}}")
     , ("an array adds elements not there",        compilesToJSON "let g : Document =\n  r = adjoin [ 1 | 2 ] 2 3\n"
                                                                  "{\"r\": [1, 2, 3]}")
-    , ("an inlay's attribute pairs are adjoined", compilesToJSON "let g : Document =\n  r = adjoin (k = [ 1 ]) (inlay (k = 2 j = 3))\n"
+    , ("an inlay's attribute pairs are adjoined", compilesToJSON "let g : Document =\n  r = adjoin (k = [ 1 ]) (inlay (k = 2; j = 3))\n"
                                                                  "{\"r\": {\"k\": [1, 2], \"j\": [3]}}")
-    , ("a context is gathered, as any key's",     compilesToJSON "import std/record\nlet g : Document =\n  record/adjoin (k = 1 @context = \"https://linked.art/ns/v1/linked-art.json\") (k = 2 @context = \"https://e.org/c.json\")\n"
+    , ("a context is gathered, as any key's",     compilesToJSON "import std/record\nlet g : Document =\n  record/adjoin (k = 1; @context = \"https://linked.art/ns/v1/linked-art.json\") (k = 2; @context = \"https://e.org/c.json\")\n"
                                                                  "{\"k\": [1, 2], \"@context\": [\"https://linked.art/ns/v1/linked-art.json\", \"https://e.org/c.json\"]}")
     , ("adjoin with nothing to add is the value", compilesToJSON "let g : Document =\n  r = adjoin (k = 1)\n"
                                                                  "{\"r\": {\"k\": 1}}")
@@ -291,17 +291,17 @@ adjoining = Group "Functions: adjoin adds to a property's set of values"
                                                                  "{\"r\": {\"k\": [1, 2]}}")
 
     -- A step, and a function by the placeholder rule
-    , ("-> threads adjoin with with",             compilesToJSON "import std/record\nlet g : Document =\n  r = (t = \"X\") with _label = \"L\" |> record/adjoin (k = 1) |> record/adjoin (k = 1 k2 = 2)\n"
+    , ("-> threads adjoin with with",             compilesToJSON "import std/record\nlet g : Document =\n  r = (t = \"X\") with _label = \"L\" |> record/adjoin (k = 1) |> record/adjoin (k = 1; k2 = 2)\n"
                                                                  "{\"r\": {\"t\": \"X\", \"_label\": \"L\", \"k\": [1], \"k2\": [2]}}")
     , ("a fn adjoining can be mapped",            compilesToJSON "import std/record\nlet g : Document =\n  r = map [ (k = 1) | (j = 2) ] (fn r => record/adjoin r (k = 9))\n"
                                                                  "{\"r\": [{\"k\": [1, 9]}, {\"j\": 2, \"k\": [9]}]}")
     , ("a pipeline builds a Linked Art record",   compilesToJSON ( "import std/record\n"
-                                                                <> "let aat id label = (id = (\"http://vocab.getty.edu/aat/\" ++ id) :: Uri type = \"Type\" _label = label)\n"
+                                                                <> "let aat id label = (id = (\"http://vocab.getty.edu/aat/\" ++ id) :: Uri; type = \"Type\"; _label = label)\n"
                                                                 <> "let g : Document =\n"
-                                                                <> "  (id = \"https://linked.art/example/place/amsterdam/1\" :: Uri type = \"Place\" _label = \"Amsterdam\")\n"
+                                                                <> "  (id = \"https://linked.art/example/place/amsterdam/1\" :: Uri; type = \"Place\"; _label = \"Amsterdam\")\n"
                                                                 <> "  |> record/adjoin (classified_as = aat \"300008389\" \"City\")\n"
                                                                 <> "  |> record/adjoin (classified_as = [ aat \"300008389\" \"City\" | aat \"300008375\" \"Town\" ])\n"
-                                                                <> "  |> record/adjoin (identified_by = (type = \"Name\" content = \"Amsterdam\"))\n" )
+                                                                <> "  |> record/adjoin (identified_by = (type = \"Name\"; content = \"Amsterdam\"))\n" )
                                                                  ( "{\"id\": \"https://linked.art/example/place/amsterdam/1\", \"type\": \"Place\", \"_label\": \"Amsterdam\", "
                                                                 <> "\"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300008389\", \"type\": \"Type\", \"_label\": \"City\"}, "
                                                                 <> "{\"id\": \"http://vocab.getty.edu/aat/300008375\", \"type\": \"Type\", \"_label\": \"Town\"}], "
@@ -319,7 +319,7 @@ adjoining = Group "Functions: adjoin adds to a property's set of values"
     , ("an error in a value is reported",         failsWith "a Number + a String"
                                                             "import std/record\nlet g : Document =\n  r = record/adjoin (k = 1) (k = 1 + \"a\")\n")
     , ("a key is written once, as in a record",   failsWith "The key 'k' is written twice"
-                                                            "import std/record\nlet g : Document =\n  r = record/adjoin (k = 1) (k = 2 k = 3)\n")
+                                                            "import std/record\nlet g : Document =\n  r = record/adjoin (k = 1) (k = 2; k = 3)\n")
     , ("record/adjoin takes two records",         failsWith "IncorrectArity"
                                                             "import std/record\nlet g : Document =\n  r = record/adjoin (k = 1)\n")
     , ("adjoin cannot be a function name",        failsWith "'adjoin' is read by its syntax before any name is bound"
@@ -426,8 +426,8 @@ properties = Group "Properties: define/refinement"
       -- Otherwise it is a function as any other
     , ("it can ask itself, going down",           compilesToJSON ( "refinement Labelled =\n  doc \"d\"\n"
                                                                 <> "  <r ∈ Record : r ∈ Has _label and (r | Record part -> ?ps .. = forall ps (fn p => p ∈ Labelled) | otherwise = true)>\n"
-                                                                <> "let g : Document =\n  a = (_label = \"A\" part = [ (_label = \"B\") ]) ∈ Labelled\n"
-                                                                <> "  b = (_label = \"A\" part = [ (x = 1) ]) ∈ Labelled\n" )
+                                                                <> "let g : Document =\n  a = (_label = \"A\"; part = [ (_label = \"B\") ]) ∈ Labelled\n"
+                                                                <> "  b = (_label = \"A\"; part = [ (x = 1) ]) ∈ Labelled\n" )
                                                                  "{\"a\": true, \"b\": false}")
     , ("it shares the defn's namespace",          failsWith "defined more than once"
                                                             "let titled x = 1\nrefinement Titled =\n  <r ∈ Record : true>\nlet g : Document =\n  r = 1\n")

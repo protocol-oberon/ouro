@@ -33,8 +33,8 @@ offside = Group "ML parser: the offside rule"
       ("a record's pairs at one column",          writes (ml [ "let out : Document =", "  a = 1", "  b = 2" ]) "{\"a\": 1, \"b\": 2}")
     , ("a block begun on the = line",             same (ml [ "let r = a = 1", "        b = 2" ]) (ml [ "let r =", "  a = 1", "  b = 2" ]))
     , ("any column right of the item",            same (ml [ "let r =", "      a = 1", "      b = 2" ]) (ml [ "let r =", "  a = 1", "  b = 2" ]))
-    , ("a nested block, deeper",                  same (ml [ "let r =", "  a =", "    b = 1", "  c = 2" ]) "let r = (a = (b = 1) c = 2)")
-    , ("a block's end, its item's next sibling",  same (ml [ "let r =", "  a =", "    b = 1", "    c = 2", "  d = 3" ]) "let r = (a = (b = 1 c = 2) d = 3)")
+    , ("a nested block, deeper",                  same (ml [ "let r =", "  a =", "    b = 1", "  c = 2" ]) "let r = (a = (b = 1); c = 2)")
+    , ("a block's end, its item's next sibling",  same (ml [ "let r =", "  a =", "    b = 1", "    c = 2", "  d = 3" ]) "let r = (a = (b = 1; c = 2); d = 3)")
 
       -- A line deeper goes on with the item above
     , ("a deeper line goes on with its item",     same (ml [ "let n =", "  1 +", "    2" ]) "let n = 1 + 2")
@@ -58,7 +58,7 @@ offside = Group "ML parser: the offside rule"
     , ("a where at the record's column, over it", writes (ml [ "let out : Document =", "  a = x", "  b = x + 1", "  where x = 1" ]) "{\"a\": 1, \"b\": 2}")
     , ("a where right of a pair, over its value", writes (ml [ "let out : Document =", "  a = x", "      where x = 1", "  b = 2" ]) "{\"a\": 1, \"b\": 2}")
     , ("a where under an expression's body",      writes (ml [ "let n =", "  x + 1", "  where x = 1", "let out : Document =", "  r = n" ]) "{\"r\": 2}")
-    , ("its bindings aligned, one a line",        same (ml [ "let n =", "  a + b", "  where a = 1", "        b = 2" ]) (ml [ "let n =", "  a + b", "  where a = 1 b = 2" ]))
+    , ("its bindings aligned, one a line",        same (ml [ "let n =", "  a + b", "  where a = 1", "        b = 2" ]) (ml [ "let n =", "  a + b", "  where a = 1; b = 2" ]))
     , ("a binding sees the others",               writes (ml [ "let out : Document =", "  r = b", "  where a = 1", "        b = a + 1" ]) "{\"r\": 2}")
 
       -- F*'s layout: the result type on a line of its own, and the body after =
@@ -71,8 +71,12 @@ offside = Group "ML parser: the offside rule"
                                                           (ml [ "let r =", "  a = 1", "   b = 2" ]))
     , ("a line between two blocks' columns",      refused "line 4, col 4" "at column 4, but the lines of the block above it are at column 5"
                                                           (ml [ "let r =", "  a =", "    b = 1", "   c = 2" ]))
-    , ("two pairs on one line, outside ( )",      refused "line 1, col 15" "A record's pairs on one line are written in ( )" "let r = a = 1 b = 2")
-    , ("and in an array",                         refused "line 2, col 15" "A record's pairs on one line are written in ( )" (ml [ "let out : Document =", "  r = [ a = 1 b = 2 ]" ]))
+    , ("two pairs on one line, no ; between",     refused "line 1, col 15" "Items on one line are separated by ;" "let r = a = 1 b = 2")
+    , ("and in an array",                         refused "line 2, col 15" "Items on one line are separated by ;" (ml [ "let out : Document =", "  r = [ a = 1 b = 2 ]" ]))
+    , ("in ( ), no ; between pairs",              refused "line 2, col 14" "Items on one line are separated by ;" (ml [ "let out : Document =", "  r = (a = 1 b = 2)" ]))
+    , ("nor between a type's maplets",            refused "line 1, col 31" "Items on one line are separated by ;" "let f (r : Record a -> Number b -> Text ..) = r")
+    , ("nor between a where's bindings",          refused "line 3, col 15" "Items on one line are separated by ;" (ml [ "let out : Document =", "  r = x + y", "  where x = 1 y = 2" ]))
+    , ("a record nested on its line, no ( )",     refused "line 2, col 7" "A record in a value on its line is written in ( )" (ml [ "let out : Document =", "  r = x = (a = 1; b = 2); c = 3" ]))
     , ("a definition right of column 1",          refused "line 2, col 3" "a module's definitions begin at column 1" (ml [ "let a = 1", "  let b = 2" ]))
     , ("a line left of its block, inside an item", refused "line 3, col 2" "a module's definitions begin at column 1" (ml [ "let r =", "  a = f 1", " 2" ]))
     , ("a bar at its block's column, offside",    refused "line 2, col 9" "it goes on the item above it, which begins at column 9" (ml [ "let r = [ 1", "        | 2 ]" ]))
@@ -145,7 +149,7 @@ expressions = Group "ML parser: expressions"
     , ("comparisons, then and, then or",          same "let ok (x : Number) = x == 1 or x < 2 and not true" "let ok (x : Number) = (x == 1) or ((x < 2) and (not true))")
     , ("∈ and :: among and and ==",               same "let b = 1 ∈ Number and (\"u\" :: Uri) == \"u\"" "let b = (1 ∈ Number) and ((\"u\" :: Uri) == \"u\")")
     , ("a snake_case name, defined and called",   writes (ml [ "let to_text (n : Number) : Text = to_string n", "let out : Document =", "  r = to_text 1" ]) "{\"r\": \"1\"}")
-    , ("a where inside an expression",            writes (ml [ "let f a b = a - b", "let out : Document =", "  r = f (a + b where a = 5 b = 2) 3" ]) "{\"r\": 4}")
+    , ("a where inside an expression",            writes (ml [ "let f a b = a - b", "let out : Document =", "  r = f (a + b where a = 5; b = 2) 3" ]) "{\"r\": 4}")
     , ("a record below a name, its argument",     writes (ml [ "let wrapped (r : Record) = (inner = r)", "let out : Document =", "  w = wrapped", "        a = 1", "        b = 2" ])
                                                          "{\"w\": {\"inner\": {\"a\": 1, \"b\": 2}}}")
     , ("- and + left to right",                   writes (ml [ "let out : Document =", "  r = 10 - 3 - 2" ]) "{\"r\": 5}")
@@ -196,11 +200,11 @@ recordsAndArrays :: Group
 recordsAndArrays = Group "ML parser: records and arrays"
     [ ("keys of every form",                      writes (ml [ "let out : Document =", "  _label = 1", "  @id    = 2", "  sitter-null = 3", "  ex:prop = 4" ])
                                                          "{\"_label\": 1, \"@id\": 2, \"sitter-null\": 3, \"ex:prop\": 4}")
-    , ("a record on one line",                    writes (ml [ "let out : Document =", "  r = (a = 1 b = 2)" ]) "{\"r\": {\"a\": 1, \"b\": 2}}")
-    , ("a key with @ begins the next pair",       writes (ml [ "let out : Document =", "  r = (a = 1 @id = 2 _b = 3)" ]) "{\"r\": {\"a\": 1, \"@id\": 2, \"_b\": 3}}")
-    , ("= ends a value: a key = begins the next", writes (ml [ "let f x = x", "let out : Document =", "  r = (a = f 1 b = 2)" ]) "{\"r\": {\"a\": 1, \"b\": 2}}")
+    , ("a record on one line",                    writes (ml [ "let out : Document =", "  r = (a = 1; b = 2)" ]) "{\"r\": {\"a\": 1, \"b\": 2}}")
+    , ("a key with @ begins the next pair",       writes (ml [ "let out : Document =", "  r = (a = 1; @id = 2; _b = 3)" ]) "{\"r\": {\"a\": 1, \"@id\": 2, \"_b\": 3}}")
+    , ("= ends a value: a key = begins the next", writes (ml [ "let f x = x", "let out : Document =", "  r = (a = f 1; b = 2)" ]) "{\"r\": {\"a\": 1, \"b\": 2}}")
     , ("include in a block",                      writes (ml [ "let base = (a = 1)", "let out : Document =", "  include base", "  b = 2" ]) "{\"a\": 1, \"b\": 2}")
-    , ("include on one line",                     writes (ml [ "let base = (a = 1)", "let out : Document =", "  r = (include base b = 2)" ]) "{\"r\": {\"a\": 1, \"b\": 2}}")
+    , ("include on one line",                     writes (ml [ "let base = (a = 1)", "let out : Document =", "  r = (include base; b = 2)" ]) "{\"r\": {\"a\": 1, \"b\": 2}}")
     , ("a written pair wins over an include",     writes (ml [ "let base = (a = 1)", "let out : Document =", "  include base", "  a = 2" ]) "{\"a\": 2}")
 
       -- Arrays
@@ -212,8 +216,13 @@ recordsAndArrays = Group "ML parser: records and arrays"
     , ("records down the page, between ---",      writes (ml [ "let out : Document =", "  r = [ a = 1", "        b = 2", "        ---", "        a = 3 ]" ])
                                                          "{\"r\": [{\"a\": 1, \"b\": 2}, {\"a\": 3}]}")
     , ("calls between ---, down the page",        same (ml [ "let xs =", "  [ f 1", "    ---", "    f 2 ]" ]) "let xs = [ f 1 | f 2 ]")
-    , ("an assertion's type ends at the next key", writes (ml [ "let out : Document =", "  r = (id = \"https://e.org/x\" :: Uri type = \"Type\")" ])
+    , ("an assertion's type ends at the next key", writes (ml [ "let out : Document =", "  r = (id = \"https://e.org/x\" :: Uri; type = \"Type\")" ])
                                                           "{\"r\": {\"id\": \"https://e.org/x\", \"type\": \"Type\"}}")
+    , ("a block on one line, ; between, no ( )",  writes (ml [ "let r = a = 1; b = 2", "let out : Document =", "  x = r" ]) "{\"x\": {\"a\": 1, \"b\": 2}}")
+    , ("a record nested on its line, in ( )",     writes (ml [ "let r = x = (a = 1; b = 2); c = 3", "let out : Document =", "  y = r" ])
+                                                         "{\"y\": {\"x\": {\"a\": 1, \"b\": 2}, \"c\": 3}}")
+    , ("; within a record, | between records",    writes (ml [ "let out : Document =", "  r = [ a = 1; b = 2 | c = 3 ]" ]) "{\"r\": [{\"a\": 1, \"b\": 2}, {\"c\": 3}]}")
+    , ("a where's bindings on one line",          writes (ml [ "let out : Document =", "  r = x + y", "  where x = 1; y = 2" ]) "{\"r\": 3}")
     , ("pairs between bars, a record each",       writes (ml [ "let out : Document =", "  r = [key = 1 | key2 = 2]" ]) "{\"r\": [{\"key\": 1}, {\"key2\": 2}]}")
     , ("a bar down the page, the next record",    writes (ml [ "let out : Document =", "  r = [ a = 1", "        b = 2", "      | c = 3 ]" ])
                                                          "{\"r\": [{\"a\": 1, \"b\": 2}, {\"c\": 3}]}")
@@ -239,11 +248,11 @@ types = Group "ML parser: types"
                                                          "{\"a\": true, \"b\": true, \"c\": true}")
     , ("∪ ∩ ∖",                                   writes (ml [ "let out : Document =", "  a = 1 ∈ Number ∪ Text", "  b = 3 ∈ Gt 1 ∩ Lt 5", "  c = 3 ∈ Number ∖ 3" ])
                                                          "{\"a\": true, \"b\": true, \"c\": false}")
-    , ("a closed record type",                    writes (ml [ "let out : Document =", "  a = (k = 1) ∈ Record k -> Number", "  b = (k = 1 l = 2) ∈ Record k -> Number" ])
+    , ("a closed record type",                    writes (ml [ "let out : Document =", "  a = (k = 1) ∈ Record k -> Number", "  b = (k = 1; l = 2) ∈ Record k -> Number" ])
                                                          "{\"a\": true, \"b\": false}")
-    , ("an open one, ..",                         writes (ml [ "let out : Document =", "  r = (k = 1 l = 2) ∈ Record k -> Number .." ]) "{\"r\": true}")
+    , ("an open one, ..",                         writes (ml [ "let out : Document =", "  r = (k = 1; l = 2) ∈ Record k -> Number .." ]) "{\"r\": true}")
     , ("a record type down the page",             same (ml [ "let f (r : Record", "           a -> Number", "           b -> Text ..) = r" ])
-                                                       "let f (r : Record a -> Number b -> Text ..) = r")
+                                                       "let f (r : Record a -> Number; b -> Text ..) = r")
     , ("Has a key",                               writes (ml [ "let out : Document =", "  r = (_label = \"x\") ∈ Has _label" ]) "{\"r\": true}")
     , ("a binder in a parameter's type",          writes (ml [ "let f (r : Record a -> (?n : Number) ..) = n", "let out : Document =", "  r = f (a = 4)" ]) "{\"r\": 4}")
     , ("a type variable, Latin or Greek",         writes (ml [ "let f (x : a) : a = x", "let g (x : α) : α = x", "let out : Document =", "  r = f 1", "  s = g 2" ])
@@ -260,10 +269,10 @@ types = Group "ML parser: types"
                                                              , "  r = [ 1 | 2 ] ∈ Vector Number 2", "  s = [ \"a\" ] ∈ Vector Number 1" ]) "{\"r\": true, \"s\": false}")
     , ("a record type's maplets one a line, a doc first", writes (ml [ "refinement Named =", "  doc \"A name.\"", "  Record type    -> \"Name\""
                                                                      , "         content -> Line", "         ..", "let out : Document ="
-                                                                     , "  r = (type = \"Name\" content = \"x\") ∈ Named" ]) "{\"r\": true}")
+                                                                     , "  r = (type = \"Name\"; content = \"x\") ∈ Named" ]) "{\"r\": true}")
     , ("a binder in a set-builder's record type", writes (ml [ "import std/text", "refinement Aat-Term =", "  <t ∈ Record id   -> (?i : Uri)"
                                                              , "              type -> \"Type\" ..", "     : text/starts_with i \"http://vocab.getty.edu/aat/\">"
-                                                             , "let out : Document =", "  r = (id = \"http://vocab.getty.edu/aat/300033618\" type = \"Type\") ∈ Aat-Term" ])
+                                                             , "let out : Document =", "  r = (id = \"http://vocab.getty.edu/aat/300033618\"; type = \"Type\") ∈ Aat-Term" ])
                                                          "{\"r\": true}")
     , ("parentheses group a type",                writes (ml [ "let out : Document =", "  r = [ 1 ] ∈ Array (Number ∪ Text)" ]) "{\"r\": true}")
     ]

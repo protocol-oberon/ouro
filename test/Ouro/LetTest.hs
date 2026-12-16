@@ -104,7 +104,7 @@ letAndFn = Group "Bindings: let, fn and defn"
     , ("a local defn is replaced by fn",           Lisp.failsWith "(fn "
                                                              "(define/procedure outer () (define/procedure inner () 1) (inner)) (document g (:r (outer)))")
 
-    , ("a where binding can hold a record",        compilesToJSON "let g : Document =\n  r = node\n  where node = (type = \"Type\" _label = \"Painting\")\n"
+    , ("a where binding can hold a record",        compilesToJSON "let g : Document =\n  r = node\n  where node = (type = \"Type\"; _label = \"Painting\")\n"
                                                                   "{\"r\": {\"type\": \"Type\", \"_label\": \"Painting\"}}")
     , ("array puts a bound record in an array",    compilesToJSON "let g : Document =\n  r = [ m ]\n  where m = (id = \"manet\")\n"
                                                                   "{\"r\": [{\"id\": \"manet\"}]}")

@@ -166,7 +166,7 @@ checks = Group "The lattice: empty types, branches never taken, bodies that add 
                                                               "refinement Labelled =\n  doc \"Labelled.\"\n  <r ∈ Record : r ∈ Has _label>\nlet g : Document =\n  ok = 1\n")
     ]
     where
-    person = "refinement Person =\n  doc \"A person.\"\n  Record type -> \"Person\" _label -> Text ..\n"
+    person = "refinement Person =\n  doc \"A person.\"\n  Record type -> \"Person\"; _label -> Text ..\n"
 
 
 -- A refinement applied to its arguments names its subject's type with each put in place, by name,

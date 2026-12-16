@@ -88,9 +88,9 @@ base = Group "linked-art/base: Linked Art's base patterns"
                                                              <> " \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300111188\", \"type\": \"Type\", \"_label\": \"French\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300379842\", \"type\": \"Type\", \"_label\": \"Nationality\"}]},"
                                                              <> " {\"id\": \"http://vocab.getty.edu/aat/300025136\", \"type\": \"Type\", \"_label\": \"Painter\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300263369\", \"type\": \"Type\", \"_label\": \"Occupation\"}]}]}" ))
     , ("is the record threaded, with then adjoin", stdToJSON (  "import std/record\nlet g : Document =\n  r = written == threaded\n"
-                                                             <> "  where written  = (id = manet type = \"Person\" _label = \"Manet\" identified_by = [ base/name vocab/primary_name \"Manet\" ]"
-                                                             <> " classified_as = [ base/nationality \"300111188\" \"French\" | base/occupation \"300025136\" \"Painter\" ])\n"
-                                                             <> "        threaded = (id = manet type = \"Person\" _label = \"Manet\")"
+                                                             <> "  where written  = (id = manet; type = \"Person\"; _label = \"Manet\"; identified_by = [ base/name vocab/primary_name \"Manet\" ]"
+                                                             <> "; classified_as = [ base/nationality \"300111188\" \"French\" | base/occupation \"300025136\" \"Painter\" ])\n"
+                                                             <> "        threaded = (id = manet; type = \"Person\"; _label = \"Manet\")"
                                                              <> " with identified_by = [ base/name vocab/primary_name \"Manet\" ]"
                                                              <> " with classified_as = [ base/nationality \"300111188\" \"French\" ]"
                                                              <> " |> record/adjoin (classified_as = base/occupation \"300025136\" \"Painter\")\n"
@@ -121,7 +121,7 @@ time = Group "linked-art/time: Linked Art's time spans"
                                                                  "time/span \"soon\" \"later\"")
     , ("between is begun in one span, ended in another", timeToJSON4 "time/between (time/day \"1848-08-01\") (time/span \"1848-09-09T00:00:00Z\" \"1848-09-30T23:59:59Z\")"
                                                                   "1848-08-01T00:00:00Z" "1848-08-01T23:59:59Z" "1848-09-09T00:00:00Z" "1848-09-30T23:59:59Z")
-    , ("its spans are records with their bounds",  timeFailsWith "expectedRefinement = \"Record begin_of_the_begin -> (?earliest : Date) end_of_the_end -> (?latest_start : Date) ..\""
+    , ("its spans are records with their bounds",  timeFailsWith "expectedRefinement = \"Record begin_of_the_begin -> (?earliest : Date); end_of_the_end -> (?latest_start : Date) ..\""
                                                                  "time/between \"1848-08-01\" (time/year \"1848\")")
     , ("day is a day, to its last second",         timeToJSON "time/day \"1832-01-23\""
                                                               "1832-01-23T00:00:00Z" "1832-01-23T23:59:59Z")
@@ -233,8 +233,8 @@ actor = Group "linked-art/actor: people and groups"
 -- linked-art/provenance: a purchase, its parts, money and currencies
 provenance :: Group
 provenance = Group "linked-art/provenance: changes of ownership"
-    [ ("a purchase: title one way, money the other", stdToJSON (  "let g : Document =\n  provenance/purchase (id = \"https://a.org/spring\" :: Uri type = \"HumanMadeObject\") (id = \"https://a.org/manet\" :: Uri type = \"Person\")"
-                                                               <> " (id = \"https://a.org/proust\" :: Uri type = \"Person\") (provenance/money 3000 (provenance/currency \"300412016\" \"French Francs\")) (time/year \"1881\")\n" )
+    [ ("a purchase: title one way, money the other", stdToJSON (  "let g : Document =\n  provenance/purchase (id = \"https://a.org/spring\" :: Uri; type = \"HumanMadeObject\") (id = \"https://a.org/manet\" :: Uri; type = \"Person\")"
+                                                               <> " (id = \"https://a.org/proust\" :: Uri; type = \"Person\") (provenance/money 3000 (provenance/currency \"300412016\" \"French Francs\")) (time/year \"1881\")\n" )
                                                                (  "{\"type\": \"Activity\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300055863\", \"type\": \"Type\", \"_label\": \"Provenance Activity\"}],"
                                                                <> " \"timespan\": {\"type\": \"TimeSpan\", \"begin_of_the_begin\": \"1881-01-01T00:00:00Z\", \"end_of_the_end\": \"1881-12-31T23:59:59Z\"},"
                                                                <> " \"part\": [{\"type\": \"Acquisition\", \"transferred_title_of\": [{\"id\": \"https://a.org/spring\", \"type\": \"HumanMadeObject\"}],"
@@ -294,14 +294,14 @@ digital = Group "linked-art/digital: digital content"
 -- linked-art: a document, Linked Art's context put first, its root an entity with an id and a type
 document :: Group
 document = Group "linked-art: a document, its context first"
-    [ ("document puts the context first",          compilesToJSON "import linked_art\nlet g : Document =\n  linked_art/document (id = \"https://linked.art/example/a\" type = \"Person\")\n"
+    [ ("document puts the context first",          compilesToJSON "import linked_art\nlet g : Document =\n  linked_art/document (id = \"https://linked.art/example/a\"; type = \"Person\")\n"
                                                                   "{\"@context\": \"https://linked.art/ns/v1/linked-art.json\", \"id\": \"https://linked.art/example/a\", \"type\": \"Person\"}")
     , ("the context is a value of its own",        compilesToJSON "import linked_art\nlet g : Document =\n  c = linked_art/context\n"
                                                                   "{\"c\": \"https://linked.art/ns/v1/linked-art.json\"}")
     , ("a root without an id is refused",          failsWith "Missing \"id\""
                                                              "import linked_art\nlet g : Document =\n  linked_art/document (type = \"Person\")\n")
     , ("as is one whose id is no URI",             failsWith "expectedRefinement = \"Root\""
-                                                             "import linked_art\nlet g : Document =\n  linked_art/document (id = 1 type = \"Person\")\n")
+                                                             "import linked_art\nlet g : Document =\n  linked_art/document (id = 1; type = \"Person\")\n")
     ]
 
 

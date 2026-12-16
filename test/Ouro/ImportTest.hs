@@ -92,9 +92,9 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
     , ("array's join, of two arrays",              compilesToJSON "import ouro/prim/array\nlet g : Document =\n  a = array/join [ 1 ] [ \"a\" ]\n"
                                                                   "{\"a\": [1, \"a\"]}")
     , ("and arrays only",                          failsWith "role = ArgumentOf (Primitive \"array/join\") 2" "import ouro/prim/array\nlet g : Document =\n  a = array/join [ 1 ] \"b\"\n")
-    , ("record's eq-unordered, pairs in any order", compilesToJSON "import ouro/prim/record\nlet g : Document =\n  a = record/eq_unordered (a = 1 b = 2) (b = 2 a = 1)\n  b = record/eq_unordered (a = 1) (a = 2)\n"
+    , ("record's eq-unordered, pairs in any order", compilesToJSON "import ouro/prim/record\nlet g : Document =\n  a = record/eq_unordered (a = 1; b = 2) (b = 2; a = 1)\n  b = record/eq_unordered (a = 1) (a = 2)\n"
                                                                   "{\"a\": true, \"b\": false}")
-    , ("the records inside too, an array's in order", compilesToJSON "import ouro/prim/record\nlet g : Document =\n  a = record/eq_unordered (r = (c = 1 d = 2)) (r = (d = 2 c = 1))\n  b = record/eq_unordered (r = [ 1 | 2 ]) (r = [ 2 | 1 ])\n"
+    , ("the records inside too, an array's in order", compilesToJSON "import ouro/prim/record\nlet g : Document =\n  a = record/eq_unordered (r = (c = 1; d = 2)) (r = (d = 2; c = 1))\n  b = record/eq_unordered (r = [ 1 | 2 ]) (r = [ 2 | 1 ])\n"
                                                                   "{\"a\": true, \"b\": false}")
     , ("and records only",                         failsWith "role = ArgumentOf (Primitive \"record/eq-unordered\") 1" "import ouro/prim/record\nlet g : Document =\n  a = record/eq_unordered [ 1 ] (a = 1)\n")
     , ("the empty record is one value, eq and eq-unordered to itself", compilesToJSON "import ouro/prim/record\nlet g : Document =\n  a = (empty :: Record) == (empty :: Record)\n  b = record/eq_unordered (empty :: Record) (empty :: Record)\n  c = record/eq_unordered (empty :: Record) (a = 1)\n  d = empty :: Record\n"
@@ -107,20 +107,20 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                                   "{\"a\": {}, \"b\": [], \"c\": false}")
     , ("each in its own kind, never the other's",  compilesToJSON "let g : Document =\n  a = (empty :: Record) ∈ Record\n  b = (empty :: Record) ∈ Array\n  c = [ ] ∈ Array\n  d = [ ] ∈ Record\n"
                                                                   "{\"a\": true, \"b\": false, \"c\": true, \"d\": false}")
-    , ("record/adjoin adds each value to its key's, as adjoin does", compilesToJSON "import std/record\nlet g : Document =\n  a = record/adjoin (k = 1 l = 2) (k = 3 m = 4)\n  b = record/adjoin (k = 1) (k = 2) == record/adjoin (k = 1) (k = 2)\n"
+    , ("record/adjoin adds each value to its key's, as adjoin does", compilesToJSON "import std/record\nlet g : Document =\n  a = record/adjoin (k = 1; l = 2) (k = 3; m = 4)\n  b = record/adjoin (k = 1) (k = 2) == record/adjoin (k = 1) (k = 2)\n"
                                                                   "{\"a\": {\"k\": [1, 3], \"l\": 2, \"m\": [4]}, \"b\": true}")
     , ("record/adjoin takes records alone",        failsWith "expectedRefinement = \"Data \\8745 Record\", actualRefinement = \"Array\""
                                                              "import std/record\nlet g : Document =\n  a = record/adjoin [ 1 ] (k = 2)\n")
-    , ("record/distinct drops a record whose pairs differ only in order", compilesToJSON "import std/record\nlet g : Document =\n  a = record/distinct [ (a = 1 b = 2) | (c = 3) | (b = 2 a = 1) ]\n"
+    , ("record/distinct drops a record whose pairs differ only in order", compilesToJSON "import std/record\nlet g : Document =\n  a = record/distinct [ (a = 1; b = 2) | (c = 3) | (b = 2; a = 1) ]\n"
                                                                   "{\"a\": [{\"a\": 1, \"b\": 2}, {\"c\": 3}]}")
-    , ("where array/distinct keeps both",          compilesToJSON "import std/array\nlet g : Document =\n  a = array/distinct [ (a = 1 b = 2) | (b = 2 a = 1) ]\n"
+    , ("where array/distinct keeps both",          compilesToJSON "import std/array\nlet g : Document =\n  a = array/distinct [ (a = 1; b = 2) | (b = 2; a = 1) ]\n"
                                                                   "{\"a\": [{\"a\": 1, \"b\": 2}, {\"b\": 2, \"a\": 1}]}")
-    , ("the records inside them too",              compilesToJSON "import std/record\nimport std/array\nlet g : Document =\n  a = array/length (record/distinct [ (r = (c = 1 d = 2)) | (r = (d = 2 c = 1)) ])\n"
+    , ("the records inside them too",              compilesToJSON "import std/record\nimport std/array\nlet g : Document =\n  a = array/length (record/distinct [ (r = (c = 1; d = 2)) | (r = (d = 2; c = 1)) ])\n"
                                                                   "{\"a\": 1}")
     , ("record/union, the first array's first",    compilesToJSON "import std/record\nlet g : Document =\n  a = record/union [ (a = 1) | (b = 2) ] [ (b = 2) | (c = 3) ]\n"
                                                                   "{\"a\": [{\"a\": 1}, {\"b\": 2}, {\"c\": 3}]}")
     , ("arrays of records only",                   failsWith "role = ArgumentOf (Primitive \"record/distinct\") 1" "import std/record\nlet g : Document =\n  a = record/distinct [ (a = 1) | 2 ]\n")
-    , ("std/record offers it",                     compilesToJSON "import std/record\nlet g : Document =\n  a = record/eq_unordered (a = 1 b = 2) (b = 2 a = 1)\n"
+    , ("std/record offers it",                     compilesToJSON "import std/record\nlet g : Document =\n  a = record/eq_unordered (a = 1; b = 2) (b = 2; a = 1)\n"
                                                                   "{\"a\": true}")
     , ("a kind's own built-in is never in scope",  failsWith "UnknownQualifier" "let g : Document =\n  a = text/length \"a\"\n")
     , ("the rest of text's are its built-ins",     compilesToJSON "import ouro/prim/text\nlet g : Document =\n  a = text/upper_case \"a\"\n  b = text/split \"a, b\" \", \"\n"
