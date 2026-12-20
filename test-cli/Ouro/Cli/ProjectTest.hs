@@ -340,7 +340,8 @@ releaseRemovals = Group "Releases: what a version removes"
     , ("0.10.0.0: get-or is gone",                   removedBy [0, 10] $ refused "let g : Document =\n  r = get_or (x = 1) 0 x\n")
     , ("0.10.0.0: and a path in has",                removedBy [0, 10] $ refused "let g : Document =\n  b = has (x = (y = 1)) x y\n")
     , ("0.10.0.0: and an index in has",              removedBy [0, 10] $ refused "let g : Document =\n  b = has [ 1 ] 0\n")
-      -- The lattice: a type that holds no value is an error where it is written, never reached
+      -- The lattice: a type that holds no value is an error where a value is required of it, a
+      -- parameter's, a result's or an assertion's, never reached; named or asked, it is warned of
     , ("0.10.0.0: an empty type is an error",        removedBy [0, 10] $ refused "let f (x : Number ∩ Text) = x\nlet g : Document =\n  ok = 1\n")
     , ("0.10.0.0: and a branch outside its stated type", removedBy [0, 10] $ refused "let k x : Text =\n  x | Number = 5\n    | otherwise = \"o\"\nlet g : Document =\n  r = k \"a\"\n")
     ]

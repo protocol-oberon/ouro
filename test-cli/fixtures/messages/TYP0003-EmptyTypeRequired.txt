@@ -1,0 +1,14 @@
+Error [TYP0003]: Empty Type Required
+  ┌── │TYP0003-EmptyTypeRequired.ouro:2:15│
+  │
+2 │ let year (y : Number ∩ Text) : Number = y
+  │               ^
+  │               The type Number ∩ Text, the type of the parameter y, holds no value.
+  │ 
+
+No value is in Number ∩ Text: kinds that share no value, such as Number and Text, two different values, or a key
+whose type holds nothing, are met in it. As the type of the parameter y, it is required of a value, and none can be
+given. An empty type is the lattice's bottom, and may be named, refinement Nothing = …, or asked, x ∈ T, answering
+false, but never required.
+
+Perhaps ∪ was meant, a value in either of them, where ∩ asks for a value in both.

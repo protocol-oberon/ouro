@@ -195,6 +195,28 @@ data TypeError
       , actualRefinement   :: Text     -- The value given, sketched
       , failure            :: Failure  -- The failure as data
       }
+
+    -- TYPE VIOLATION: A TYPE REQUIRED OF A VALUE HOLDS NONE
+    -- Occurs where the lattice decides, from what is written, that a parameter's type, a result
+    -- type or an assertion's type holds no value: no argument, result or value can be in it.
+    -- Elsewhere, a refinement defined or a type asked, the empty type is a warning, EmptyType.
+    --
+    -- * Remediation: Name the type and where it is required; ∪ is often what was meant.
+    | EmptyTypeRequired
+      { emptyWritten    :: Text  -- The type, rendered: "Number ∩ Text"
+      , emptyRequiredAs :: Text  -- Where it is required: "x's type", "the result type", "the assertion"
+      }
+
+    -- TYPE VIOLATION: A BRANCH OUTSIDE THE TYPE ITS CASE STATES
+    -- Occurs where a case branch's result is known, a value written or a parameter of a declared
+    -- type, and shares no value with the type the case states it gives, its own or its function's
+    -- result type. Refused whether or not the branch is ever taken.
+    --
+    -- * Remediation: Name what the branch gives and the type stated.
+    | BranchOutside
+      { branchGives  :: Text  -- What the branch gives, rendered: "5"
+      , branchStated :: Text  -- The type stated, rendered: "Text"
+      }
     deriving (Show, Eq, Ord, Generic)
 
 
@@ -588,8 +610,9 @@ data LinterWarning
     -- LINT WARNING: AN EMPTY TYPE
     -- Occurs when a type written holds no value, as far as the lattice knows: kinds that share
     -- no value met, (∩ number text), two different values met, or a key no record can have. A
-    -- value asserted to be in it always fails, and one asked always answers false. An error at
-    -- 0.10.0.0, since making it one changes what compiles.
+    -- value asserted to be in it always fails, and one asked always answers false. Where a value
+    -- is required of it, a parameter's type, a result type or an assertion, it is an error,
+    -- EmptyTypeRequired; a refinement defined so, or a type asked, is warned of.
     --
     -- * Remediation: Issue warning. Name the type.
     | EmptyType
@@ -628,12 +651,9 @@ data LinterWarning
       , crossingShared  :: Text -- What the two share, their meet
       }
 
-    -- LINT WARNING: A RESULT OUTSIDE THE STATED TYPE
-    -- Occurs when a case's branch gives a value of a type that shares nothing with the type the
-    -- model states the case gives, (case ⊢ text …) or the function's result: certain to fail if
-    -- the branch is taken. An error at 0.10.0.0, as an empty type is.
-    --
-    -- * Remediation: Issue warning, at the branch. Name what it gives and what is stated.
+    -- LINT WARNING, RETIRED: A RESULT OUTSIDE THE STATED TYPE
+    -- An error since 0.10.0.0, BranchOutside; never raised, kept so that the codes after it keep
+    -- their numbers.
     | ResultOutside
       { resultGiven  :: Text -- The branch's result type, as known
       , resultStated :: Text -- The type stated

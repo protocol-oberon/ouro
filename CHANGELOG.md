@@ -99,6 +99,18 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `std/array`'s, imported. A name it held is refused bare, naming its replacement and its
   import, `'upper_case' is now text/upper_case, from std/text: import std/text`, where it was
   warned of. <!-- rznwxvsp -->
+- **Breaking**: a type that holds no value, as far as the lattice decides from what is written,
+  is an error where a value is required of it: a parameter's type, a result type, a
+  constant's among them, or an assertion's, `let f (x : Number ∩ Text) = x`, no argument
+  able to be given (`TYP0003`, Empty Type Required). Elsewhere it stays a warning
+  (`WRN0013`): a refinement defined so, its domain, or the type `∈` asks, which answers
+  `false`. The empty set is the lattice's bottom, useful named or computed; 0.9.0.0 promised
+  an error everywhere, and this is narrower. And a case branch whose known result shares no
+  value with the type the case states, its own or its function's result, is an error
+  (`TYP0004`, Branch Outside), whether or not the branch is ever taken; `WRN0017` retires,
+  its number kept. Both are decided in the linter's walks and reported with the analysis's
+  errors, before anything is evaluated, an imported module's and `package.ouro`'s too.
+  <!-- zovzzwvn -->
 - **Breaking**: `get` and `get_or`, warned of since 0.9.0.0, are gone: a binder in the type that
   asks the record for the key names its value, `f (r : Record k -> ?v ..) = v`, the call
   checking the key is there; where a key may be missing, a case's `otherwise` says what that

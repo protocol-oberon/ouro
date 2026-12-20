@@ -1551,7 +1551,7 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    (half <> "let f (n : Gt Half) =\n  doc \"d\"\n  n\nlet g : Document =\n  a = 1\n"))
     , ("gap 74 (fixed): and again, as no value, in the type that names it", fixedGap $ failsWith "is a value written"
                                                                    (later <> "let g : Document =\n  a = later \"x\" 5\n"))
-    , ("gap 78: a value named in a relation's argument is written as a type's name", warnsWith "The type Gt Limit ∩ Text holds no value"
+    , ("gap 78: a value named in a relation's argument is written as a type's name", failsWith "emptyWritten = \"Gt Limit \\8745 Text\""
                                                                    "let limit = 3\nlet f (x : Gt Limit ∩ Text) =\n  doc \"d\"\n  x\nlet g : Document =\n  a = 1\n")
     , ("gap 77 (fixed): a case given as an argument is judged against the function's result", fixedGap $ warnsWith "This branch gives 2, outside Text"
                                                                    "let label (x : Number) : Text =\n  to_string (x | 1 = 2 | otherwise = 3)\nlet g : Document =\n  a = label 1\n")

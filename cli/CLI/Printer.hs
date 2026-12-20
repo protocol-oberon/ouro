@@ -241,6 +241,21 @@ splitErrorContext = \case
            , Nothing
            )
 
+    Typing (EmptyTypeRequired written requiredAs)
+        -> ( "Empty Type Required"
+           , [ highlightDiagnostic ("The type " <> written <> ", " <> requiredAs <> ", holds no value.")
+             ]
+           , Nothing
+           )
+
+    Typing (BranchOutside given stated)
+        -> ( "Branch Outside"
+           , [ labeled "gives:  " (highlightDiagnostic given)
+             , labeled "stated: " (highlightDiagnostic stated)
+             ]
+           , Nothing
+           )
+
     Syntax (LexicalError lexeme)
         -> ( "Lexical Error"
            , [ highlightDiagnostic lexeme

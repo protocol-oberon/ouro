@@ -763,9 +763,26 @@ booleanInSignature = Lint . BooleanInSignature
 crossingHeads :: Text -> Text -> WarningContext
 crossingHeads earlier shared = Lint (CrossingHeads earlier shared)
 
--- Create a warning for a branch whose result lies outside the case's stated type
-resultOutside :: Text -> Text -> WarningContext
-resultOutside given stated = Lint (ResultOutside given stated)
+-- A type required of a value, a parameter's, a result's or an assertion's, that holds no value
+emptyTypeRequired :: Text -> Text -> ErrorContext
+emptyTypeRequired written requiredAs =
+    withBlurb ( "No value is in " <> written <> ": kinds that share no value, such as Number and Text, two different "
+             <> "values, or a key whose type holds nothing, are met in it. As " <> requiredAs <> ", it is required of "
+             <> "a value, and none can be given. An empty type is the lattice's bottom, and may be named, refinement "
+             <> "Nothing = …, or asked, x ∈ T, answering false, but never required.\n\n"
+             <> "Perhaps ∪ was meant, a value in either of them, where ∩ asks for a value in both."
+              )
+              (Typing (EmptyTypeRequired written requiredAs))
+
+-- A case branch whose result shares no value with the type the case states it gives
+branchOutside :: Text -> Text -> ErrorContext
+branchOutside given stated =
+    withBlurb ( "This branch gives " <> given <> ", which shares no value with " <> stated <> ", the type the case is "
+             <> "stated to give, its own or its function's result: it would fail whenever it is taken, and it is "
+             <> "refused whether or not it ever is.\n\n"
+             <> "Perhaps the branch is wrong, or the stated type is too narrow."
+              )
+              (Typing (BranchOutside given stated))
 
 -- Create a warning for a case whose branches give more than one kind, its result unstated
 unstatedResult :: Text -> WarningContext
@@ -884,7 +901,8 @@ warningBlurb = \case
     Lint (EmptyType written)
         -> "No value is in " <> written <> ": kinds that share no value, such as Number and Text, two different "
         <> "values, or a key whose type holds nothing, are met in it. A value asserted to be in it always fails, "
-        <> "and one asked always answers false. It will be an error from 0.10.0.0.\n\n"
+        <> "and one asked always answers false; required of a value, as a parameter's, a result's or an assertion's "
+        <> "type, it is an error.\n\n"
         <> "Perhaps ∪ was meant, a value in either of them, where ∩ asks for a value in both."
 
     Lint (UnreachableBranch because)
@@ -906,7 +924,7 @@ warningBlurb = \case
 
     Lint (ResultOutside given stated)
         -> "This branch gives " <> given <> ", which shares no value with " <> stated <> ", the type the case is "
-        <> "stated to give: it fails whenever the branch is taken. It will be an error from 0.10.0.0.\n\n"
+        <> "stated to give: it fails whenever the branch is taken. Retired: an error since 0.10.0.0.\n\n"
         <> "Perhaps the branch is wrong, or the stated type is too narrow."
 
     Lint (UnstatedResult kinds)

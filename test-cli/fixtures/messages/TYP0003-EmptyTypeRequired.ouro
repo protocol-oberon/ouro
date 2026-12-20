@@ -1,0 +1,6 @@
+
+let year (y : Number ∩ Text) : Number = y
+
+
+let g : Document =
+  ok = 1

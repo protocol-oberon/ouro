@@ -63,9 +63,9 @@ heads = Group "Case: heads are types, asked of the subject"
       -- ML's case states no type of its own: the type around it is asserted of its result
     , ("a branch outside it fails as it returns",    failsWith "role = Assertion"
                                                               "let k x = x\nlet g : Document =\n  r = (2\n         | Number = k 5\n         | otherwise = \"o\") :: Text\n")
-    , ("and is reported where written, if known",    warnsWith "This branch gives 5, outside Text"
+    , ("and is refused where written, if known, though never taken", failsWith "branchGives = \"5\", branchStated = \"Text\""
                                                               "let k x =\n  (x\n     | Number = 5\n     | otherwise = \"o\") :: Text\nlet g : Document =\n  r = k \"a\"\n")
-    , ("as against a function's result",             warnsWith "This branch gives 2, outside Text"
+    , ("as against a function's result",             failsWith "branchGives = \"2\", branchStated = \"Text\""
                                                               "let f x : Text =\n  x\n    | 1 = \"one\"\n    | otherwise = 2\nlet g : Document =\n  r = f 1\n")
     , ("a result of kinds stated nowhere",           warnsWith "This case gives a text or a number, stated nowhere"
                                                               "let f x =\n  x\n    | 1 = \"one\"\n    | otherwise = 2\nlet g : Document =\n  r = f 1\n")
@@ -76,13 +76,13 @@ heads = Group "Case: heads are types, asked of the subject"
 
       -- Stated by the written type around it: an assertion, a constant's type, the case a branch
       -- result is of; never the slot it is passed into
-    , ("as against an assertion around it",          warnsWith "This branch gives 2, outside Text"
+    , ("as against an assertion around it",          failsWith "branchGives = \"2\", branchStated = \"Text\""
                                                               "let f (x : Number) =\n  (x | 1 = \"one\" | otherwise = 2) :: Text\nlet g : Document =\n  r = f 1\n")
     , ("an assertion stating a union states it",     warnsWithout "stated nowhere"
                                                               "let f (x : Number) =\n  to_string ((x | 1 = \"one\" | otherwise = 2) :: Text ∪ Number)\nlet g : Document =\n  r = f 1\n")
-    , ("as against a constant's type",               warnsWith "This branch gives 2, outside Text"
+    , ("as against a constant's type",               failsWith "branchGives = \"2\", branchStated = \"Text\""
                                                               "let c : Text =\n  1\n    | 1 = \"one\"\n    | otherwise = 2\nlet g : Document =\n  r = c\n")
-    , ("a case in a branch's result, as its case",   warnsWith "This branch gives 2, outside Text"
+    , ("a case in a branch's result, as its case",   failsWith "branchGives = \"2\", branchStated = \"Text\""
                                                               "let f (x : Number) (y : Number) : Text =\n  x\n    | 1 = (y | 1 = 2 | otherwise = \"b\")\n    | otherwise = \"c\"\nlet g : Document =\n  r = f 2 2\n")
     , ("a case given as an argument, not as the function's result", warnsWithout "outside Text"
                                                               "let f (x : Number) : Text =\n  to_string (x | 1 = 2 | otherwise = 3)\nlet g : Document =\n  r = f 1\n")
@@ -260,7 +260,7 @@ requirements = Group "Refinements: a failure, its role and its trail"
     , ("a key that is missing",                       failsWith "stepPart = Missing \"label\""
                                                               "let f (r : Record label -> Text ..) = r\nlet g : Document =\n  r = f (name = \"a\")\n")
     , ("the operand of ∩ it is outside",              failsWith "stepPart = Whole, stepType = Named RText"
-                                                              "let g : Document =\n  a = 1 :: Text ∩ Number\n")
+                                                              "let g : Document =\n  a = 1 :: Text ∩ Data\n")
     , ("and a refinement's body it broke in",         failsWith "stepPart = Body \"broken\""
                                                               "refinement Broken =\n  doc \"b\"\n  <x ∈ Text : (x :: Number) == 1>\nlet g : Document =\n  r = \"s\" :: Broken\n")
 

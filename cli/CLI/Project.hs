@@ -29,7 +29,8 @@ import           Control.Monad                (filterM)
 import           Control.Monad.Validate       (refute, runValidateT)
 import           Control.Monad.Writer         (runWriterT, tell)
 import           Data.Char                    (isDigit)
-import           Data.Foldable                (toList)
+import           Data.Either                  (partitionEithers)
+import           Data.Foldable                (toList, traverse_)
 import           Data.Function                ((&))
 import           Data.Functor.Identity        (runIdentity)
 import           Data.List                    (nub, sort, sortOn)
@@ -146,9 +147,12 @@ readPackage file source = swap (runIdentity (runWriterT (runValidateT readIt)))
              let inScope = builtinFixities <> concatMap L.importedFixities (prelude : Map.elems imported)
              either (refute . pure) pure (coherent inScope parsed)
              grouped             <- either (refute . pure) pure (groupModule inScope parsed)
-             tell (LN.lintModule grouped)
-             let canonical = Canon.canonicalModule grouped
-             tell (LN.lintTypes canonical)
+             -- Its lints' warnings told, and the type errors they decide from what is written raised
+             let (caseRefusals, caseWarnings) = partitionEithers (LN.lintModule grouped)
+                 canonical                    = Canon.canonicalModule grouped
+                 (typeRefusals, typeWarnings) = partitionEithers (LN.lintTypes canonical)
+             tell (caseWarnings <> typeWarnings)
+             traverse_ refute (NE.nonEmpty (caseRefusals <> typeRefusals))
              package             <- either refute pure (packageDocument file canonical)
              let pos = case package of
                            Graph at _ _ -> at

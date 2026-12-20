@@ -497,7 +497,7 @@ properties = Group "Properties: define/refinement"
                                                              (vector <> "let f (x : Vector Number \"three\") = x\nlet g : Document =\n  r = 1\n"))
     , ("through a refinement its slot names",     failsWith "is given 9, which is never in its type, Short."
                                                             "refinement Short =\n  doc \"d\"\n  Lt 5\nrefinement R (n : Short) =\n  doc \"d\"\n  Array\nlet f (x : R 9) = x\nlet g : Document =\n  r = 1\n")
-    , ("the lattice reads it, its arguments in place", warnsWith "The type Vector Number 3 ∩ Text holds no value"
+    , ("the lattice reads it, its arguments in place", failsWith "emptyWritten = \"Vector Number 3 \\8745 Text\""
                                                                  (vector <> "let f (x : Vector Number 3 ∩ Text) = x\nlet g : Document =\n  r = 1\n"))
     , ("a constant is a value given",             compilesToJSON (vector <> "let width : Number = 2\nlet g : Document =\n  a = [ 1 | 2 ] ∈ Vector Number Width\n  b = 3 ∈ Gt Width\n  c = 1 ∈ Gt Width\n")
                                                                  "{\"a\": true, \"b\": true, \"c\": false}")

@@ -100,10 +100,10 @@ closedRecords = Group "ML Ouro: a record type closed unless it says .."
     , ("and the type written without ..",         mlFails (taking "Record a -> Number" "(a = 1; b = 2)") ["expectedRefinement = \"Record a -> Number\""])
     , ("open with .., a key more allowed",        mlCompiles (taking "Record a -> Number .." "(a = 1; b = 2)") "{\"out\": {\"a\": 1, \"b\": 2}}")
     , ("a missing key refused by either",         mlFails (taking "Record a -> Number .." "(b = 2)") ["stepPart = Missing \"a\""])
-    , ("closed met with a key unlisted, empty",   mlWarns (ml [ "let f (r : (Record a -> Text) ∩ Has b) = r"
+    , ("closed met with a key unlisted, empty",   mlFails (ml [ "let f (r : (Record a -> Text) ∩ Has b) = r"
                                                               , "let out : Document ="
                                                               , "    n = 1" ])
-                                                          "EmptyType")
+                                                          ["EmptyTypeRequired"])
     , ("open met with it, not",                   mlWarnsWithout (ml [ "let f (r : (Record a -> Text ..) ∩ Has b) = r"
                                                                      , "let out : Document ="
                                                                      , "    n = 1" ])

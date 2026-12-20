@@ -26,6 +26,7 @@ import           Control.Monad.State.Strict   (StateT, gets, modify, runStateT)
 import           Control.Monad.Trans          (lift)
 import           Control.Monad.Validate       (refute, runValidateT)
 import           Control.Monad.Writer         (runWriterT, tell)
+import           Data.Either                  (lefts, partitionEithers, rights)
 import           Data.Foldable                (traverse_)
 import           Data.Functor.Identity        (runIdentity)
 import           Data.List.NonEmpty           (NonEmpty)
@@ -371,12 +372,14 @@ loadSource pos path key = do
                    let inScope = builtinFixities <> concatMap L.importedFixities (maybe [] pure prelude <> Map.elems dependencies)
                    either (refute . pure) pure (coherent inScope parsed)
                    grouped <- either (refute . pure) pure (groupModule inScope parsed)
-                   let canonical = Canon.canonicalModule grouped
-                   tell (LN.lintTypes canonical)
+                   let canonical                    = Canon.canonicalModule grouped
+                       (typeRefusals, typeWarnings) = partitionEithers (LN.lintTypes canonical)
+                   tell typeWarnings
                    tell (LN.lintPrelude prelude canonical)
+                   -- The type errors the linter decides from what is written, with the analysis's
                    let (problems, accepted) = analyseModule prelude dependencies canonical
                        analysed             = canonical & acceptedCalls .~ accepted
-                   traverse_ refute (NE.nonEmpty problems)
+                   traverse_ refute (NE.nonEmpty (lefts (LN.lintModule grouped) <> typeRefusals <> problems))
                    let linked = Linked
                                     { linkedModule  = analysed
                                     , linkedPrelude = prelude
@@ -394,12 +397,12 @@ loadSource pos path key = do
 
 
 -- A module's source, parsed: the warnings its parse gives, and the module, or the error that
--- stopped it
+-- stopped it. The type errors its lint decides are read once its operators are grouped.
 readModuleSource :: FilePath -> Text -> ([OuroWarning], Either OuroError Module)
 readModuleSource file source =
     case MLP.parseModule file source of
         Left err     -> ([], Left err)
-        Right parsed -> (LN.lintModule parsed, Right parsed)
+        Right parsed -> (rights (LN.lintModule parsed), Right parsed)
 
 -- Each bundled module read, once a run: its source is the compiler's own, so it reads the same
 -- for every compile. Lazy in its values, so a module is read when first loaded, never one that is

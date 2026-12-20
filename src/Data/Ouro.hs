@@ -44,6 +44,7 @@ module Data.Ouro
 import           Control.Monad.Validate      (refute, runValidateT)
 import           Control.Monad.Writer        (runWriterT, tell)
 import           Data.Containers.ListUtils   (nubOrd)
+import           Data.Either                 (partitionEithers)
 import           Data.Foldable               (traverse_)
 import           Data.Function               ((&))
 import           Data.Functor.Identity       (runIdentity)
@@ -140,22 +141,26 @@ compileUsing loader filename trgt content = compilationResult <$> runWriterT (ru
                either (refute . pure) pure (coherent inScope parsedModule)
                ouroModule <- either (refute . pure) pure (groupModule inScope parsedModule)
 
-               -- Pass 3.2: Linting the parsed functions and graphs
-               tell $ LN.lintModule ouroModule
+               -- Pass 3.2: Linting the parsed functions and graphs: its warnings told, and the type
+               -- errors it decides from what is written kept for the analysis's
+               let (caseRefusals, caseWarnings) = partitionEithers (LN.lintModule ouroModule)
+               tell caseWarnings
 
                -- Pass 3.3: Desugar all ASTs, running Canon's passes in order (see 'Canon.passes')
                let desugaredModule = Canon.canonicalModule ouroModule
 
                -- Pass 3.3.1: Linting the types it writes, assertions in expressions among them
-               tell $ LN.lintTypes desugaredModule
+               let (typeRefusals, typeWarnings) = partitionEithers (LN.lintTypes desugaredModule)
+               tell typeWarnings
                tell $ LN.lintPrelude (Just prelude) desugaredModule
 
                -- Pass 3.3: Static analysis: every function and graph checked as written, before
-               -- any is evaluated. Its errors end the compile, as the parser's do; the calls it
-               -- accepted, which may call a function already being called, stay with the module.
+               -- any is evaluated. Its errors end the compile, as the parser's do, with the
+               -- linter's; the calls it accepted, which may call a function already being called,
+               -- stay with the module.
                let (problems, accepted) = analyseModule (Just prelude) imported desugaredModule
                    analysedModule       = desugaredModule & acceptedCalls .~ accepted
-               traverse_ refute (NE.nonEmpty problems)
+               traverse_ refute (NE.nonEmpty (caseRefusals <> typeRefusals <> problems))
 
                -- Pass 3.4: Find target graph
                graph <- case Map.lookup (T.pack trgt) (desugaredModule ^. graphRegistry) of

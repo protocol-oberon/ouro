@@ -7,23 +7,23 @@ import           Data.Char                   (isDigit, isLower, isUpper, toLower
 import           Data.Containers.ListUtils   (nubOrd)
 import qualified Data.Map.Strict             as Map
 import           Data.List                   (find)
-import           Data.Ouro.Error.Diagnostics (bodyIsAType, bodyOfTrue, booleanInSignature, conservesNothing,
-                                              crossingHeads,
-                                              deprecatedSyntax, emptyRecordType, emptyType, notKebabCase,
-                                              resultOutside, unreachableBranch, unstatedResult,
+import           Data.Ouro.Error.Diagnostics (bodyIsAType, bodyOfTrue, booleanInSignature, branchOutside,
+                                              conservesNothing, crossingHeads,
+                                              deprecatedSyntax, emptyRecordType, emptyType, emptyTypeRequired,
+                                              notKebabCase, unreachableBranch, unstatedResult,
                                               parenthesisedResult,
                                               refinementNamedAsVariable,
                                               refinementOverValue,
                                               shadowedBuiltin,
                                               undocumentedRefinement)
-import           Data.Ouro.Error.Types       (OuroWarning (..))
+import           Data.Ouro.Error.Types       (OuroError (..), OuroWarning (..))
 import           Data.Maybe                  (isJust)
 import           Data.Ouro.Lisp.Eval.Prelude  (kernelNames)
 import qualified Data.Ouro.Lisp.Eval.Types   as L
 import           Data.Ouro.Lisp.Function     (specialForms)
 import qualified Data.Ouro.Lisp.Module.Types as M
 import qualified Data.Ouro.Lisp.Surface      as S
-import           Data.Ouro.ML.Spelling       (typeName)
+import           Data.Ouro.ML.Spelling       (typeName, valueName)
 import           Control.Monad.Reader        (runReader)
 import qualified Data.Ouro.Internal.Expr     as I
 import           Data.Ouro.Lisp.Canon.Guards (guardOperators)
@@ -39,15 +39,20 @@ import           Lens.Micro                  ((^.))
 import           Text.Megaparsec             (SourcePos, initialPos)
 
 
+-- What the linter finds: a warning, or a type error decided from what is written alone, read in
+-- the same walk, which the compile reports with the analysis's errors
+type Finding = Either OuroError OuroWarning
+
+
 -- lintModule.
 --
 -- Checks the parsed functions and graphs, each as a whole and then each expression in it, read
 -- before Canon, as written.
-lintModule :: M.Module -> [OuroWarning]
+lintModule :: M.Module -> [Finding]
 lintModule ouroModule =
        concatMap (lintFunction known refinements results)  (Map.elems (ouroModule ^. M.functionRegistry))
-    <> concatMap (lintVariables (Map.keysSet (ouroModule ^. M.functionRegistry)))
-                 (Map.elems (ouroModule ^. M.functionRegistry))
+    <> map Right (concatMap (lintVariables (Map.keysSet (ouroModule ^. M.functionRegistry)))
+                            (Map.elems (ouroModule ^. M.functionRegistry)))
     <> concatMap (lintGraph known refinements results)    (Map.elems (ouroModule ^. M.graphRegistry))
     where
     known = knownOf ouroModule
@@ -78,14 +83,12 @@ data Declared = Declared
 -- value make it an array, (fn () ("hello")) returning ["hello"], which is rarely what was
 -- meant, unless a return type says what is meant. A refinement has a doc, the rule a value that
 -- fails it is reported with, and a body that adds to its signature.
-lintFunction :: Lat.Known -> Set.Set Text -> Map.Map Text R.Type -> M.SomeFunction -> [OuroWarning]
+lintFunction :: Lat.Known -> Set.Set Text -> Map.Map Text R.Type -> M.SomeFunction -> [Finding]
 lintFunction known refinements results f@(M.SomeFunction (M.Function kind pos name doc params resultType written)) =
-       shadowing
-    <> named (kindName f) pos name
-    <> concatMap recordParameter [ p | S.Param _ _ (Just p) <- params ]
+       map Right ( shadowing <> named (kindName f) pos name
+                <> concatMap recordParameter [ p | S.Param _ _ (Just p) <- params ] )
     <> concatMap (lintExpression known declared) body
-    <> result
-    <> refinement
+    <> map Right (result <> refinement)
     where
     -- The parser keeps a body as a form of its expressions, none for a refinement without one
     body = case written of
@@ -138,16 +141,16 @@ lintVariables functions (M.SomeFunction (M.Function _ pos name _ params resultTy
 
 
 -- A document: named in kebab-case, and its expression
-lintGraph :: Lat.Known -> Set.Set Text -> Map.Map Text R.Type -> M.HigherExpression 'M.GraphExpr -> [OuroWarning]
+lintGraph :: Lat.Known -> Set.Set Text -> Map.Map Text R.Type -> M.HigherExpression 'M.GraphExpr -> [Finding]
 lintGraph known refinements results (M.Graph pos name expr) =
-    named "document" pos name <> lintExpression known (Declared Map.empty results Nothing refinements) expr
+    map Right (named "document" pos name) <> lintExpression known (Declared Map.empty results Nothing refinements) expr
 
 
 -- An expression's lints, wherever it is written, read before Canon. A case is read against the
 -- types of the parameters around it, if there are any.
-lintExpression :: Lat.Known -> Declared -> S.Expr -> [OuroWarning]
+lintExpression :: Lat.Known -> Declared -> S.Expr -> [Finding]
 lintExpression known declared expr =
-    concatMap ($ expr) [ lintFns, lintPatterns, lintHeads, lintCases known declared ]
+    map Right (concatMap ($ expr) [ lintFns, lintPatterns, lintHeads ]) <> lintCases known declared expr
 
 
 -- A function's or a document's name, not in kebab-case
@@ -382,11 +385,12 @@ lintHeads = \case
 -- an earlier branch's, which takes every value it would. A branch asks a type when its head is
 -- (∈ T) or a value, its singleton; any other head, a guard, a pattern or otherwise, asks nothing
 -- the lattice reads, and is passed over. A type that holds nothing is the empty-type warning's.
+-- A branch whose known result shares nothing with the type the case states is an error.
 -- Read before Canon, where a case is as written.
-lintCases :: Lat.Known -> Declared -> S.Expr -> [OuroWarning]
+lintCases :: Lat.Known -> Declared -> S.Expr -> [Finding]
 lintCases known declared = \case
     S.Form casePos (S.Symbol _ "case" : (caseOf -> Just (written, subject, branches)))
-        -> unreachable [] branches <> results <> lintCases known unstated subject
+        -> map Right (unreachable [] branches) <> results <> lintCases known unstated subject
            <> concatMap branchCases branches
         where
         subjectType = declaredType subject
@@ -399,16 +403,16 @@ lintCases known declared = \case
 
         -- The type the model states the case gives: its own, (case ⊢ T …), or the function's
         -- result, the case its body. Each branch's result whose type is known is judged against
-        -- it, one disjoint reported at the branch; with none stated, results of more than one
+        -- it, one disjoint refused at the branch; with none stated, results of more than one
         -- kind are a type the model has not stated.
         stated  = maybe (declaredContext declared) typeOf written
         bodies  = [ body | S.Form _ [_, body] <- branches ]
         results = case stated of
-            Just ty -> [ OuroWarning (S.exprPos body) (resultOutside (R.renderType given) (R.renderType ty))
+            Just ty -> [ Left (OuroError (S.exprPos body) (branchOutside (R.renderType given) (R.renderType ty)))
                        | body <- bodies, Just given <- [declaredType body]
                        , Lat.holdsNothing known (R.Inter given ty) ]
             Nothing -> case Set.toList (Set.unions [ Lat.heldKinds known t | Just t <- map declaredType bodies ]) of
-                           kinds@(_ : _ : _) -> [OuroWarning casePos (unstatedResult (kindsText kinds))]
+                           kinds@(_ : _ : _) -> [Right (OuroWarning casePos (unstatedResult (kindsText kinds)))]
                            _oneOrNone        -> []
 
         kindsText kinds = T.intercalate " or " [ "a " <> kindName' k | k <- kinds ]
@@ -560,22 +564,32 @@ typedParameters params body =
 -- <x ⊢ (record)>, and a fn's binder are typed nodes too: every parameter's and result's type,
 -- and every assertion in a function's or a graph's body. (record), a record type with no
 -- keys, is every record, which record already says. A type that holds no value, as far as the
--- lattice knows, is warned of where it is written. And a refinement declared over value,
--- <x ⊢ value>, says nothing about its subject.
-lintTypes :: M.Module -> [OuroWarning]
+-- lattice knows, is an error where a value is required of it, a parameter's, a result's or an
+-- assertion's, and warned of where it is only asked, a refinement's subject, its domain, or the
+-- type ∈ asks. And a refinement declared over value, <x ⊢ value>, says nothing about its subject.
+lintTypes :: M.Module -> [Finding]
 lintTypes ouroModule =
-       concat [ concatMap paramType params <> resultType result <> assertedTypes written body <> assertions body
-              | M.SomeFunction (M.Function _ _ _ _ params result body) <- Map.elems (ouroModule ^. M.functionRegistry) ]
-    <> concatMap overValueDomain (Map.elems (ouroModule ^. M.functionRegistry))
-    <> concat [ assertedTypes written expr <> assertions expr
+       concat [ concat (zipWith (paramType (M.declarationOf kind)) [0 :: Int ..] params) <> resultType result
+                <> assertedTypes written body <> map Right (assertions body)
+              | M.SomeFunction (M.Function kind _ _ _ params result body)
+                    <- Map.elems (ouroModule ^. M.functionRegistry) ]
+    <> map Right (concatMap overValueDomain (Map.elems (ouroModule ^. M.functionRegistry)))
+    <> concat [ assertedTypes written expr <> map Right (assertions expr)
               | M.Graph _ _ expr <- Map.elems (ouroModule ^. M.graphRegistry) ]
     where
     known = knownOf ouroModule
 
-    -- A type where it is written: (record) in it, or nothing in it at all
-    written pos ty = emptyRecords pos ty <> case Lat.holdsNothing known ty of
-        True  -> [OuroWarning pos (emptyType (R.renderType ty))]
-        False -> []
+    -- A type where it is written: (record) in it, or nothing in it at all, an error where a value
+    -- is required of it, Just how it is required, and a warning where it is only asked
+    typeWritten requiredAs pos ty = map Right (emptyRecords pos ty) <> case (Lat.holdsNothing known ty, requiredAs) of
+        (True, Just as) -> [Left (OuroError pos (emptyTypeRequired (R.renderType ty) as))]
+        (True, Nothing) -> [Right (OuroWarning pos (emptyType (R.renderType ty)))]
+        (False, _)      -> []
+
+    -- An assertion's type, or the type ∈ asks, a refinement around the subject hole
+    written pos ty = \case
+        S.Hole _ "%subject" -> typeWritten Nothing pos ty
+        _asserted           -> typeWritten (Just "an assertion's type") pos ty
 
     -- A boolean as the whole of a parameter's, a result's or an assertion's type, <flag ⊢ true>,
     -- (eq true): a constant in disguise. A question's type, a case head's among them, asks of a
@@ -601,20 +615,27 @@ lintTypes ouroModule =
         _otherFunction
             -> []
 
-    paramType = \case
-        S.Param _ (Just (pos, ty)) _ -> written pos ty <> flagged pos ty
-        _untyped                     -> []
+    -- A refinement's subject, its first parameter, is its domain, asked of a value; any other
+    -- parameter's type is required of its argument
+    paramType kind index = \case
+        S.Param name (Just (pos, ty)) _ -> typeWritten (required kind index name) pos ty <> map Right (flagged pos ty)
+        _untyped                        -> []
+
+    required declaration index name = case (declaration, index) of
+        (M.Refinement, 0) -> Nothing
+        _anArgument       -> Just ("the type of the parameter " <> valueName name)
 
     resultType = \case
-        Just (pos, ty) -> written pos ty <> flagged pos ty
+        Just (pos, ty) -> typeWritten (Just "the result type") pos ty <> map Right (flagged pos ty)
         Nothing        -> []
 
 
--- Every assertion in an expression, however deep, its type checked as given: a fn's binders and
--- the types ∈ asks are among them after Canon
-assertedTypes :: (SourcePos -> R.Type -> [OuroWarning]) -> S.Expr -> [OuroWarning]
+-- Every assertion in an expression, however deep, its type checked as given, with what it is
+-- asserted of: a fn's binders and the types ∈ asks, around the subject hole, are among them
+-- after Canon
+assertedTypes :: (SourcePos -> R.Type -> S.Expr -> [a]) -> S.Expr -> [a]
 assertedTypes check = \case
-    S.Asserted pos ty inner -> check pos ty <> assertedTypes check inner
+    S.Asserted pos ty inner -> check pos ty inner <> assertedTypes check inner
     S.Form     _ items      -> concatMap (assertedTypes check) items
     _leaf                   -> []
 

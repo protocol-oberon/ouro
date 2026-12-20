@@ -18,7 +18,8 @@ import           Hedgehog
 import qualified Hedgehog.Gen                 as Gen
 import qualified Hedgehog.Range               as Range
 import           Ouro.Generators              (genData, inType)
-import           Utils                        (compilesWithoutWarnings, warnsWith, warnsWithout)
+import           Utils                        (compilesToJSON, compilesWithoutWarnings, failsWith, warnsWith,
+                                               warnsWithout)
 
 
 -- What the lattice decides is decided from what is written, and must never be wrong, only
@@ -85,13 +86,25 @@ soundness = Group "The lattice: sound, never claiming what is not so"
 -- taken, a refinement's body always or never true; and nothing said where it is not known
 checks :: Group
 checks = Group "The lattice: empty types, branches never taken, bodies that add nothing"
-    [ ("a type of kinds that share no value",        warnsWith "The type Number ∩ Text holds no value"
+      -- Required of a value, a parameter's, a result's or an assertion's type, an empty type is
+      -- an error: nothing can be given. Asked, or a refinement's domain, it is warned of.
+    [ ("a type of kinds that share no value",        failsWith "EmptyTypeRequired {emptyWritten = \"Number \\8745 Text\", emptyRequiredAs = \"the type of the parameter x\"}"
                                                               "let f (x : Number ∩ Text) = x\nlet g : Document =\n  ok = 1\n")
-    , ("as is one of two values",                    warnsWith "The type \"a\" ∩ \"b\" holds no value"
+    , ("as a result type",                           failsWith "emptyRequiredAs = \"the result type\""
+                                                              "let f x : Number ∩ Text = x\nlet g : Document =\n  ok = 1\n")
+    , ("and an assertion's",                         failsWith "emptyRequiredAs = \"an assertion's type\""
+                                                              "let g : Document =\n  r = 1 :: Number ∩ Text\n")
+    , ("asked, it is warned of",                     warnsWith "The type \"a\" ∩ \"b\" holds no value"
                                                               "let g : Document =\n  r = \"a\" ∈ \"a\" ∩ \"b\"\n")
-    , ("and a key no record can have",               warnsWith "holds no value"
+    , ("and answers false",                          compilesToJSON "let g : Document =\n  r = 1 ∈ Number ∩ Text\n"
+                                                                    "{\"r\": false}")
+    , ("as a refinement's domain, warned of",        warnsWith "holds no value"
+                                                              "refinement Never =\n  doc \"Never.\"\n  <x ∈ Number ∩ Text : true>\nlet g : Document =\n  ok = 1\n")
+    , ("and a refinement's argument, refused",       failsWith "emptyRequiredAs = \"the type of the parameter n\""
+                                                              "refinement Never (n : Number ∩ Text) =\n  doc \"Never.\"\n  Number\nlet g : Document =\n  ok = 1\n")
+    , ("and a key no record can have",               failsWith "EmptyTypeRequired"
                                                               "let f (r : Record k -> (Number ∩ Boolean) ..) = r\nlet g : Document =\n  ok = 1\n")
-    , ("and a refinement's domain met with a kind",  warnsWith "holds no value"
+    , ("and a refinement's domain met with a kind",  failsWith "EmptyTypeRequired"
                                                               (person <> "let f (x : Person ∩ Text) = x\nlet g : Document =\n  ok = 1\n"))
     , ("a value in a refinement is kept",            warnsWithout "holds no value"
                                                               "let g : Document =\n  r = \"https://a.org\" :: Uri ∩ \"https://a.org\"\n")
@@ -126,9 +139,9 @@ checks = Group "The lattice: empty types, branches never taken, bodies that add 
                                                               "refinement Nothing =\n  doc \"Never.\"\n  <x ∈ Number : x ∈ Text>\nlet g : Document =\n  ok = 1\n")
 
       -- Bounds: comparisons with a number written are intervals
-    , ("bounds that leave no number",                warnsWith "The type Gt 5 ∩ Lt 3 holds no value"
+    , ("bounds that leave no number",                failsWith "emptyWritten = \"Gt 5 \\8745 Lt 3\""
                                                               "let f (x : Gt 5 ∩ Lt 3) = x\nlet g : Document =\n  ok = 1\n")
-    , ("as does a value outside its bound",          warnsWith "holds no value"
+    , ("as does a value outside its bound",          failsWith "EmptyTypeRequired"
                                                               "let f (x : 2 ∩ Gt 3) = x\nlet g : Document =\n  ok = 1\n")
     , ("bounds that leave one are kept",             warnsWithout "holds no value"
                                                               "let f (x : Geq 3 ∩ Leq 3) = x\nlet g : Document =\n  ok = 1\n")

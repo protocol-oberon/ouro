@@ -1,5 +1,7 @@
 
-let year (y : Number ∩ Text) : Number = y
+refinement Never =
+  doc "A year written as a number and a text at once."
+  Number ∩ Text
 
 
 let g : Document =
