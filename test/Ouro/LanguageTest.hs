@@ -798,8 +798,15 @@ dates = Group "Dates: calendar arithmetic"
                                                                    "{\"r\": \"2020-01-31T00:00:00Z\"}")
     , ("shift moves a date",                        compilesToJSON (doc' [ "a = shift " <> date "2020-01-31" <> " (days 1)", "b = shift " <> date "2020-01-31" <> " (months 1)" ])
                                                                    "{\"a\": \"2020-02-01T00:00:00Z\", \"b\": \"2020-02-29T00:00:00Z\"}")
-    , ("a negative duration moves it back",         compilesToJSON (doc' [ "r = shift " <> date "2020-03-31" <> " (months (0 - 1))" ])
-                                                                   "{\"r\": \"2020-02-29T00:00:00Z\"}")
+      -- A unit's amount is a magnitude, never below 0: the direction is the shift's
+    , ("a unit refuses a negative amount",          failsWith "expectedRefinement = \"Natural\", actualRefinement = \"a negative integer\""
+                                                              (doc' [ "r = shift " <> date "2020-03-31" <> " (months (0 - 1))" ]))
+    , ("its role the unit's argument",              failsWith "role = ArgumentOf (Primitive \"days\") 1"
+                                                              "let g : Document =\n  r = days (0 - 2)\n")
+    , ("and so do seconds, fractions and all",      failsWith "shift/backward moves a date back"
+                                                              "let g : Document =\n  r = seconds (0 - 0.5)\n")
+    , ("an amount of 0 is a duration",              compilesToJSON "let g : Document =\n  r = days 0\n  s = seconds 0\n"
+                                                                   "{\"r\": \"P0D\", \"s\": \"PT0S\"}")
     , ("through a thru, forwards",                  compilesToJSON (doc' [ "r = shift " <> date "2020-01-31" <> " (thru (days 1))" ])
                                                                    "{\"r\": \"2020-02-01T23:59:59Z\"}")
     , ("on a string, unasserted",                   compilesToJSON "let g : Document =\n  r = shift \"2020-01-31T00:00:00Z\" (days 1)\n"
@@ -829,8 +836,6 @@ dates = Group "Dates: calendar arithmetic"
                                                               "let g : Document =\n  a = shift/forward \"2020-01-31T00:00:00Z\" \"-P1D\"\n")
     , ("a shift never leaves the year 0 behind",    failsWith "expectedRefinement = \"a date from the year 0 on\""
                                                               "let g : Document =\n  a = shift/backward \"0001-01-01T00:00:00Z\" (years 2)\n")
-    , ("nor does an old spelling's",                failsWith "expectedRefinement = \"a date from the year 0 on\""
-                                                              (doc' [ "a = shift \"0001-01-01T00:00:00Z\" (years (0 - 2))" ]))
     , ("a string that is no date",                  failsWith "actualRefinement = \"a text that is not a date\""
                                                               "let g : Document =\n  a = shift/forward \"tomorrow\" (days 1)\n")
     , ("and a value that is no duration",           failsWith "expectedRefinement = \"Duration\", actualRefinement = \"Number\""
@@ -849,12 +854,12 @@ dates = Group "Dates: calendar arithmetic"
     , ("- of thru, backward",                       warnsWith "'date - duration' is now written 'shift/backward_through'"
                                                               "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" - thru (days 1)\n")
     , ("the old shift, either way",                 warnsWith "'shift' is now written 'shift/forward or shift/backward'"
-                                                              (doc' [ "a = shift \"2020-01-03T00:00:00Z\" (days (0 - 1))" ]))
+                                                              (doc' [ "a = shift \"2020-01-03T00:00:00Z\" (days 1)" ]))
     , ("and through a thru, forward",               warnsWith "'shift' is now written 'shift/forward_through'"
                                                               "let g : Document =\n  a = shift \"2020-01-03T00:00:00Z\" (thru (days 1))\n")
-    , ("the old spellings shift as the new",        compilesToJSON (doc' [ "a = shift \"2020-01-03T00:00:00Z\" (days (0 - 1))", "b = shift \"2020-01-03T00:00:00Z\" (thru (days 1))"
+    , ("the old spellings shift as the new",        compilesToJSON (doc' [ "a = shift \"2020-01-03T00:00:00Z\" (days 1)", "b = shift \"2020-01-03T00:00:00Z\" (thru (days 1))"
                                                                          , "c = \"2020-01-03T00:00:00Z\" + thru (days 1)", "d = \"2020-01-03T00:00:00Z\" - thru (days 1)" ])
-                                                                   "{\"a\": \"2020-01-02T00:00:00Z\", \"b\": \"2020-01-04T23:59:59Z\", \"c\": \"2020-01-04T23:59:59Z\", \"d\": \"2020-01-02T00:00:00Z\"}")
+                                                                   "{\"a\": \"2020-01-04T00:00:00Z\", \"b\": \"2020-01-04T23:59:59Z\", \"c\": \"2020-01-04T23:59:59Z\", \"d\": \"2020-01-02T00:00:00Z\"}")
     , ("a thru outside a shift is unbound",         failsWith "ScopeError {variableName = \"thru\"}"
                                                               "let g : Document =\n  a = thru (days 1)\n")
     ]
@@ -877,9 +882,9 @@ durations :: Group
 durations = Group "Durations: strings in xsd:duration form"
     [ ("a unit writes its duration",                compilesToJSON "let g : Document =\n  a = days 19\n  b = hours 3\n  c = seconds 1.5\n  d = months 0\n  e = years 2\n  f = minutes 5\n"
                                                                    "{\"a\": \"P19D\", \"b\": \"PT3H\", \"c\": \"PT1.5S\", \"d\": \"P0M\", \"e\": \"P2Y\", \"f\": \"PT5M\"}")
-    , ("a fraction of a day is refused",            failsWith "expectedRefinement = \"Integer\", actualRefinement = \"a number with a fraction\""
+    , ("a fraction of a day is refused",            failsWith "expectedRefinement = \"Natural\", actualRefinement = \"a number with a fraction\""
                                                               "let g : Document =\n  a = days 1.5\n")
-    , ("as is an amount that is not finite",        failsWith "expectedRefinement = \"Integer\", actualRefinement = \"a number that is not finite\""
+    , ("as is an amount that is not finite",        failsWith "expectedRefinement = \"Natural\", actualRefinement = \"a number that is not finite\""
                                                               "let g : Document =\n  a = days (100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0 * 10)\n")
     , ("duration holds the magnitudes written as xsd:duration", compilesToJSON "let g : Document =\n  a = \"P19D\" ∈ Duration\n  b = \"P1Y2M3DT4H5M6.5S\" ∈ Duration\n  c = \"PT1.5S\" ∈ Duration\n  d = \"P0M\" ∈ Duration\n"
                                                                    "{\"a\": true, \"b\": true, \"c\": true, \"d\": true}")
@@ -1542,7 +1547,7 @@ knownGaps = Group "Known gaps: current and fixed"
                                                                    "let g : Document =\n  f = (+)\n")
     , ("gap 63 (fixed): a unit of an infinite amount is a duration of 309 digits", fixedGap $ compilesToJSON "let g : Document =\n  r = days (100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0 * 10)\n"
                                                                    ("{\"r\": \"P17976931348623160" <> T.replicate 292 "0" <> "D\"}"))
-    , ("gap 64: a unit of a negative amount is no duration", compilesToJSON "let g : Document =\n  r = days (0 - 2)\n"
+    , ("gap 64 (fixed): a unit of a negative amount is no duration", fixedGap $ compilesToJSON "let g : Document =\n  r = days (0 - 2)\n"
                                                                    "{\"r\": \"-P2D\"}")
     , ("gap 65 (fixed): arrays holding a function are never equal", fixedGap $ compilesToJSON "let g : Document =\n  r = xs == xs\n  where xs = map [ 1 ] (fn x => not)\n"
                                                                    "{\"r\": false}")

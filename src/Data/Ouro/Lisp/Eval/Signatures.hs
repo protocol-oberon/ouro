@@ -52,6 +52,7 @@ data Refusal
     | NoElements       -- An empty array, which has no smallest, largest or intersection
     | Fraction         -- A fraction of a unit other than seconds, which a calendar cannot apply
     | NotFinite        -- An infinite number, or one that is not a number (NaN)
+    | Negative         -- An amount below 0 of seconds, a duration being a length of time
     | BeforeYearZero   -- A shift that would move a date before the year 0, which a date cannot be written in
     | Uncomparable     -- A function among values to compare, which has no meaningful equality
     | Unpaired         -- legacy: two operands of kinds that do not go together, (+ 1 "a")
@@ -161,9 +162,9 @@ builtinSignatures = Map.fromList $
              "date/after takes two dates: date/after a b, true when a comes after b."
              `relating` "A date after the one given.")
        ]
-    <> [ (unit, sig [("n", integer)] duration (unit <> " takes one integer: " <> unit <> " 2."))
+    <> [ (unit, sig [("n", natural)] duration (unit <> " takes one natural number: " <> unit <> " 2."))
        | unit <- ["years", "months", "days", "hours", "minutes"] ]
-    <> [ ("seconds", sig [("n", number)] duration "seconds takes one Number: seconds 2." `refusing` [NotFinite]) ]
+    <> [ ("seconds", sig [("n", number)] duration "seconds takes one Number: seconds 2." `refusing` [NotFinite, Negative]) ]
 
     -- Texts
     <> [ ("to-string", sig [("x", text ∪ number ∪ boolean)] text

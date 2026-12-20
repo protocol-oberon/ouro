@@ -99,6 +99,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `std/array`'s, imported. A name it held is refused bare, naming its replacement and its
   import, `'upper_case' is now text/upper_case, from std/text: import std/text`, where it was
   warned of. <!-- rznwxvsp -->
+- **Breaking**: a unit refuses a negative amount (gap 64): `years`, `months`, `days`, `hours`
+  and `minutes` take a natural number, and `seconds` an amount from 0, a duration being a
+  length of time and the direction its shift's. `days (0 - 1)` was `"-P1D"`, outside `Duration`,
+  kept for the old `shift d (days -1)`; `shift/backward d (days 1)` moves a date back.
+  <!-- xzzplxun -->
 - **Breaking**: the old paths of Linked Art's modules, `std/base` and the rest, warned of since
   0.9.0.0, are errors naming the path to import, `linked_art/base`. <!-- lpyvsyso -->
 - **Breaking**: `String`, `Text`'s old name, is no type, its message naming `Text`; it was read

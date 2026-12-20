@@ -333,8 +333,7 @@ releaseRemovals = Group "Releases: what a version removes"
                                                       Map.member "ouro/prim/legacy" primModules === False)
     , ("0.10.0.0: and the prelude's moved names",    removedBy [0, 10] $
                                                       [ name | name <- movedToStd, Map.member name defaultPrelude ] === [])
-      -- Gap 64: a unit of a negative amount is outside duration, kept for (shift d (days -1)); when
-      -- it is refused, the signature property's exemption for it (SignatureTest.negativeUnit) goes
+      -- Gap 64, fixed: a unit of a negative amount was outside duration, kept for the old shift
     , ("0.10.0.0: a unit of a negative amount is refused", removedBy [0, 10] $ refused "let g : Document =\n  r = days (0 - 2)\n")
       -- The reads retired with get-or: get and has read one key, a step at a time
     , ("0.10.0.0: get is gone, binders in its place", removedBy [0, 10] $ refused "let g : Document =\n  r = get (x = 1) x\n")

@@ -3509,13 +3509,16 @@ A number can be infinite, ~(* 1e308 10)~, and a unit given one writes a duration
 
 /Fixed/ (2026-12-03): a unit refuses an amount that is not finite, "a finite number of days" required.
 
-** OPEN A unit of a negative amount is no duration
+** FIXED A unit of a negative amount is no duration
 :PROPERTIES:
 :ID:       64
 :FOUND:    2026-12-03
-:PINNED:   =gap 64= in =knownGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 64 (fixed)= in =knownGaps=
 :END:
 ~(days -2)~ is ="-P2D"=, which is outside =duration=, the units' result type: a duration is a magnitude, the direction being the operation's. The negative amount is kept for the old spelling of a shift back, ~(shift d (days -1))~, which goes at 0.9.0.0, when a negative amount is refused: the ouro-cli-test suite's "Releases: what a version removes" fails from 0.9.0.0 until it is. Until then the property exempts it (=SignatureTest.negativeUnit=). Found by the property that every built-in's result is of its result type (2026-12-03).
+
+/Fixed/ (2026-12-20): years, months, days, hours and minutes take a natural number, and seconds refuse an amount below 0, naming =shift/backward= as the way back; the property's exemption is gone.
 
 ** FIXED Arrays holding a function are never equal
 :PROPERTIES:

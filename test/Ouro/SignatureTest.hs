@@ -56,18 +56,7 @@ resultProperty name signature = withTests 300 . property $ do
         (L.EvalError _, [])    -> footnote "refused, though it breaks none of its refusals" >> failure
         (L.EvalError _, _ : _) -> success
         (_, _ : _)             -> footnote "succeeded, though it breaks a refusal" >> failure
-        (_, [])
-            | negativeUnit name args -> success
         (value, [])            -> assert (inType (signatureResult signature) value)
-
-
--- Gap 64, open until 0.10.0.0: a unit of a negative amount is "-P2D", outside duration, kept for
--- the old spelling of a shift back, (shift d (days -1)). Releases' "what a version removes"
--- fails from 0.10.0.0 until the units refuse it, and this goes with it.
-negativeUnit :: Text -> [L.Expr] -> Bool
-negativeUnit name args = case (name `elem` ["years", "months", "days", "hours", "minutes", "seconds"], args) of
-    (True, [Number n]) -> n < 0
-    _notNegative       -> False
 
 
 -- Whether arguments break a refusal of the built-in's, as the rule is stated in its signature
@@ -90,6 +79,7 @@ refuses name refusal args = case (refusal, name, args) of
     (NoElements, _, [xs])                               -> L.asArray xs == Just []
     (Fraction, _, [Number n])                           -> finite n && not (whole (Number n))
     (NotFinite, _, _)                                   -> any (\case Number n -> not (finite n); _other -> False) args
+    (Negative, _, [Number n])                           -> finite n && n < 0
     (Uncomparable, "unions", [sets])                    -> any hasFunction (concat (maybe [] (map elementsOf) (L.asArray sets)))
     (Uncomparable, "intersections", [sets])             -> any hasFunction (concat (maybe [] (map elementsOf) (L.asArray sets)))
     (Uncomparable, "contains", [Text _, _])             -> False

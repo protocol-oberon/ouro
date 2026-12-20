@@ -1108,8 +1108,8 @@ handleAdjoin pos = pure . \case
 
 -- A duration of one unit, (days 19), as the string xsd:duration writes it, "P19D": a whole
 -- number of years, months, days, hours or minutes, and of seconds any number. A fraction of
--- another unit is refused, as a calendar cannot apply it exactly; a negative amount is written
--- with xsd:duration's -, which only the old shifts read.
+-- another unit is refused, as a calendar cannot apply it exactly, and so is a negative amount:
+-- a duration is a length of time, the direction a shift's.
 mkDurationHandler :: Text -> D.Unit -> SourcePos -> [L.Expr] -> Reader Env L.Expr
 mkDurationHandler unitName unit pos args =
     case args of
@@ -1119,6 +1119,13 @@ mkDurationHandler unitName unit pos args =
             | isNaN n || isInfinite n
             -> pure (operandMismatch pos ("a finite number of " <> unitName) (T.pack (show n))
                          ("A duration is a finite number of " <> unitName <> "."))
+
+        -- Only seconds reach here below 0, the other units' signatures taking naturals
+        [L.Primitive (I.Number n)]
+            | n < 0
+            -> pure (operandMismatch pos ("a number of " <> unitName <> " no less than 0") (T.pack (show n))
+                         ( "A duration is a length of time, never below 0: shift/backward moves a date back, "
+                        <> "shift/backward d (" <> unitName <> " 1)." ))
         [L.Primitive (I.Number n)] -> pure $ case D.unitDuration unit (fromFloatDigits n) of
                                           Right d  -> L.Primitive (I.String (D.renderDuration d))
                                           Left why -> operandMismatch pos ("a whole number of " <> unitName) "a fraction"
