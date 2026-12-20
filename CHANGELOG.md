@@ -206,6 +206,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- An import may be qualified `define` or `defn`, `import linked_art/base as define`, refused
+  for the Lisp's `define/` keywords, which ML has none of (gap 132). <!-- xzlywxrm -->
 - Messages and hints write ML, where many wrote the Lisp: a document's pairs as a record's
   lines, `[ 1 | 2 ]`, `date + duration`, `x | Gt 3 = …`, `(r : Record k -> ?v ..)`, and a
   deprecation's replacement in ML's spelling, `shift/forward_through` (gap 105).

@@ -282,7 +282,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "let out : Document ="
           , "  a = (other = \"x\") ∈ Two"
           , "  b = (leaf = (other = \"x\")) ∈ Two" ]) "{\"a\": false, \"b\": true}")
-    , ("gap 132: an import qualified define is refused, for the Lisp's define/ keywords ML has none of", mlFails (ml
+    , ("gap 132 (fixed): an import qualified define is refused, for the Lisp's define/ keywords ML has none of", fixedGap $ mlFails (ml
           [ "import lib/define"
           , "let out : Document ="
           , "  r = 1" ]) ["which begins the keywords define/procedure"])

@@ -160,7 +160,6 @@ buildModuleRegistry = foldM insertDecl emptyModule
                     (PImport imp)
                         -> do
                            comesFirst m (importPos imp)
-                           reservedQualifier imp
                            case filter ((== qualifierOf imp) . qualifierOf) (m ^. imports) of
                                earlier : _ -> Left (qualifierClash earlier imp)
                                []          -> Right $ m & imports %~ (<> [imp])
@@ -183,23 +182,6 @@ buildModuleRegistry = foldM insertDecl emptyModule
             & withBlurb "Perhaps move it to the top of the file, so the file's dependencies and exports are the first thing read."
             & OuroError pos
             & Left
-
-    -- define/procedure, define/refinement and define/constant are keywords, and defn/const and
-    -- defn/property retired ones, so the functions of an import qualified define or defn would
-    -- read as them. 'as define' and 'as defn' cannot be written (each on its own is an error); a
-    -- path ending in either can.
-    reservedQualifier imp =
-        case lookup (qualifierOf imp) reservedQualifiers of
-            Just keywords'
-                -> lexicalError ("The import " <> importPath imp <> " would be qualified '" <> qualifierOf imp <> "', which begins the keywords " <> keywords' <> ".")
-                   & withBlurb ("Perhaps name it with as: import " <> Spelling.valueName (importPath imp) <> " as another_name.")
-                   & OuroError (importPos imp)
-                   & Left
-            Nothing
-                -> Right ()
-
-    reservedQualifiers = [ ("define", "define/procedure, define/refinement and define/constant")
-                         , ("defn",   "defn/const and defn/property, which define/constant and define/refinement replace") ]
 
     qualifierClash earlier imp =
         lexicalError ("Two imports are both qualified '" <> qualifierOf imp <> "': " <> importPath earlier <> " and " <> importPath imp <> ".")

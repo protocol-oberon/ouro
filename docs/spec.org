@@ -4192,13 +4192,16 @@ An =export= naming nothing, and a =let f == with no value, are refused at the ne
 
 /Fixed/ (2026-12-20): =λ= standing alone is =fn='s sign, a keyword as =fn= is, so it names no value; joined to a name's letters, =λx=, it is a name.
 
-** OPEN An import qualified define or defn is refused, for keywords ML has none of
+** FIXED An import qualified define or defn is refused, for keywords ML has none of
 :PROPERTIES:
 :ID:       132
 :FOUND:    2026-12-20
-:PINNED:   =gap 132= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 132 (fixed)= in =knownMLGaps=
 :END:
 =import lib/define= and =import lib/defn= are refused, as the import =would be qualified 'define', which begins the keywords define/procedure, define/refinement and define/constant=: the Lisp's keywords, which an import's functions, =define/f=, would have read as. ML has no such keywords, a definition being =let= or =refinement=, so the refusal protects nothing. Found rewording the Lisp's messages (2026-12-20).
+
+/Fixed/ (2026-12-20): the refusal is gone; =import linked_art/base as define= reads =define/aat=, as any qualifier does.
 
 * Appendix C: Benchmarks
 :PROPERTIES:

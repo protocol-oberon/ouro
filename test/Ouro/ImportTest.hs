@@ -338,14 +338,11 @@ imports = Group "Modules: import, export and the bundled libraries"
                                                              "let f = 1\nimport linked_art/base\nlet g : Document =\n  r = 1\n")
     , ("two imports need two qualifiers",          failsWith "Perhaps name one with as"
                                                              "import linked_art/base\nimport linked_art/base\nlet g : Document =\n  r = 1\n")
-    , ("no import is qualified defn",              failsWith "would be qualified 'defn', which begins the keywords defn/const and defn/property"
-                                                             "import lib/defn\nlet g : Document =\n  r = 1\n")
-    , ("nor is one qualified define",              failsWith "would be qualified 'define', which begins the keywords define/procedure, define/refinement and define/constant"
-                                                             "import lib/define\nlet g : Document =\n  r = 1\n")
-    , ("as defn is a retired keyword",             failsWith "would be qualified 'defn'"
-                                                             "import linked_art/base as defn\nlet g : Document =\n  r = 1\n")
-    , ("and as define is no definition",           failsWith "would be qualified 'define'"
-                                                             "import linked_art/base as define\nlet g : Document =\n  r = 1\n")
+      -- define and defn are no keywords of ML, so an import may be qualified so (gap 132)
+    , ("an import may be qualified define",        compilesToJSON "import linked_art/base as define\nlet g : Document =\n  r = define/aat \"1\" \"A\"\n"
+                                                                  "{\"r\": {\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}}")
+    , ("or defn",                                  compilesToJSON "import linked_art/base as defn\nlet g : Document =\n  r = defn/aat \"1\" \"A\"\n"
+                                                                  "{\"r\": {\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}}")
     , ("an export names a defn of the module",     failsWith "defines no function by that name"
                                                              "export nope\nlet g : Document =\n  r = 1\n")
     , ("and suggests a close one",                 failsWith "Perhaps you meant 'mine'"
