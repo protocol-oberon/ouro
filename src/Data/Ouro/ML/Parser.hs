@@ -939,13 +939,23 @@ caseHead = choice
     , binderHole
     , typeExpr ]
 
+-- An array pattern: each element a binder, ?x, ?..rest last; a literal, its element equal to it;
+-- or an array pattern, its element matched by it. [ 6 | ?x ], [ [ 1 | ?b ] | ?..rest ]
 arrayPattern :: Parser S.Expr
 arrayPattern = do
     pos <- here
     sym "["
-    holes <- binderHole `sepBy` sym "|"
+    elements <- patternElement `sepBy` sym "|"
     sym "]"
-    pure (S.Form pos holes)
+    pure (S.Form pos elements)
+    where
+    patternElement = choice
+        [ binderHole
+        , arrayPattern
+        , do p <- here; S.Literal p . S.Str <$> stringLiteral
+        , do p <- here; S.Literal p . S.Num <$> number
+        , do p <- here; S.Literal p (S.Bool True)  <$ keyword "true"
+        , do p <- here; S.Literal p (S.Bool False) <$ keyword "false" ]
 
 binderHole :: Parser S.Expr
 binderHole = do

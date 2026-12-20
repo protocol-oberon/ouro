@@ -184,7 +184,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "let out : Document ="
           , "  r = inc 1"
           , "  where inc = λ x => x + 1" ]))
-    , ("gap 130: an array pattern holds binders only, a literal element refused", mlFailsToParse (ml
+    , ("gap 130 (fixed): an array pattern holds binders only, a literal element refused", fixedGap $ mlFailsToParse (ml
           [ "let out : Document ="
           , "  r = [ 2 + 4 | 3 ] | [ 6 | ?x ] = x"
           , "                    | otherwise = 0" ]))

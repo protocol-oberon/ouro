@@ -260,6 +260,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- In ML, an array pattern's element may be a literal, matched by value, or an array pattern,
+  `[ 6 | ?x ]`, `[ [ 1 | ?y ] | ?..rest ]`, where only binders were read (gap 130, in part: a
+  pattern of literals alone is not yet matched). <!-- vynvpolx -->
 - In ML, a number may have an exponent, `1e308`, `2.5e-3`, `1E+2`, where only digits and a
   fraction were read (gap 89). <!-- vkvpslqm -->
 - An import may be qualified `define` or `defn`, `import linked_art/base as define`, refused

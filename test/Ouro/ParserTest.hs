@@ -194,6 +194,9 @@ expressions = Group "ML parser: expressions"
     , ("a value heads a branch",                  writes (ml [ "let out : Document =", "  r = 2", "        | 1 = \"one\"", "        | 2 = \"two\"", "        | otherwise = \"many\"" ]) "{\"r\": \"two\"}")
     , ("a binder heads a branch",                 writes (ml [ "let out : Document =", "  r = 2", "        | Number ∩ ?n = n + 1", "        | otherwise = 0" ]) "{\"r\": 3}")
     , ("an array pattern, its rest",              writes (ml [ "let out : Document =", "  r = [ 1 | 2 | 3 ]", "        | [ ?h | ?..t ] = t", "        | otherwise = [ ]" ]) "{\"r\": [2, 3]}")
+    , ("an element matched by a literal",         writes (ml [ "let out : Document =", "  a = [ 2 + 4 | 3 ] | [ 6 | ?x ] = x", "                    | otherwise = 0"
+                                                             , "  b = [ 1 | 2 ] | [ 6 | ?x ] = x", "                | otherwise = 0" ]) "{\"a\": 3, \"b\": 0}")
+    , ("and by an array pattern",                 writes (ml [ "let out : Document =", "  r = [ [ 1 | 5 ] | 9 ] | [ [ 1 | ?y ] | ?..rest ] = y", "                        | otherwise = 0" ]) "{\"r\": 5}")
     , ("a record type with a binder",             writes (ml [ "let out : Document =", "  r = (a = 1)", "        | Record a -> ?v .. = v", "        | otherwise = 0" ]) "{\"r\": 1}")
     , ("a case asserted, its type around it",     writes (ml [ "let out : Document =", "  r = (2 | Number = \"n\" | otherwise = \"o\") :: Text" ]) "{\"r\": \"n\"}")
 
