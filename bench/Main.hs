@@ -3,7 +3,7 @@ module Main (main) where
 import qualified Data.ByteString    as BS
 import           Data.Int           (Int64)
 import           Data.List          (sort)
-import           Data.Ouro          (CompilationResult (..), compileML,
+import           Data.Ouro          (CompilationResult (..), compile,
                                      decodeSource, defaultOptions, toJSON)
 import           Data.Text          (Text)
 import qualified Data.Text          as T
@@ -59,7 +59,7 @@ fixtureFolder = "test/fixtures/ouro"
 -- The length of a graph's JSON, which forces all of it; a program that fails to compile is
 -- an error, since a benchmark of an error message measures nothing useful
 rendered :: String -> Text -> Int64
-rendered graph source = case compileML "bench.ouro" graph source of
+rendered graph source = case compile "bench.ouro" graph source of
     CompilationSuccess _ ast -> TL.length (toJSON defaultOptions ast)
     CompilationFailure _ err -> error ("The benchmark's program does not compile: " <> show err)
 

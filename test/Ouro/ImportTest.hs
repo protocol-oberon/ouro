@@ -20,14 +20,14 @@ import qualified Data.Map.Strict               as Map
 import           Data.Ouro                     (CompilationResult (..),
                                                 OuroError (..), OuroWarning (..),
                                                 SourceFrame (..), bundledFile,
-                                                compileUsingML, defaultOptions,
+                                                compileUsing, defaultOptions,
                                                 sourceFrame, toJSON)
 import           Data.Ouro.Lisp.Eval.Builtins  (primitiveRegistry)
 import           Data.Ouro.Lisp.Module.Bundled (bundled)
 import           Data.Ouro.Lisp.Module.Loader  (LoadEnv (..), Lookup (..),
                                                 Resolved (..), bundledRead, bundledRoots,
                                                 fromSources, hostLoader,
-                                                movedModules, readMLSource)
+                                                movedModules, readModuleSource)
 import           Data.Ouro.Lisp.Module.Prim    (primModules)
 import qualified Data.Set                      as Set
 import qualified Data.Ouro.Lisp.Module.Types   as M
@@ -287,10 +287,10 @@ housePreludes = Group "Modules: a project's own prelude"
             CompilationSuccess warnings _ -> [ warningText w | w <- warnings, "replaces" `T.isInfixOf` warningText w ] === []
             failed                        -> annotate (describe failed) >> failure
 
-    housedWith prelude src = runIdentity (compileUsingML loader "inline-test" "g" src)
+    housedWith prelude src = runIdentity (compileUsing loader "inline-test" "g" src)
         where
         loader = (fromSources sources) { projectPrelude = Just (initialPos "package.ouro", prelude), seesProjectPrelude = (/= "outside")
-                                       , readHostSource = readMLSource }
+                                       , readHostSource = readModuleSource }
 
     sources = Map.fromList
         [ ("house",   "import ouro/prelude\nimport helpers\nexport prelude/(-)\n       prelude/eq\n       greet\n       helpers/double\n"
@@ -539,7 +539,7 @@ importedModules = Group "Modules: imported modules, in memory"
 -- are, so lib/m's (import helpers) is lib/helpers, and the file's is helpers
 hostKeys :: Property
 hostKeys = withTests 1 . property $
-    case runIdentity (compileUsingML host { readHostSource = readMLSource } "inline-test" "g" "import lib/m\nimport helpers\nlet g : Document =\n  a = m/f\n  b = helpers/v\n") of
+    case runIdentity (compileUsing host { readHostSource = readModuleSource } "inline-test" "g" "import lib/m\nimport helpers\nlet g : Document =\n  a = m/f\n  b = helpers/v\n") of
         CompilationSuccess _ ast -> T.filter (not . isSpace) (TL.toStrict (toJSON defaultOptions ast)) === "{\"a\":1,\"b\":2}"
         failed                   -> annotate (describe failed) >> failure
     where

@@ -9,7 +9,7 @@ import           Data.Char                    (isSpace)
 import           Data.Foldable                (toList)
 import qualified Data.Map.Strict              as Map
 import           Data.Maybe                   (fromJust)
-import           Data.Ouro                    (CompilationResult (..), compile, compileML,
+import           Data.Ouro                    (CompilationResult (..), compile,
                                                compileWith, decodeSource,
                                                defaultOptions, toJSON)
 import           Data.Ouro.Build              (BuildResult (..))
@@ -66,7 +66,7 @@ shouldCompileTo source graph expected = do
     trgtContent <- TL.fromStrict <$> readUtf8 expected
 
     -- A source file on disk is ML, as the fixtures are
-    let res = compileML source graph testContent
+    let res = compile source graph testContent
 
     case res of
         CompilationSuccess _ ast -> do

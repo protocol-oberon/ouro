@@ -4,9 +4,7 @@
 module Data.Ouro
   -- * Core Compilation Pipeline
 ( compile
-, compileML
 , compileUsing
-, compileUsingML
 , compileWith
 , evaluateGraph
 , CompilationResult(..)
@@ -84,7 +82,6 @@ import qualified Data.Ouro.Lisp.Canon        as Canon
 import qualified Data.Ouro.Lisp.Eval.Engine  as EN
 import           Data.Ouro.Lisp.Eval.Types   (Expr (..), freeze)
 import qualified Data.Ouro.Lisp.Eval.Types   as L
-import qualified Data.Ouro.Lisp.Lexer        as LX
 import           Data.Ouro.Lisp.Analysis.Forms (BlockTarget (..), bindableAttr, determineBlockTarget)
 import qualified Data.Ouro.Lisp.Surface      as S
 import           Data.Ouro.Lisp.Module.Bundled (bundledFile)
@@ -94,7 +91,6 @@ import           Data.Ouro.Lisp.Module.Loader (LoadEnv, fromSources,
 import           Data.Ouro.Lisp.Module.Types (Declaration (..),
                                               HigherExpression (..), Module,
                                               acceptedCalls, graphRegistry)
-import qualified Data.Ouro.Lisp.Parser       as LP
 import qualified Data.Ouro.ML.Parser         as MLP
 import           Data.Ouro.ML.Fixity         (builtinFixities, coherent, groupModule)
 import qualified Data.Ouro.Refinement        as R
@@ -121,47 +117,13 @@ compileWith :: Map.Map Text Text -> String -> String -> Text -> CompilationResul
 compileWith sources filename trgt content = runIdentity (compileUsing (fromSources sources) filename trgt content)
 
 
--- Compiles a file written in ML Ouro, its imports read as ever: the bundled modules are ML
-compileML :: String -> String -> Text -> CompilationResult
-compileML filename trgt content = runIdentity (compileSurface ML (fromSources Map.empty) filename trgt content)
-
-
--- Compiles a file written in ML Ouro whose imports are read through the given loader, as a
--- project's on disk are
-compileUsingML :: forall m. Monad m => LoadEnv m -> String -> String -> Text -> m CompilationResult
-compileUsingML = compileSurface ML
-
-
--- The syntax a file is written in: either is read into the same surface tree
-data Surface = Lisp | ML
-
-
 -- Compiles a file whose imports are read through the given loader: from memory, or from disk
 compileUsing :: forall m. Monad m => LoadEnv m -> String -> String -> Text -> m CompilationResult
-compileUsing = compileSurface Lisp
-
-
-compileSurface :: forall m. Monad m => Surface -> LoadEnv m -> String -> String -> Text -> m CompilationResult
-compileSurface surface loader filename trgt content = compilationResult <$> runWriterT (runValidateT compile')
+compileUsing loader filename trgt content = compilationResult <$> runWriterT (runValidateT compile')
     where
-    -- Passes 1 to 3: the file read into its module, and linted as it is read
+    -- Pass 1: the file read into its module
     readRoot :: CompilerT m Module
-    readRoot = case surface of
-        Lisp -> do
-                -- Pass 1: Lexical Tokenization
-                tokens <- case LX.tokenize filename  content of
-                              Left  lexErr -> refute $ pure lexErr
-                              Right tkns   -> return tkns
-
-                -- Pass 2: Linting
-                tell $ LN.lintTokens tokens
-
-                -- Pass 3: Synatic Parsing
-                case LP.parseModule tokens of
-                    Left  parseErr  -> refute $ pure parseErr
-                    Right moduleEnv -> return moduleEnv
-
-        ML   -> either (refute . pure) pure (MLP.parseModule filename content)
+    readRoot = either (refute . pure) pure (MLP.parseModule filename content)
 
     compile' :: CompilerT m (I.Expr 'JLD.Primitive)
     compile' = do

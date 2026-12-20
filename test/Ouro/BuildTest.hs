@@ -9,7 +9,7 @@ import           Data.Functor.Identity        (Identity, runIdentity)
 import qualified Data.Map.Strict              as Map
 import           Data.Ouro.Build              (BuildResult (..), Graphs (..),
                                                buildModules)
-import           Data.Ouro.Lisp.Module.Loader (LoadEnv (..), fromSources, readMLSource)
+import           Data.Ouro.Lisp.Module.Loader (LoadEnv (..), fromSources, readModuleSource)
 import           Data.Text                    (Text)
 import qualified Data.Text                    as T
 import           Hedgehog
@@ -56,7 +56,7 @@ chosenGraphs = Group "Builds: the graphs chosen"
 
 -- Modules in memory, each read as ML
 inMemory :: [(Text, Text)] -> LoadEnv Identity
-inMemory modules = (fromSources (Map.fromList modules)) { readHostSource = readMLSource }
+inMemory modules = (fromSources (Map.fromList modules)) { readHostSource = readModuleSource }
 
 -- Modules in memory, each built: (path, source). Each graph is keyed by its module and name.
 buildInMemory :: [(Text, Text)] -> BuildResult (Text, Text)

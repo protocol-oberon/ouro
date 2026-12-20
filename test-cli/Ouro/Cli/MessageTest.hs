@@ -11,7 +11,7 @@ import           Data.List           (nub, sort)
 import           Data.String         (fromString)
 import           Data.Ouro           (CompilationResult (..), OuroError (..),
                                       OuroWarning (..), bundledFile,
-                                      compileML)
+                                      compile)
 import           Data.Ouro.Build     (BuildResult (..))
 import           Data.Text           (Text)
 import qualified Data.Text           as T
@@ -79,7 +79,7 @@ render path = doesDirectoryExist path >>= \case
     False -> do
              source <- either (error . T.unpack) id <$> readSource path
              let file = takeFileName path
-             pure $ case compileML file "g" source of
+             pure $ case compile file "g" source of
                         CompilationSuccess warnings _  -> diagnostics (known file source) warnings []
                         CompilationFailure warnings es -> diagnostics (known file source) warnings (toList es)
     True  -> buildProject path [] >>= \case

@@ -12,12 +12,12 @@ module Ouro.MLTest
 , computedArguments
 ) where
 
-import           Data.Ouro                   (CompilationResult (..), compile, compileML, defaultOptions, toJSON)
+import           Data.Ouro                   (CompilationResult (..), compile, defaultOptions, toJSON)
 import           Data.Ouro.Lisp.Canon        (canonicalModule)
 import           Data.Ouro.Lisp.Module.Types (Module (..))
 import           Data.Ouro.Error.Types       (OuroError, OuroWarning)
 import qualified Data.Text.Lazy              as TL
-import           Utils                       (describe, fixedGap, squash)
+import           Utils                       (fixedGap, squash)
 import           Data.Ouro.ML.Fixity         (builtinFixities, coherent, groupModule)
 import qualified Data.Ouro.ML.Parser         as ML
 import           Data.Ouro.ML.Printer        (Conversion (..), convertLisp)
@@ -455,11 +455,6 @@ printerLayout = Group "ML Ouro: the printer's layout"
           , "  : Record"
           , "  = buyer  = buyer"
           , "    seller = seller" ])
-    , ("make record with pairs is the record",    convertsAlike "(document g (:r (make record :type \"Person\" :n 1)))")
-    , ("a case stating its type, (x | …) :: T",   convertsAlike
-          "(define/procedure k (<n ⊢ number>) (case ⊢ text n ((gt 3) \"big\") (otherwise \"small\"))) (document g (:r (k 5)))")
-    , ("a case inside a fn, on one line",         convertsAlike
-          "(document g (let ($k (fn (n) (case n ((gt 3) \"big\") (otherwise \"small\")))) (:r (k 5))))")
     , ("imports grouped by root",                 convertsTo
           "(import linked-art/base) (import linked-art/vocab) (import aat/place-type) (import std/text)"
           [ "import linked_art/base"
@@ -475,33 +470,22 @@ printerLayout = Group "ML Ouro: the printer's layout"
             Right (Conversion converted _) -> T.lines (T.strip converted) === expected
             Left err                       -> annotateShow err >> failure
 
-    -- A Lisp program converted with nothing unspelt, and its ML compiling to the same document
-    convertsAlike source = withTests 1 . property $
-        case convertLisp "p.ouro" source of
-            Right (Conversion converted []) -> do
-                annotate (T.unpack converted)
-                case (compile "p.ouro" "g" source, compileML "p.ouro" "g" converted) of
-                    (CompilationSuccess _ fromLisp, CompilationSuccess _ fromML) -> fromML === fromLisp
-                    (fromLisp, fromML)                                           -> annotate (describe fromLisp) >> annotate (describe fromML) >> failure
-            Right (Conversion _ unspelt)    -> annotateShow unspelt >> failure
-            Left err                        -> annotateShow err >> failure
-
 mlFailsToParse :: Text -> Property
 mlFailsToParse source = withTests 1 . property $
-    case compileML "gap.ouro" "out" source of
+    case compile "gap.ouro" "out" source of
         CompilationFailure _ errs -> annotateShow errs >> assert (any (T.isInfixOf "Syntax" . T.pack . show) errs)
         CompilationSuccess _ ast  -> annotateShow ast >> failure
 
 -- An ML program compiled for its document out, and its JSON; or its errors, or warnings, mentioning each text
 mlCompiles :: Text -> Text -> Property
 mlCompiles source expected = withTests 1 . property $
-    case compileML "closed.ouro" "out" source of
+    case compile "closed.ouro" "out" source of
         CompilationSuccess _ ast  -> squash (TL.toStrict (toJSON defaultOptions ast)) === squash expected
         CompilationFailure _ errs -> annotateShow errs >> failure
 
 mlFails :: Text -> [Text] -> Property
 mlFails source messages = withTests 1 . property $
-    case compileML "closed.ouro" "out" source of
+    case compile "closed.ouro" "out" source of
         CompilationFailure _ errs -> do
                                      annotateShow errs
                                      assert (all (\m -> any (T.isInfixOf m . T.pack . show) errs) messages)
@@ -513,7 +497,7 @@ mlWarnsWithout source message = mlWarning source (not . any (T.isInfixOf message
 
 mlWarning :: Text -> ([OuroWarning] -> Bool) -> Property
 mlWarning source holds = withTests 1 . property $
-    case compileML "closed.ouro" "out" source of
+    case compile "closed.ouro" "out" source of
         CompilationSuccess warnings _ -> annotateShow warnings >> assert (holds warnings)
         CompilationFailure _ errs     -> annotateShow errs >> failure
 

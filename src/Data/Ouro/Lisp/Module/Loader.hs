@@ -1,4 +1,4 @@
--- Loading the modules a module imports. Each is read, lexed, parsed, linted, desugared and
+-- Loading the modules a module imports. Each is read, parsed, linted, desugared and
 -- analysed on its own, loaded once however often it is imported, and linked into its own root
 -- frame.
 module Data.Ouro.Lisp.Module.Loader
@@ -14,7 +14,7 @@ module Data.Ouro.Lisp.Module.Loader
 , fromSources
 , hostLoader
 , movedModules
-, readMLSource
+, readModuleSource
 , loadImports
 , loadModules
 , loadPrelude
@@ -43,13 +43,11 @@ import           Data.Ouro.Lisp.Analysis      (analyseModule)
 import           Data.Ouro.ML.Fixity          (builtinFixities, coherent, groupModule)
 import qualified Data.Ouro.Lisp.Canon         as Canon
 import qualified Data.Ouro.Lisp.Eval.Types    as L
-import qualified Data.Ouro.Lisp.Lexer         as LX
 import           Data.Ouro.Lisp.Module.Bundled (bundled, bundledPaths)
 import           Data.Ouro.Lisp.Module.Prim   (primModules)
 import           Data.Ouro.Lisp.Module.Types  (Import (..), Module (..), acceptedCalls,
                                                exports, fixities, imports, offeredName,
                                                qualifierOf, splitQualified)
-import qualified Data.Ouro.Lisp.Parser        as LP
 import qualified Data.Ouro.ML.Parser          as MLP
 import qualified Data.Set                     as Set
 import           Data.Text                    (Text)
@@ -188,7 +186,7 @@ hostLoader resolver reader = LoadEnv
     , projectPrelude     = Nothing
     , seesProjectPrelude = const True
     , loadingPrelude     = False
-    , readHostSource     = readSource
+    , readHostSource     = readModuleSource
     }
 
 
@@ -393,24 +391,10 @@ loadSource pos path key = do
                    pure linked
 
 
--- A module's source, lexed and parsed: the warnings its tokens and its parse give, as they are
--- found, and the module, or the error that stopped it. A source that does not lex has no
--- warnings; one that does not parse, its tokens'.
-readSource :: FilePath -> Text -> ([OuroWarning], Either OuroError Module)
-readSource file source =
-    case LX.tokenize file source of
-        Left err
-            -> ([], Left err)
-
-        Right tokens
-            -> case LP.parseModule tokens of
-                   Left err     -> (LN.lintTokens tokens, Left err)
-                   Right parsed -> (LN.lintTokens tokens <> LN.lintModule parsed, Right parsed)
-
--- A module's source written in ML, parsed: the warnings its parse gives, and the module, or the
--- error that stopped it
-readMLSource :: FilePath -> Text -> ([OuroWarning], Either OuroError Module)
-readMLSource file source =
+-- A module's source, parsed: the warnings its parse gives, and the module, or the error that
+-- stopped it
+readModuleSource :: FilePath -> Text -> ([OuroWarning], Either OuroError Module)
+readModuleSource file source =
     case MLP.parseModule file source of
         Left err     -> ([], Left err)
         Right parsed -> (LN.lintModule parsed, Right parsed)
@@ -419,7 +403,7 @@ readMLSource file source =
 -- for every compile. Lazy in its values, so a module is read when first loaded, never one that is
 -- not imported. The bundled modules are written in ML.
 bundledRead :: Map.Map Text ([OuroWarning], Either OuroError Module)
-bundledRead = Lazy.map (uncurry readMLSource) bundled
+bundledRead = Lazy.map (uncurry readModuleSource) bundled
 
 
 -- The names a module re-exports, each with the import it comes from and its name there:

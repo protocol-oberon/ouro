@@ -3,7 +3,7 @@ module Ouro.FixtureTest (tests) where
 import qualified Data.ByteString            as BS
 import           Data.Char                  (chr, digitToInt)
 import           Data.List                  (groupBy, sort, sortOn)
-import           Data.Ouro                  (CompilationResult (..), compileML,
+import           Data.Ouro                  (CompilationResult (..), compile,
                                              decodeSource, defaultOptions, toJSON)
 import           Data.String                (fromString)
 import           Data.Text                  (Text)
@@ -62,7 +62,7 @@ compilesToItsJson name = withTests 1 . property $ do
     let file = map (\c -> case c of '-' -> '_'; other -> other) name <> ".ouro"
     source   <- evalIO (readText (ouroFolder </> file))
     expected <- evalIO (readText (jsonFolder </> name <> ".json"))
-    case compileML file name source of
+    case compile file name source of
         CompilationSuccess _ ast -> json (TL.toStrict (toJSON defaultOptions ast)) === json expected
         CompilationFailure _ err -> do
                                     annotate (show err)

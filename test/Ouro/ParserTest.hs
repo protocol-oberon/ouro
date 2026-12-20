@@ -12,7 +12,7 @@ module Ouro.ParserTest
 , refusals
 ) where
 
-import           Data.Ouro                   (CompilationResult (..), compileML, defaultOptions, toJSON)
+import           Data.Ouro                   (CompilationResult (..), compile, defaultOptions, toJSON)
 import           Data.Ouro.Error.Types       (OuroError)
 import           Data.Ouro.Lisp.Canon        (canonicalModule)
 import           Data.Ouro.Lisp.Module.Types (Module (..))
@@ -337,14 +337,14 @@ same one other = withTests 1 . property $
 -- A program compiled for its document out, and its JSON
 writes :: Text -> Text -> Property
 writes source expected = withTests 1 . property $
-    case compileML "parser.ouro" "out" source of
+    case compile "parser.ouro" "out" source of
         CompilationSuccess _ ast  -> squash (TL.toStrict (toJSON defaultOptions ast)) === squash expected
         CompilationFailure _ errs -> annotateShow errs >> failure
 
 -- A program refused when compiled, its errors mentioning each text
 fails :: Text -> [Text] -> Property
 fails source messages = withTests 1 . property $
-    case compileML "parser.ouro" "out" source of
+    case compile "parser.ouro" "out" source of
         CompilationFailure _ errs -> do
                                      annotateShow errs
                                      assert (all (\m -> any (T.isInfixOf m . T.pack . show) errs) messages)

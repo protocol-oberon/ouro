@@ -7,7 +7,7 @@ import qualified Hedgehog.Range             as Range
 import qualified Text.Megaparsec            as M
 import           Text.Megaparsec.Pos        (initialPos)
 
-import           Data.Ouro                  (CompilationResult (..), compileML)
+import           Data.Ouro                  (CompilationResult (..), compile)
 import qualified Data.Ouro.Internal.Expr    as I
 import qualified Data.Ouro.Lisp.Canon       as Canon
 import           Data.Ouro.Lisp.Eval.Engine (evalExpr)
@@ -226,27 +226,27 @@ prop_error_index_bounds = withTests 1 . property $ do
 -- A duration is a string, in xsd:duration form, so it is written as one
 prop_write_duration :: Property
 prop_write_duration = withTests 1 . property $
-    assert $ not (isCompileFailure (compileML "test-suite" "g" "let g : Document =\n  d = years 2\n"))
+    assert $ not (isCompileFailure (compile "test-suite" "g" "let g : Document =\n  d = years 2\n"))
 
 -- Compile-time only values must produce a compiler error, not crash the serializer
 
 prop_reject_builtin :: Property
 prop_reject_builtin = withTests 1 . property $
-    assert $ isCompileFailure (compileML "test-suite" "g" "let g : Document =\n  f = (+)\n")
+    assert $ isCompileFailure (compile "test-suite" "g" "let g : Document =\n  f = (+)\n")
 
 prop_reject_function :: Property
 prop_reject_function = withTests 1 . property $
-    assert $ isCompileFailure (compileML "test-suite" "g" "let identity a = a\nlet g : Document =\n  f = identity\n")
+    assert $ isCompileFailure (compile "test-suite" "g" "let identity a = a\nlet g : Document =\n  f = identity\n")
 
 -- JSON cannot represent non-finite numbers. ML writes no exponent (gap 89), so 1e308 is written
 -- out, a 1 and 308 zeros
 prop_reject_infinity :: Property
 prop_reject_infinity = withTests 1 . property $
-    assert $ isCompileFailure (compileML "test-suite" "g" ("let g : Document =\n  big = " <> e308 <> " * 10\n"))
+    assert $ isCompileFailure (compile "test-suite" "g" ("let g : Document =\n  big = " <> e308 <> " * 10\n"))
 
 prop_reject_nan :: Property
 prop_reject_nan = withTests 1 . property $
-    assert $ isCompileFailure (compileML "test-suite" "g" ("let g : Document =\n  nan = " <> e308 <> " * 10 - " <> e308 <> " * 10\n"))
+    assert $ isCompileFailure (compile "test-suite" "g" ("let g : Document =\n  nan = " <> e308 <> " * 10 - " <> e308 <> " * 10\n"))
 
 e308 :: T.Text
 e308 = "1" <> T.replicate 308 "0"

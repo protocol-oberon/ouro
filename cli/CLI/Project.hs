@@ -38,7 +38,7 @@ import           Data.List.NonEmpty           (NonEmpty (..))
 import qualified Data.List.NonEmpty           as NE
 import qualified Data.Map.Strict              as Map
 import           Data.Ouro                    (CompilationResult (..),
-                                               compileUsingML, evaluateGraph)
+                                               compileUsing, evaluateGraph)
 import           Data.Ouro.Build              (BuildResult (..), Graphs (..),
                                                buildModules)
 import           Data.Ouro.Error.Diagnostics  (buildSettings, collectionOverlap,
@@ -63,7 +63,7 @@ import qualified Data.Ouro.Lisp.Eval.Types    as L
 import           Data.Ouro.Lisp.Module.Loader (LoadEnv (..), Lookup (..),
                                                Resolved (..), bundledOnly,
                                                bundledRoots, hostLoader, loadImports,
-                                               loadPrelude, readMLSource, runLoader)
+                                               loadPrelude, readModuleSource, runLoader)
 import           Data.Ouro.Lisp.Module.Types  (Declaration (..), HigherExpression (..), Module,
                                                SomeFunction (..),
                                                exports, functionRegistry,
@@ -401,7 +401,7 @@ fromProject dir root collections prelude = do
     pure (hostLoader (resolver home) reader)
         { projectPrelude     = prelude
         , seesProjectPrelude = not . vendored
-        , readHostSource     = readMLSource
+        , readHostSource     = readModuleSource
         }
     where
     resolver home importer imported = do
@@ -452,7 +452,7 @@ fromProject dir root collections prelude = do
 -- root is ambiguous, never the first root's. A path is normalised, so one written with / on
 -- Windows is shown with one kind of separator. Every file is ML, and named in snake_case.
 fromRoots :: [FilePath] -> LoadEnv IO
-fromRoots roots = (hostLoader resolver reader) { readHostSource = readMLSource }
+fromRoots roots = (hostLoader resolver reader) { readHostSource = readModuleSource }
     where
     resolver _importer imported = do
         let path = moduleFile imported
@@ -556,4 +556,4 @@ select buildable chosen = (errors, modules)
 -- Compiles a file on disk: it imports the modules in files beside it, a/b.ouro for (import a/b),
 -- and the bundled ones. An import of std/… or aat/… is always the bundled module.
 compileFile :: FilePath -> String -> Text -> IO CompilationResult
-compileFile path = compileUsingML (fromRoots [takeDirectory path]) path
+compileFile path = compileUsing (fromRoots [takeDirectory path]) path
