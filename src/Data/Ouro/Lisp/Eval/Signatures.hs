@@ -64,12 +64,11 @@ data Refusal
 -- Every built-in Ouro can call, by its name in the primitive registry. A built-in Ouro cannot
 -- write, as %adjoin, is made only by Canon and has none.
 --
--- legacy's built-ins and the old spellings of a shift, (+ d (days 1)), (- d (days 1)) and
--- (shift d (days -1)), take more than one kind, so their types are unions until 0.10.0.0.
+-- The old spellings of a shift, date - duration and shift d (days -1), take more than one kind,
+-- so their types are unions.
 builtinSignatures :: Map.Map Text Signature
 builtinSignatures = Map.fromList $
-       [ ("+", sig [("a", legacySum), ("b", legacySum)] legacySum (operandHint "+")
-                `refusing` [Unpaired, BeforeYearZero])
+       [ ("+", sig [("a", number), ("b", number)] number (operandHint "+"))
        , ("-", sig [("a", number ∪ date), ("b", number ∪ text)] (number ∪ date) (operandHint "-")
                 `refusing` [Unpaired, BeforeYearZero])
        , ("*", sig [("a", number), ("b", number)] number (operandHint "*"))
@@ -137,16 +136,6 @@ builtinSignatures = Map.fromList $
        , ("max", sig [("xs", ArrayOf (number ∩ a))] a (extremeHint "max") `refusing` [NoElements])
        ]
 
-    -- legacy's, which take a text or an array
-    <> [ ("len", sig [("xs", text ∪ array)] natural
-             "len takes one Array or String: len xs.")
-       , ("contains", sig [("xs", text ∪ array), ("x", data')] boolean
-             "contains takes an Array or a String, then the value to look for: contains [1 2 3] 2."
-             `refusing` [Unpaired, Uncomparable])
-       , ("join", sig [("texts", ArrayOf text), ("separator", text)] text
-             "join takes an Array of Strings, then the separator: join [\"a\" \"b\"] \", \".")
-       ]
-
     -- Dates and durations
     <> [ ("shift", sig [("d", date), ("by", text)] date
              "shift takes a date, then the duration to move it by: shift d (days 1), or (days -1) to move it back."
@@ -203,9 +192,6 @@ builtinSignatures = Map.fromList $
              "replace_all takes a String, what to replace and what with: replace_all s \"-\" \" \"."
              `refusing` [EmptyPart])
        ]
-    where
-    -- legacy +: two numbers, two texts (a date and a duration among them) or two arrays
-    legacySum = number ∪ text ∪ array
 
 
 -- builtinArity.

@@ -22,5 +22,5 @@ let object_lepeintre_1 : Document =
     destroyed_by  =
       type     = "Destruction"
       _label   = "Destruction of Le Peintre"
-      timespan = time/span struck (struck + minutes 20)
+      timespan = time/span struck (shift/forward struck (minutes 20))
                  where struck = "1998-09-02T22:20:00Z" :: Date

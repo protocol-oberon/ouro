@@ -318,9 +318,9 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 105 (fixed): and date + duration is warned of as the Lisp's (+ date duration)", fixedGap $ mlWarns (ml
           [ "let out : Document ="
           , "  r = (\"2019-07-19T00:00:00Z\" :: Date) + days 2" ]) "(+ date duration)")
-    , ("date + duration is warned of as written", mlWarns (ml
+    , ("date - duration is warned of as written", mlWarns (ml
           [ "let out : Document ="
-          , "  r = (\"2019-07-19T00:00:00Z\" :: Date) + days 2" ]) "structuralFeature = \"date + duration\"")
+          , "  r = (\"2019-07-19T00:00:00Z\" :: Date) - days 2" ]) "structuralFeature = \"date - duration\"")
     , ("gap 105 (fixed): and a body of two results is hinted to return the Lisp's array (1 2)", fixedGap $ mlFails (ml
           [ "let f x ="
           , "  1"

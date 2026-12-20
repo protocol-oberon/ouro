@@ -171,7 +171,7 @@ unboundName name aKey inScope =
                             <> "a pair never names another. Perhaps bind the value once, with where, and write it in each "
                             <> "pair that needs it."
                      (False, Just example, _)
-                         -> "\n\n'" <> name <> "' is now " <> example <> "."
+                         -> "\n\n'" <> valueName name <> "' is now " <> example <> "."
                      (False, _, (bestMatch, score) : _) | score <= 3
                          -> "\n\nPerhaps you meant: '" <> valueName bestMatch <> "'?"
                      _noneNear
@@ -180,6 +180,14 @@ unboundName name aKey inScope =
     renamed = [ ("list", "an array: [ 1 | 2 | 3 ]")
               , ("=",    "'==': a == b")
               , ("/=",   "'!=': a != b") ]
+           -- The text and array operations the prelude held until 0.10.0.0, each its kind's
+           <> [ ("len",      "text/length or array/length, from std/text and std/array: import std/text, import std/array")
+              , ("contains", "text/contains or array/contains, from std/text and std/array: import std/text, import std/array")
+              , ("join",     "text/join_with, from std/text: import std/text") ]
+           <> [ (op, valueName ("text/" <> op) <> ", from std/text: import std/text")
+              | op <- ["split", "upper-case", "lower-case", "trim", "starts-with", "ends-with", "slice", "pad-start", "replace-all"] ]
+           <> [ (op, valueName ("array/" <> op) <> ", from std/array: import std/array")
+              | op <- ["zip", "distinct", "union", "intersect", "setminus", "subset", "unions", "intersections"] ]
 
 
 -- A refinement's name that names no refinement: with the nearest of the module's refinements and
@@ -630,7 +638,7 @@ builtInNames = map R.renderRefinement builtInRefinements
 -- how to write it
 binaryOpMismatchBlurb :: Text -> L.Expr -> L.Expr -> Text
 binaryOpMismatchBlurb op a b = case op of
-    "+" -> "+ adds two numbers, or joins two texts or two arrays: both operands are of one kind."
+    "+" -> "+ adds two numbers. Texts join with ++, arrays with array/join, and a date moves by a duration with shift/forward."
            <> numberWithText
     "++" -> "++ joins two texts." <> numberAndText
     _   -> op <> " takes two numbers."
@@ -641,35 +649,33 @@ binaryOpMismatchBlurb op a b = case op of
         _otherKinds   -> ""
 
     numberWithText = case (refinementOf a, refinementOf b) of
-        ("Number", "Text") -> " Perhaps make the number a text first, to_string n."
-        ("Text", "Number") -> " Perhaps make the number a text first, to_string n."
+        ("Number", "Text") -> " Perhaps make the number a text and join them, to_string n ++ s."
+        ("Text", "Number") -> " Perhaps make the number a text and join them, s ++ to_string n."
         _otherKinds        -> ""
 
 
 inexhaustiveCaseBlurb :: Int -> Text
 inexhaustiveCaseBlurb attempts =
-    let baseBlurb = "Ouro requires absolute determinism for branch evaluation. Because every case form must completely map its input domain, a failure to match implies an incomplete data flow contract."
-        remediation = "\n\nRemediation: Append an explicit '(otherwise <fallback-expr>)' clause as the final branch of the case statement to safely handle unmatched states."
+    let covered = "A case gives a value for every subject it is given, so a subject no branch takes is an error."
+        remedy  = "\n\nPerhaps end the case with | otherwise = …, what it gives for the rest."
     in case attempts of
-        -- Standard Fallthroughs
-        0 -> baseBlurb
-          <> "\n\nThe case block contained no evaluated branches."
-          <> remediation
+        0 -> covered
+          <> "\n\nThe case has no branches."
+          <> remedy
 
-        1 -> baseBlurb
-          <> "\n\nThe evaluation engine sequentially verified 1 conditional branch, but it failed to match the target payload."
-          <> remediation
+        1 -> covered
+          <> "\n\nIts one branch did not take the subject."
+          <> remedy
 
-        n -> baseBlurb
-          <> "\n\nThe evaluation engine sequentially verified " <> T.pack (show n) <> " conditional branches, but all failed to match the target payload."
-          <> remediation
+        n -> covered
+          <> "\n\nNone of its " <> T.pack (show n) <> " branches took the subject."
+          <> remedy
 
 
 missingOtherwiseBlurb :: Text
 missingOtherwiseBlurb =
-    "Ouro enforces strict determinism at compile time. A 'case' statement was detected without a terminal 'otherwise' branch. "
-    <> "To guarantee that the compiled output never silently drops data due to an unhandled state, you must explicitly declare a fallback behavior."
-    <> "\n\nPerhaps append '(otherwise <fallback-expr>)' as the final branch."
+    "A case ends with | otherwise = …, so that no subject is left without a value and nothing is dropped silently."
+    <> "\n\nPerhaps end it with | otherwise = …, what it gives for the rest."
 
 
 

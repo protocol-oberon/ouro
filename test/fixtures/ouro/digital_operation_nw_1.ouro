@@ -33,7 +33,7 @@ let digital_operation_nw_1 : Document =
 
     created_by =
         type           = "Creation"
-        timespan       = time/span published (published + days 2)
+        timespan       = time/span published (shift/forward published (days 2))
                         where published = "2019-07-19T00:00:00Z" :: Date
         carried_out_by = [ id     = example "group/rijksmuseum"
                            type   = "Group"

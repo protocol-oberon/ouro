@@ -147,7 +147,7 @@ lintGraph known refinements results (M.Graph pos name expr) =
 -- types of the parameters around it, if there are any.
 lintExpression :: Lat.Known -> Declared -> S.Expr -> [OuroWarning]
 lintExpression known declared expr =
-    concatMap ($ expr) [ lintFns, lintShifts, lintKinds, lintPaths, lintPatterns, lintHeads, lintCases known declared ]
+    concatMap ($ expr) [ lintFns, lintShifts, lintPaths, lintPatterns, lintHeads, lintCases known declared ]
 
 
 -- A function's or a document's name, not in kebab-case
@@ -192,37 +192,6 @@ lintPrelude prelude ouroModule =
     | Just p <- [prelude]
     , f@(M.SomeFunction (M.Function _ pos name _ _ _ _)) <- Map.elems (ouroModule ^. M.functionRegistry)
     , isJust (L.definedIn p name) ]
-
-
--- The built-ins that became their kind's, each warned of with the module's name for it: a
--- name that takes one kind is that kind's, and len and contains, which took either, name both.
--- + of a text literal is ++. Read by name, so a function of the project's own named len is
--- warned of too, as its definition already is.
-lintKinds :: S.Expr -> [OuroWarning]
-lintKinds = \case
-    S.Form _ [S.Symbol pos "+", a, b]
-        | any isText [a, b]                 -> OuroWarning pos (deprecatedSyntax "+ of texts" "++") : concatMap lintKinds [a, b]
-    S.Symbol pos name
-        | Just new <- Map.lookup name moved -> [OuroWarning pos (deprecatedSyntax name new)]
-    -- A type names no built-in: ∪ there is the union of two types, never array/union
-    S.Form _ [S.Symbol _ op, value, _written]
-        | op `elem` ["assert", "in"]        -> lintKinds value
-    S.Form _ [S.Symbol _ "in", _written]    -> []
-    S.Form _ (S.Symbol _ "%infix" : value : S.Symbol _ op : _types)
-        | op `elem` ["assert", "in"]        -> lintKinds value
-    S.Form _ items                          -> concatMap lintKinds items
-    S.Asserted _ _ inner                    -> lintKinds inner
-    _leaf                                   -> []
-
-    where
-    isText = \case
-        S.Literal _ (S.Str _) -> True
-        _other                -> False
-
-    moved = Map.fromList $
-           [ ("len", "text/length or array/length"), ("contains", "text/contains or array/contains"), ("join", "text/join-with") ]
-        <> [ (name, "text/" <> name)  | name <- ["split", "upper-case", "lower-case", "trim", "starts-with", "ends-with", "slice", "pad-start", "replace-all"] ]
-        <> [ (name, "array/" <> name) | name <- ["zip", "distinct", "union", "intersect", "setminus", "subset", "unions", "intersections"] ]
 
 
 -- The reads retired until 0.10.0.0: get, whose part a binder names where the record is asked,
@@ -641,7 +610,8 @@ lintShifts = \case
     shiftWritten op a b = case (any isThru [a, b], any isUnit [a, b], op) of
         (True, _, "+")  -> Just "shift/forward_through"
         (True, _, _)    -> Just "shift/backward_through"
-        (_, True, "+")  -> Just "shift/forward"
+        -- + of a date and a unit's duration is refused, + adding numbers only
+        (_, True, "+")  -> Nothing
         (_, True, _)    -> Just "shift/backward"
         _notAShift      -> Nothing
 

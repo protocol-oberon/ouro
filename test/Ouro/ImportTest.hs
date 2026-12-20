@@ -65,13 +65,13 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                                   "import ouro/prim/number\nlet g : Document =\n  a = number/gt 1\n")
     , ("and its signature, the built-in named",    failsWith "role = ArgumentOf (Primitive \"gt\") 1"
                                                                   "import ouro/prim/number as n\nlet g : Document =\n  a = n/gt \"a\" 1\n")
-    , ("a module exports only its primitives",     importsFailWith ["NotExported", "exports: ( * ), (-), (/), geq, gt, leq, lt, max, min."] []
-                                                                  "import ouro/prim/number\nlet g : Document =\n  a = number/(+) 1 2\n")
-    , ("what takes more than one kind is legacy's", withTests 1 . property $
-                                                   [ path | (path, names) <- Map.toList primModules, any (`elem` ["+", "len", "contains"]) (Map.elems names) ] === ["ouro/prim/legacy"])
+    , ("a module exports only its primitives",     importsFailWith ["NotExported", "exports: ( * ), (+), (-), (/), geq, gt, leq, lt, max, min."] []
+                                                                  "import ouro/prim/number\nlet g : Document =\n  a = number/(++) \"a\" \"b\"\n")
+    , ("no primitive takes more than one kind",     withTests 1 . property $
+                                                   [ path | (path, names) <- Map.toList primModules, any (`elem` ["len", "contains", "join"]) (Map.elems names) ] === [])
     , ("a primitive module that does not exist",   importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"ouro/prim/nope\""] []
                                                                   "import ouro/prim/nope\nlet g : Document =\n  r = 1\n")
-    , ("ouro/prim is a folder of modules",         importsFailAt "SCP0006" ("inline-test", 1, 1) ["'ouro/prim' is a folder of modules, not a module", "Its modules are: ouro/prim/array, ouro/prim/boolean, ouro/prim/legacy, ouro/prim/number, ouro/prim/record, ouro/prim/text, ouro/prim/value."] []
+    , ("ouro/prim is a folder of modules",         importsFailAt "SCP0006" ("inline-test", 1, 1) ["'ouro/prim' is a folder of modules, not a module", "Its modules are: ouro/prim/array, ouro/prim/boolean, ouro/prim/number, ouro/prim/record, ouro/prim/text, ouro/prim/value"] []
                                                                   "import ouro/prim\nlet g : Document =\n  r = 1\n")
     , ("a project's module never stands in for one", importsToJSON [("ouro/prim/number", "export gt\nlet gt a b = \"mine\"\n")]
                                                                   "import ouro/prim/number\nlet g : Document =\n  a = number/gt 2 1\n"
@@ -135,8 +135,8 @@ primitiveModules = Group "Modules: the primitive modules, ouro/prim"
                                                           , not (null warnings) || either (const True) (const False) outcome ] === [])
     , ("eq, neq, not and to-string have theirs",   compilesToJSON "import ouro/prim/value\nimport ouro/prim/boolean\nimport ouro/prim/text\nlet g : Document =\n  a = value/eq 1 1\n  b = value/neq 1 1\n  c = boolean/not true\n  d = text/to_string 2\n"
                                                                   "{\"a\": true, \"b\": false, \"c\": false, \"d\": \"2\"}")
-    , ("legacy holds what takes more than one kind", compilesToJSON "import ouro/prim/legacy\nlet g : Document =\n  a = legacy/(+) 1 2\n  b = legacy/len \"ab\"\n"
-                                                                  "{\"a\": 3, \"b\": 2}")
+    , ("number holds +",                            compilesToJSON "import ouro/prim/number\nlet g : Document =\n  a = number/(+) 1 2\n"
+                                                                  "{\"a\": 3}")
 
       -- ouro/prelude is what is in scope without an import, and a module as any other
     , ("ouro/prelude is imported as any module",   compilesToJSON "import ouro/prelude\nlet g : Document =\n  a = prelude/(-) 3 1\n  b = prelude/(++) \"a\" \"b\"\n  c = prelude/eq 1 1\n"
@@ -167,7 +167,7 @@ reexports = Group "Modules: re-exports"
                                                                   "import numbers\nlet g : Document =\n  a = numbers/( * ) 1 2\n")
     , ("a qualifier naming no import",             importsFailAt "SCP0007" ("bad.ouro", 1, 8) ["qualifierName = \"nope\""] [("bad", "export nope/x\n")]
                                                                   "import bad\nlet g : Document =\n  r = 1\n")
-    , ("a name the import does not export",        importsFailAt "SCP0008" ("bad.ouro", 2, 8) ["unexportedName = \"plus\"", "exports: ( * ), (-), (/), geq, gt, leq, lt, max, min."]
+    , ("a name the import does not export",        importsFailAt "SCP0008" ("bad.ouro", 2, 8) ["unexportedName = \"plus\"", "exports: ( * ), (+), (-), (/), geq, gt, leq, lt, max, min."]
                                                                   [("bad", "import ouro/prim/number\nexport number/plus\n")]
                                                                   "import bad\nlet g : Document =\n  r = 1\n")
     , ("two exports offering one name",            importsFailAt "SYN0000" ("bad.ouro", 3, 8) ["'number/-' and '-' are both exported as '-'.", "perhaps wrap one"]
@@ -178,7 +178,7 @@ reexports = Group "Modules: re-exports"
                                                                   "import bad\nlet g : Document =\n  r = 1\n")
     ]
     where
-    helpers = ("helpers", "export greet\nlet salutation = \"Hello, \"\nlet greet (who : Text) = salutation + who\n")
+    helpers = ("helpers", "export greet\nlet salutation = \"Hello, \"\nlet greet (who : Text) = salutation ++ who\n")
     numbers = ("numbers", "import ouro/prim/number\nimport helpers\nexport number/(-)\n       number/max\n       helpers/greet\n       double\nlet double x = number/( * ) x 2\n")
     top     = ("top", "import numbers\nexport numbers/(-)\n       numbers/greet\n")
 
@@ -213,17 +213,23 @@ stdModules = Group "Modules: std, each kind's operations"
                                                                   "import std/text\nlet g : Document =\n  a = text/join_with [ \"a\" | \"b\" ] \"-\"\n"
                                                                   "{\"a\": \"a-b\"}")
 
-      -- The built-ins that became their kind's still work, warned of with std's name for each
-    , ("a text's built-in is now text's",          warnsWith "'upper-case' is now written 'text/upper-case'" "let g : Document =\n  a = upper_case \"a\"\n")
-    , ("an array's, array's",                      warnsWith "'distinct' is now written 'array/distinct'" "let g : Document =\n  a = distinct [ 1 | 1 ]\n")
+      -- The operations the prelude held until 0.10.0.0 are their kind's, refused bare, naming std's
+      -- name for each and its import
+    , ("a text's operation is std/text's",          failsWith "'upper_case' is now text/upper_case, from std/text: import std/text."
+                                                                  "let g : Document =\n  a = upper_case \"a\"\n")
+    , ("an array's, std/array's",                   failsWith "'distinct' is now array/distinct, from std/array: import std/array."
+                                                                  "let g : Document =\n  a = distinct [ 1 | 1 ]\n")
     , ("but ∪ in a type is no built-in",           warnsWithout "'union' is now written" "let g : Document =\n  a = 1 ∈ Number ∪ Text\n  b = \"a\" :: Number ∪ Text\n")
-    , ("len, which took either, names both",       warnsWith "'len' is now written 'text/length or array/length'" "let g : Document =\n  a = len \"a\"\n")
-    , ("and contains",                             warnsWith "'contains' is now written 'text/contains or array/contains'" "let g : Document =\n  a = contains \"ab\" \"a\"\n")
-    , ("join is text/join-with",                   warnsWith "'join' is now written 'text/join-with'" "let g : Document =\n  a = join [ \"a\" ] \",\"\n")
-    , ("a name passed as a value too",             warnsWith "'upper-case' is now written 'text/upper-case'" "let g : Document =\n  a = map [ \"a\" ] upper_case\n")
-    , ("inside a procedure",                       warnsWith "'trim' is now written 'text/trim'" "let f s = trim s\nlet g : Document =\n  a = f \" a \"\n")
-    , ("+ of a text is ++",                        warnsWith "'+ of texts' is now written '++'" "let g : Document =\n  a = \"a\" + \"b\"\n")
-    , ("+ of numbers is not",                      warnsWithout "'(+ text text)'" "let g : Document =\n  a = 1 + 2\n")
+    , ("len, which took either, names both",       failsWith "'len' is now text/length or array/length"
+                                                                  "let g : Document =\n  a = len \"a\"\n")
+    , ("and contains",                             failsWith "'contains' is now text/contains or array/contains"
+                                                                  "let g : Document =\n  a = contains \"ab\" \"a\"\n")
+    , ("join is text/join_with",                   failsWith "'join' is now text/join_with, from std/text"
+                                                                  "let g : Document =\n  a = join [ \"a\" ] \",\"\n")
+    , ("a name passed as a value too",             failsWith "'upper_case' is now text/upper_case"
+                                                                  "let g : Document =\n  a = map [ \"a\" ] upper_case\n")
+    , ("inside a procedure",                       failsWith "'trim' is now text/trim"
+                                                                  "let f s = trim s\nlet g : Document =\n  a = f \" a \"\n")
     , ("nor is std's name",                        compilesWithoutWarnings "import std/text\nlet g : Document =\n  a = text/upper_case \"a\"\n  b = text/length \"a\"\n")
     , ("nor is ++",                                compilesWithoutWarnings "let g : Document =\n  a = \"a\" ++ \"b\"\n")
     ]
@@ -428,7 +434,7 @@ importedModules = Group "Modules: imported modules, in memory"
       -- The graph of imports
     , ("a module under two names",                 importsToJSON [helpers] "import helpers\nimport helpers as h\nlet g : Document =\n  a = helpers/greet \"A\"\n  b = h/greet \"B\"\n"
                                                                           "{\"a\": \"Hello, A\", \"b\": \"Hello, B\"}")
-    , ("a qualifier is the path's last part",      importsToJSON [("catalogue/people", "export person\nlet person n = \"Person: \" + n\n")]
+    , ("a qualifier is the path's last part",      importsToJSON [("catalogue/people", "export person\nlet person n = \"Person: \" ++ n\n")]
                                                                  "import catalogue/people\nlet g : Document =\n  r = people/person \"A\"\n"
                                                                  "{\"r\": \"Person: A\"}")
     , ("two last parts the same need as",          importsFailWith ["Perhaps name one with as"] [peopleA, peopleB]
@@ -456,7 +462,7 @@ importedModules = Group "Modules: imported modules, in memory"
                                                                   "{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}")
     , ("with a fn",                                compilesToJSON "import linked_art/base\nlet g : Document =\n  r = map [ \"1\" | \"2\" ] (fn n => base/aat n \"A\")\n"
                                                                   "{\"r\": [{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}, {\"id\": \"http://vocab.getty.edu/aat/2\", \"type\": \"Type\", \"_label\": \"A\"}]}")
-    , ("passed to map",                            compilesToJSON "import linked_art/base\nlet g : Document =\n  r = len (map [ \"A\" | \"B\" ] base/description)\n"
+    , ("passed to map",                            compilesToJSON "import linked_art/base\nimport std/array\nlet g : Document =\n  r = array/length (map [ \"A\" | \"B\" ] base/description)\n"
                                                                   "{\"r\": 2}")
     , ("as a step of ->",                          importsToJSON [helpers] "import helpers\nlet g : Document =\n  r = \"Ann\" |> helpers/greet\n"
                                                                           "{\"r\": \"Hello, Ann\"}")
@@ -511,9 +517,9 @@ importedModules = Group "Modules: imported modules, in memory"
     ]
 
     where
-    helpers     = ("helpers", "export greet\nlet salutation = \"Hello, \"\nlet greet n = salutation + n\n")
+    helpers     = ("helpers", "export greet\nlet salutation = \"Hello, \"\nlet greet n = salutation ++ n\n")
     people      = ("people", "export Titled\nrefinement Titled =\n  <r ∈ Record : r ∈ Has _label>\n")
-    lower       = ("lower", "export shout\nlet shout s = s + \"!\"\n")
+    lower       = ("lower", "export shout\nlet shout s = s ++ \"!\"\n")
     middle      = ("middle", "import lower\nexport call\nlet call s = lower/shout s\n")
     unaware     = ("unaware", "export call\nlet call s = lower/shout s\n")
     withGraph   = ("with-graph", "export f\nlet f = 1\nlet secret : Document =\n  x = 1\n")

@@ -52,8 +52,6 @@ builtinRegistry = Map.fromList
                       , ("eq",          handleEquality)
                       , ("neq",         handleNeq)
                       , ("not",         handleNot)
-                      , ("len",         handleLength)
-                      , ("contains",    handleContains)
                       , ("distinct",    handleDistinct)
                       , ("union",       handleUnion)
                       , ("intersect",   handleIntersect)
@@ -82,7 +80,6 @@ builtinRegistry = Map.fromList
                       , ("++",          handleJoinTexts)
                       , ("to-string",   handleToString)
                       , ("split",       handleSplit)
-                      , ("join",        handleJoin)
                       , ("upper-case",  handleUpperCase)
                       , ("lower-case",  handleLowerCase)
                       , ("trim",        handleTrim)
@@ -122,32 +119,21 @@ primitiveRegistry = builtinRegistry <> Map.fromList
 
 -- handleAddition.
 --
--- Binary addition operator. Handles numbers, string concatenations,
--- and polymorphic datetime shifts.
+-- Binary addition of two numbers. Texts join with ++, arrays with array/join, and a date moves
+-- by a duration with shift/forward.
 handleAddition :: SourcePos -> [L.Expr] -> Reader Env L.Expr
 handleAddition pos =
     \case
      [a, b]
          -> case (a, b) of
-                -- A date and a duration, the old spelling of a shift, in either order: until it is an
-                -- error, two strings that read as a date and a duration are shifted, not joined
-                (L.Primitive (I.String s1),  L.Primitive (I.String s2))
-                    -> case (asShift s1 s2, asShift s2 s1) of
-                           (Just (utc, d), _) -> pure (shifted pos D.Forward utc d)
-                           (_, Just (utc, d)) -> pure (shifted pos D.Forward utc d)
-                           _strings           -> pure $ L.Primitive (I.String (s1 <> s2))
                 (L.Primitive (I.Number n1),  L.Primitive (I.Number n2)) -> pure $ L.Primitive (I.Number (n1 + n2))
-                -- Arrays join, whatever their elements: like JSON arrays, they need not be homogeneous
-                (arrX, arrY)
-                    | Just xs <- L.asArray arrX, Just ys <- L.asArray arrY
-                    -> pure $ L.Array (xs <> ys)
 
                 -- Error propagation
                 (err@(L.EvalError _), _) -> pure err
                 (_, err@(L.EvalError _)) -> pure err
 
                 _typeMismatch
-                    -> Data.Ouro.Error.Diagnostics.typeMismatch "two numbers, two strings or two arrays"
+                    -> Data.Ouro.Error.Diagnostics.typeMismatch "two numbers"
                              (humanReadableType a <> " + " <> humanReadableType b)
                        & Data.Ouro.Error.Diagnostics.withBlurb (Data.Ouro.Error.Diagnostics.binaryOpMismatchBlurb "+" a b)
                        & OuroError pos
@@ -675,81 +661,6 @@ isNumber = \case
 
 
 
-
-
--- handleLength.
---
--- The number of elements in an array, or of characters in a string. Characters are Unicode
--- code points, not bytes, so "Málaga" has 6. A string cannot be taken apart in Ouro, so its
--- length cannot be written in Ouro itself.
-handleLength :: SourcePos -> [L.Expr] -> Reader Env L.Expr
-handleLength pos =
-    \case
-     [L.Primitive (I.String s)]
-         -> pure $ L.Primitive (I.Number (fromIntegral (T.length s)))
-
-     [arr]
-         | Just elements <- L.asArray arr
-         -> pure $ L.Primitive (I.Number (fromIntegral (length elements)))
-
-     -- Error propagation
-     [err@(L.EvalError _)]
-         -> pure err
-
-     [other]
-         -> Data.Ouro.Error.Diagnostics.typeMismatch "An Array or a String" (humanReadableType other)
-            & OuroError pos
-            & L.EvalError
-            & pure
-
-     args
-         -> Data.Ouro.Error.Diagnostics.incorrectArity "len" 1 (length args)
-            & OuroError pos
-            & L.EvalError
-            & pure
-
-
--- handleContains.
---
--- (contains coll x): whether an Array has x as one of its elements, compared as eq
--- compares them, or whether a String has x as a substring.
-handleContains :: SourcePos -> [L.Expr] -> Reader Env L.Expr
-handleContains pos =
-    \case
-     -- Error propagation
-     [err@(L.EvalError _), _]
-         -> pure err
-     [_, err@(L.EvalError _)]
-         -> pure err
-
-     [L.Primitive (I.String s), L.Primitive (I.String part)]
-         -> pure $ L.Primitive (I.Boolean (part `T.isInfixOf` s))
-
-     [coll, x]
-         | Just elements <- L.asArray coll
-         -> case (find isError elements, find isFunction (x : elements)) of
-                (Just err, _) -> pure err
-                (_, Just f)   -> uncomparable pos "contains" f
-                _noProblem    -> pure $ L.Primitive (I.Boolean (x `elem` elements))
-
-     [L.Primitive (I.String _), other]
-         -> Data.Ouro.Error.Diagnostics.typeMismatch "a String to look for in a String" (humanReadableType other)
-            & OuroError pos
-            & L.EvalError
-            & pure
-
-     [other, _]
-         -> Data.Ouro.Error.Diagnostics.typeMismatch "an Array or a String to search" (humanReadableType other)
-            & Data.Ouro.Error.Diagnostics.withBlurb "contains looks for an element in an Array, (contains (1 2 3) 2), or for a substring in a String, (contains \"Amsterdam\" \"dam\")."
-            & OuroError pos
-            & L.EvalError
-            & pure
-
-     args
-         -> Data.Ouro.Error.Diagnostics.incorrectArity "contains" 2 (length args)
-            & OuroError pos
-            & L.EvalError
-            & pure
 
 
 -- handleJoinTexts.
@@ -1324,30 +1235,6 @@ handleSplit pos = withArity "split" 2 pieces pos
         []                                -> wrongArgument pos "a String to split" splitBlurb (L.Array [])
 
     splitBlurb = "split takes the String first and the separator second: (split \"Manet, Monet\" \", \")."
-
-
--- handleJoin.
---
--- (join strings separator): an Array of Strings joined into one, with the separator between
--- each, so (join ("a" "b") ", ") is "a, b". An empty Array is "".
-handleJoin :: SourcePos -> [L.Expr] -> Reader Env L.Expr
-handleJoin pos = withArity "join" 2 joined pos
-    where
-    joined = \case
-        [arr, L.Primitive (I.String sep)]
-            | Just elements <- L.asArray arr
-            -> case [ e | e <- elements, not (isString e) ] of
-                   []        -> string (T.intercalate sep [ s | L.Primitive (I.String s) <- elements ])
-                   other : _ -> wrongArgument pos "an Array of Strings to join" joinBlurb other
-        [arr, other]
-            | Just _ <- L.asArray arr     -> wrongArgument pos "a String to join with" joinBlurb other
-        other : _                         -> wrongArgument pos "an Array of Strings to join" joinBlurb other
-        []                                -> wrongArgument pos "an Array of Strings to join" joinBlurb (L.Array [])
-
-    joinBlurb = "join takes the Array first and the separator second: join [\"a\" \"b\"] \", \". Write a Number with to_string first: map xs to_string."
-    isString  = \case
-        L.Primitive (I.String _) -> True
-        _notAString              -> False
 
 
 -- handleUpperCase, handleLowerCase and handleTrim.

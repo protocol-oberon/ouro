@@ -21,8 +21,7 @@ import qualified Data.Text                   as T
 import           Hedgehog
 import           Utils                       (compilesLike, compilesToJSON,
                                               compilesWithoutWarnings,
-                                              failsWith, failsWithout,
-                                              importsFailAt, warnsWith)
+                                              failsWith, failsWithout, warnsWith)
 
 
 -- A function body is exactly one expression: its result, written exactly as it would be
@@ -315,8 +314,8 @@ adjoining = Group "Functions: adjoin adds to a property's set of values"
     , ("and so is what it adds",                  failsWith "expectedRefinement = \"Data \\8745 Record\", actualRefinement = \"Number\""
                                                             "import std/record\nlet g : Document =\n  r = record/adjoin (k = 1) 5\n")
     , ("a function cannot be compared",           failsWith "values adjoin can compare"
-                                                            "let g : Document =\n  r = len (adjoin [ (fn x => x) ] 1)\n")
-    , ("an error in a value is reported",         failsWith "a Number + a String"
+                                                            "import std/array\nlet g : Document =\n  r = array/length (adjoin [ (fn x => x) ] 1)\n")
+    , ("an error in a value is reported",         failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
                                                             "import std/record\nlet g : Document =\n  r = record/adjoin (k = 1) (k = 1 + \"a\")\n")
     , ("a key is written once, as in a record",   failsWith "The key 'k' is written twice"
                                                             "import std/record\nlet g : Document =\n  r = record/adjoin (k = 1) (k = 2; k = 3)\n")
@@ -363,8 +362,8 @@ constants = Group "Functions: a function of no parameters, named, is its value"
       -- It is called as (c) is
     , ("its return type is checked",              failsWith "expectedRefinement = \"Text\""
                                                             "let c : Text = 1\nlet g : Document =\n  r = c\n")
-    , ("an error in its body is reported there",  importsFailAt "TYP0000" ("inline-test", 1, 11) ["a Number + a String"] []
-                                                                 "let c = 1 + \"a\"\nlet g : Document =\n  r = c\n")
+    , ("an error in its body is reported there",  failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
+                                                            "let c = 1 + \"a\"\nlet g : Document =\n  r = c\n")
     , ("a constant naming itself is recursion",   failsWith "might never finish"
                                                             "let a = a\nlet g : Document =\n  r = a\n")
     , ("as are two naming each other",            failsWith "might never finish"
@@ -432,8 +431,8 @@ properties = Group "Properties: define/refinement"
     , ("it shares the defn's namespace",          failsWith "defined more than once"
                                                             "let titled x = 1\nrefinement Titled =\n  <r ∈ Record : true>\nlet g : Document =\n  r = 1\n")
     , ("it keeps a doc",                          documented "refinement Titled =\n  doc \"Has a label.\"\n  Has _label\n" "titled" (Just "Has a label."))
-    , ("a warning names it a refinement, as when it replaces a built-in",          warnsWith "The refinement 'Len' replaces ouro/prelude's 'Len'"
-                                                            "refinement Len =\n  <xs ∈ Array : true>\nlet g : Document =\n  r = 1\n")
+    , ("a warning names it a refinement, as when it replaces a built-in",          warnsWith "The refinement 'Max' replaces ouro/prelude's 'Max'"
+                                                            "refinement Max =\n  <xs ∈ Array : true>\nlet g : Document =\n  r = 1\n")
     , ("one without a doc is a warning",          warnsWith "The refinement 'Titled' has no doc"
                                                             "refinement Titled = Has _label\nlet g : Document =\n  r = 1\n")
     , ("one with a doc is not",                   compilesWithoutWarnings "refinement Titled =\n  doc \"Has a label.\"\n  Has _label\nlet g : Document =\n  r = 1\n")

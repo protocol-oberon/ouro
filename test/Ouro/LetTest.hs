@@ -26,7 +26,7 @@ letAndFn = Group "Bindings: let, fn and defn"
                                                                   "{\"r\": 3}")
     , ("let bindings can be in any order",         compilesToJSON "let g : Document =\n  r = b\n      where b = a + 1\n            a = 1\n"
                                                                   "{\"r\": 2}")
-    , ("let keeps private values out of a Record", compilesToJSON "let g : Document =\n  id = getty + \"300033618\"\n  where getty = \"http://vocab.getty.edu/aat/\"\n"
+    , ("let keeps private values out of a Record", compilesToJSON "let g : Document =\n  id = getty ++ \"300033618\"\n  where getty = \"http://vocab.getty.edu/aat/\"\n"
                                                                   "{\"id\": \"http://vocab.getty.edu/aat/300033618\"}")
     , ("let bindings shadow outer ones",           compilesToJSON "let g : Document =\n  x = \"outer\"\n  r = x\n      where x = \"inner\"\n"
                                                                   "{\"x\": \"outer\", \"r\": \"inner\"}")
@@ -38,11 +38,11 @@ letAndFn = Group "Bindings: let, fn and defn"
                                                                   "{\"r\": 42}")
     , ("a function body can use let",              compilesToJSON "let person who =\n  type   = t\n  _label = who\n  where t = \"Person\"\nlet g : Document =\n  p = person \"Manet\"\n"
                                                                   "{\"p\": {\"type\": \"Person\", \"_label\": \"Manet\"}}")
-    , ("a let in a function sees its parameters",  compilesToJSON "let label_of who =\n  _label = full\n  where full = who + \" (painter)\"\nlet g : Document =\n  p = label_of \"Manet\"\n"
+    , ("a let in a function sees its parameters",  compilesToJSON "let label_of who =\n  _label = full\n  where full = who ++ \" (painter)\"\nlet g : Document =\n  p = label_of \"Manet\"\n"
                                                                   "{\"p\": {\"_label\": \"Manet (painter)\"}}")
     , ("a fn body can use let",                    compilesToJSON "let g : Document =\n  r = twice 21\n      where twice = fn n => (m where m = n * 2)\n"
                                                                   "{\"r\": 42}")
-    , ("a let can be an attribute value in a function's record", compilesToJSON "let node id =\n  id   = id\n  part =\n    id = sub\n    where sub = id + \"/1\"\nlet g : Document =\n  r = node \"x\"\n"
+    , ("a let can be an attribute value in a function's record", compilesToJSON "let node id =\n  id   = id\n  part =\n    id = sub\n    where sub = id ++ \"/1\"\nlet g : Document =\n  r = node \"x\"\n"
                                                                   "{\"r\": {\"id\": \"x\", \"part\": {\"id\": \"x/1\"}}}")
     , ("a returned fn keeps its function's let",   compilesToJSON "let adder base =\n  add\n  where add = fn n => base + n\nlet g : Document =\n  r = add10 5\n      where add10 = adder 10\n"
                                                                   "{\"r\": 15}")

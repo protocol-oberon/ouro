@@ -41,7 +41,7 @@ import           Utils                     (compilesToJSON,
                                             compilesWithoutWarnings, emitsExactly,
                                             failsWith, failsWithout, fixedGap, fixture,
                                             importsFailAt, readSourceFile, shouldCompileTo,
-                                            warnsWith, warnsWithout)
+                                            warnsWith)
 
 
 -- Only attribute pairs and elements reach the output. Functions, built-ins and other
@@ -91,7 +91,7 @@ serialisation = Group "Serialisation: only values reach the output"
     , ("as an argument with a property",            failsWith "This value is a function: perhaps call it, (mk x)."
                                                               "let f (r : Record) : Record = r\nlet mk x =\n  a = x\nlet g : Document =\n  r = f mk\n")
     , ("a built-in has no names to show",           failsWith "Perhaps call it with its arguments."
-                                                              "let g : Document =\n  r = [ len ]\n")
+                                                              "let g : Document =\n  r = [ to_string ]\n")
     , ("nor has an anonymous fn",                   failsWith "Perhaps call it with its arguments."
                                                               "let g : Document =\n  r = [ (fn x => x) ]\n")
     , ("which has no call to show",                 failsWithout "(fn"
@@ -104,9 +104,7 @@ serialisation = Group "Serialisation: only values reach the output"
       -- The rest of gap 10's stale wording, fixed
     , ("get's missing key: the record has no such attribute", failsWith "The Record has no attribute 'b'.\""
                                                               "let g : Document =\n  r = get p b\n  where p = (a = 1)\n")
-    , ("+ joins its operands of one kind",          failsWith "expectedType = \"two numbers, two strings or two arrays\""
-                                                              "let g : Document =\n  r = \"Type \" + 1\n")
-    , ("and joining a number to a text, a hint",    failsWith "Perhaps make the number a text first, to_string n."
+    , ("+ adds two numbers",                         failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
                                                               "let g : Document =\n  r = \"Type \" + 1\n")
     , ("subtraction takes two numbers",             failsWith "role = ArgumentOf (Primitive \"-\") 1"
                                                               "let g : Document =\n  r = \"a\" - 1\n")
@@ -156,17 +154,17 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"end\": \"2020-01-02T23:59:59Z\"}")
     , ("thru (years 0) ends the current year",      compilesToJSON "let g : Document =\n  end = start + thru (years 0)\n  where start = \"2020-03-01T00:00:00Z\" :: Date\n"
                                                                    "{\"end\": \"2020-12-31T23:59:59Z\"}")
-    , ("len counts an array's elements",            compilesToJSON "let g : Document =\n  a = len [ 1 | [ 2 | 3 ] | (k = 4) ]\n  b = len [ ]\n  c = len [ ]\n"
-                                                                   "{\"a\": 3, \"b\": 0, \"c\": 0}")
-    , ("and a string's characters",                 compilesToJSON "let g : Document =\n  a = len \"Amsterdam\"\n  b = len \"Málaga\"\n  c = len \"\"\n"
+    , ("array/length counts an array's elements",   compilesToJSON "import std/array\nlet g : Document =\n  a = array/length [ 1 | [ 2 | 3 ] | (k = 4) ]\n  b = array/length [ ]\n"
+                                                                   "{\"a\": 3, \"b\": 0}")
+    , ("and text/length a text's characters",       compilesToJSON "import std/text\nlet g : Document =\n  a = text/length \"Amsterdam\"\n  b = text/length \"Málaga\"\n  c = text/length \"\"\n"
                                                                    "{\"a\": 9, \"b\": 6, \"c\": 0}")
-    , ("len of a record is a type error",           failsWith "role = ArgumentOf (Primitive \"len\") 1"
-                                                              "let g : Document =\n  r = len (a = 1)\n")
-    , ("a URI is its string, so len counts it",     compilesToJSON "let g : Document =\n  r = len (\"https://a.org/x\" :: Uri)\n"
+    , ("a record's length is a type error",         failsWith "role = ArgumentOf (Primitive \"text/length\") 1"
+                                                              "import std/text\nlet g : Document =\n  r = text/length (a = 1)\n")
+    , ("a URI is its text, so its length counts it", compilesToJSON "import std/text\nlet g : Document =\n  r = text/length (\"https://a.org/x\" :: Uri)\n"
                                                                    "{\"r\": 15}")
-    , ("len takes one argument",                    failsWith "IncorrectArity"
-                                                              "let g : Document =\n  r = len [ 1 ] [ 2 ]\n")
-    , ("len is an ordinary function value",         compilesToJSON "let g : Document =\n  r = map [ \"ab\" | [ 1 | 2 | 3 ] ] len\n"
+    , ("a length takes one argument",               failsWith "IncorrectArity"
+                                                              "import std/array\nlet g : Document =\n  r = array/length [ 1 ] [ 2 ]\n")
+    , ("a length is an ordinary function value",    compilesToJSON "import std/text\nlet g : Document =\n  r = map [ \"ab\" | \"cde\" ] text/length\n"
                                                                    "{\"r\": [2, 3]}")
     , ("a comparison takes two operands",           compilesToJSON "let g : Document =\n  a = 1 == 1\n  b = 1 != 2\n"
                                                                    "{\"a\": true, \"b\": true}")
@@ -249,7 +247,7 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                               "let g : Document =\n  r = 1 or true\n")
     , ("and and or combine comparisons",            compilesToJSON "let g : Document =\n  r = 2 > 1 and (\"a\" == \"b\" or \"a\" == \"a\")\n"
                                                                    "{\"r\": true}")
-    , ("and and or guard an index",                 compilesToJSON "let g : Document =\n  featured = len tags > 0 and get tags 0 == \"featured\"\n  listed   = len tags == 0 or get tags 0 == \"listed\"\n  where tags = [ ]\n"
+    , ("and and or guard an index",                 compilesToJSON "import std/array\nlet g : Document =\n  featured = array/length tags > 0 and get tags 0 == \"featured\"\n  listed   = array/length tags == 0 or get tags 0 == \"listed\"\n  where tags = [ ]\n"
                                                                    "{\"featured\": false, \"listed\": true}")
     , ("a chain of comparisons is all over its pairs", compilesToJSON "let g : Document =\n  r = all [ 2 < 1 | 1 < get [ ] 5 ]\n"
                                                                        "{\"r\": false}")
@@ -259,7 +257,7 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"a\": 6, \"b\": 24, \"c\": 7}")
     , ("it goes from the left",                     compilesToJSON "let g : Document =\n  r = fold [ 1 | 2 | 3 ] 10 (-)\n"
                                                                    "{\"r\": 4}")
-    , ("its function takes the running value first", compilesToJSON "let g : Document =\n  r = fold [ \"a\" | \"b\" ] \"\" (fn s x => s + x)\n"
+    , ("its function takes the running value first", compilesToJSON "let g : Document =\n  r = fold [ \"a\" | \"b\" ] \"\" (fn s x => s ++ x)\n"
                                                                      "{\"r\": \"ab\"}")
     , ("it builds a record",                        compilesToJSON "import std/record\nlet g : Document =\n  r = fold [ 1 | 2 ] (type = \"Set\") (fn set n => record/adjoin set (member = n))\n"
                                                                    "{\"r\": {\"type\": \"Set\", \"member\": [1, 2]}}")
@@ -367,10 +365,10 @@ types = Group "Types: the rules as they are"
       -- Arrays
     , ("an array may mix types",                    compilesToJSON "let g : Document =\n  r = [ 1 | \"a\" | true ]\n"
                                                                    "{\"r\": [1, \"a\", true]}")
-    , ("+ joins any two arrays",                    compilesToJSON "let g : Document =\n  r = [ 1 | \"a\" ] + [ 2 | 3 ]\n  s = [ 1 | 2 ] + [ \"a\" ]\n"
+    , ("array/join joins any two arrays",           compilesToJSON "import std/array\nlet g : Document =\n  r = array/join [ 1 | \"a\" ] [ 2 | 3 ]\n  s = array/join [ 1 | 2 ] [ \"a\" ]\n"
                                                                    "{\"r\": [1, \"a\", 2, 3], \"s\": [1, 2, \"a\"]}")
-    , ("+ joins empty arrays",                      compilesToJSON "let g : Document =\n  r = [ ] + [ 1 ]\n  s = [ ] + [ ]\n  t = [ ] + [ 1 ]\n"
-                                                                   "{\"r\": [1], \"s\": [], \"t\": [1]}")
+    , ("and empty ones",                            compilesToJSON "import std/array\nlet g : Document =\n  r = array/join [ ] [ 1 ]\n  s = array/join [ ] [ ]\n"
+                                                                   "{\"r\": [1], \"s\": []}")
     , ("insert takes any value into an array",      compilesToJSON "let g : Document =\n  r = insert [ 1 | 2 ] 0 \"x\"\n  s = insert [ ] 0 1\n"
                                                                    "{\"r\": [\"x\", 1, 2], \"s\": [1]}")
     , ("insert's index is an integer",              importsFailAt "TYP0002" ("inline-test", 2, 24) ["expectedRefinement = \"Integer\"", "1.5"] []
@@ -379,8 +377,6 @@ types = Group "Types: the rules as they are"
                                                                    "let g : Document =\n  r = replace_at [ 1 | 2 ] 0.5 \"x\"\n")
     , ("a whole number written with a point is one", compilesToJSON "let g : Document =\n  r = insert [ 1 | 2 ] 1 \"x\"\n"
                                                                    "{\"r\": [1, \"x\", 2]}")
-    , ("a mixed array is described as mixed",       failsWith "an Array of mixed values"
-                                                              "let g : Document =\n  r = 1 + [ 1 | \"a\" ]\n")
 
       -- Equality
     , ("eq across types is false",                  compilesToJSON "let g : Document =\n  r = 1 == \"1\"\n  s = true == 1\n"
@@ -393,7 +389,7 @@ types = Group "Types: the rules as they are"
                                                                    "{\"r\": false}")
     , ("and with them in order, they are",              compilesToJSON "let g : Document =\n  r = (a = 1; b = 2) == (a = 1; b = 2)\n"
                                                                    "{\"r\": true}")
-    , ("distinct keeps records whose maplets differ only in order", compilesToJSON "let g : Document =\n  r = len (distinct [ (a = 1; b = 2) | (b = 2; a = 1) ])\n"
+    , ("distinct keeps records whose maplets differ only in order", compilesToJSON "import std/array\nlet g : Document =\n  r = array/length (array/distinct [ (a = 1; b = 2) | (b = 2; a = 1) ])\n"
                                                                    "{\"r\": 2}")
 
       -- Ordering and arithmetic
@@ -403,10 +399,8 @@ types = Group "Types: the rules as they are"
                                                               ("let g : Document =\n  r = d - d\n  where d = " <> date <> "\n"))
     , ("strings cannot be ordered",                 failsWith "role = ArgumentOf (Primitive \"lt\") 1"
                                                               "let g : Document =\n  r = \"a\" < \"b\"\n")
-    , ("a URI joins as a string does",              compilesToJSON "let g : Document =\n  r = (\"https://a.org/\" :: Uri) + \"x\"\n"
+    , ("a URI joins as a text does",                compilesToJSON "let g : Document =\n  r = (\"https://a.org/\" :: Uri) ++ \"x\"\n"
                                                                    "{\"r\": \"https://a.org/x\"}")
-    , ("durations join as strings, as + joins",     compilesToJSON "let g : Document =\n  r = days 1 + days 2\n"
-                                                                   "{\"r\": \"P1DP2D\"}")
 
       -- Assertions check, and only #uri and #date convert a String
     , ("#number does not convert a string",         failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
@@ -460,7 +454,7 @@ types = Group "Types: the rules as they are"
 -- target with its one operand. A count that is wrong as written is an arity error.
 operators :: Group
 operators = Group "Operators: operands and desugaring"
-    [ ("nested + under a built-in property",        compilesToJSON "let g : Document =\n  u = \"https://a.org/\" + (\"b/\" + \"c\") :: Uri\n"
+    [ ("nested ++ under a built-in property",       compilesToJSON "let g : Document =\n  u = \"https://a.org/\" ++ (\"b/\" ++ \"c\") :: Uri\n"
                                                                    "{\"u\": \"https://a.org/b/c\"}")
     , ("thru under a built-in property",            compilesToJSON "let g : Document =\n  d = (\"2020-01-01T00:00:00Z\" :: Date) + thru (days 1) :: Date\n"
                                                                    "{\"d\": \"2020-01-02T23:59:59Z\"}")
@@ -468,7 +462,7 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"d\": \"2020-01-02T00:00:00Z\"}")
     , ("all and fold under a property",             compilesToJSON "let g : Document =\n  r = all [ 1 < 2 | 2 < 3 ] :: Boolean\n  s = fold [ 2 | 3 | 4 ] 1 ( * ) :: Number\n"
                                                                    "{\"r\": true, \"s\": 24}")
-    , ("a typed function body",                     compilesToJSON "let f = \"https://a.org/\" + (\"b/\" + \"c\") :: Uri\nlet g : Document =\n  r = f\n"
+    , ("a typed function body",                     compilesToJSON "let f = \"https://a.org/\" ++ (\"b/\" ++ \"c\") :: Uri\nlet g : Document =\n  r = f\n"
                                                                    "{\"r\": \"https://a.org/b/c\"}")
     , ("a guard compares the target",               compilesToJSON "let size n =\n  n\n    | Gt 100 = \"large\"\n    | Lt 10 = \"small\"\n    | otherwise = \"medium\"\nlet g : Document =\n  a = size 150\n  b = size 5\n  c = size 50\n"
                                                                    "{\"a\": \"large\", \"b\": \"small\", \"c\": \"medium\"}")
@@ -686,7 +680,7 @@ operators = Group "Operators: operands and desugaring"
                                                                     "{\"r\": true}")
     , ("≤ ≥ ≠ are leq geq neq",                     compilesToJSON "let g : Document =\n  a = 2 <= 2\n  b = 3 >= 4\n  c = 1 != 2\n  d = 5 :: Geq 1 ∩ Leq 9\n"
                                                                     "{\"a\": true, \"b\": false, \"c\": true, \"d\": 5}")
-    , ("/= is now !=",                              failsWith "'/=' is now '!=': a != b"
+    , ("/= is now !=",                              failsWith "'(/=)' is now '!=': a != b"
                                                               "let g : Document =\n  r = (/=) 1 2\n")
 
       -- <a op b> is (op a b), as SRFI 105's {a op b}: no precedence, nesting written, and a
@@ -776,7 +770,7 @@ dates = Group "Dates: calendar arithmetic"
       -- A year has at least four digits, as ISO 8601 and xsd:dateTime require
     , ("a year before 1000 keeps its leading zeros", compilesToJSON "let g : Document =\n  d = \"0079-08-24T12:00:00Z\" :: Date\n"
                                                                    "{\"d\": \"0079-08-24T12:00:00Z\"}")
-    , ("as its arithmetic and to-string do",        compilesToJSON "let g : Document =\n  d = (\"0079-08-24T12:00:00Z\" :: Date) + days 2\n  s = to_string (\"0079-08-24T12:00:00Z\" :: Date)\n"
+    , ("as its arithmetic and to-string do",        compilesToJSON "let g : Document =\n  d = shift/forward (\"0079-08-24T12:00:00Z\" :: Date) (days 2)\n  s = to_string (\"0079-08-24T12:00:00Z\" :: Date)\n"
                                                                    "{\"d\": \"0079-08-26T12:00:00Z\", \"s\": \"0079-08-24T12:00:00Z\"}")
     , ("a year of fewer than four digits is not a date", failsWith "a text that is not a date"
                                                                    "let g : Document =\n  d = \"81-01-01T00:00:00Z\" :: Date\n")
@@ -846,10 +840,8 @@ dates = Group "Dates: calendar arithmetic"
     , ("the shifts warn of nothing",                compilesWithoutWarnings "let g : Document =\n  a = shift/forward \"2020-01-31T00:00:00Z\" (days 1)\n  b = shift/backward_through \"2020-01-31T00:00:00Z\" (days 1)\n")
 
       -- The old spellings still shift, each warned of with what replaces it
-    , ("+ of a date and a duration is warned of",   warnsWith "'date + duration' is now written 'shift/forward'"
+    , ("+ of a date and a duration is refused",     failsWith "expectedRefinement = \"Number\""
                                                               "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" + days 1\n")
-    , ("in either order",                           compilesToJSON "let g : Document =\n  a = days 1 + \"2020-01-03T00:00:00Z\"\n"
-                                                                   "{\"a\": \"2020-01-04T00:00:00Z\"}")
     , ("as - is",                                   warnsWith "'date - duration' is now written 'shift/backward'"
                                                               "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" - days 1\n")
     , ("+ of thru, with the shift through",         warnsWith "'date + duration' is now written 'shift/forward_through'"
@@ -863,9 +855,6 @@ dates = Group "Dates: calendar arithmetic"
     , ("the old spellings shift as the new",        compilesToJSON (doc' [ "a = shift \"2020-01-03T00:00:00Z\" (days (0 - 1))", "b = shift \"2020-01-03T00:00:00Z\" (thru (days 1))"
                                                                          , "c = \"2020-01-03T00:00:00Z\" + thru (days 1)", "d = \"2020-01-03T00:00:00Z\" - thru (days 1)" ])
                                                                    "{\"a\": \"2020-01-02T00:00:00Z\", \"b\": \"2020-01-04T23:59:59Z\", \"c\": \"2020-01-04T23:59:59Z\", \"d\": \"2020-01-02T00:00:00Z\"}")
-    , ("+ of strings that are no date joins them",  compilesToJSON "let g : Document =\n  a = \"abc\" + \"P1D\"\n"
-                                                                   "{\"a\": \"abcP1D\"}")
-    , ("unwarned of as a shift",                    warnsWithout "shift" "let g : Document =\n  a = \"abc\" + \"P1D\"\n")
     , ("a thru outside a shift is unbound",         failsWith "ScopeError {variableName = \"thru\"}"
                                                               "let g : Document =\n  a = thru (days 1)\n")
     ]
@@ -949,11 +938,11 @@ encoding = Group "Encoding: source files are UTF-8"
       -- The symbols of logic and sets are their names
     , ("\172 \8743 \8744 are not, and, or",  compilesToJSON "let g : Document =\n  a = not true\n  b = true and false\n  c = false or true\n"
                                                                  "{\"a\": false, \"b\": false, \"c\": true}")
-    , ("\8746 \8745 \8726 \8838 are the set operations", compilesToJSON "let g : Document =\n  a = union [ 1 ] [ 2 ]\n  b = intersect [ 1 | 2 ] [ 2 ]\n  c = setminus [ 1 | 2 ] [ 2 ]\n  d = subset [ 1 ] [ 1 | 2 ]\n"
+    , ("an array's set operations are std/array's", compilesToJSON "import std/array\nlet g : Document =\n  a = array/union [ 1 ] [ 2 ]\n  b = array/intersect [ 1 | 2 ] [ 2 ]\n  c = array/setminus [ 1 | 2 ] [ 2 ]\n  d = array/subset [ 1 ] [ 1 | 2 ]\n"
                                                                             "{\"a\": [1, 2], \"b\": [2], \"c\": [1], \"d\": true}")
     , ("= and /= are eq and neq",            compilesToJSON "let g : Document =\n  a = 1 == 1\n  b = 1 != 2\n  d = 3\n        | Eq 3 = \"three\"\n        | otherwise = \"other\"\n"
                                                                  "{\"a\": true, \"b\": true, \"d\": \"three\"}")
-    , ("\8899 \8898 are unions and intersections", compilesToJSON "let g : Document =\n  a = unions [ [ 1 ] | [ 2 ] ]\n  b = intersections [ [ 1 | 2 ] | [ 2 ] ]\n"
+    , ("and its unions and intersections",          compilesToJSON "import std/array\nlet g : Document =\n  a = array/unions [ [ 1 ] | [ 2 ] ]\n  b = array/intersections [ [ 1 | 2 ] | [ 2 ] ]\n"
                                                                       "{\"a\": [1, 2], \"b\": [2]}")
     , ("UTF-8 is decoded",                   decodesTo [0xC3, 0x89, 0x64] "\201d")
     , ("a byte order mark is dropped",       decodesTo [0xEF, 0xBB, 0xBF, 0x61] "a")
@@ -1032,92 +1021,92 @@ stringBuiltins = Group "Strings: built-ins, each taking the string first"
                                                                    "{\"a\": \"42\", \"b\": \"4.9\", \"c\": \"123456789\", \"d\": \"-0.5\", \"e\": \"0.30000000000000004\"}")
     , ("and a Boolean, a String, a URI and a Date",   compilesToJSON "let g : Document =\n  a = to_string true\n  b = to_string \"x\"\n  c = to_string (\"https://a.org/1\" :: Uri)\n  d = to_string (\"1642-01-01T00:00:00Z\" :: Date)\n"
                                                                    "{\"a\": \"true\", \"b\": \"x\", \"c\": \"https://a.org/1\", \"d\": \"1642-01-01T00:00:00Z\"}")
-    , ("so a number can be part of an id",          compilesToJSON "let g : Document =\n  id = \"https://a.org/coin/\" + to_string 7\n"
+    , ("so a number can be part of an id",          compilesToJSON "let g : Document =\n  id = \"https://a.org/coin/\" ++ to_string 7\n"
                                                                    "{\"id\": \"https://a.org/coin/7\"}")
     , ("a Record has no single text",               failsWith "role = ArgumentOf (Primitive \"to-string\") 1"
                                                               "let g : Document =\n  r = to_string (a = 1)\n")
     , ("to-string takes one argument",              failsWith "IncorrectArity"
                                                               "let g : Document =\n  r = to_string 1 2\n")
-    , ("an error in an argument is passed on",      failsWith "a Number + a String"
+    , ("an error in an argument is passed on",      failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
                                                               "let g : Document =\n  r = to_string (1 + \"a\")\n")
 
       -- split and join
-    , ("split takes a String apart at a separator",  compilesToJSON "let g : Document =\n  a = split \"Manet, Monet\" \", \"\n  b = split \"Manet\" \",\"\n  c = split \"a,,b\" \",\"\n"
+    , ("split takes a String apart at a separator",  compilesToJSON "import std/text\nlet g : Document =\n  a = text/split \"Manet, Monet\" \", \"\n  b = text/split \"Manet\" \",\"\n  c = text/split \"a,,b\" \",\"\n"
                                                                    "{\"a\": [\"Manet\", \"Monet\"], \"b\": [\"Manet\"], \"c\": [\"a\", \"\", \"b\"]}")
     , ("a separator is at least one character",     failsWith "a separator of at least one character"
-                                                              "let g : Document =\n  r = split \"abc\" \"\"\n")
-    , ("join puts Strings together with a separator", compilesToJSON "let g : Document =\n  a = join [ \"a\" | \"b\" ] \", \"\n  b = join [ ] \"-\"\n  c = join (split \"a b\" \" \") \"-\"\n"
+                                                              "import std/text\nlet g : Document =\n  r = text/split \"abc\" \"\"\n")
+    , ("join_with puts texts together with a separator", compilesToJSON "import std/text\nlet g : Document =\n  a = text/join_with [ \"a\" | \"b\" ] \", \"\n  b = text/join_with [ ] \"-\"\n  c = text/join_with (text/split \"a b\" \" \") \"-\"\n"
                                                                    "{\"a\": \"a, b\", \"b\": \"\", \"c\": \"a-b\"}")
-    , ("join takes only Strings",                   failsWith "role = ArgumentOf (Primitive \"join\") 1"
-                                                              "let g : Document =\n  r = join [ 1 | 2 ] \",\"\n")
-    , ("so a Number is written with to-string first", compilesToJSON "let g : Document =\n  r = join (map [ 1 | 2 | 3 ] to_string) \"-\"\n"
+    , ("join_with takes only texts",                failsWith "expectedRefinement = \"Array Text\""
+                                                              "import std/text\nlet g : Document =\n  r = text/join_with [ 1 | 2 ] \",\"\n")
+    , ("so a number is written with to_string first", compilesToJSON "import std/text\nlet g : Document =\n  r = text/join_with (map [ 1 | 2 | 3 ] to_string) \"-\"\n"
                                                                    "{\"r\": \"1-2-3\"}")
 
       -- case and white space
-    , ("upper-case, lower-case and trim",           compilesToJSON "let g : Document =\n  a = upper_case \"dutch\"\n  b = lower_case \"MANET\"\n  c = trim \"  Manet  \"\n"
+    , ("upper-case, lower-case and trim",           compilesToJSON "import std/text\nlet g : Document =\n  a = text/upper_case \"dutch\"\n  b = text/lower_case \"MANET\"\n  c = text/trim \"  Manet  \"\n"
                                                                    "{\"a\": \"DUTCH\", \"b\": \"manet\", \"c\": \"Manet\"}")
     , ("each takes a String",                       failsWith "role = ArgumentOf (Primitive \"upper-case\") 1"
-                                                              "let g : Document =\n  r = upper_case 1\n")
-    , ("they thread, the string first",             compilesToJSON "let g : Document =\n  r = \"  dutch \" |> trim |> upper_case\n"
+                                                              "import std/text\nlet g : Document =\n  r = text/upper_case 1\n")
+    , ("they thread, the string first",             compilesToJSON "import std/text\nlet g : Document =\n  r = \"  dutch \" |> text/trim |> text/upper_case\n"
                                                                    "{\"r\": \"DUTCH\"}")
 
       -- starts-with and ends-with
-    , ("starts-with and ends-with",                 compilesToJSON "let g : Document =\n  a = starts_with \"https://a.org\" \"https\"\n  b = ends_with \"C-0042\" \"42\"\n  c = starts_with \"a\" \"abc\"\n"
+    , ("starts-with and ends-with",                 compilesToJSON "import std/text\nlet g : Document =\n  a = text/starts_with \"https://a.org\" \"https\"\n  b = text/ends_with \"C-0042\" \"42\"\n  c = text/starts_with \"a\" \"abc\"\n"
                                                                    "{\"a\": true, \"b\": true, \"c\": false}")
 
       -- slice
-    , ("slice takes characters from start up to end", compilesToJSON "let g : Document =\n  a = slice \"C-0042\" 2 6\n  b = slice \"C-0042\" (0 - 4) 6\n  c = slice \"C-0042\" 2 (0 - 1)\n  d = slice \"C-0042\" 0 0\n"
+    , ("slice takes characters from start up to end", compilesToJSON "import std/text\nlet g : Document =\n  a = text/slice \"C-0042\" 2 6\n  b = text/slice \"C-0042\" (0 - 4) 6\n  c = text/slice \"C-0042\" 2 (0 - 1)\n  d = text/slice \"C-0042\" 0 0\n"
                                                                    "{\"a\": \"0042\", \"b\": \"0042\", \"c\": \"004\", \"d\": \"\"}")
     , ("an index outside the String is an error",   failsWith "a start and an end within the String's 6 characters"
-                                                              "let g : Document =\n  r = slice \"C-0042\" 2 9\n")
+                                                              "import std/text\nlet g : Document =\n  r = text/slice \"C-0042\" 2 9\n")
     , ("as is an end before the start",             failsWith "the start first"
-                                                              "let g : Document =\n  r = slice \"C-0042\" 4 2\n")
+                                                              "import std/text\nlet g : Document =\n  r = text/slice \"C-0042\" 4 2\n")
     , ("an index is a whole number",                failsWith "expectedRefinement = \"Integer\", actualRefinement = \"a number with a fraction\""
-                                                              "let g : Document =\n  r = slice \"abc\" 0.5 1\n")
+                                                              "import std/text\nlet g : Document =\n  r = text/slice \"abc\" 0.5 1\n")
 
       -- pad-start
-    , ("pad-start pads to a width",                 compilesToJSON "let g : Document =\n  a = pad_start \"42\" 4 \"0\"\n  b = pad_start \"12345\" 4 \"0\"\n"
+    , ("pad-start pads to a width",                 compilesToJSON "import std/text\nlet g : Document =\n  a = text/pad_start \"42\" 4 \"0\"\n  b = text/pad_start \"12345\" 4 \"0\"\n"
                                                                    "{\"a\": \"0042\", \"b\": \"12345\"}")
     , ("with one character",                        failsWith "one character to pad with"
-                                                              "let g : Document =\n  r = pad_start \"42\" 4 \"00\"\n")
-    , ("so an accession number can be built",       compilesToJSON "let g : Document =\n  r = \"C-\" + pad_start (to_string 7) 4 \"0\"\n"
+                                                              "import std/text\nlet g : Document =\n  r = text/pad_start \"42\" 4 \"00\"\n")
+    , ("so an accession number can be built",       compilesToJSON "import std/text\nlet g : Document =\n  r = \"C-\" ++ text/pad_start (to_string 7) 4 \"0\"\n"
                                                                    "{\"r\": \"C-0007\"}")
 
       -- Building strings: + joins two, -> threads the pieces in one by one
-    , ("a string of many pieces is built with ->",  compilesToJSON "let g : Document =\n  r = \"https://example.org/\" |> (+) kind |> (+) \"/\" |> (+) slug\n  where kind = \"place\"\n        slug = \"amsterdam\"\n"
+    , ("a text of many pieces is built with |>",    compilesToJSON "let g : Document =\n  r = \"https://example.org/\" |> (++) kind |> (++) \"/\" |> (++) slug\n  where kind = \"place\"\n        slug = \"amsterdam\"\n"
                                                                    "{\"r\": \"https://example.org/place/amsterdam\"}")
     , ("a fn puts the value anywhere",              compilesToJSON "import std/text\nlet g : Document =\n  r = 7 |> to_string |> text/pad_start 4 \"0\" |> (fn s => \"C-\" ++ s)\n"
                                                                    "{\"r\": \"C-0007\"}")
-    , ("an Array of pieces is folded from \"\"",    compilesToJSON "let g : Document =\n  r = [ \"https://example.org/\" | kind ] |> fold \"\" (+)\n  where kind = \"place\"\n"
+    , ("an Array of pieces is folded from \"\"",    compilesToJSON "let g : Document =\n  r = [ \"https://example.org/\" | kind ] |> fold \"\" (++)\n  where kind = \"place\"\n"
                                                                    "{\"r\": \"https://example.org/place\"}")
-    , ("or joined with a separator",                compilesToJSON "let g : Document =\n  r = [ \" Manet\" | \"Proust \" ] |> map trim |> join \", \"\n"
+    , ("or joined with a separator",                compilesToJSON "import std/text\nlet g : Document =\n  r = [ \" Manet\" | \"Proust \" ] |> map text/trim |> text/join_with \", \"\n"
                                                                    "{\"r\": \"Manet, Proust\"}")
 
       -- ranges, Haskell's, both ends included
     , ("a range counts from start to end",          compilesToJSON "let g : Document =\n  a = [1 .. 5]\n  b = [0 .. 0]\n  c = [5 .. 1]\n  d = [0 - 2 .. 2]\n"
                                                                    "{\"a\": [1, 2, 3, 4, 5], \"b\": [0], \"c\": [], \"d\": [-2, -1, 0, 1, 2]}")
-    , ("its ends are expressions",                  compilesToJSON "let g : Document =\n  a = [1 .. n]\n  b = [1 .. len xs]\n  c = [1 .. 2]\n  where n  = 3\n        xs = [ \"a\" | \"b\" ]\n"
+    , ("its ends are expressions",                  compilesToJSON "import std/array\nlet g : Document =\n  a = [1 .. n]\n  b = [1 .. array/length xs]\n  c = [1 .. 2]\n  where n  = 3\n        xs = [ \"a\" | \"b\" ]\n"
                                                                    "{\"a\": [1, 2, 3], \"b\": [1, 2], \"c\": [1, 2]}")
-    , ("so numbered ids need no list",              compilesToJSON "let g : Document =\n  r = map [1 .. 3] (fn n => \"C-\" + pad_start (to_string n) 4 \"0\")\n"
+    , ("so numbered ids need no list",              compilesToJSON "import std/text\nlet g : Document =\n  r = map [1 .. 3] (fn n => \"C-\" ++ text/pad_start (to_string n) 4 \"0\")\n"
                                                                    "{\"r\": [\"C-0001\", \"C-0002\", \"C-0003\"]}")
     , ("an end is a whole number",                  failsWith "a whole number at each end of a range"
                                                               "let g : Document =\n  r = [1 .. 2.5]\n")
 
       -- zip
-    , ("zip pairs two Arrays",                      compilesToJSON "let g : Document =\n  a = zip [ 1 | 2 ] [ \"a\" | \"b\" ]\n  b = zip [ ] [ ]\n"
+    , ("zip pairs two Arrays",                      compilesToJSON "import std/array\nlet g : Document =\n  a = array/zip [ 1 | 2 ] [ \"a\" | \"b\" ]\n  b = array/zip [ ] [ ]\n"
                                                                    "{\"a\": [[1, \"a\"], [2, \"b\"]], \"b\": []}")
-    , ("so a range numbers a list",                 compilesToJSON "let g : Document =\n  r = map (zip [1 .. 2] [ 3.72 | 3.36 ]) (fn pair => (pair | [ ?n | ?grams ] = (n = n; grams = grams) | otherwise = (n = 0; grams = 0)))\n"
+    , ("so a range numbers a list",                 compilesToJSON "import std/array\nlet g : Document =\n  r = map (array/zip [1 .. 2] [ 3.72 | 3.36 ]) (fn pair => (pair | [ ?n | ?grams ] = (n = n; grams = grams) | otherwise = (n = 0; grams = 0)))\n"
                                                                    "{\"r\": [{\"n\": 1, \"grams\": 3.72}, {\"n\": 2, \"grams\": 3.36}]}")
     , ("Arrays of different lengths are an error",  failsWith "two Arrays of the same length"
-                                                              "let g : Document =\n  r = zip [1 .. 3] [ \"a\" | \"b\" ]\n")
+                                                              "import std/array\nlet g : Document =\n  r = array/zip [1 .. 3] [ \"a\" | \"b\" ]\n")
     , ("zip takes Arrays",                          failsWith "role = ArgumentOf (Primitive \"zip\") 2"
-                                                              "let g : Document =\n  r = zip [ 1 | 2 ] \"ab\"\n")
+                                                              "import std/array\nlet g : Document =\n  r = array/zip [ 1 | 2 ] \"ab\"\n")
 
       -- replace-all
-    , ("replace-all replaces every one",            compilesToJSON "let g : Document =\n  r = replace_all \"a b c\" \" \" \"-\"\n"
+    , ("replace-all replaces every one",            compilesToJSON "import std/text\nlet g : Document =\n  r = text/replace_all \"a b c\" \" \" \"-\"\n"
                                                                    "{\"r\": \"a-b-c\"}")
     , ("of at least one character",                 failsWith "a String of at least one character to replace"
-                                                              "let g : Document =\n  r = replace_all \"abc\" \"\" \"-\"\n")
+                                                              "import std/text\nlet g : Document =\n  r = text/replace_all \"abc\" \"\" \"-\"\n")
     ]
 
 
@@ -1143,9 +1132,9 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                 "{\"a\": true, \"b\": false}")
     , ("forall of nothing is true",              compilesToJSON "let g : Document =\n  r = forall [ ] (fn x => x > 2)\n"
                                                                 "{\"r\": true}")
-    , ("exists stops at the deciding element",   compilesToJSON "let g : Document =\n  r = exists [ \"ab\" | 5 ] (fn x => len x > 1)\n"
+    , ("exists stops at the deciding element",   compilesToJSON "import std/text\nlet g : Document =\n  r = exists [ \"ab\" | 5 ] (fn x => text/length x > 1)\n"
                                                                 "{\"r\": true}")
-    , ("forall stops at the deciding element",   compilesToJSON "let g : Document =\n  r = forall [ \"ab\" | 5 ] (fn x => len x > 5)\n"
+    , ("forall stops at the deciding element",   compilesToJSON "import std/text\nlet g : Document =\n  r = forall [ \"ab\" | 5 ] (fn x => text/length x > 5)\n"
                                                                 "{\"r\": false}")
     , ("none is not exists",                     compilesToJSON "let g : Document =\n  r = not (exists [ 1 | 2 ] (fn x => x == 3))\n"
                                                                 "{\"r\": true}")
@@ -1153,9 +1142,9 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                     "{\"a\": true, \"b\": false}")
     , ("omits of nothing is true",               compilesToJSON "let g : Document =\n  r = omits [ ] (fn x => x > 2)\n"
                                                                 "{\"r\": true}")
-    , ("omits stops at the deciding element",    compilesToJSON "let g : Document =\n  r = omits [ \"ab\" | 5 ] (fn x => len x > 1)\n"
+    , ("omits stops at the deciding element",    compilesToJSON "import std/text\nlet g : Document =\n  r = omits [ \"ab\" | 5 ] (fn x => text/length x > 1)\n"
                                                                 "{\"r\": false}")
-    , ("omits finds no contradiction",           compilesToJSON "let g : Document =\n  r = omits tp46 (fn x => contains ntp46 x)\n  where\n    tp46 = [ \"a\" | \"b\" ]\n    ntp46 = [ \"c\" ]\n"
+    , ("omits finds no contradiction",           compilesToJSON "import std/array\nlet g : Document =\n  r = omits tp46 (fn x => array/contains ntp46 x)\n  where\n    tp46 = [ \"a\" | \"b\" ]\n    ntp46 = [ \"c\" ]\n"
                                                                 "{\"r\": true}")
     , ("omits needs a function",                 failsWith "a function for omits to call"
                                                            "let g : Document =\n  r = omits [ 1 | 2 ] 1\n")
@@ -1177,22 +1166,22 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                            "{\"r\": 1}")
 
       -- contains and distinct
-    , ("contains looks in an Array",             compilesToJSON "let g : Document =\n  a = contains [ 1 | 2 | 3 ] 2\n  b = contains [ 1 | 2 ] 5\n"
+    , ("array/contains looks in an Array",       compilesToJSON "import std/array\nlet g : Document =\n  a = array/contains [ 1 | 2 | 3 ] 2\n  b = array/contains [ 1 | 2 ] 5\n"
                                                                 "{\"a\": true, \"b\": false}")
-    , ("contains compares records by value",     compilesToJSON "let g : Document =\n  r = contains [ (a = 1) ] (a = 1)\n"
+    , ("and compares records by value",          compilesToJSON "import std/array\nlet g : Document =\n  r = array/contains [ (a = 1) ] (a = 1)\n"
                                                                 "{\"r\": true}")
-    , ("contains looks in a String",             compilesToJSON "let g : Document =\n  a = contains \"Amsterdam\" \"dam\"\n  b = contains \"Amsterdam\" \"x\"\n"
+    , ("text/contains looks in a text",          compilesToJSON "import std/text\nlet g : Document =\n  a = text/contains \"Amsterdam\" \"dam\"\n  b = text/contains \"Amsterdam\" \"x\"\n"
                                                                 "{\"a\": true, \"b\": false}")
-    , ("contains cannot compare functions",      failsWith "functions cannot be compared"
-                                                           "let g : Document =\n  r = contains [ (fn x => x) ] 1\n")
-    , ("contains needs an Array or a String",    failsWith "role = ArgumentOf (Primitive \"contains\") 1"
-                                                           "let g : Document =\n  r = contains 5 1\n")
-    , ("distinct keeps the first of each",       compilesToJSON "let g : Document =\n  r = distinct [ 1 | 2 | 1 | 3 | 2 ]\n"
+    , ("array/contains cannot compare functions", failsWith "expectedRefinement = \"Array Data\""
+                                                           "import std/array\nlet g : Document =\n  r = array/contains [ (fn x => x) ] 1\n")
+    , ("array/contains needs an Array",          failsWith "role = ArgumentOf (Primitive \"array/contains\") 1"
+                                                           "import std/array\nlet g : Document =\n  r = array/contains 5 1\n")
+    , ("distinct keeps the first of each",       compilesToJSON "import std/array\nlet g : Document =\n  r = array/distinct [ 1 | 2 | 1 | 3 | 2 ]\n"
                                                                 "{\"r\": [1, 2, 3]}")
-    , ("distinct of nothing is nothing",         compilesToJSON "let g : Document =\n  r = distinct [ ]\n"
+    , ("distinct of nothing is nothing",         compilesToJSON "import std/array\nlet g : Document =\n  r = array/distinct [ ]\n"
                                                                 "{\"r\": []}")
     , ("distinct needs an Array",                failsWith "role = ArgumentOf (Primitive \"distinct\") 1"
-                                                           "let g : Document =\n  r = distinct \"aa\"\n")
+                                                           "import std/array\nlet g : Document =\n  r = array/distinct \"aa\"\n")
 
       -- has and get-or
     , ("has follows a path",                     compilesToJSON "let g : Document =\n  a = has (x = (y = 1)) x y\n  b = has (x = 1) z\n"
@@ -1279,51 +1268,51 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                            "{\"r\": 1}")
 
       -- union, intersect and setminus treat Arrays as sets
-    , ("union joins without repeats",            compilesToJSON "let g : Document =\n  a = union [ 1 | 2 ] [ 2 | 3 ]\n  b = union [ 1 | 1 ] [ ]\n"
+    , ("union joins without repeats",            compilesToJSON "import std/array\nlet g : Document =\n  a = array/union [ 1 | 2 ] [ 2 | 3 ]\n  b = array/union [ 1 | 1 ] [ ]\n"
                                                                 "{\"a\": [1, 2, 3], \"b\": [1]}")
-    , ("intersect keeps what both share",        compilesToJSON "let g : Document =\n  a = intersect [ 1 | 2 | 3 ] [ 3 | 2 | 4 ]\n  b = intersect [ 1 | 2 ] [ 3 ]\n"
+    , ("intersect keeps what both share",        compilesToJSON "import std/array\nlet g : Document =\n  a = array/intersect [ 1 | 2 | 3 ] [ 3 | 2 | 4 ]\n  b = array/intersect [ 1 | 2 ] [ 3 ]\n"
                                                                 "{\"a\": [2, 3], \"b\": []}")
-    , ("setminus removes the second",            compilesToJSON "let g : Document =\n  a = setminus [ 1 | 2 | 3 ] [ 2 ]\n  c = setminus [ 1 | 1 | 2 ] [ ]\n"
+    , ("setminus removes the second",            compilesToJSON "import std/array\nlet g : Document =\n  a = array/setminus [ 1 | 2 | 3 ] [ 2 ]\n  c = array/setminus [ 1 | 1 | 2 ] [ ]\n"
                                                                 "{\"a\": [1, 3], \"c\": [1, 2]}")
     , ("a set operation takes two sets",         failsWith "union takes two Arrays: union [1 2] [2 3] is every value of either. For more, unions takes one Array of them: unions [a | b | c]."
-                                                           "let g : Document =\n  r = union [ 1 ] [ 2 ] [ 1 | 3 ]\n")
-    , ("many sets are unions over an Array",     compilesToJSON "let g : Document =\n  a = unions [ [ 1 ] | [ 2 ] | [ 1 | 3 ] ]\n  b = intersections [ [ 1 | 2 | 3 ] | [ 2 | 3 ] | [ 3 ] ]\n"
+                                                           "import std/array\nlet g : Document =\n  r = array/union [ 1 ] [ 2 ] [ 1 | 3 ]\n")
+    , ("many sets are unions over an Array",     compilesToJSON "import std/array\nlet g : Document =\n  a = array/unions [ [ 1 ] | [ 2 ] | [ 1 | 3 ] ]\n  b = array/intersections [ [ 1 | 2 | 3 ] | [ 2 | 3 ] | [ 3 ] ]\n"
                                                                 "{\"a\": [1, 2, 3], \"b\": [3]}")
-    , ("sets compare records by value",          compilesToJSON "let g : Document =\n  r = intersect [ (a = 1) | (b = 2) ] [ (a = 1) ]\n"
+    , ("sets compare records by value",          compilesToJSON "import std/array\nlet g : Document =\n  r = array/intersect [ (a = 1) | (b = 2) ] [ (a = 1) ]\n"
                                                                 "{\"r\": [{\"a\": 1}]}")
     , ("set operations take a fn",               compilesToJSON "import std/array\nlet g : Document =\n  r = map [ [ 1 | 2 ] | [ 2 | 3 ] ] (fn s => array/setminus s [ 2 ])\n"
                                                                 "{\"r\": [[1], [3]]}")
     , ("a set must be an Array",                 failsWith "role = ArgumentOf (Primitive \"union\") 2"
-                                                           "let g : Document =\n  r = union [ 1 ] 2\n")
+                                                           "import std/array\nlet g : Document =\n  r = array/union [ 1 ] 2\n")
     , ("a set cannot hold a function",           failsWith "expectedRefinement = \"Array Data\""
-                                                           "let g : Document =\n  r = union [ (fn x => x) ] [ ]\n")
+                                                           "import std/array\nlet g : Document =\n  r = array/union [ (fn x => x) ] [ ]\n")
 
       -- distinct, the set operations, min and max conserve their elements' refinements, a, which
       -- is value where it is checked and never a name of the program
-    , ("a built-in's variable is never the program's", compilesToJSON "let g : Document =\n  m = min [ 3 | 1 | 2 ]\n  d = distinct [ 1 | 1 | 2 ]\n  where a = 5\n"
+    , ("a built-in's variable is never the program's", compilesToJSON "import std/array\nlet g : Document =\n  m = min [ 3 | 1 | 2 ]\n  d = array/distinct [ 1 | 1 | 2 ]\n  where a = 5\n"
                                                                       "{\"m\": 1, \"d\": [1, 2]}")
     , ("erased where it is checked",              failsWith "expectedRefinement = \"Array Number\""
                                                             "let g : Document =\n  m = min [ 1 | \"x\" ]\n")
     , ("its signature conserving",                withTests 1 . property $
                                                   fmap signatureResult (Map.lookup "min" builtinSignatures) === Just (R.Named (R.RDefined "a")))
-    , ("subset is true when all are in the other", compilesToJSON "let g : Document =\n  a = subset [ 1 | 2 ] [ 2 | 3 | 1 ]\n  b = subset [ 1 | 4 ] [ 1 | 2 ]\n  c = subset [ ] [ 1 ]\n  d = subset [ 1 | 1 ] [ 1 ]\n"
+    , ("subset is true when all are in the other", compilesToJSON "import std/array\nlet g : Document =\n  a = array/subset [ 1 | 2 ] [ 2 | 3 | 1 ]\n  b = array/subset [ 1 | 4 ] [ 1 | 2 ]\n  c = array/subset [ ] [ 1 ]\n  d = array/subset [ 1 | 1 ] [ 1 ]\n"
                                                                   "{\"a\": true, \"b\": false, \"c\": true, \"d\": true}")
-    , ("subset compares records by value",       compilesToJSON "let g : Document =\n  r = subset [ (a = 1) ] [ (b = 2) | (a = 1) ]\n"
+    , ("subset compares records by value",       compilesToJSON "import std/array\nlet g : Document =\n  r = array/subset [ (a = 1) ] [ (b = 2) | (a = 1) ]\n"
                                                                 "{\"r\": true}")
-    , ("subset takes two Arrays",                failsWith "nameOfFunc = \"subset\""
-                                                           "let g : Document =\n  r = subset [ 1 ] [ 1 ] [ 1 ]\n")
-    , ("unions joins an Array of Arrays",        compilesToJSON "let g : Document =\n  a = unions [ [ 1 | 2 ] | [ 2 | 3 ] | [ 4 ] ]\n  b = unions [ ]\n"
+    , ("subset takes two Arrays",                failsWith "nameOfFunc = \"array/subset\""
+                                                           "import std/array\nlet g : Document =\n  r = array/subset [ 1 ] [ 1 ] [ 1 ]\n")
+    , ("unions joins an Array of Arrays",        compilesToJSON "import std/array\nlet g : Document =\n  a = array/unions [ [ 1 | 2 ] | [ 2 | 3 ] | [ 4 ] ]\n  b = array/unions [ ]\n"
                                                                 "{\"a\": [1, 2, 3, 4], \"b\": []}")
-    , ("intersections of an Array of Arrays",    compilesToJSON "let g : Document =\n  r = intersections [ [ 1 | 2 | 3 ] | [ 2 | 3 ] | [ 3 | 2 ] ]\n"
+    , ("intersections of an Array of Arrays",    compilesToJSON "import std/array\nlet g : Document =\n  r = array/intersections [ [ 1 | 2 | 3 ] | [ 2 | 3 ] | [ 3 | 2 ] ]\n"
                                                                 "{\"r\": [2, 3]}")
-    , ("unions of computed sets",                compilesToJSON "let g : Document =\n  r = unions (map [ (k = [ 1 ]) | (k = [ 1 | 2 ]) ] (fn r => image r k))\n"
+    , ("unions of computed sets",                compilesToJSON "import std/array\nlet g : Document =\n  r = array/unions (map [ (k = [ 1 ]) | (k = [ 1 | 2 ]) ] (fn r => image r k))\n"
                                                                 "{\"r\": [1, 2]}")
     , ("intersections of nothing is an error",   failsWith "at least one Array to intersect"
-                                                           "let g : Document =\n  r = intersections [ ]\n")
+                                                           "import std/array\nlet g : Document =\n  r = array/intersections [ ]\n")
     , ("unions needs an Array of Arrays",        failsWith "role = ArgumentOf (Primitive \"unions\") 1"
-                                                           "let g : Document =\n  r = unions 5\n")
+                                                           "import std/array\nlet g : Document =\n  r = array/unions 5\n")
     , ("each must be an Array",                  failsWith "role = ArgumentOf (Primitive \"unions\") 1"
-                                                           "let g : Document =\n  r = unions [ [ 1 ] | 2 ]\n")
+                                                           "import std/array\nlet g : Document =\n  r = array/unions [ [ 1 ] | 2 ]\n")
     ]
 
 

@@ -11,13 +11,12 @@ import qualified Data.Map.Strict as Map
 import           Data.Text       (Text)
 
 
--- Each primitive module by its path, with its names, each the built-in implementing it. A
--- built-in that takes more than one kind is in no kind's module: each kind's has its own, len
--- being text/length and array/length. Those are legacy's, which ouro/prelude re-exports until
--- they are errors, at 0.10.0.0, when it goes; + joins number's once it adds numbers only.
+-- Each primitive module by its path, with its names, each the built-in implementing it. Each
+-- operation is one kind's, as no built-in takes more than one kind: a length is text/length or
+-- array/length, + adds numbers only.
 primModules :: Map.Map Text (Map.Map Text Text)
 primModules = Map.fromList
-    [ ("ouro/prim/number",  same ["-", "*", "/", "gt", "geq", "lt", "leq", "min", "max"])
+    [ ("ouro/prim/number",  same ["+", "-", "*", "/", "gt", "geq", "lt", "leq", "min", "max"])
     , ("ouro/prim/text",    same ["++", "to-string", "split", "upper-case", "lower-case", "trim", "starts-with", "ends-with", "slice", "pad-start", "replace-all"]
                             <> own "text" ["length", "contains"])
     , ("ouro/prim/array",   same ["size", "zip", "distinct", "union", "intersect", "setminus", "subset", "unions", "intersections"]
@@ -25,7 +24,6 @@ primModules = Map.fromList
     , ("ouro/prim/record",  own "record" ["eq-unordered", "distinct", "union", "adjoin"])
     , ("ouro/prim/value",   same ["eq", "neq"])
     , ("ouro/prim/boolean", same ["not"])
-    , ("ouro/prim/legacy",  same ["+", "len", "contains", "join"])
     ]
     where
     same names     = Map.fromList [ (name, name) | name <- names ]

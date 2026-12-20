@@ -90,6 +90,15 @@ version is 0.x, a new minor version may break programs, and each change that doe
   is; a procedure an import exports is refused there as no refinement. <!-- pnorpwwt -->
 
 ### Changed
+- **Breaking**: `ouro/prim/legacy` is deleted, its operations each kind's. `+` adds numbers
+  only, `ouro/prim/number`'s: texts join with `++`, arrays with `array/join`, and a date moves
+  by a duration with `shift/forward`. `len`, `contains` and `join` are gone, for
+  `text/length` or `array/length`, `text/contains` or `array/contains`, and `text/join_with`.
+  The prelude holds the operators, the comparisons, `not`, `++`, `to_string`, `size`, `asks`,
+  `min` and `max`; the text and array operations it re-exported are `std/text`'s and
+  `std/array`'s, imported. A name it held is refused bare, naming its replacement and its
+  import, `'upper_case' is now text/upper_case, from std/text: import std/text`, where it was
+  warned of. <!-- rznwxvsp -->
 - **Breaking**: the old paths of Linked Art's modules, `std/base` and the rest, warned of since
   0.9.0.0, are errors naming the path to import, `linked_art/base`. <!-- lpyvsyso -->
 - **Breaking**: `String`, `Text`'s old name, is no type, its message naming `Text`; it was read

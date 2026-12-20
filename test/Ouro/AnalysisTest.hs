@@ -77,10 +77,10 @@ calls = Group "Static analysis: a call of a known function has its arity"
       -- A built-in takes a fixed number of arguments, checked as a function's are
     , ("a built-in's wrong arity, uncalled",      importsFailAt "SCP0002" ("inline-test", 1, 9) ["nameOfFunc = \"(+)\"", "(+) takes two operands, a + b. For more, fold them: fold [a | b | c] start (+)."] []
                                                                 "let h = (+) 1 2 3\nlet g : Document =\n  r = 1\n")
-    , ("in a branch not taken",                   importsFailAt "SCP0002" ("inline-test", 4, 23) ["nameOfFunc = \"len\"", "len takes one Array or String: len xs."] []
-                                                                "let g : Document =\n  r = 1\n        | Eq 1 = 1\n        | otherwise = len [ 1 ] [ 2 ]\n")
-    , ("with the hint for many sets",             importsFailAt "SCP0002" ("inline-test", 1, 9) ["For more, unions takes one Array of them: unions [a | b | c]."] []
-                                                                "let h = union [ 1 ] [ 2 ] [ 3 ]\nlet g : Document =\n  r = 1\n")
+    , ("in a branch not taken",                   importsFailAt "SCP0002" ("inline-test", 5, 23) ["nameOfFunc = \"array/length\""] []
+                                                                "import std/array\nlet g : Document =\n  r = 1\n        | Eq 1 = 1\n        | otherwise = array/length [ 1 ] [ 2 ]\n")
+    , ("with the hint for many sets",             importsFailAt "SCP0002" ("inline-test", 2, 9) ["For more, unions takes one Array of them: unions [a | b | c]."] []
+                                                                "import std/array\nlet h = array/union [ 1 ] [ 2 ] [ 3 ]\nlet g : Document =\n  r = 1\n")
     , ("and in a guard, with the target",         importsFailAt "SCP0002" ("inline-test", 3, 11) ["nameOfFunc = \"lt\""] []
                                                                 "let g : Document =\n  r = 5\n        | Lt 1 9 = \"a\"\n        | otherwise = \"b\"\n")
     , ("a binding of a built-in's name is its own", compilesToJSON "let g : Document =\n  r = len 1 2\n  where len = fn a b => a\n"
@@ -95,8 +95,8 @@ calls = Group "Static analysis: a call of a known function has its arity"
       -- The prelude: what is in scope without an import, read by the evaluator, the analysis and
       -- the linter alike: ouro/prelude's re-exports and the compiler's own names, every built-in
       -- in scope as before it was a file, each with its arity
-    , ("the prelude holds every built-in",          withTests 1 . property $
-                                                      Map.keys defaultPrelude === Map.keys builtinRegistry)
+    , ("every name the prelude holds is a built-in", withTests 1 . property $
+                                                      [ name | name <- Map.keys defaultPrelude, not (Map.member name builtinRegistry) ] === [])
     , ("and every signature belongs to one of them", withTests 1 . property $
                                                       [ name | name <- Map.keys builtinSignatures, not (Map.member name primitiveRegistry) ] === [])
     , ("a built-in of one kind is in no prelude",   withTests 1 . property $
@@ -213,7 +213,7 @@ descending = Group "Recursion: a call that goes down into a value runs"
       -- An error is no part of a value, so it ends the recursion
     , ("a path past a leaf ends at its error",    failsWithout "a recursive function call"
                                                                 "let f n = f (get n part)\nlet g : Document =\n  r = f (part = (part = 1))\n")
-    , ("an error in an argument ends it",         failsWith "a Number + a String"
+    , ("an error in an argument ends it",         failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
                                                                 "let f n junk =\n  n\n    | [?h | ?..t] = f t (1 + \"a\")\n    | otherwise = 0\nlet g : Document =\n  r = f [ 1 | 2 ] 0\n")
 
       -- Only the calls the analysis accepted

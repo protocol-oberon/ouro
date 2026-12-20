@@ -27,7 +27,7 @@ let place (label : Line) : Record =
 let life_event (type : Line) (label : Line) (day : Date) (at : Line) : Record =
   type          = type
   _label        = label
-  timespan      = time/span day (day + days 1)
+  timespan      = time/span day (shift/forward day (days 1))
   took_place_at = [ place at ]
 
 (* A person's life: gender and nationality, birth and death, working life, home and address *)

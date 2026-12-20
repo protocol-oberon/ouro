@@ -141,7 +141,7 @@ projectsOnDisk = Group "Builds: projects on disk"
     ]
     where
     package settings = ("package.ouro", "let package : Document = " <> settings)
-    helpers root     = (root <> "/helpers.ouro", "export greet\nlet greet n = \"Hello, \" + n")
+    helpers root     = (root <> "/helpers.ouro", "export greet\nlet greet n = \"Hello, \" ++ n")
     broken           = "let g : Document =\n  r = get [ ] 5"
 
 
@@ -196,7 +196,7 @@ vendoredLibraries = Group "Builds: vendored libraries"
                                                                "fileImport = \"tate/People\"" "missingModule = \"tate/people\"")
     ]
     where
-    person file = (file, "export person\nlet person n = \"Person: \" + n")
+    person file = (file, "export person\nlet person n = \"Person: \" ++ n")
     broken      = "let g : Document =\n  r = get [ ] 5"
 
     -- Only a file system that ignores case, as Windows' and macOS's do, finds the file, which
@@ -242,11 +242,11 @@ modulesOnDisk :: Group
 modulesOnDisk = Group "Modules: imported from files on disk"
     [ ("a module beside the file",                 onDiskToJSON "beside" [helpers, main' "import helpers\nlet g : Document =\n  r = helpers/greet \"Ann\""]
                                                                 "{\"r\": \"Hello, Ann\"}")
-    , ("a module in a folder",                     onDiskToJSON "folder" [("catalogue/people.ouro", "export person\nlet person n = \"Person: \" + n"), main' "import catalogue/people\nlet g : Document =\n  r = people/person \"A\""]
+    , ("a module in a folder",                     onDiskToJSON "folder" [("catalogue/people.ouro", "export person\nlet person n = \"Person: \" ++ n"), main' "import catalogue/people\nlet g : Document =\n  r = people/person \"A\""]
                                                                 "{\"r\": \"Person: A\"}")
     , ("but not one under a bundled root",         onDiskFails "reserved" [("linked_art/people.ouro", "export person\nlet person n = n"), main' "import linked_art/people\nlet g : Document =\n  r = people/person \"A\""]
                                                                (\dir -> ("SCP0006", dir </> "main.ouro", 1, 1, ["linked_art/people"])))
-    , ("a module importing another",               onDiskToJSON "chain" [("lower.ouro", "export shout\nlet shout s = s + \"!\""), ("middle.ouro", "import lower\nexport call\nlet call s = lower/shout s"), main' "import middle\nlet g : Document =\n  r = middle/call \"hi\""]
+    , ("a module importing another",               onDiskToJSON "chain" [("lower.ouro", "export shout\nlet shout s = s ++ \"!\""), ("middle.ouro", "import lower\nexport call\nlet call s = lower/shout s"), main' "import middle\nlet g : Document =\n  r = middle/call \"hi\""]
                                                                 "{\"r\": \"hi!\"}")
     , ("a module with CRLF lines and a BOM",       onDiskToJSON "crlf" [("helpers.ouro", "\xEF\xBB\xBF\&export greet\r\nlet greet n = \"Hello, \" ++ n\r\n"), main' "import helpers\nlet g : Document =\n  r = helpers/greet \"Ann\""]
                                                                 "{\"r\": \"Hello, Ann\"}")
@@ -269,7 +269,7 @@ modulesOnDisk = Group "Modules: imported from files on disk"
     ]
 
     where
-    helpers = ("helpers.ouro", "export greet\nlet greet n = \"Hello, \" + n")
+    helpers = ("helpers.ouro", "export greet\nlet greet n = \"Hello, \" ++ n")
     main' source = ("main.ouro", source)
 
 
@@ -333,8 +333,6 @@ releaseRemovals = Group "Releases: what a version removes"
                                                       Map.member "ouro/prim/legacy" primModules === False)
     , ("0.10.0.0: and the prelude's moved names",    removedBy [0, 10] $
                                                       [ name | name <- movedToStd, Map.member name defaultPrelude ] === [])
-    , ("which the prelude holds until then",        withTests 1 . property $
-                                                      [ name | name <- movedToStd, not (Map.member name defaultPrelude) ] === [])
       -- Gap 64: a unit of a negative amount is outside duration, kept for (shift d (days -1)); when
       -- it is refused, the signature property's exemption for it (SignatureTest.negativeUnit) goes
     , ("0.10.0.0: a unit of a negative amount is refused", removedBy [0, 10] $ refused "let g : Document =\n  r = days (0 - 2)\n")
@@ -359,7 +357,7 @@ releaseRemovals = Group "Releases: what a version removes"
                           CompilationSuccess {} -> failure
                           _refused              -> success
 
-    -- The names ouro/prelude re-exports until 0.10.0.0: legacy's, and std/text's and std/array's.
+    -- The names ouro/prelude re-exported until 0.10.0.0: legacy's, and std/text's and std/array's.
     -- legacy's + is not among them: the prelude keeps +, number's, adding numbers only.
     movedToStd =
         [ "len", "contains", "join"
