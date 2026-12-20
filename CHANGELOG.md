@@ -196,6 +196,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- In ML, a record on the lines below its key has a `where` of its own, at its column or right of
+  it, scoping over that record alone. Such a `where` was the enclosing record's: alone it scoped
+  over the whole document, silently, and with the enclosing record's own `where` after it, the
+  second was refused (gap 94). <!-- rrkysnxw -->
 - In ML, a `where` alone on its line has its bindings at its column after an expression as after
   a record, where it was an unknown parse error (gap 117). <!-- zqsrzqxo -->
 - A built-in given a value holding an error, `record/adjoin (k = 1) (k = 2 k = 3)`, reports that

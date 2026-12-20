@@ -682,7 +682,11 @@ valueOf = do
                  end <- lift atEnd
                  case end || c <= ref of
                      True  -> lift (refuseAt eqOffset ValueMissing)
-                     False -> recordBelow
+                     -- A where at the nested record's column, or right of it, is its own, scoping
+                     -- over its lines alone; one left of it is the enclosing record's
+                     False -> do
+                              nested <- recordBelow
+                              local (\o -> o { refCol = c }) (whereClause nested)
     where
     whereRightOf e = do
         ref <- asks refCol

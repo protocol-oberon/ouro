@@ -3861,13 +3861,16 @@ An ML text reads =\n= and =\t=, and any other escaped character as itself: ="a\r
 
 /Fixed/ (2026-12-14): a text's escapes are =\n=, =\t=, =\r=, =\"= and =\\=, and a code point by its hex digits, =\u{2028}=, at most =10FFFF=; any other escape is refused where it is written, never read as the character after it. The converter writes the Lisp's so, a control character or a line separator as its code point.
 
-** OPEN In ML, a where after a nested record's own is refused
+** FIXED In ML, a where after a nested record's own is refused
 :PROPERTIES:
 :ID:       94
 :FOUND:    2026-12-14
-:PINNED:   =gap 94= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 94 (fixed)= in =knownMLGaps=
 :END:
 A document whose pair holds a record with a =where= of its own, at that record's column, cannot have a =where= of its own at its column after it: the parser refuses the outer =where=, reading it as a new top-level line. Its cause is worse than the refusal: a nested record's lines take no =where= of their own, so the =where= below them is the enclosing block's, and alone it parses and scopes wrongly, silently: in =y = x=, =inner = …= with =x = x= under it and =where x = "inner"= at its column, =y= is ="inner"=. The inline form, =inner = (x = x; z = x) where x = "inner"=, scopes rightly. Found converting the scoping tests (2026-12-14), whose test of a binding shadowing another stays the Lisp's until this is fixed. Found converting the =let= tests (2026-12-14), whose tests of both are the Lisp's and go with it; the conversion goes with the Lisp.
+
+/Fixed/ (2026-12-20): a record on the lines below its key takes a =where= at its own column, or right of it, as its own, scoping over its lines alone; one left of it, at the enclosing record's column, is the enclosing record's. Each record then has its =where=, and a name bound only in the nested one is unbound outside it.
 
 ** FIXED In ML, a key beginning with @ after an inline record's first pair is refused
 :PROPERTIES:
@@ -4172,6 +4175,14 @@ An =export= naming nothing, and a =let f == with no value, are refused at the ne
 :PINNED:   =gap 130= in =knownMLGaps=
 :END:
 =x | [ 6 | ?x ] = x= is refused, =unexpected '6'=: an array pattern in a case head is binders alone, =[ ?h | ?..t ]=, where the Lisp matched a literal element, =((6 ?x) x)=, and a nested array of literals exactly. A head asking a position's value waits on arrays at the resolution of records (0.10.x). Found writing the scoping tests in ML (2026-12-20).
+
+** OPEN In ML, λ is not read as fn
+:PROPERTIES:
+:ID:       131
+:FOUND:    2026-12-20
+:PINNED:   =gap 131= in =knownMLGaps=
+:END:
+=λ x => x + 1= is refused at its ==>=: =λ= is read as a name, applied to =x=, where the Lisp read =λ= as =fn= and the operators' table writes =λ (fn)=, a sign and its word doing the same. =fn x => x + 1= is read, and =λx=, a name beginning with =λ=, is an ordinary name. Found compiling a scratch file written with =λ= (2026-12-20).
 
 * Appendix C: Benchmarks
 :PROPERTIES:

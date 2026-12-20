@@ -173,19 +173,23 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  <x ∈ Text : x == \"print\" or x == \"painting\">"
           , "let out : Document ="
           , "  ok = 1" ]) "\\\"print\\\" \\8746 \\\"painting\\\"")
-    , ("gap 94: a where after a nested record's own is refused", mlFailsToParse (ml
+    , ("gap 94 (fixed): a where after a nested record's own is refused", fixedGap $ mlFailsToParse (ml
           [ "let out : Document ="
           , "  y     = x"
           , "  inner ="
           , "    z = x"
           , "    where x = \"inner\""
           , "  where x = \"outer\"" ]))
-    , ("gap 94: alone, a nested record's where scopes over the whole document, silently", mlCompiles (ml
+    , ("gap 94 (fixed): alone, a nested record's where scopes over the whole document, silently", fixedGap $ mlCompiles (ml
           [ "let out : Document ="
           , "  y     = x"
           , "  inner ="
           , "    z = x"
           , "    where x = \"inner\"" ]) "{\"y\": \"inner\", \"inner\": {\"z\": \"inner\"}}")
+    , ("gap 131: λ is not read as fn, but as a name", mlFailsToParse (ml
+          [ "let out : Document ="
+          , "  r = inc 1"
+          , "  where inc = λ x => x + 1" ]))
     , ("gap 130: an array pattern holds binders only, a literal element refused", mlFailsToParse (ml
           [ "let out : Document ="
           , "  r = [ 2 + 4 | 3 ] | [ 6 | ?x ] = x"

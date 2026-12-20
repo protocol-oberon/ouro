@@ -942,7 +942,7 @@ encoding = Group "Encoding: source files are UTF-8"
                                                   fmap (T.isInfixOf "\201douard Manet") content === Right True)
     , ("names and keys can be any letters",  compilesToJSON "let café = \"x\"\nlet g : Document =\n  r     = café\n  naïve = 1\n"
                                                                  "{\"r\": \"x\", \"na\239ve\": 1}")
-    , ("\955 is fn",                         compilesToJSON "let g : Document =\n  r = inc 1\n  where inc = fn x => x + 1\n"
+    , ("fn makes a function, \955 not yet (gap 131)", compilesToJSON "let g : Document =\n  r = inc 1\n  where inc = fn x => x + 1\n"
                                                                  "{\"r\": 2}")
     , ("\955x is an ordinary name",          compilesToJSON "let g : Document =\n  r = λx\n  where λx = 1\n"
                                                                  "{\"r\": 1}")

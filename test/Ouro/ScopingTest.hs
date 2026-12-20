@@ -62,9 +62,15 @@ baseline = Group "Scoping: baseline (must keep passing)"
 
 lexicalRecords :: Group
 lexicalRecords = Group "Scoping: records are data, bindings shared"
-      -- The inner where written on its pair's line: under a nested record's lines it is the outer's (gap 94)
-    [ ("bindings evaluate in their own scope",    compilesToJSON "let g : Document =\n  y     = x\n  inner = (x = x; z = x) where x = \"inner\"\n  where x = \"outer\"\n"
+    [ ("bindings evaluate in their own scope",    compilesToJSON "let g : Document =\n  y     = x\n  inner =\n    x = x\n    z = x\n    where x = \"inner\"\n  where x = \"outer\"\n"
                                                                "{\"y\": \"outer\", \"inner\": {\"x\": \"inner\", \"z\": \"inner\"}}")
+    , ("and written on the pair's line",          compilesToJSON "let g : Document =\n  y     = x\n  inner = (x = x; z = x) where x = \"inner\"\n  where x = \"outer\"\n"
+                                                               "{\"y\": \"outer\", \"inner\": {\"x\": \"inner\", \"z\": \"inner\"}}")
+      -- A nested record's where is its own, so the enclosing record sees none of it (gap 94)
+    , ("a nested record's where is its own alone", failsWith "variableName = \"x\""
+                                                               "let g : Document =\n  y     = x\n  inner =\n    z = x\n    where x = \"inner\"\n")
+    , ("right of its column too",                 compilesToJSON "let g : Document =\n  inner =\n    z = x\n      where x = \"inner\"\n"
+                                                               "{\"inner\": {\"z\": \"inner\"}}")
     , ("each binding is evaluated once",          prop_sharedChain)
     ]
 
