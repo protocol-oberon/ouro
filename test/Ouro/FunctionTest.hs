@@ -308,7 +308,7 @@ adjoining = Group "Functions: adjoin adds to a property's set of values"
                                                                 <> "\"identified_by\": [{\"type\": \"Name\", \"content\": \"Amsterdam\"}]}" ))
 
     -- Errors
-    , ("an element cannot be adjoined to a record", failsWith "attribute pairs, written :key value, to adjoin to a Record"
+    , ("an element cannot be adjoined to a record", failsWith "attribute pairs, written key = value, to adjoin to a Record"
                                                               "let g : Document =\n  r = adjoin (k = 1) 5\n")
     , ("record/adjoin's base is a record",        failsWith "expectedRefinement = \"Data \\8745 Record\", actualRefinement = \"Array\""
                                                             "import std/record\nlet g : Document =\n  r = record/adjoin [ 1 | 2 ] (k = 5)\n")

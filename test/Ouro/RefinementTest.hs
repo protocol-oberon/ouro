@@ -43,11 +43,11 @@ heads = Group "Case: heads are types, asked of the subject"
                                                                  "let g : Document =\n  r = 3\n        | Limit = \"same\"\n        | otherwise = \"o\"\n")
 
       -- Written another way, retired until 0.10.0.0
-    , ("as is when, a relation of the subject its section", warnsWith "'(when c) heading a branch' is now written '((gt 3) …)'"
+    , ("as is when, a relation of the subject its section", warnsWith "'When c heading a branch' is now written 'x | Gt 3 = …'"
                                                                      "let g : Document =\n  r = x\n        | When (Gt X 3) = \"big\"\n        | otherwise = \"small\"\n  where x = 5\n")
-    , ("with a value named in it",                   warnsWith "'(when c) heading a branch' is now written '((gt limit) …)'"
+    , ("with a value named in it",                   warnsWith "'When c heading a branch' is now written 'x | Gt limit = …'"
                                                               "let g : Document =\n  r = x\n        | When (Gt X Limit) = \"big\"\n        | otherwise = \"small\"\n  where x     = 5\n        limit = 3\n")
-    , ("any other condition a case on it",           warnsWith "'(when c) heading a branch' is now written '(case c (true …) (otherwise …))'"
+    , ("any other condition a case on it",           warnsWith "'When c heading a branch' is now written 'a case on the condition: c | (true) = … | otherwise = …'"
                                                               "let g : Document =\n  r = x\n        | When Flag = \"yes\"\n        | otherwise = \"no\"\n  where x    = 5\n        flag = true\n")
     , ("a raw head is not",                          compilesWithoutWarnings "let g : Document =\n  r = 2\n        | Number = \"n\"\n        | otherwise = \"o\"\n")
 

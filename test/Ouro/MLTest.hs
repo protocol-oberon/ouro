@@ -282,6 +282,10 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "let out : Document ="
           , "  a = (other = \"x\") ∈ Two"
           , "  b = (leaf = (other = \"x\")) ∈ Two" ]) "{\"a\": false, \"b\": true}")
+    , ("gap 132: an import qualified define is refused, for the Lisp's define/ keywords ML has none of", mlFails (ml
+          [ "import lib/define"
+          , "let out : Document ="
+          , "  r = 1" ]) ["which begins the keywords define/procedure"])
     , ("a parameter may be typed Function", mlCompiles (ml
           [ "let f (p : Function) ="
           , "  doc \"d\""
@@ -301,20 +305,34 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  (Record leaf -> Number) ∪ (Record other -> Text)"
           , "let out : Document ="
           , "  a = (other = \"x\") ∈ Two" ]) "{\"a\": true}")
-    , ("gap 105: a document of several lines is refused with a hint in the Lisp's syntax", mlFails (ml
+    , ("gap 105 (fixed): a document of several lines is refused with a hint in the Lisp's syntax", fixedGap $ mlFails (ml
           [ "let f r = r"
           , "let out : Document ="
           , "  f"
           , "  a = 1" ]) ["(document out (:key value ...))"])
-    , ("gap 105: and date + duration is warned of as the Lisp's (+ date duration)", mlWarns (ml
+    , ("such a document is hinted to write its pairs as a record's lines", mlFails (ml
+          [ "let f r = r"
+          , "let out : Document ="
+          , "  f"
+          , "  a = 1" ]) ["Perhaps write its pairs as the record's lines below the =, each key = value"])
+    , ("gap 105 (fixed): and date + duration is warned of as the Lisp's (+ date duration)", fixedGap $ mlWarns (ml
           [ "let out : Document ="
           , "  r = (\"2019-07-19T00:00:00Z\" :: Date) + days 2" ]) "(+ date duration)")
-    , ("gap 105: and a body of two results is hinted to return the Lisp's array (1 2)", mlFails (ml
+    , ("date + duration is warned of as written", mlWarns (ml
+          [ "let out : Document ="
+          , "  r = (\"2019-07-19T00:00:00Z\" :: Date) + days 2" ]) "structuralFeature = \"date + duration\"")
+    , ("gap 105 (fixed): and a body of two results is hinted to return the Lisp's array (1 2)", fixedGap $ mlFails (ml
           [ "let f x ="
           , "  1"
           , "  2"
           , "let out : Document ="
           , "  r = f 1" ]) ["(1 2) instead of 1 2"])
+    , ("a body of two results is hinted to return an array of them", mlFails (ml
+          [ "let f x ="
+          , "  1"
+          , "  2"
+          , "let out : Document ="
+          , "  r = f 1" ]) ["[ 1 | 2 ] instead of 1 and 2"])
     , ("gap 104: a type naming the caller's refinement, given to another module's function, is not found there", mlFails (ml
           [ "refinement Big = Gt 10"
           , "let out : Document ="

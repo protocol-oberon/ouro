@@ -206,6 +206,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- Messages and hints write ML, where many wrote the Lisp: a document's pairs as a record's
+  lines, `[ 1 | 2 ]`, `date + duration`, `x | Gt 3 = …`, `(r : Record k -> ?v ..)`, and a
+  deprecation's replacement in ML's spelling, `shift/forward_through` (gap 105).
+  <!-- punwkwun -->
 - In ML, `λ` is `fn`'s sign, `λ x => x + 1`, and like `fn` names no value; `λx`, joined to a
   name, is a name (gap 131). <!-- yvtnsnzm -->
 - In ML, a record on the lines below its key has a `where` of its own, at its column or right of

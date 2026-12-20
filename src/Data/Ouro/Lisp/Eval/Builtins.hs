@@ -942,7 +942,7 @@ handleUnions pos = overSets pos "unions" $ \case
 handleIntersections :: SourcePos -> [L.Expr] -> Reader Env L.Expr
 handleIntersections pos = overSets pos "intersections" $ \case
     []   -> Data.Ouro.Error.Diagnostics.typeMismatch "at least one Array to intersect" "an empty Array"
-            & Data.Ouro.Error.Diagnostics.withBlurb "The intersection of no sets is not defined: (intersections ((1 2) (2 3))) is (2)."
+            & Data.Ouro.Error.Diagnostics.withBlurb "The intersection of no sets is not defined: intersections [ [ 1 | 2 ] | [ 2 | 3 ] ] is [ 2 ]."
             & OuroError pos
             & L.EvalError
             & pure
@@ -960,7 +960,7 @@ overSets pos name operation = \case
 
     [other]
         -> Data.Ouro.Error.Diagnostics.typeMismatch "an Array of Arrays" (humanReadableType other)
-           & Data.Ouro.Error.Diagnostics.withBlurb (name <> " takes one Array of Arrays: (" <> name <> " ((1 2) (2 3))).")
+           & Data.Ouro.Error.Diagnostics.withBlurb (name <> " takes one Array of Arrays: " <> name <> " [ [ 1 | 2 ] | [ 2 | 3 ] ].")
            & OuroError pos
            & L.EvalError
            & pure
@@ -1069,7 +1069,7 @@ withSets pos name args operation =
     case (args, find isError args, traverse L.asArray args) of
         ([], _, _)
             -> Data.Ouro.Error.Diagnostics.incorrectArity name 1 0
-               & Data.Ouro.Error.Diagnostics.withBlurb (name <> " takes one or more Arrays: (" <> name <> " (1 2) (2 3)).")
+               & Data.Ouro.Error.Diagnostics.withBlurb (name <> " takes Arrays: " <> name <> " [ 1 | 2 ] [ 2 | 3 ].")
                & OuroError pos
                & L.EvalError
                & pure
@@ -1080,7 +1080,7 @@ withSets pos name args operation =
         (_, _, Nothing)
             -> case find (isNothing . L.asArray) args of
                    Just other -> Data.Ouro.Error.Diagnostics.typeMismatch "an Array, as a set" (humanReadableType other)
-                                 & Data.Ouro.Error.Diagnostics.withBlurb (name <> " treats Arrays as sets: (" <> name <> " (1 2) (2 3)).")
+                                 & Data.Ouro.Error.Diagnostics.withBlurb (name <> " treats Arrays as sets: " <> name <> " [ 1 | 2 ] [ 2 | 3 ].")
                                  & OuroError pos
                                  & L.EvalError
                                  & pure
@@ -1138,7 +1138,7 @@ handleAdjoin pos = pure . \case
         (L.Array xs, L.Array ys)
             -> withComparable (xs <> ys) (L.Array (xs <> newAmong xs ys))
         (L.Record _, other)
-            -> mismatch "attribute pairs, written :key value, to adjoin to a Record" (described other)
+            -> mismatch "attribute pairs, written key = value, to adjoin to a Record" (described other)
         (L.Array _, other)
             -> mismatch "elements to adjoin to an Array" (described other)
         (other, _)
@@ -1190,7 +1190,7 @@ handleAdjoin pos = pure . \case
 
     mismatch expected got =
         Data.Ouro.Error.Diagnostics.typeMismatch expected got
-        & Data.Ouro.Error.Diagnostics.withBlurb "adjoin adds attribute pairs to a Record, (adjoin r :classified_as t), and elements to an Array, (adjoin (1 2) 3)."
+        & Data.Ouro.Error.Diagnostics.withBlurb "adjoin adds attribute pairs to a Record, adjoin r (classified_as = t), and elements to an Array, adjoin [ 1 | 2 ] 3."
         & OuroError pos
         & L.EvalError
 

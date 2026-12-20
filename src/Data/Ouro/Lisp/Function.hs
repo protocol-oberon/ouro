@@ -108,7 +108,7 @@ checkParams pos params = do
     case [ (tPos, name) | S.Param _ (Just (tPos, ty)) _ <- params, name <- R.strayBinders ty ] of
         (tPos, name) : _ -> lexicalError ("The binder ?" <> name <> " names no one value.")
                             & withBlurb ( "A binder names a part found where its type holds: at a maplet's key or position, "
-                                       <> "<label ↦ ?l>. Under ∪ either side may be the one that holds, under (array p) every "
+                                       <> "Record _label -> ?l ... Under ∪ either side may be the one that holds, under Array p every "
                                        <> "element is one, and the right of ∖ never holds, so a binder there names nothing." )
                             & OuroError tPos
                             & Left
@@ -120,7 +120,7 @@ checkParams pos params = do
             = Right ()
         | otherwise
             = lexicalError "A parameter in parentheses is a pattern, but this one binds nothing."
-              & withBlurb "A pattern names the parts of its argument with holes: (fn ((?a ?b)) ...) for an Array, (fn ((:key ?k)) ...) for a Record."
+              & withBlurb "A case names a value's parts with binders: x | [ ?a | ?b ] = … for an Array, x | Record k -> ?v .. = … for a Record."
               & OuroError (S.exprPos pattern)
               & Left
 
@@ -157,16 +157,16 @@ functionBody :: Text -> SourcePos -> [S.Expr] -> Either OuroError S.Expr
 functionBody name pos body
     -- A ':key value' at the root of the body is a spliced record
     | splicedAttr : _ <- filter isSplicedAttr body
-        = lexicalError ("The function '" <> name <> "' has a ':key value' attribute pair directly in its body.")
+        = lexicalError ("The function '" <> valueName name <> "' has an attribute pair directly in its body.")
           & withBlurb ( "A function's body is one result expression, written as it would be anywhere else. "
-                     <> "Perhaps wrap the record in parentheses: (define/procedure " <> name <> " (args) (:key value ...))."
+                     <> "Perhaps write the record's pairs as its lines below the =, each key = value."
                       )
           & OuroError (S.exprPos splicedAttr)
           & Left
 
     | returnForm : _ <- filter isReturn body
         = lexicalError "'return' is no longer needed: a function's body is its result."
-          & withBlurb "Perhaps write the value directly, e.g. (define/procedure id (x) x) instead of (define/procedure id (x) (return x))."
+          & withBlurb "Perhaps write the value directly: let id x = x, not let id x = return x."
           & OuroError (S.exprPos returnForm)
           & Left
 
@@ -186,7 +186,7 @@ functionBody name pos body
 
               _result : extra : _
                   -> lexicalError ("The function '" <> valueName name <> "' has more than one result expression.")
-                     & withBlurb "A function returns one value. Perhaps wrap the values in parentheses to return an Array: (1 2) instead of 1 2."
+                     & withBlurb "A function returns one value. Perhaps return an Array of them: [ 1 | 2 ] instead of 1 and 2."
                      & OuroError (S.exprPos extra)
                      & Left
 
@@ -267,15 +267,15 @@ graphBody name pos = \case
         -> Right result
     []
         -> lexicalError ("The document '" <> valueName name <> "' has no expression.")
-           & withBlurb "A document is one expression, usually a Record: (document name (:key value ...))."
+           & withBlurb "A document is one expression, usually a record, its pairs the lines below the =, each key = value."
            & OuroError pos
            & Left
     _spliced
         -> spliced
     where
     spliced = lexicalError ("The document '" <> valueName name <> "' must be one expression.")
-              & withBlurb ( "Perhaps wrap its attribute pairs in parentheses: (document " <> name <> " (:key value ...)). "
-                         <> "Private values are bound around it with let: (document " <> name <> " (let ($name value) (:key value ...)))."
+              & withBlurb ( "Perhaps write its pairs as the record's lines below the =, each key = value, and bind "
+                         <> "private values in a where after them: where name = value."
                           )
               & OuroError pos
               & Left
@@ -285,10 +285,8 @@ graphBody name pos = \case
 -- never computed, since JSON-LD's keys are vocabulary terms
 removedAttrForm :: SourcePos -> OuroError
 removedAttrForm pos =
-    lexicalError "The (attr key value) form has been removed."
-    & withBlurb ( "An attribute pair is written :key value, as in (:_label \"Proust\"), and insert takes one the same way: "
-               <> "(insert record 0 :_label \"Proust\"). A key can no longer be computed from a value."
-                )
+    lexicalError "attr has been removed."
+    & withBlurb "An attribute pair is written key = value, _label = \"Proust\". A key is never computed from a value."
     & OuroError pos
 
 
@@ -309,7 +307,7 @@ removedNth pos =
 misplacedDoc :: SourcePos -> OuroError
 misplacedDoc pos =
     lexicalError "'doc' belongs directly in the body of a definition."
-    & withBlurb "Document a function with (doc \"...\") beside its result: (define/procedure name (args) (doc \"...\") expr)."
+    & withBlurb "Document a definition with doc \"…\" as the first line of its body, before its result."
     & OuroError pos
 
 
@@ -317,9 +315,9 @@ misplacedDoc pos =
 -- never output. A private binding is written '$name value'.
 keyInLet :: Text -> SourcePos -> OuroError
 keyInLet name pos =
-    lexicalError ("':" <> name <> "' marks a key in the output, but a let's bindings are never output.")
-    & withBlurb ( "A let binds private values with '$': (let ($" <> name <> " value ...) expr). "
-               <> "To output the value, write ':" <> name <> " value' in a record."
+    lexicalError ("'" <> name <> "' is written as a key, but a where's bindings are never output.")
+    & withBlurb ( "A where binds private values: where " <> valueName name <> " = value. "
+               <> "To output the value, write " <> name <> " = value in a record."
                 )
     & OuroError pos
 
@@ -328,10 +326,10 @@ keyInLet name pos =
 -- reference with a sigil it does not need, or a binding outside its let.
 misplacedBinding :: Text -> SourcePos -> OuroError
 misplacedBinding name pos =
-    lexicalError ("'$" <> name <> "' is a private binding, which can only be written in a let.")
-    & withBlurb ( "To refer to a binding, write its name without '$': " <> name <> ". "
-               <> "To output a value, write ':" <> name <> " value' in a record; "
-               <> "to bind one, write (let ($" <> name <> " value) expr)."
+    lexicalError ("'" <> valueName name <> "' is a private binding, which can only be written in a where.")
+    & withBlurb ( "To refer to a binding, write its name: " <> valueName name <> ". "
+               <> "To output a value, write " <> name <> " = value in a record; "
+               <> "to bind one, write where " <> valueName name <> " = value."
                 )
     & OuroError pos
 
@@ -339,8 +337,8 @@ misplacedBinding name pos =
 -- A '$name' in a let with no value after it
 bindingWithoutValue :: Text -> SourcePos -> OuroError
 bindingWithoutValue name pos =
-    lexicalError ("'$" <> name <> "' has no value.")
-    & withBlurb ("A let binds each name to the value written after it: (let ($" <> name <> " value ...) expr).")
+    lexicalError ("'" <> valueName name <> "' has no value.")
+    & withBlurb ("A where binds each name to the value after its =: where " <> valueName name <> " = value.")
     & OuroError pos
 
 
@@ -348,7 +346,7 @@ bindingWithoutValue name pos =
 removedLocalDefn :: SourcePos -> OuroError
 removedLocalDefn pos =
     lexicalError "A definition can only appear at the top level of a file."
-    & withBlurb "Write a local function with fn, bound by let: (let ($name (fn (args) body)) expr)."
+    & withBlurb "Write a local function with fn, bound in a where: where name = fn x => body."
     & OuroError pos
 
 
@@ -358,12 +356,12 @@ removedLocalDefn pos =
 strayHole :: Text -> SourcePos -> OuroError
 strayHole hole pos
     | T.isPrefixOf "?.." hole
-        = lexicalError ("'" <> hole <> "' matches the rest of an Array or Record, so it can only be written in a pattern.")
-          & withBlurb "Perhaps write it in a case branch, (case value ((?head ?..rest) rest) (otherwise ())), or a parameter, (fn ((?head ?..rest)) rest)."
+        = lexicalError ("'" <> hole <> "' matches the rest of an Array, so it can only be written in a pattern.")
+          & withBlurb "Perhaps write it in a case branch: xs | [ ?head | ?..rest ] = rest | otherwise = [ ]."
           & OuroError pos
     | otherwise
-        = lexicalError ("'" <> hole <> "' is a hole, which can only be written as an argument of a call or in a pattern.")
-          & withBlurb "A call with holes is a function of them: (+ ? 1) is (fn (n) (+ n 1))."
+        = lexicalError ("'" <> hole <> "' is a binder, which can only be written in a pattern or a type.")
+          & withBlurb "A function of a value is written with fn: fn n => n + 1."
           & OuroError pos
 
 
@@ -431,7 +429,7 @@ refinementResult :: SourcePos -> Maybe (SourcePos, R.Type) -> Either OuroError (
 refinementResult pos = \case
     Nothing           -> Right $ Just (pos, R.Named R.RBoolean)
     Just (typePos, _) -> lexicalError "A refinement always answers true or false, so it has no return type."
-                         & withBlurb "Write (define/refinement titled (<r ⊢ record>) ...): its result is checked as boolean."
+                         & withBlurb "Write refinement Titled = <r ∈ Record : …>: its result is checked as a Boolean."
                          & OuroError typePos
                          & Left
 
@@ -441,8 +439,8 @@ refinementResult pos = \case
 untypedArguments :: Text -> SourcePos -> [Text] -> Either OuroError a
 untypedArguments name pos written =
     lexicalError ("The refinement '" <> typeName name <> "' has more than one result expression.")
-    & withBlurb ( "If (" <> T.unwords written <> ") are its arguments, each needs a type, written after the "
-               <> "subject: (" <> T.unwords [ "<" <> a <> " ⊢ text>" | a <- written ] <> ")." )
+    & withBlurb ( "If " <> T.intercalate ", " (map valueName written) <> " are its arguments, each needs a type: "
+               <> T.unwords [ "(" <> valueName a <> " : Text)" | a <- written ] <> "." )
     & OuroError pos
     & Left
 
@@ -488,13 +486,13 @@ refinementParams name pos = \case
         -- A pattern's name cannot be written in Ouro, so it is not named
         S.Param _ Nothing (Just _)
             -> lexicalError ("The pattern parameter of the refinement '" <> typeName name <> "' has no type.")
-               & withBlurb "Type the pattern in its binder: (define/refinement pair (<(?a ?b) ⊢ array>) ...)."
+               & withBlurb "Name the parameter and type it, (p : Array), and read its parts in the refinement's body."
                & OuroError pos
                & Left
         S.Param param Nothing Nothing
             -> lexicalError ("The parameter '" <> valueName param <> "' of the refinement '" <> typeName name <> "' has no type.")
                & withBlurb ( "Every parameter of a refinement has one, so the refinement is checked on data: "
-                          <> "a binder such as <" <> param <> " ⊢ record>." )
+                          <> "a type written beside it, (" <> valueName param <> " : Record)." )
                & OuroError pos
                & Left
 
@@ -505,7 +503,7 @@ refinementParams name pos = \case
             | kind `elem` [R.RFunction, R.RProcedure]
             -> lexicalError ( "An argument of the refinement '" <> typeName name <> "' is data or a refinement, never "
                            <> R.renderRefinement kind <> "." )
-               & withBlurb "A refinement stays first-order: give it a value, or a refinement as <p ⊢ refinement>."
+               & withBlurb "A refinement stays first-order: give it a value, or a refinement as (a : Refinement)."
                & OuroError typePos
                & Left
         S.Param _ _ (Just _)
@@ -515,7 +513,7 @@ refinementParams name pos = \case
                & Left
         S.Param param Nothing Nothing
             -> lexicalError ("The argument '" <> valueName param <> "' of the refinement '" <> typeName name <> "' has no type.")
-               & withBlurb ("Every argument of a refinement has one: a binder such as <" <> param <> " ⊢ text>.")
+               & withBlurb ("Every argument of a refinement has one, written beside it: (" <> valueName param <> " : Text).")
                & OuroError pos
                & Left
         S.Param _ (Just _) Nothing

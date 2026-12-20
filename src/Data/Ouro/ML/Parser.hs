@@ -172,7 +172,7 @@ buildModuleRegistry = foldM insertDecl emptyModule
                            case m ^. exports of
                                []         -> Right $ m & exports .~ names
                                _secondOne -> lexicalError "A module has one export, naming every function it exports."
-                                             & withBlurb "Perhaps join them into one: (export f g)."
+                                             & withBlurb "Perhaps join them into one, a name a line: export f\n       g"
                                              & OuroError pos
                                              & Left
 

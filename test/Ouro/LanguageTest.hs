@@ -207,9 +207,9 @@ formsAndBuiltins = Group "Special forms and built-ins"
 
     -- (attr key value) was removed: an attribute pair is written ':key value', and a key is
     -- never computed. This also removed gap 5, a computed key dropped inside a record.
-    , ("attr is removed",                           failsWith "The (attr key value) form has been removed"
+    , ("attr is removed",                           failsWith "attr has been removed"
                                                               "let g : Document =\n  r = attr \"k\" 1\n")
-    , ("and inside an array",                       failsWith "The (attr key value) form has been removed"
+    , ("and inside an array",                       failsWith "attr has been removed"
                                                               "let g : Document =\n  r = [ attr \"k\" 1 ]\n")
 
     -- (and a b) is true when both operands are, and (or a b) when one is; (all array) and
@@ -686,7 +686,7 @@ operators = Group "Operators: operands and desugaring"
                                                                     "{\"r\": true}")
     , ("≤ ≥ ≠ are leq geq neq",                     compilesToJSON "let g : Document =\n  a = 2 <= 2\n  b = 3 >= 4\n  c = 1 != 2\n  d = 5 :: Geq 1 ∩ Leq 9\n"
                                                                     "{\"a\": true, \"b\": false, \"c\": true, \"d\": 5}")
-    , ("/= is now ≠",                               failsWith "'/=' is now '\\8800': (\\8800 a b), or (neq a b)"
+    , ("/= is now !=",                              failsWith "'/=' is now '!=': a != b"
                                                               "let g : Document =\n  r = (/=) 1 2\n")
 
       -- <a op b> is (op a b), as SRFI 105's {a op b}: no precedence, nesting written, and a
@@ -746,9 +746,9 @@ classification = Group "Classification: records, arrays and calls"
     , ("and of no values, an empty one",            compilesToJSON "let g : Document =\n  r = [ ]\n"
                                                                    "{\"r\": []}")
     , ("and without a warning",                     compilesWithoutWarnings "let g : Document =\n  r = [ 1 | 2 ]\n")
-    , ("list, its old name, is an error naming it", failsWith "'list' is now 'array': (array 1 2 3)."
+    , ("list, its old name, is an error naming it", failsWith "'list' is now an array: [ 1 | 2 | 3 ]."
                                                               "let g : Document =\n  r = list 1 2\n")
-    , ("inside a procedure too",                    failsWith "'list' is now 'array'"
+    , ("inside a procedure too",                    failsWith "'list' is now an array"
                                                               "let f (n : Number) : Array = list n\nlet g : Document =\n  r = f 1\n")
     , ("but a module may define its own list",      compilesToJSON "let list (s : Text) : Text = s\nlet g : Document =\n  r = list \"a\"\n"
                                                                    "{\"r\": \"a\"}")
@@ -846,19 +846,19 @@ dates = Group "Dates: calendar arithmetic"
     , ("the shifts warn of nothing",                compilesWithoutWarnings "let g : Document =\n  a = shift/forward \"2020-01-31T00:00:00Z\" (days 1)\n  b = shift/backward_through \"2020-01-31T00:00:00Z\" (days 1)\n")
 
       -- The old spellings still shift, each warned of with what replaces it
-    , ("+ of a date and a duration is warned of",   warnsWith "'(+ date duration)' is now written 'shift/forward'"
+    , ("+ of a date and a duration is warned of",   warnsWith "'date + duration' is now written 'shift/forward'"
                                                               "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" + days 1\n")
     , ("in either order",                           compilesToJSON "let g : Document =\n  a = days 1 + \"2020-01-03T00:00:00Z\"\n"
                                                                    "{\"a\": \"2020-01-04T00:00:00Z\"}")
-    , ("as - is",                                   warnsWith "'(- date duration)' is now written 'shift/backward'"
+    , ("as - is",                                   warnsWith "'date - duration' is now written 'shift/backward'"
                                                               "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" - days 1\n")
-    , ("+ of thru, with the shift through",         warnsWith "'(+ date duration)' is now written 'shift/forward-through'"
+    , ("+ of thru, with the shift through",         warnsWith "'date + duration' is now written 'shift/forward_through'"
                                                               "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" + thru (days 1)\n")
-    , ("- of thru, backward",                       warnsWith "'(- date duration)' is now written 'shift/backward-through'"
+    , ("- of thru, backward",                       warnsWith "'date - duration' is now written 'shift/backward_through'"
                                                               "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" - thru (days 1)\n")
     , ("the old shift, either way",                 warnsWith "'shift' is now written 'shift/forward or shift/backward'"
                                                               (doc' [ "a = shift \"2020-01-03T00:00:00Z\" (days (0 - 1))" ]))
-    , ("and through a thru, forward",               warnsWith "'shift' is now written 'shift/forward-through'"
+    , ("and through a thru, forward",               warnsWith "'shift' is now written 'shift/forward_through'"
                                                               "let g : Document =\n  a = shift \"2020-01-03T00:00:00Z\" (thru (days 1))\n")
     , ("the old spellings shift as the new",        compilesToJSON (doc' [ "a = shift \"2020-01-03T00:00:00Z\" (days (0 - 1))", "b = shift \"2020-01-03T00:00:00Z\" (thru (days 1))"
                                                                          , "c = \"2020-01-03T00:00:00Z\" + thru (days 1)", "d = \"2020-01-03T00:00:00Z\" - thru (days 1)" ])
@@ -1218,13 +1218,13 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
       -- get of one key, has of one key and image's paths are not warned of
     , ("get-or is warned of",                    warnsWith "'get-or' is now written 'image, or case with otherwise'"
                                                            "let g : Document =\n  r = get_or (x = 1) 0 x\n")
-    , ("get is warned of, a binder in its place", warnsWith "'get' is now written 'a binder where the record is asked: <r \8866 <k \8614 ?v>>, or ((\8712 <k \8614 ?v>) \8230)'"
+    , ("get is warned of, a binder in its place", warnsWith "'get' is now written 'a binder where the record is asked: (r : Record k -> ?v ..), or r | Record k -> ?v .. = \8230'"
                                                            "let g : Document =\n  r = get (x = 1) x\n")
     , ("with a path or an index alike",          warnsWith "'get' is now written"
                                                            "let g : Document =\n  a = get (x = (y = 1)) x y\n  b = get [ 1 | 2 ] 0\n")
-    , ("a path in has is warned of",             warnsWith "'a path in has' is now written 'has of one key, and a nested type, <a \8614 (has b)>'"
+    , ("a path in has is warned of",             warnsWith "'a path in has' is now written 'has of one key, and a nested type: Record a -> Has b ..'"
                                                            "let g : Document =\n  r = has (x = (y = 1)) x y\n")
-    , ("as is an index in has",                  warnsWith "'an index in has' is now written 'a position in a type, <0 \8614 value>'"
+    , ("as is an index in has",                  warnsWith "'an index in has' is now written 'a case on the array: xs | [ ?first | ?..rest ] = \8230'"
                                                            "let g : Document =\n  r = has [ 1 | 2 ] 0\n")
     , ("has of one key is not",                  compilesWithoutWarnings "let g : Document =\n  b = has (x = 1) x\n")
     , ("nor is image's path",                    compilesWithoutWarnings "let g : Document =\n  r = image (x = (y = 1)) x y\n")

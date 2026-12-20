@@ -630,7 +630,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "import a/people\nimport b/people\nlet g : Document =\n  r = 1\n")
 
       -- Writing an export
-    , ("a second export",                          importsFailAt "SYN0000" ("inline-test", 2, 1) ["A module has one export", "Perhaps join them into one: (export f g)"] []
+    , ("a second export",                          importsFailAt "SYN0000" ("inline-test", 2, 1) ["A module has one export", "Perhaps join them into one, a name a line"] []
                                                                  "export f\nexport h\nlet f = 1\nlet h = 2\nlet g : Document =\n  r = 1\n")
     , ("an export of a value",                     importsFailAt "SYN0000" ("inline-test", 1, 8) ["unexpected '1'"] []
                                                                  "export 1\nlet g : Document =\n  r = 1\n")

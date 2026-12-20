@@ -257,8 +257,8 @@ evalExpr expr = do
             | kind == "record" -> compileRecord (\currentEnv e -> local (const currentEnv) (evalExpr e)) env items
             | kind == "array"  -> compileArray  (\currentEnv e -> local (const currentEnv) (evalExpr e)) env pos items
         S.Form pos (S.Symbol _ "make" : _)
-            -> lexicalError "make makes a record or an array: (make record :k v), (make array x y)."
-               & withBlurb "Its first operand is the kind, written by its name; (make array) is [] and (make record) is {}."
+            -> lexicalError "make makes a record or an array, and neither needs it: a record's pairs are written key = value, an array [ x | y ]."
+               & withBlurb "An empty one is empty with its type written beside it: empty :: Record, empty :: Array, or [ ]."
                & OuroError pos
                & EvalError
                & pure
@@ -458,22 +458,22 @@ evalExpr expr = do
 
         -- '->', 'with' and 'adjoin' are rewritten before evaluation, so what reaches here has no value
         S.Form pos [S.Symbol _ "->"]
-            -> lexicalError "-> is written (-> value step ...): a value, then the steps it is threaded through."
-               & withBlurb "Each step receives the value before it as its first argument: (-> (base) (with :_label \"Name\") (f arg))."
+            -> lexicalError "|> is written value |> step: a value, then the steps it is threaded through."
+               & withBlurb "Each step receives the value before it as its first argument: base |> f arg |> g."
                & OuroError pos
                & EvalError
                & pure
 
         S.Form pos [S.Symbol _ "with"]
-            -> lexicalError "with is written (with value :key value ...): a value, then what to write over it."
-               & withBlurb "Written attribute pairs win over the value's own, as in an inlay: (with (base) :_label \"Name\")."
+            -> lexicalError "with is written value with key = value: a value, then what to write over it."
+               & withBlurb "Written attribute pairs win over the value's own, as in an include: base with _label = \"Name\"."
                & OuroError pos
                & EvalError
                & pure
 
         S.Form pos [S.Symbol _ "adjoin"]
-            -> lexicalError "adjoin is written (adjoin value :key value ...): a value, then what to add to it."
-               & withBlurb "Each value is added to its key's values unless it is already there: (adjoin (base) :classified_as (painting))."
+            -> lexicalError "adjoin is written adjoin value (key = value): a value, then what to add to it."
+               & withBlurb "Each value is added to its key's values unless it is already there: adjoin base (classified_as = [ painting ])."
                & OuroError pos
                & EvalError
                & pure
@@ -492,16 +492,16 @@ evalExpr expr = do
                                                                         entries
                                                local (const frame) (evalExpr body)
                    _malformed
-                       -> lexicalError "A let is written (let ($name value ...) expr), with exactly one result expression."
-                          & withBlurb "Perhaps wrap several values in parentheses to make an Array or a Record."
+                       -> lexicalError "A where binds names over one expression: expr where name = value."
+                          & withBlurb "Perhaps make several values one: an Array, [ a | b ], or a Record, (a = 1; b = 2)."
                           & OuroError pos
                           & EvalError
                           & pure
 
         -- (when cond) is the head of a case branch; anywhere else it is misplaced
         S.Form pos (S.Symbol _ "when" : _)
-            -> lexicalError "when is written as the head of a case branch, with one condition: ((when cond) result)."
-               & withBlurb "Perhaps write (case x ((when (has x key)) \"yes\") (otherwise \"no\"))."
+            -> lexicalError "when is written as the head of a case branch, with one condition: x | When (cond) = result."
+               & withBlurb "Perhaps write x | Has key = \"yes\" | otherwise = \"no\", the head a type."
                & OuroError pos
                & EvalError
                & pure
@@ -522,22 +522,22 @@ evalExpr expr = do
         -- An assert or in that 'Canon.Typing' did not read: its refinement is not a name, or it
         -- has the wrong number of operands
         S.Form pos (S.Symbol _ "assert" : _)
-            -> lexicalError "⊢ is written (⊢ value refinement), or <value ⊢ refinement>, the refinement by its name."
-               & withBlurb "Perhaps write <x ⊢ text>, or <r ⊢ titled> for a refinement of the module."
+            -> lexicalError "An assertion is written value :: Type."
+               & withBlurb "Perhaps write x :: Text, or r :: Titled for a refinement of the module."
                & OuroError pos
                & EvalError
                & pure
 
         S.Form pos (S.Symbol _ "in" : _)
-            -> lexicalError "∈ is written (∈ value refinement), or <value ∈ refinement>, the refinement by its name."
-               & withBlurb "Perhaps write <x ∈ text>, or titled alone heading a case branch: (titled result)."
+            -> lexicalError "∈ is written value ∈ Type, or value in Type."
+               & withBlurb "Perhaps write x ∈ Text, or the type alone heading a case branch: x | Titled = result."
                & OuroError pos
                & EvalError
                & pure
 
         S.Form pos (S.Symbol _ (S.formName -> "satisfies") : _)
-            -> lexicalError "satisfies is now ∈: (∈ value refinement), <x ∈ text>, or, heading a case branch, the type alone."
-               & withBlurb "Perhaps write <x ∈ text>, or (case x (text \"a text\") (otherwise \"other\"))."
+            -> lexicalError "satisfies is now ∈: x ∈ Text, or, heading a case branch, the type alone."
+               & withBlurb "Perhaps write x ∈ Text, or x | Text = \"a text\" | otherwise = \"other\"."
                & OuroError pos
                & EvalError
                & pure
@@ -561,8 +561,8 @@ evalExpr expr = do
             -> pure (either EvalError (const (FunctionClosure env M.Procedure ("fn", pos) typed (Just (tPos, ty)) [body])) (checkParams pos typed))
 
         S.Form pos (S.Symbol _ (S.formName -> "fn") : _)
-            -> lexicalError "A fn is written (fn (args) expr): argument names or patterns, each with an optional type, then exactly one result expression."
-               & withBlurb "A signature's types are refinements: (fn ⊢ number (<n ⊢ number>) (* n 2))."
+            -> lexicalError "A fn is written fn x y => expr: its parameters, each with an optional type, then one result expression."
+               & withBlurb "A parameter's type is written beside it: fn (n : Number) => n * 2."
                & OuroError pos
                & EvalError
                & pure
@@ -571,8 +571,8 @@ evalExpr expr = do
         -- a record and no value of its own: a record is built from its written pairs, and insert
         -- and replace-at read the pair they place as written. One anywhere else is refused.
         S.Form pos [S.Symbol _ "%attr", S.Literal _ (S.Str name), _]
-            -> lexicalError ("The attribute pair ':" <> name <> "' stands outside a record.")
-               & withBlurb "An attribute pair is part of a record, never a value of its own: write it inside one, (:key value)."
+            -> lexicalError ("The attribute pair '" <> name <> " = …' stands outside a record.")
+               & withBlurb "An attribute pair is part of a record, never a value of its own: write it inside one, (key = value)."
                & OuroError pos
                & EvalError
                & pure
@@ -1212,7 +1212,7 @@ evaluateGuards eval env pos target attempts0 branches0 = walk [] attempts0 branc
                                Primitive (I.Boolean False) -> next facts
                                err@(EvalError _)           -> pure err
                                other                       -> refinementMismatch "boolean" (refinementOf other)
-                                                              & withBlurb "A case condition answers true or false: ((when cond) result), or a comparison such as ((< 10) result)."
+                                                              & withBlurb "A case condition answers true or false: x | When (cond) = result, or a relation such as x | Lt 10 = result."
                                                               & OuroError (S.exprPos cond)
                                                               & EvalError
                                                               & pure

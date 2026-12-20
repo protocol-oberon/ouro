@@ -23,6 +23,7 @@ import qualified Data.Ouro.Lisp.Eval.Types   as L
 import           Data.Ouro.Lisp.Function     (specialForms)
 import qualified Data.Ouro.Lisp.Module.Types as M
 import qualified Data.Ouro.Lisp.Surface      as S
+import           Data.Ouro.ML.Spelling       (typeName)
 import           Control.Monad.Reader        (runReader)
 import qualified Data.Ouro.Internal.Expr     as I
 import           Data.Ouro.Lisp.Canon.Guards (guardOperators)
@@ -233,14 +234,14 @@ lintPaths = \case
     S.Form _ (S.Symbol pos "get-or" : rest)
         -> OuroWarning pos (deprecatedSyntax "get-or" "image, or case with otherwise") : concatMap lintPaths rest
     S.Form _ (S.Symbol pos "get" : rest)
-        -> OuroWarning pos (deprecatedSyntax "get" "a binder where the record is asked: <r ⊢ <k ↦ ?v>>, or ((∈ <k ↦ ?v>) …)")
+        -> OuroWarning pos (deprecatedSyntax "get" "a binder where the record is asked: (r : Record k -> ?v ..), or r | Record k -> ?v .. = …")
            : concatMap lintPaths rest
     S.Form _ (S.Symbol pos "has" : target : path)
         | any isIndex path
-        -> OuroWarning pos (deprecatedSyntax "an index in has" "a position in a type, <0 ↦ value>")
+        -> OuroWarning pos (deprecatedSyntax "an index in has" "a case on the array: xs | [ ?first | ?..rest ] = …")
            : concatMap lintPaths (target : path)
     S.Form _ (S.Symbol pos "has" : target : path@(_ : _ : _))
-        -> OuroWarning pos (deprecatedSyntax "a path in has" "has of one key, and a nested type, <a ↦ (has b)>")
+        -> OuroWarning pos (deprecatedSyntax "a path in has" "has of one key, and a nested type: Record a -> Has b ..")
            : concatMap lintPaths (target : path)
     S.Form _ items
         -> concatMap lintPaths items
@@ -281,7 +282,7 @@ lintPatterns = \case
         other
             -> lintPatterns other
 
-    asked = "a refinement asked of the record: ((∈ (record <k ↦ ?v>)) …)"
+    asked = "a type asked of the record: r | Record k -> ?v .. = …"
 
 
 -- A parameter written as a record pattern, typed or not
@@ -295,7 +296,7 @@ recordParameter = \case
         | otherwise
         -> []
     where
-    typed = "a binder in the parameter's type: <r ⊢ (record <k ↦ ?v>)>"
+    typed = "a binder in the parameter's type: (r : Record k -> ?v ..)"
 
 
 -- A record pattern without a ?..rest hole, which a record type with binders says exactly
@@ -407,12 +408,12 @@ lintHeads = \case
     where
     head' subject = \case
         S.Form _ [S.Form hPos [S.Symbol _ "in", _], _]
-            -> [OuroWarning hPos (deprecatedSyntax "(∈ T) heading a branch" "T alone, a head being a type: (T …)")]
+            -> [OuroWarning hPos (deprecatedSyntax "∈ T heading a branch" "T alone, a head being a type: x | T = …")]
         S.Form _ [S.Form hPos (S.Symbol _ "when" : condition), _]
-            -> [OuroWarning hPos (deprecatedSyntax "(when c) heading a branch" (replacing subject condition))]
+            -> [OuroWarning hPos (deprecatedSyntax "When c heading a branch" (replacing subject condition))]
         S.Form _ [S.Form hPos alternatives@(_ : _ : _), _]
             | all isValue alternatives
-            -> [OuroWarning hPos (deprecatedSyntax "a branch of alternatives, ((a b) …)" "a union, ((∪ a b) …)")]
+            -> [OuroWarning hPos (deprecatedSyntax "a branch of alternatives" "a union: x | a ∪ b = …")]
         _otherHead
             -> []
 
@@ -421,9 +422,9 @@ lintHeads = \case
     replacing subject condition = case (subject, condition) of
         (S.Symbol _ name, [S.Form _ (S.Symbol _ op : S.Symbol _ first : given)])
             | first == name, isJust (relationRule op), Just written <- traverse atom given
-            -> "((" <> T.unwords (op : written) <> ") …)"
+            -> "x | " <> T.unwords (typeName op : written) <> " = …"
         _otherCondition
-            -> "(case c (true …) (otherwise …))"
+            -> "a case on the condition: c | (true) = … | otherwise = …"
 
     atom = \case
         S.Literal _ (S.Str s)                             -> Just (R.renderType (R.Is (R.IsText s)))
@@ -623,11 +624,11 @@ lintShifts :: S.Expr -> [OuroWarning]
 lintShifts = \case
     S.Form _ [S.Symbol pos op, a, b]
         | op `elem` ["+", "-"], Just replacement <- shiftWritten op a b
-        -> OuroWarning pos (deprecatedSyntax ("(" <> op <> " date duration)") replacement) : concatMap operand [a, b]
+        -> OuroWarning pos (deprecatedSyntax ("date " <> op <> " duration") replacement) : concatMap operand [a, b]
     S.Form _ [S.Symbol pos "shift", date, duration]
         -> OuroWarning pos (deprecatedSyntax "shift" (shiftReplacement duration)) : lintShifts date <> operand duration
     S.Form _ (S.Symbol pos "thru" : rest)
-        -> OuroWarning pos (deprecatedSyntax "thru" "shift/forward-through or shift/backward-through") : concatMap lintShifts rest
+        -> OuroWarning pos (deprecatedSyntax "thru" "shift/forward_through or shift/backward_through") : concatMap lintShifts rest
     S.Form _ items
         -> concatMap lintShifts items
     S.Asserted _ _ inner
@@ -638,14 +639,14 @@ lintShifts = \case
     where
     -- What + or - of a unit's duration, or of a thru, is now written
     shiftWritten op a b = case (any isThru [a, b], any isUnit [a, b], op) of
-        (True, _, "+")  -> Just "shift/forward-through"
-        (True, _, _)    -> Just "shift/backward-through"
+        (True, _, "+")  -> Just "shift/forward_through"
+        (True, _, _)    -> Just "shift/backward_through"
         (_, True, "+")  -> Just "shift/forward"
         (_, True, _)    -> Just "shift/backward"
         _notAShift      -> Nothing
 
     shiftReplacement duration = case isThru duration of
-        True  -> "shift/forward-through"
+        True  -> "shift/forward_through"
         False -> "shift/forward or shift/backward"
 
     -- An operand already warned of with its shift: a thru's own warning is not repeated

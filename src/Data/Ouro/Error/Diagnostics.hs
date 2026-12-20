@@ -88,8 +88,8 @@ malformedContext = Syntax . MalformedContext
 -- A key with no value, and what follows it instead: another key, or the end of its form
 missingAttributeValue :: Text -> Text -> ErrorContext
 missingAttributeValue key next =
-    withBlurb ( "The key ':" <> key <> "' has no value: it is followed by " <> next <> ". An attribute pair is a key and its value, "
-             <> ":key value. Perhaps a value is missing, or the key should be removed."
+    withBlurb ( "The key '" <> key <> "' has no value: it is followed by " <> next <> ". An attribute pair is a key and its value, "
+             <> "key = value. Perhaps a value is missing, or the key should be removed."
               )
               (Syntax (MissingAttributeValue { valuelessKey = key, followedBy = next }))
 
@@ -177,9 +177,9 @@ unboundName name aKey inScope =
                      _noneNear
                          -> ""
 
-    renamed = [ ("list", "'array': (array 1 2 3)")
-              , ("=",    "'eq': (eq a b)")
-              , ("/=",   "'≠': (≠ a b), or (neq a b)") ]
+    renamed = [ ("list", "an array: [ 1 | 2 | 3 ]")
+              , ("=",    "'==': a == b")
+              , ("/=",   "'!=': a != b") ]
 
 
 -- A refinement's name that names no refinement: with the nearest of the module's refinements and
@@ -204,7 +204,7 @@ unknownRefinement name refinements =
 -- A refinement's name that names a function of the procedure kind: only a refinement is asserted
 notARefinement :: Text -> ErrorContext
 notARefinement name =
-    withBlurb ("Perhaps call it, (" <> name <> " x), or define it with define/refinement.")
+    withBlurb ("Perhaps call it, " <> valueName name <> " x, or define it as a refinement: refinement " <> typeName name <> " = ….")
               (lexicalError ("'" <> typeName name <> "' is a function, not a refinement, so it cannot be asserted."))
 
 
