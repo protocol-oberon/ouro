@@ -3867,7 +3867,7 @@ An ML text reads =\n= and =\t=, and any other escaped character as itself: ="a\r
 :FOUND:    2026-12-14
 :PINNED:   =gap 94= in =knownMLGaps=
 :END:
-A document whose pair holds a record with a =where= of its own, at that record's column, cannot have a =where= of its own at its column after it: the parser refuses the outer =where=, reading it as a new top-level line. Each alone parses. Found converting the scoping tests (2026-12-14), whose test of a binding shadowing another stays the Lisp's until this is fixed. Found converting the =let= tests (2026-12-14), whose tests of both are the Lisp's and go with it; the conversion goes with the Lisp.
+A document whose pair holds a record with a =where= of its own, at that record's column, cannot have a =where= of its own at its column after it: the parser refuses the outer =where=, reading it as a new top-level line. Its cause is worse than the refusal: a nested record's lines take no =where= of their own, so the =where= below them is the enclosing block's, and alone it parses and scopes wrongly, silently: in =y = x=, =inner = …= with =x = x= under it and =where x = "inner"= at its column, =y= is ="inner"=. The inline form, =inner = (x = x; z = x) where x = "inner"=, scopes rightly. Found converting the scoping tests (2026-12-14), whose test of a binding shadowing another stays the Lisp's until this is fixed. Found converting the =let= tests (2026-12-14), whose tests of both are the Lisp's and go with it; the conversion goes with the Lisp.
 
 ** FIXED In ML, a key beginning with @ after an inline record's first pair is refused
 :PROPERTIES:
@@ -4164,6 +4164,14 @@ An =export= naming nothing, and a =let f == with no value, are refused at the ne
 :PINNED:   =gap 129= in =knownMLGaps=
 :END:
 =let unused = 1 :: Text=, a top-level constant no document reaches, is never evaluated, so its type error goes unreported and the document compiles; a =where='s binding nothing uses is evaluated and its error reported. Every binding with a value is to be evaluated and its errors reported, the whole document forced, nothing dropped silently. An uncalled function and an untaken branch hold no value to evaluate, so their errors are for static checking, the open part of gap 44. Found deciding how evaluation on Haskell's lazy machine reports errors (2026-12-20).
+
+** OPEN In ML, an array pattern holds binders only
+:PROPERTIES:
+:ID:       130
+:FOUND:    2026-12-20
+:PINNED:   =gap 130= in =knownMLGaps=
+:END:
+=x | [ 6 | ?x ] = x= is refused, =unexpected '6'=: an array pattern in a case head is binders alone, =[ ?h | ?..t ]=, where the Lisp matched a literal element, =((6 ?x) x)=, and a nested array of literals exactly. A head asking a position's value waits on arrays at the resolution of records (0.10.x). Found writing the scoping tests in ML (2026-12-20).
 
 * Appendix C: Benchmarks
 :PROPERTIES:

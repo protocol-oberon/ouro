@@ -18,9 +18,8 @@ import           Hedgehog
 import qualified Hedgehog.Gen      as Gen
 import qualified Hedgehog.Range    as Range
 import           System.Timeout    (timeout)
-import           MLUtils           (compileG, compiledLike, compilesLike,
+import           MLUtils           (compileG, compiledLike, compilesLike, compilesToJSON,
                                     failsToCompile, failsWith, tshow)
-import qualified Utils             as Lisp
 
 
 -- Each step of the scoping redesign registers its group in Main.hs once it lands.
@@ -63,9 +62,9 @@ baseline = Group "Scoping: baseline (must keep passing)"
 
 lexicalRecords :: Group
 lexicalRecords = Group "Scoping: records are data, bindings shared"
-      -- In the Lisp until gap 94 is fixed: ML refuses a where after a nested record's own
-    [ ("bindings evaluate in their own scope",    Lisp.compilesLike "(document g (let ($x \"outer\") (:y x :inner (let ($x \"inner\") (:x x :z x)))))"
-                                                               "(document g (:y \"outer\" :inner (:x \"inner\" :z \"inner\")))")
+      -- The inner where written on its pair's line: under a nested record's lines it is the outer's (gap 94)
+    [ ("bindings evaluate in their own scope",    compilesToJSON "let g : Document =\n  y     = x\n  inner = (x = x; z = x) where x = \"inner\"\n  where x = \"outer\"\n"
+                                                               "{\"y\": \"outer\", \"inner\": {\"x\": \"inner\", \"z\": \"inner\"}}")
     , ("each binding is evaluated once",          prop_sharedChain)
     ]
 
@@ -95,23 +94,12 @@ valuePatterns :: Group
 valuePatterns = Group "Scoping: value patterns, no quoting"
     [ ("array head and rest",                     compilesLike "let g : Document =\n  t = t\n  r = t\n        | [?head | ?..rest] = rest\n        | otherwise = t\n  where t = [ 1 | 2 | 3 ]\n"
                                                                "let g : Document =\n  t = [ 1 | 2 | 3 ]\n  r = [ 2 | 3 ]\n")
-      -- A value in an array pattern is the Lisp's, going with it: ML's array patterns hold holes
-    , ("patterns see values, not code",           Lisp.compilesLike "(document g (let ($t ((+ 2 4) 3)) (:t t :r (case t ((6 ?x) x) (otherwise 0)))))"
-                                                               "(document g (:t (6 3) :r 3))")
-    , ("nested literal arrays match exactly",     Lisp.compilesLike "(document g (let ($t ((1 2) 3)) (:t t :r (case t (((1 2) ?x) x) (otherwise 0)))))"
-                                                               "(document g (:t ((1 2) 3) :r 3))")
     , ("record patterns match by key",            compilesLike (person "Record type -> \"Person\"; _label -> ?l .. = l") (personWith "\"Manet\""))
     , ("record patterns are open",                compilesLike (person "Record type -> \"Person\" .. = \"person\"") (personWith "\"person\""))
     , ("symbols in patterns compare by value",    compilesLike "let g : Document =\n  pt = pt\n  p  = p\n  r  = p\n         | Record type -> pt .. = \"yes\"\n         | otherwise = \"no\"\n  where pt = \"Person\"\n        p  = (type = \"Person\")\n"
                                                                "let g : Document =\n  pt = \"Person\"\n  p  =\n    type = \"Person\"\n  r  = \"yes\"\n")
     , ("patterns work on function results",       compilesLike "let mk n = (a = n)\nlet g : Document =\n  r = mk 1\n        | Record a -> ?v .. = v\n        | otherwise = 0\n"
                                                                "let g : Document =\n  r = 1\n")
-      -- A record pattern's rest and quoting are the Lisp's, going with it
-    , ("record rest binds unmentioned attribute pairs", Lisp.compilesLike ("(document g (let ($p " <> manetLisp <> ") (:p p :r (case p ((:type ? ?..rest) rest) (otherwise p)))))")
-                                                               ("(document g (:p " <> manetLisp <> " :r (:_label \"Manet\" :id \"https://linked.art/example/person/manet\")))"))
-    , ("quote is no longer a special form",       Lisp.failsToCompile "(document g (:a (eval (quote (+ 1 2)))))")
-    , ("quoting a binding is no longer possible", Lisp.failsToCompile "(document g (:a (eval (quote b)) :b 1))")
-    , ("the quote prefix is no longer syntax",    Lisp.failsToCompile "(document g (:a (eval '(+ 1 2))))")
     ]
 
 valueGetAndErrors :: Group
@@ -185,7 +173,4 @@ personWith rValue = "let g : Document =\n  p = " <> manet <> "\n  r = " <> rValu
 
 manet :: Text
 manet = "(id = \"https://linked.art/example/person/manet\"; type = \"Person\"; _label = \"Manet\")"
-
-manetLisp :: Text
-manetLisp = "(:id \"https://linked.art/example/person/manet\" :type \"Person\" :_label \"Manet\")"
 

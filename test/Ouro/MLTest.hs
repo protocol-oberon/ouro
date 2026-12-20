@@ -180,6 +180,16 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "    z = x"
           , "    where x = \"inner\""
           , "  where x = \"outer\"" ]))
+    , ("gap 94: alone, a nested record's where scopes over the whole document, silently", mlCompiles (ml
+          [ "let out : Document ="
+          , "  y     = x"
+          , "  inner ="
+          , "    z = x"
+          , "    where x = \"inner\"" ]) "{\"y\": \"inner\", \"inner\": {\"z\": \"inner\"}}")
+    , ("gap 130: an array pattern holds binders only, a literal element refused", mlFailsToParse (ml
+          [ "let out : Document ="
+          , "  r = [ 2 + 4 | 3 ] | [ 6 | ?x ] = x"
+          , "                    | otherwise = 0" ]))
     , ("gap 90 (fixed): an import has no other name, as", fixedGap $ mlFailsToParse "import aat/currency/iso as currency_iso\nlet g : Document =\n  r = 1\n")
     , ("an import under another name, as",         mlCompiles "import aat/currency/iso as currency_iso\nlet out : Document =\n  r = currency_iso/us_dollars\n"
                                                    "{\"r\": {\"id\": \"http://vocab.getty.edu/aat/300411994\", \"type\": \"Currency\", \"_label\": \"US Dollars\", \"notation\": \"USD\"}}")
@@ -293,6 +303,12 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "let out : Document ="
           , "  a = (other = \"x\") ∈ Two"
           , "  b = (leaf = (other = \"x\")) ∈ Two" ]) "{\"a\": false, \"b\": true}")
+    , ("a parameter may be typed Function", mlCompiles (ml
+          [ "let f (p : Function) ="
+          , "  doc \"d\""
+          , "  1"
+          , "let out : Document ="
+          , "  a = 1" ]) "{\"a\": 1}")
     , ("gap 129: a constant nothing uses holds an error, unreported", mlCompiles (ml
           [ "let unused = 1 :: Text"
           , "let out : Document ="

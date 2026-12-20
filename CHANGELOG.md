@@ -123,9 +123,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   against their Lisp twins' trees are tested so too, and the twins retired. <!-- vtkopywv wumoqnus
   umuqrykm -->
 - The tests the Lisp kept are written in ML where ML has the meaning, and deleted where only the
-  Lisp's syntax had it: the functions' first, then the language's, the imports' and the
-  bindings'. What ML spells differently or cannot yet write is pinned as a gap (118–127).
-  <!-- yrlqlvkl ykyplnml ktktumpu lqqknmoy -->
+  Lisp's syntax had it: the functions' first, then the language's, the imports', the
+  bindings', the analysis's, the refinements', the scoping's, the library's and the CLI's
+  release removals, so that no test is written in the Lisp. What ML spells differently or
+  cannot yet write is pinned as a gap (118–127, 130). <!-- yrlqlvkl ykyplnml ktktumpu lqqknmoy
+  nynwtmqu -->
 - **Breaking**: `linked_art`'s constructors take a `Line` where they took a `Text`, an id, a
   label, a name's or an identifier's content, a date: a text holding a line break is refused at
   the call, blamed there. A statement's content alone stays a `Text`, `base/description`,

@@ -15,7 +15,6 @@ import qualified Data.Text                 as T
 import           Hedgehog
 import           MLUtils                   (compilesToJSON, compilesWithoutWarnings, failsWith,
                                             failsWithout, importsFailTimes, warnsWith, warnsWithout)
-import qualified Utils                     as Lisp
 
 
 -- A case takes its subject's type apart: each head a type written raw, asked of the subject,
@@ -44,11 +43,6 @@ heads = Group "Case: heads are types, asked of the subject"
                                                                  "let g : Document =\n  r = 3\n        | Limit = \"same\"\n        | otherwise = \"o\"\n")
 
       -- Written another way, retired until 0.10.0.0
-      -- The Lisp's old heads, going with it: ML writes a head as a type, a union for alternatives
-    , ("(∈ T) heading a branch is warned of",        Lisp.warnsWith "'(∈ T) heading a branch' is now written 'T alone, a head being a type: (T …)'"
-                                                              "(document g (:r (case 2 ((∈ number) \"n\") (otherwise \"o\"))))")
-    , ("as is a branch of alternatives",             Lisp.warnsWith "'a branch of alternatives, ((a b) …)' is now written 'a union, ((∪ a b) …)'"
-                                                              "(document g (:r (case \"a\" ((\"a\" \"b\") \"ab\") (otherwise \"o\"))))")
     , ("as is when, a relation of the subject its section", warnsWith "'(when c) heading a branch' is now written '((gt 3) …)'"
                                                                      "let g : Document =\n  r = x\n        | When (Gt X 3) = \"big\"\n        | otherwise = \"small\"\n  where x = 5\n")
     , ("with a value named in it",                   warnsWith "'(when c) heading a branch' is now written '((gt limit) …)'"
@@ -175,8 +169,8 @@ relations = Group "Refinements: the built-in relations"
                                                               "let f (r : Record done -> true ..) = r\nlet g : Document =\n  r = f (done = true)\n")
     , ("nor in a question",                          warnsWithout "is the whole of a type"
                                                               "let g : Document =\n  r = true ∈ true\n")
-    , ("a value made is no relation",                Lisp.failsWith "A type is a refinement's name"
-                                                              "(define/procedure f (<x ⊢ (make array)>) x) (document g (:r (f 1)))")
+    , ("a value made is no type",                   failsWith "unexpected \\\"[ ]) =\\\""
+                                                              "let f (x : [ ]) = x\nlet g : Document =\n  r = f 1\n")
     ]
 
 
@@ -210,8 +204,6 @@ bodyless = Group "Refinements: body-less, true by their signature"
                                                               (nameTree <> "let g : Document =\n  r = (type = \"Name\"; part = [ (type = \"Name\"; contents = \"Manet\") ]) :: Name-Tree\n"))
     , ("an unknown refinement in its domain is named", failsWith "Titeld"
                                                               "refinement T =\n  doc \"t\"\n  Titeld\nlet g : Document =\n  ok = 1\n")
-    , ("a procedure still needs a body",             Lisp.failsWith "has no result expression"
-                                                              "(define/procedure f (x)) (document g (:ok 1))")
     , ("a body-less refinement is not warned of",    compilesWithoutWarnings (person <> "let g : Document =\n  r = (type = \"Person\") :: Person\n"))
 
       -- A body that adds nothing to the signature
@@ -220,8 +212,8 @@ bodyless = Group "Refinements: body-less, true by their signature"
     , ("a body that is a type is too, as its binder", warnsWith "refinement Painting = Record classified_as -> Value; type -> \"HumanMadeObject\""
                                                               "refinement Painting =\n  doc \"A painting.\"\n  <w ∈ Record : w ∈ Has classified_as and w ∈ Record type -> \"HumanMadeObject\" ..>\nlet g : Document =\n  ok = 1\n")
       -- In the Lisp until gap 85 is fixed: ML refuses not ( … ) in a set-builder
-    , ("has, eq, or and not read as their types",    Lisp.warnsWith "Record ∖ (Has a ∪ Record type -> \"Group\")"
-                                                              "(define/refinement other (<x ⊢ record>) (doc \"Other.\") (not (or (has x a) (∈ x <type ↦ \"Group\">)))) (document g (:ok 1))")
+    , ("in, not and or read as their types",        warnsWith "Record ∖ (Has a ∪ Record type -> \"Group\" ..)"
+                                                              "refinement Other =\n  doc \"Other.\"\n  <x ∈ Record : not (x ∈ Has a or x ∈ Record type -> \"Group\" ..)>\nlet g : Document =\n  ok = 1\n")
     , ("a text compared is its singleton",           warnsWith "\"print\" ∪ \"painting\""
                                                               "refinement Kind =\n  doc \"A kind.\"\n  <x ∈ Text : x == \"print\" or x == \"painting\">\nlet g : Document =\n  ok = 1\n")
     , ("a body computing anything else is not",      warnsWithout "The body of the refinement"
@@ -343,9 +335,6 @@ kinds = Group "Refinements: every level of the tree is written"
                                                                      "{\"a\": true, \"b\": false}")
     , ("an array holding a function is an array",     compilesToJSON "let g : Document =\n  a = [ not ] ∈ Array\n  b = [ not ] ∈ Sequence\n"
                                                                      "{\"a\": true, \"b\": true}")
-      -- The Lisp's old spelling, going with it
-    , ("function, both kinds named as one, is warned of", Lisp.warnsWith "'function' is now written 'procedure, or refinement'"
-                                                                    "(define/procedure f (<p ⊢ function>) (doc \"d\") 1) (document g (:a 1))")
 
       -- A refinement is a set, asked and never called; asks gives its question as a procedure
     , ("asks gives a refinement's question",          compilesToJSON (small <> "let g : Document =\n  a = forall [ 1 | 2 ] (asks small)\n  b = filter [ 1 | 5 | 2 ] (asks small)\n")
@@ -381,9 +370,6 @@ kinds = Group "Refinements: every level of the tree is written"
                                                                      "{\"one\": true}")
     , ("a word is never one",                         failsWith "is named 'Elem'"
                                                                     "let f (x : Elem) : Elem =\n  doc \"d\"\n  x\nlet g : Document =\n  one = f true\n")
-      -- The Lisp's, going with it: ML reads no word between tildes at all
-    , ("nor a word between tildes, retired",          Lisp.failsWith "is named '~element~'"
-                                                                    "(define/procedure f ⊢ ~element~ (<x ⊢ ~element~>) (doc \"d\") x) (document g (:one (f true)))")
     , ("a single-letter value bound there is that value", failsWith "RefinementFailed"
                                                                     "let f (n : Number) (m : N) : Number =\n  doc \"d\"\n  m\nlet g : Document =\n  one = f 3 4\n")
     , ("a typo of a refinement stays one",            failsWith "Unknown refinement: Titeld"

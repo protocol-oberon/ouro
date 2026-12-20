@@ -12,10 +12,10 @@ module Ouro.StdTest
 ) where
 
 import           Data.Text (Text)
+import qualified Data.Text as T
 import           Hedgehog
 import           MLUtils   (compilesToJSON, compilesWithoutWarnings, failsWith,
                             importsFailIn)
-import qualified Utils     as Lisp
 
 
 -- A program that imports every module of linked-art
@@ -29,12 +29,18 @@ stdToJSON src = compilesToJSON (withStd src)
 stdFailsWith :: Text -> Text -> Property
 stdFailsWith message src = failsWith message (withStd src)
 
--- A program in the Lisp that imports every module of linked-art: image's path of keys is the
--- Lisp's until the cleanup, ML naming a key with an underscore as another (gap 79)
-lispStdToJSON :: Text -> Text -> Property
-lispStdToJSON src = Lisp.compilesToJSON (  "(import linked-art) (import linked-art/base) (import linked-art/vocab) (import linked-art/time)"
-                                        <> " (import linked-art/object) (import linked-art/actor) (import linked-art/provenance)"
-                                        <> " (import linked-art/exhibition) (import linked-art/digital) " <> src )
+-- A node's classifications read by binders: image cannot read classified_as, a key spelt as a
+-- value's name, which it translates and then finds nowhere (gap 79)
+classified :: Text
+classified = "import std/array\n"
+          <> "let kinds r =\n  r | Record classified_as -> ?cs .. = cs\n    | otherwise = [ ]\n"
+          <> "let kinds_of xs = array/unions (map xs kinds)\n"
+          <> "let labels_of xs = map xs (fn c => (c | Record _label -> ?l .. = l | otherwise = \"\"))\n"
+          <> "let ids_of xs = map xs (fn c => (c | Record id -> ?i .. = i | otherwise = \"\"))\n"
+
+-- A document of these lines
+doc' :: [Text] -> Text
+doc' items = "let g : Document =\n" <> T.concat [ "  " <> item <> "\n" | item <- items ]
 
 
 -- linked-art/base: Linked Art's base patterns. Every function takes values and builds a node; a
@@ -56,9 +62,9 @@ base = Group "linked-art/base: Linked Art's base patterns"
       -- Types classified by their meta-type
     , ("work-type is classified as Type of Work",  stdToJSON "let g : Document =\n  base/work_type \"300033618\" \"Painting\"\n"
                                                              "{\"id\": \"http://vocab.getty.edu/aat/300033618\", \"type\": \"Type\", \"_label\": \"Painting\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300435443\", \"type\": \"Type\", \"_label\": \"Type of Work\"}]}")
-    , ("each type has its meta-type",              lispStdToJSON (  "(document g (:style (image (base/style \"1\" \"x\") classified_as _label) :shape (image (base/shape \"1\" \"x\") classified_as _label)"
-                                                             <> " :nationality (image (base/nationality \"1\" \"x\") classified_as _label) :occupation (image (base/occupation \"1\" \"x\") classified_as _label)"
-                                                             <> " :statement-kind (image (base/statement-kind \"1\" \"x\") classified_as _label)))" )
+    , ("each type has its meta-type",              stdToJSON (classified <> doc' [ "style = labels_of (kinds (base/style \"1\" \"x\"))", "shape = labels_of (kinds (base/shape \"1\" \"x\"))"
+                                                                        , "nationality = labels_of (kinds (base/nationality \"1\" \"x\"))", "occupation = labels_of (kinds (base/occupation \"1\" \"x\"))"
+                                                                        , "statement-kind = labels_of (kinds (base/statement_kind \"1\" \"x\"))" ])
                                                              "{\"style\": [\"Style\"], \"shape\": [\"Shape\"], \"nationality\": [\"Nationality\"], \"occupation\": [\"Occupation\"], \"statement-kind\": [\"Brief Text\"]}")
     , ("it is the type written out",               stdToJSON "import std/record\nlet g : Document =\n  r = base/nationality \"300111188\" \"French\" == record/adjoin (base/aat \"300111188\" \"French\") (classified_as = vocab/nationality)\n"
                                                              "{\"r\": true}")
@@ -185,23 +191,22 @@ object :: Group
 object = Group "linked-art/object: physical characteristics"
     [ ("height is a Dimension classified Height",  stdToJSON "let g : Document =\n  object/height 379.5 object/centimeters\n"
                                                              "{\"type\": \"Dimension\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300055644\", \"type\": \"Type\", \"_label\": \"Height\"}], \"value\": 379.5, \"unit\": {\"id\": \"http://vocab.getty.edu/aat/300379098\", \"type\": \"MeasurementUnit\", \"_label\": \"centimeters\"}}")
-    , ("each kind has its AAT number",             lispStdToJSON (  "(document g (:ids (image (array (object/height 1 object/meters) (object/width 1 object/meters)"
-                                                             <> " (object/depth 1 object/meters) (object/weight 1 object/grams)) classified_as id)))" )
+    , ("each kind has its AAT number",             stdToJSON (classified <> doc' [ "ids = ids_of (kinds_of [ object/height 1 object/meters | object/width 1 object/meters | object/depth 1 object/meters | object/weight 1 object/grams ])" ])
                                                              "{\"ids\": [\"http://vocab.getty.edu/aat/300055644\", \"http://vocab.getty.edu/aat/300055647\", \"http://vocab.getty.edu/aat/300072633\", \"http://vocab.getty.edu/aat/300056240\"]}")
     , ("each unit is Linked Art's",                stdToJSON (  "let g : Document =\n  ids = image [ object/centimeters | object/millimeters | object/meters | object/inches | object/feet"
                                                              <> " | object/grams | object/kilograms | object/pounds ] id\n" )
                                                              (  "{\"ids\": [\"http://vocab.getty.edu/aat/300379098\", \"http://vocab.getty.edu/aat/300379097\", \"http://vocab.getty.edu/aat/300379099\", \"http://vocab.getty.edu/aat/300379100\","
                                                              <> " \"http://vocab.getty.edu/aat/300379101\", \"http://vocab.getty.edu/aat/300379225\", \"http://vocab.getty.edu/aat/300379226\", \"http://vocab.getty.edu/aat/300379254\"]}" ))
-    , ("dimension takes any kind",                 lispStdToJSON "(document g (:k (image (object/dimension (base/aat \"300055642\" \"Unknown Physical Dimension\") 12 object/centimeters) classified_as _label)))"
+    , ("dimension takes any kind",                 stdToJSON (classified <> doc' [ "k = labels_of (kinds (object/dimension (base/aat \"300055642\" \"Unknown Physical Dimension\") 12 object/centimeters))" ])
                                                              "{\"k\": [\"Unknown Physical Dimension\"]}")
     , ("a value is a number",                      stdFailsWith "expectedRefinement = \"Number\""
                                                                 "let g : Document =\n  object/height \"379.5\" object/centimeters\n")
     , ("material is typed Material",               stdToJSON "let g : Document =\n  object/material \"300014078\" \"canvas\"\n"
                                                              "{\"id\": \"http://vocab.getty.edu/aat/300014078\", \"type\": \"Material\", \"_label\": \"canvas\"}")
-    , ("the statements are Brief Text",            lispStdToJSON (  "(document g (:kinds (image (array (object/dimension-statement \"379.5 cm\") (object/material-statement \"Oil on canvas\")) classified_as id)"
-                                                             <> " :meta (image (object/material-statement \"Oil on canvas\") classified_as classified_as _label)))" )
+    , ("the statements are Brief Text",            stdToJSON (classified <> doc' [ "kinds = ids_of (kinds_of [ object/dimension_statement \"379.5 cm\" | object/material_statement \"Oil on canvas\" ])"
+                                                                        , "meta = labels_of (kinds_of (kinds (object/material_statement \"Oil on canvas\")))" ])
                                                              "{\"kinds\": [\"http://vocab.getty.edu/aat/300435430\", \"http://vocab.getty.edu/aat/300435429\"], \"meta\": [\"Brief Text\"]}")
-    , ("the statements are labelled as Linked Art", lispStdToJSON "(document g (image (array (object/dimension-statement \"379.5 cm\") (object/material-statement \"Oil on canvas\")) classified_as _label))"
+    , ("the statements are labelled as Linked Art", stdToJSON (classified <> "let g : Document =\n  labels_of (kinds_of [ object/dimension_statement \"379.5 cm\" | object/material_statement \"Oil on canvas\" ])\n")
                                                              "[\"Dimensions Statement\", \"Materials Statement\"]")
     , ("part-type is classified Part Type",        stdToJSON "let g : Document =\n  object/part_type \"300014844\" \"Support\"\n"
                                                              "{\"id\": \"http://vocab.getty.edu/aat/300014844\", \"type\": \"Type\", \"_label\": \"Support\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300241583\", \"type\": \"Type\", \"_label\": \"Part Type\"}]}")
@@ -217,13 +222,14 @@ actor = Group "linked-art/actor: people and groups"
                                                              (  "{\"type\": \"Name\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300404670\", \"type\": \"Type\", \"_label\": \"Primary Name\"}], \"content\": \"Rembrandt van Rijn\","
                                                              <> " \"part\": [{\"type\": \"Name\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300404651\", \"type\": \"Type\", \"_label\": \"Given Name\"}], \"content\": \"Rembrandt\"},"
                                                              <> " {\"type\": \"Name\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300404652\", \"type\": \"Type\", \"_label\": \"Family Name\"}], \"content\": \"van Rijn\"}]}" ))
-    , ("a middle name",                            lispStdToJSON "(document g (:k (image (actor/middle-name \"Harmenszoon\") classified_as id)))"
+    , ("a middle name",                            stdToJSON (classified <> doc' [ "k = ids_of (kinds (actor/middle_name \"Harmenszoon\"))" ])
                                                              "{\"k\": [\"http://vocab.getty.edu/aat/300404654\"]}")
     , ("gender is classified Gender",              stdToJSON "let g : Document =\n  actor/gender \"300189559\" \"Male\"\n"
                                                              "{\"id\": \"http://vocab.getty.edu/aat/300189559\", \"type\": \"Type\", \"_label\": \"Male\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300055147\", \"type\": \"Type\", \"_label\": \"Gender\"}]}")
     , ("active is a professional Activity",        stdToJSON "let g : Document =\n  actor/active (time/year_range \"1625\" \"1669\")\n"
                                                              "{\"type\": \"Activity\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300393177\", \"type\": \"Type\", \"_label\": \"Professional Activity\"}], \"timespan\": {\"type\": \"TimeSpan\", \"begin_of_the_begin\": \"1625-01-01T00:00:00Z\", \"end_of_the_end\": \"1669-12-31T23:59:59Z\"}}")
-    , ("contact points are Identifiers",           lispStdToJSON "(document g (:k (image (array (actor/street-address \"a\") (actor/telephone \"b\") (actor/email \"c\")) classified_as id) :t (image (actor/email \"c\") type)))"
+    , ("contact points are Identifiers",           stdToJSON (classified <> doc' [ "k = ids_of (kinds_of [ actor/street_address \"a\" | actor/telephone \"b\" | actor/email \"c\" ])"
+                                                                        , "t = (actor/email \"c\") | Record type -> ?t .. = [ t ]", "                      | otherwise = [ ]" ])
                                                              "{\"k\": [\"http://vocab.getty.edu/aat/300386983\", \"http://vocab.getty.edu/aat/300435688\", \"http://vocab.getty.edu/aat/300435686\"], \"t\": [\"Identifier\"]}")
     , ("linked-art/actor exports these only",             stdFailsWith "exports: active, email, family_name, gender, given_name, middle_name, street_address, telephone."
                                                                 "let g : Document =\n  actor/nope\n")

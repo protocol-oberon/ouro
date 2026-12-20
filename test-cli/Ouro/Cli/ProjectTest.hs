@@ -50,7 +50,6 @@ import           MLUtils                      (compileG)
 import           Utils                        (describe, errorText, fixedGap,
                                                fixture, outputsAre, squash,
                                                warningText)
-import qualified Utils                        as Lisp
 
 
 -- A package.ouro holds one document, let package : Document = …, whose value is checked against
@@ -348,13 +347,9 @@ releaseRemovals = Group "Releases: what a version removes"
     , ("0.10.0.0: get-or is gone",                   removedBy [0, 10] $ refused "let g : Document =\n  r = get_or (x = 1) 0 x\n")
     , ("0.10.0.0: and a path in get or has",         removedBy [0, 10] $ refused "let g : Document =\n  a = get (x = (y = 1)) x y\n  b = has (x = 1) x y\n")
     , ("0.10.0.0: and an index in get or has",       removedBy [0, 10] $ refused "let g : Document =\n  a = get [ 1 ] 0\n  b = has [ 1 ] 0\n")
-      -- Asking is matching, the Lisp's forms going with it: a record type is built from maplet
-      -- types, and a record is asked
-    , ("0.10.0.0: (record :k p) is gone",            removedBy [0, 10] $ refusedLisp "(define/procedure f ⊢ number (<r ⊢ (record :x number)>) 1) (document g (:r (f (make record :x 1))))")
-    , ("0.10.0.0: and record patterns",              removedBy [0, 10] $ refusedLisp "(document g (:r (case (make record :x 1) ((:x ?v) v) (otherwise 0))))")
       -- The lattice: a type that holds no value is an error where it is written, never reached
     , ("0.10.0.0: an empty type is an error",        removedBy [0, 10] $ refused "let f (x : Number ∩ Text) = x\nlet g : Document =\n  ok = 1\n")
-    , ("0.10.0.0: and a branch outside its stated type", removedBy [0, 10] $ refusedLisp "(define/procedure k (x) (case ⊢ text x (number 5) (otherwise \"o\"))) (document g (:r (k \"a\")))")
+    , ("0.10.0.0: and a branch outside its stated type", removedBy [0, 10] $ refused "let k x : Text =\n  x | Number = 5\n    | otherwise = \"o\"\nlet g : Document =\n  r = k \"a\"\n")
     ]
     where
     removedBy release removal = withTests 1 . property $
@@ -367,10 +362,6 @@ releaseRemovals = Group "Releases: what a version removes"
     refused program = case compileG program of
                           CompilationSuccess {} -> failure
                           _refused              -> success
-
-    refusedLisp program = case Lisp.compileG program of
-                              CompilationSuccess {} -> failure
-                              _refused              -> success
 
     -- The names ouro/prelude re-exports until 0.10.0.0: legacy's, and std/text's and std/array's.
     -- legacy's + is not among them: the prelude keeps +, number's, adding numbers only.

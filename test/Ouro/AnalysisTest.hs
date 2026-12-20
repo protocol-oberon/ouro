@@ -14,7 +14,6 @@ import           Hedgehog
 import           MLUtils                      (compilesToJSON, failsWith,
                                                failsWithout, importsFailAt,
                                                importsFailTimes)
-import qualified Utils                        as Lisp
 
 
 -- The static analysis checks every module as written, before anything is evaluated, so a
@@ -44,11 +43,6 @@ names = Group "Static analysis: names are checked where they are written"
                                                                 "let g : Document =\n  r = artst\n  where artist = 1\n")
 
       -- The scope rules, as the evaluator has them
-      -- A parameter's pattern is the Lisp's, going with it: ML matches in a case
-    , ("a parameter's pattern binds its holes",   Lisp.compilesToJSON "(define/procedure f ((?a ?b)) a) (document g (:r 1))"
-                                                                 "{\"r\": 1}")
-    , ("a pattern's values cannot see the parameters", Lisp.importsFailAt "SCP0000" ("inline-test", 1, 28) ["variableName = \"x\""] []
-                                                                "(define/procedure f (x (:k x)) 1) (document g (:r 1))")
     , ("a case pattern binds its holes",          compilesToJSON "let f x =\n  x\n    | [?a | ?b] = a\n    | otherwise = 0\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
     , ("an attribute pair never sees itself",     importsFailAt "SCP0000" ("inline-test", 2, 11) ["variableName = \"label\""] []
@@ -135,8 +129,6 @@ recursion = Group "Static analysis: recursion goes down into a value"
                                                                 "let f n = h n\nlet h n = f n\nlet g : Document =\n  r = 1\n")
     , ("a constant naming itself",                importsFailAt "TYP0000" ("inline-test", 1, 9) ["'a' calls itself, and might never finish."] []
                                                                 "let a = a\nlet g : Document =\n  r = 1\n")
-    , ("a function in its own pattern",           Lisp.failsWith "'f' calls itself, and might never finish."
-                                                                "(define/procedure f (((f 1) ?x)) x) (document g (:r 1))")
     , ("let-bound fns naming each other",         importsFailAt "TYP0000" ("inline-test", 4, 21) ["'a' calls itself, through a "] []
                                                                 "let g : Document =\n  r = 1\n  where a = fn x => b x\n        b = fn x => a x\n")
     , ("a function and the fn it binds",          failsWith "'f' calls itself, through f "
@@ -157,16 +149,13 @@ recursion = Group "Static analysis: recursion goes down into a value"
       -- What goes down: a part of a parameter, passed on
     , ("a hole of a case pattern",                compilesToJSON "let f n =\n  n\n    | [?h | ?..t] = f t\n    | otherwise = 0\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
-    , ("a hole of a parameter's pattern",         Lisp.compilesToJSON "(define/procedure f ((?h ?..t)) (f t)) (document g (:r 1))"
-                                                                 "{\"r\": 1}")
     , ("a path into it",                          compilesToJSON "let f n = f (get n part)\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
     , ("a let binding of a part",                 compilesToJSON "let f n =\n  f p\n  where p = get n part\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
     , ("an element, through map by name",         compilesToJSON "let f x = map x f\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
-      -- get's path is the Lisp's, going with it: ML reads a key by a binder (gap 79)
-    , ("an element of get-or, through a fn",      Lisp.compilesToJSON "(define/procedure walk (n) (map (get-or n () part) (fn (p) (walk p)))) (document g (:r 1))"
+    , ("an element read by a binder, through a fn", compilesToJSON "let walk n =\n  n | Record part -> ?ps .. = map ps (fn p => walk p)\n    | otherwise = [ ]\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
     , ("an element of image, through forall",     compilesToJSON "let named n = forall (image n part) named\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
@@ -186,8 +175,8 @@ recursion = Group "Static analysis: recursion goes down into a value"
                                                                 "let f n =\n  n\n    | 0 = 0\n    | otherwise = f (n - 1)\nlet g : Document =\n  r = 1\n")
     , ("get-or may pass its fallback, again",     failsWith "'f' calls itself, and might never finish."
                                                                 "let f n = f (get_or n [ ] part)\nlet g : Document =\n  r = 1\n")
-    , ("a rest hole alone may be all of it",      Lisp.failsWith "'f' calls itself, and might never finish."
-                                                                "(define/procedure f ((?..t)) (f t)) (document g (:r 1))")
+    , ("a rest hole alone may be all of it",      failsWith "'f' calls itself, and might never finish."
+                                                                "let f n =\n  n | [?..t] = f t\n    | otherwise = 0\nlet g : Document =\n  r = 1\n")
     , ("a let binding of the whole",              failsWith "'f' calls itself, and might never finish."
                                                                 "let f n =\n  f m\n  where m = n\nlet g : Document =\n  r = 1\n")
     , ("a sibling of the parameter's name is not it", failsWith "'f' calls itself, and might never finish."
@@ -206,12 +195,13 @@ recursion = Group "Static analysis: recursion goes down into a value"
 -- its value. A function calling itself any other way is still stopped when it does.
 descending :: Group
 descending = Group "Recursion: a call that goes down into a value runs"
-      -- get's path is the Lisp's, going with it: ML reads a key by a binder (gap 79)
-    [ ("a tree, at every depth",                  Lisp.compilesToJSON "(define/procedure outline (n) (:label (get n _label) :parts (map (get-or n () part) outline))) (document g (:r (outline (:_label \"Altarpiece\" :part ((:_label \"Panel\") (:_label \"Predella\" :part ((:_label \"Scene\"))))))))"
+    [ ("a tree, at every depth",                  compilesToJSON ( "let outline n =\n  n | Record _label -> ?l; part -> ?ps .. = (label = l; parts = map ps outline)\n"
+                                                              <> "    | Record _label -> ?l .. = (label = l; parts = [ ])\n    | otherwise = (label = \"\"; parts = [ ])\n"
+                                                              <> "let g : Document =\n  r = outline (_label = \"Altarpiece\"; part = [ (_label = \"Panel\") | (_label = \"Predella\"; part = [ (_label = \"Scene\") ]) ])\n" )
                                                                  "{\"r\": {\"label\": \"Altarpiece\", \"parts\": [{\"label\": \"Panel\", \"parts\": []}, {\"label\": \"Predella\", \"parts\": [{\"label\": \"Scene\", \"parts\": []}]}]}}")
     , ("the rest of an Array",                    compilesToJSON "let final xs =\n  xs\n    | [?x] = x\n    | [?h | ?..t] = final t\n    | otherwise = 0\nlet g : Document =\n  r = final [ 1 | 2 | 3 ]\n"
                                                                  "{\"r\": 3}")
-    , ("through a fn given to map",               Lisp.compilesToJSON "(define/procedure depth (n) (map (get-or n () part) (fn (p) (depth p)))) (document g (:r (depth (:part ((:part ()))))))"
+    , ("through a fn given to map",               compilesToJSON "let depth n =\n  n | Record part -> ?ps .. = map ps (fn p => depth p)\n    | otherwise = [ ]\nlet g : Document =\n  r = depth (part = [ (part = [ ]) ])\n"
                                                                  "{\"r\": [[]]}")
     , ("mutual recursion",                        compilesToJSON "let a n =\n  n\n    | [?h | ?..t] = b t\n    | otherwise = \"a\"\nlet b n =\n  n\n    | [?h | ?..t] = a t\n    | otherwise = \"b\"\nlet g : Document =\n  r = a [ 1 | 2 | 3 ]\n"
                                                                  "{\"r\": \"b\"}")
