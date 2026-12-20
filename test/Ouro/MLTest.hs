@@ -314,6 +314,12 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 105: and date + duration is warned of as the Lisp's (+ date duration)", mlWarns (ml
           [ "let out : Document ="
           , "  r = (\"2019-07-19T00:00:00Z\" :: Date) + days 2" ]) "(+ date duration)")
+    , ("gap 105: and a body of two results is hinted to return the Lisp's array (1 2)", mlFails (ml
+          [ "let f x ="
+          , "  1"
+          , "  2"
+          , "let out : Document ="
+          , "  r = f 1" ]) ["(1 2) instead of 1 2"])
     , ("gap 104: a type naming the caller's refinement, given to another module's function, is not found there", mlFails (ml
           [ "refinement Big = Gt 10"
           , "let out : Document ="
