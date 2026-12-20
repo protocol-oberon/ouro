@@ -170,7 +170,7 @@ prop_pass_order :: Property
 prop_pass_order = withTests 1 . property $
     map Canon.passName Canon.passes
         === [ "infix", "threading", "typing", "connectives", "bindings", "guards"
-            , "adjoin", "with", "thru" ]
+            , "adjoin", "with" ]
 
 -- Running 'connectives' alone makes a written all a chain of cases, and leaves arithmetic
 -- alone: nothing unrolls (+ 1 2 3), which is an arity error

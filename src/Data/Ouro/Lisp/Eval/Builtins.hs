@@ -67,7 +67,6 @@ builtinRegistry = Map.fromList
                       , ("hours",       handleHoursModifier)
                       , ("minutes",     handleMinutesModifier)
                       , ("seconds",     handleSecondsModifier)
-                      , ("shift",       handleShift)
                       -- Dates and durations, each family's variants named family/variant
                       , ("shift/forward",          handleShiftForward)
                       , ("shift/backward",         handleShiftBackward)
@@ -150,15 +149,11 @@ handleAddition pos =
 
 -- handleSubtraction.
 --
--- Binary subtraction operator. Handles also handles backward calendar traversal.
+-- Binary subtraction operator, of numbers only: a date moves back with shift/backward.
 handleSubtraction :: SourcePos -> [L.Expr] -> Reader Env L.Expr
 handleSubtraction pos =
     \case
      [a, b] -> case (a , b) of
-                   -- A date and a duration, the old spelling of shift/backward
-                   (L.Primitive (I.String s1), L.Primitive (I.String s2))
-                       | Just (utc, d) <- asShift s1 s2
-                       -> pure (shifted pos D.Backward utc d)
                    (L.Primitive (I.Number n1), L.Primitive (I.Number n2)) -> pure $ L.Primitive (I.Number (n1 - n2))
 
                    -- Error propagation
@@ -587,31 +582,6 @@ operandMismatch pos expected actual blurb =
     & Data.Ouro.Error.Diagnostics.withBlurb blurb
     & OuroError pos
     & L.EvalError
-
-
--- (shift date duration): the date moved by the duration, a negative one, (days -1), moving it
--- back. The old spelling of shift/forward and shift/backward, kept until it is an error.
-handleShift :: SourcePos -> [L.Expr] -> Reader Env L.Expr
-handleShift pos = pure . \case
-    [err@(L.EvalError _), _] -> err
-    [_, err@(L.EvalError _)] -> err
-    [date, duration]         -> case (dateOf pos date, durationOf pos duration) of
-                                    (Left err, _)        -> err
-                                    (_, Left err)        -> err
-                                    (Right utc, Right d) -> shifted pos D.Forward utc d
-    args                     -> Data.Ouro.Error.Diagnostics.incorrectArity "shift" 2 (length args)
-                                & OuroError pos
-                                & L.EvalError
-
-
--- A date and a duration, from two strings, if they read as one and the other
-asShift :: Text -> Text -> Maybe (UTCTime, D.Duration)
-asShift date duration = (,) <$> parseISO8601 (T.unpack date) <*> D.parseDuration duration
-
-
--- A date moved by a duration, written back as a string
-shifted :: SourcePos -> D.Direction -> UTCTime -> D.Duration -> L.Expr
-shifted pos direction utc d = dated pos (D.shiftBy direction d utc)
 
 
 -- A shift's date, written as a string, or refused before the year 0: a date is written with

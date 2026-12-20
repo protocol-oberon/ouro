@@ -13,7 +13,6 @@ import           Data.Ouro.Lisp.Canon.Connectives  (connectives)
 import           Data.Ouro.Lisp.Canon.Guards       (guards)
 import           Data.Ouro.Lisp.Canon.Infix        (infixForms)
 import           Data.Ouro.Lisp.Canon.Threading    (threading)
-import           Data.Ouro.Lisp.Canon.Thru         (thru)
 import           Data.Ouro.Lisp.Canon.Typing       (typing)
 import           Data.Ouro.Lisp.Canon.With         (withForms)
 import           Data.Ouro.Lisp.Module.Types       (Module, mapModuleExpr)
@@ -46,7 +45,6 @@ import           Data.Text                         (Text)
 --    6. adjoin        bottom-up  (adjoin base item ...) becomes (%adjoin base addition ...),
 --                                its attribute pairs grouped into records
 --    7. with          bottom-up  (with base item ...) becomes ((inlay base) item ...)
---    8. thru          bottom-up  (+ d (thru u)) becomes (shift/forward-through d u), - backward
 --
 -- A record's context is no pass's: ':context e' is the key "context", as any other.
 --
@@ -67,7 +65,6 @@ passes =
     , Pass "guards"       guards
     , Pass "adjoin"       adjoinForms
     , Pass "with"         withForms
-    , Pass "thru"         thru
     ]
 
 

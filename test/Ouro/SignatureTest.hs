@@ -11,7 +11,6 @@ module Ouro.SignatureTest
 , results
 ) where
 
-import           Control.Applicative            ((<|>))
 import           Control.Monad.Reader           (runReader)
 import           Data.List                      (nub)
 import qualified Data.Map                       as Map
@@ -86,15 +85,6 @@ refuses name refusal args = case (refusal, name, args) of
     (Uncomparable, _, [xs, x])
         | name `elem` ["contains", "array/contains"]     -> any hasFunction (x : elementsOf xs)
     (Uncomparable, _, _)                                -> any hasFunction (concatMap elementsOf args)
-    (Unpaired, "+", [a, b])                             -> not (both number a b || both text a b || both array a b)
-    (Unpaired, "-", [Number _, Number _])               -> False
-    (Unpaired, "-", [Text date, Text by])               -> not (shifts date by)
-    (Unpaired, "-", _)                                  -> True
-    (Unpaired, "contains", [Text _, x])                 -> not (text x)
-    (NotADuration, "shift", [_, Text by])               -> D.parseDuration by == Nothing
-    (BeforeYearZero, "+", [Text a, Text b])             -> maybe False (moved D.shiftBy D.Forward) (shiftOf a b <|> shiftOf b a)
-    (BeforeYearZero, "-", [Text a, Text b])             -> maybe False (moved D.shiftBy D.Backward) (shiftOf a b)
-    (BeforeYearZero, "shift", [Text a, Text b])         -> maybe False (moved D.shiftBy D.Forward) (shiftOf a b)
     (BeforeYearZero, "shift/backward", [Text a, Text b]) -> maybe False (moved D.shiftBy D.Backward) (shiftOf a b)
     (BeforeYearZero, "shift/backward-through", [Text a, Text b])
                                                         -> maybe False (moved D.shiftThrough D.Backward) (shiftOf a b)
@@ -105,14 +95,6 @@ refuses name refusal args = case (refusal, name, args) of
     shiftOf date by = (,) <$> I.parseDate (T.unpack date) <*> D.parseDuration by
     moved shift direction (utc, d) = case toGregorian (utctDay (shift direction d utc)) of
         (year, _, _) -> year < 0
-
-    number = \case Number _ -> True; _other -> False
-    text   = \case Text _ -> True; _other -> False
-    array  = maybe False (const True) . L.asArray
-    both p a b = p a && p b
-
-    -- A date and a duration that legacy - reads as a shift back
-    shifts date by = I.parseDate (T.unpack date) /= Nothing && D.parseDuration by /= Nothing
 
     elementsOf = maybe [] id . L.asArray
     hasFunction = \case

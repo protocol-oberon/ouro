@@ -4206,6 +4206,14 @@ An =export= naming nothing, and a =let f == with no value, are refused at the ne
 
 /Fixed/ (2026-12-20): the refusal is gone; =import linked_art/base as define= reads =define/aat=, as any qualifier does.
 
+** OPEN An operator refused for its operands' kind names no operation that takes them
+:PROPERTIES:
+:ID:       133
+:FOUND:    2026-12-20
+:PINNED:   =gap 133= in =knownMLGaps=
+:END:
+="Type " + 1= is refused as =Expected: Number, Got: Text=, and =d - days 2= of a date likewise, with no word of =++= or =shift/backward=. Since =+= and =-= take numbers only, their signatures refuse such operands before the handlers' blurbs, which named them, are reached; a signature's hint is shown only for the wrong number of arguments. A hint per argument, or per kind given, would restore them. Found deleting =ouro/prim/legacy= and the old date spellings (2026-12-20).
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE

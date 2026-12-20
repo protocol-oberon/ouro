@@ -99,6 +99,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `std/array`'s, imported. A name it held is refused bare, naming its replacement and its
   import, `'upper_case' is now text/upper_case, from std/text: import std/text`, where it was
   warned of. <!-- rznwxvsp -->
+- **Breaking**: the old spellings of a shift, warned of since 0.9.0.0, are errors. `shift d dur`
+  is refused as unbound, naming `shift/forward` and `shift/backward`; `thru`, naming
+  `shift/forward_through` and `shift/backward_through`; and `-` subtracts numbers only, a date
+  moving back with `shift/backward`. The Canon pass that read `thru` is gone, and the warnings
+  with it. <!-- vqoukxtt -->
 - **Breaking**: a unit refuses a negative amount (gap 64): `years`, `months`, `days`, `hours`
   and `minutes` take a natural number, and `seconds` an amount from 0, a duration being a
   length of time and the direction its shift's. `days (0 - 1)` was `"-P1D"`, outside `Duration`,

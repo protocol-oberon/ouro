@@ -88,7 +88,6 @@ library
         Data.Ouro.Lisp.Canon.Guards
         Data.Ouro.Lisp.Canon.Infix
         Data.Ouro.Lisp.Canon.Threading
-        Data.Ouro.Lisp.Canon.Thru
         Data.Ouro.Lisp.Canon.Traverse
         Data.Ouro.Lisp.Canon.Typing
         Data.Ouro.Lisp.Canon.With

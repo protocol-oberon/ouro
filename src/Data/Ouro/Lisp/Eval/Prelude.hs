@@ -77,7 +77,7 @@ preludeNatives = case readPrelude of
 kernelNames :: [Text]
 kernelNames =
     [ "years", "months", "days", "hours", "minutes", "seconds"
-    , "shift", "shift/forward", "shift/backward", "shift/forward-through", "shift/backward-through"
+    , "shift/forward", "shift/backward", "shift/forward-through", "shift/backward-through"
     , "duration/add", "date/before", "date/after"
     , "%adjoin", "%range" ]
 

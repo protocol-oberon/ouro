@@ -73,8 +73,8 @@ letAndFn = Group "Bindings: let, fn and defn"
                                                                   "{\"r\": [{\"id\": \"manet\"}]}")
     , ("a binding needs a value",                  failsWith "This = has no value after it"
                                                              "let g : Document =\n  r = a\n  where a =\n")
-    , ("a binding's value can desugar",            compilesToJSON "let g : Document =\n  r = end\n  where end = (\"2020-01-01T00:00:00Z\" :: Date) + thru (days 1)\n"
-                                                                  "{\"r\": \"2020-01-02T23:59:59Z\"}")
+    , ("a binding's value can desugar",            compilesToJSON "let g : Document =\n  r = ok\n  where ok = 1 < 2 and 2 < 3\n"
+                                                                  "{\"r\": true}")
     , ("a binding's value can be typed",           compilesToJSON "let g : Document =\n  r = base\n  where base = \"https://a.org/b\" :: Uri\n"
                                                                   "{\"r\": \"https://a.org/b\"}")
 

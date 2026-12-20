@@ -318,9 +318,6 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 105 (fixed): and date + duration is warned of as the Lisp's (+ date duration)", fixedGap $ mlWarns (ml
           [ "let out : Document ="
           , "  r = (\"2019-07-19T00:00:00Z\" :: Date) + days 2" ]) "(+ date duration)")
-    , ("date - duration is warned of as written", mlWarns (ml
-          [ "let out : Document ="
-          , "  r = (\"2019-07-19T00:00:00Z\" :: Date) - days 2" ]) "structuralFeature = \"date - duration\"")
     , ("gap 105 (fixed): and a body of two results is hinted to return the Lisp's array (1 2)", fixedGap $ mlFails (ml
           [ "let f x ="
           , "  1"
@@ -337,6 +334,12 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "refinement Big = Gt 10"
           , "let out : Document ="
           , "  r = filter [ 50 | \"a\" ] (asks (Big ∪ Text))" ]) ["No refinement of this module, and no built-in refinement, is named 'Big'"])
+    , ("gap 133: + of a text is refused as no number, naming no ++", mlFailsWithout (ml
+          [ "let out : Document ="
+          , "  r = \"Type \" + 1" ]) "++")
+    , ("gap 133: nor does - of a date name shift/backward", mlFailsWithout (ml
+          [ "let out : Document ="
+          , "  r = (\"2019-07-19T00:00:00Z\" :: Date) - days 2" ]) "shift/backward")
     , ("gap 102 (fixed): pairs on one line outside ( ) are refused as a line out of its block",
           fixedGap $ refusedWith "line 1, col 15" "This line is at column 15, but the lines of the block above it are at column 9"
                       "let r = a = 1 b = 2")
@@ -478,6 +481,15 @@ mlFails source messages = withTests 1 . property $
         CompilationFailure _ errs -> do
                                      annotateShow errs
                                      assert (all (\m -> any (T.isInfixOf m . T.pack . show) errs) messages)
+        CompilationSuccess _ ast  -> annotateShow ast >> failure
+
+-- Fails, and no error mentions the text
+mlFailsWithout :: Text -> Text -> Property
+mlFailsWithout source message = withTests 1 . property $
+    case compile "closed.ouro" "out" source of
+        CompilationFailure _ errs -> do
+                                     annotateShow errs
+                                     assert (not (any (T.isInfixOf message . T.pack . show) errs))
         CompilationSuccess _ ast  -> annotateShow ast >> failure
 
 mlWarns, mlWarnsWithout :: Text -> Text -> Property

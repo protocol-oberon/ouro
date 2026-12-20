@@ -1,10 +1,10 @@
 Error [TYP0000]: Type Mismatch
-  ┌── │TYP0000-TypeMismatch.ouro:3:9│
+  ┌── │TYP0000-TypeMismatch.ouro:3:11│
   │
-3 │   r = 1 - "a"
-  │         ^
-  │         Expected: two numbers
-  │         Got:      a Number - a String
+3 │   r = map 1 (fn x => x)
+  │           ^
+  │           Expected: an Array to map over
+  │           Got:      a Number
   │ 
 
-- takes two numbers.
+map calls a function on each element of an Array: map [1 2 3] f.

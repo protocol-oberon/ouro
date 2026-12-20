@@ -55,8 +55,6 @@ data Refusal
     | Negative         -- An amount below 0 of seconds, a duration being a length of time
     | BeforeYearZero   -- A shift that would move a date before the year 0, which a date cannot be written in
     | Uncomparable     -- A function among values to compare, which has no meaningful equality
-    | Unpaired         -- legacy: two operands of kinds that do not go together, (+ 1 "a")
-    | NotADuration     -- legacy shift: a text that does not read as a duration
     deriving (Show, Eq, Ord, Enum, Bounded)
 
 
@@ -64,14 +62,10 @@ data Refusal
 --
 -- Every built-in Ouro can call, by its name in the primitive registry. A built-in Ouro cannot
 -- write, as %adjoin, is made only by Canon and has none.
---
--- The old spellings of a shift, date - duration and shift d (days -1), take more than one kind,
--- so their types are unions.
 builtinSignatures :: Map.Map Text Signature
 builtinSignatures = Map.fromList $
        [ ("+", sig [("a", number), ("b", number)] number (operandHint "+"))
-       , ("-", sig [("a", number ∪ date), ("b", number ∪ text)] (number ∪ date) (operandHint "-")
-                `refusing` [Unpaired, BeforeYearZero])
+       , ("-", sig [("a", number), ("b", number)] number (operandHint "-"))
        , ("*", sig [("a", number), ("b", number)] number (operandHint "*"))
        , ("/", sig [("a", number), ("b", number)] number (operandHint "/") `refusing` [DivisionByZero])
        ]
@@ -138,10 +132,7 @@ builtinSignatures = Map.fromList $
        ]
 
     -- Dates and durations
-    <> [ ("shift", sig [("d", date), ("by", text)] date
-             "shift takes a date, then the duration to move it by: shift d (days 1), or (days -1) to move it back."
-             `refusing` [NotADuration, BeforeYearZero])
-       , ("shift/forward", sig [("d", date), ("by", duration)] date
+    <> [ ("shift/forward", sig [("d", date), ("by", duration)] date
              "shift/forward takes a date, then the duration to move it on by: shift/forward d (days 1).")
        , ("shift/backward", sig [("d", date), ("by", duration)] date
              "shift/backward takes a date, then the duration to move it back by: shift/backward d (days 1)."

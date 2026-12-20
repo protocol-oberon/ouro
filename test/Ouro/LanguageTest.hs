@@ -150,9 +150,9 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"@context\": \"https://linked.art/ns/v1/linked-art.json\", \"a\": 1}")
     , ("a local vocab directive",                   compilesToJSON "let g : Document =\n  @context =\n    @vocab = \"https://example.org/\"\n  a        = 1\n"
                                                                    "{\"@context\": {\"@vocab\": \"https://example.org/\"}, \"a\": 1}")
-    , ("thru extends days to their last second",    compilesToJSON "let g : Document =\n  end = start + thru (days 1)\n  where start = \"2020-01-01T00:00:00Z\" :: Date\n"
+    , ("through extends days to their last second", compilesToJSON "let g : Document =\n  end = shift/forward_through start (days 1)\n  where start = \"2020-01-01T00:00:00Z\" :: Date\n"
                                                                    "{\"end\": \"2020-01-02T23:59:59Z\"}")
-    , ("thru (years 0) ends the current year",      compilesToJSON "let g : Document =\n  end = start + thru (years 0)\n  where start = \"2020-03-01T00:00:00Z\" :: Date\n"
+    , ("through years 0 ends the current year",     compilesToJSON "let g : Document =\n  end = shift/forward_through start (years 0)\n  where start = \"2020-03-01T00:00:00Z\" :: Date\n"
                                                                    "{\"end\": \"2020-12-31T23:59:59Z\"}")
     , ("array/length counts an array's elements",   compilesToJSON "import std/array\nlet g : Document =\n  a = array/length [ 1 | [ 2 | 3 ] | (k = 4) ]\n  b = array/length [ ]\n"
                                                                    "{\"a\": 3, \"b\": 0}")
@@ -395,7 +395,7 @@ types = Group "Types: the rules as they are"
       -- Ordering and arithmetic
     , ("dates cannot be ordered: they are strings", failsWith "role = ArgumentOf (Primitive \"gt\") 1"
                                                               ("let g : Document =\n  r = d > d\n  where d = " <> date <> "\n"))
-    , ("nor subtracted",                            failsWith "- takes two numbers."
+    , ("nor subtracted",                            failsWith "role = ArgumentOf (Primitive \"-\") 1"
                                                               ("let g : Document =\n  r = d - d\n  where d = " <> date <> "\n"))
     , ("strings cannot be ordered",                 failsWith "role = ArgumentOf (Primitive \"lt\") 1"
                                                               "let g : Document =\n  r = \"a\" < \"b\"\n")
@@ -456,10 +456,8 @@ operators :: Group
 operators = Group "Operators: operands and desugaring"
     [ ("nested ++ under a built-in property",       compilesToJSON "let g : Document =\n  u = \"https://a.org/\" ++ (\"b/\" ++ \"c\") :: Uri\n"
                                                                    "{\"u\": \"https://a.org/b/c\"}")
-    , ("thru under a built-in property",            compilesToJSON "let g : Document =\n  d = (\"2020-01-01T00:00:00Z\" :: Date) + thru (days 1) :: Date\n"
+    , ("a shift under a built-in property",         compilesToJSON "let g : Document =\n  d = shift/forward_through (\"2020-01-01T00:00:00Z\" :: Date) (days 1) :: Date\n"
                                                                    "{\"d\": \"2020-01-02T23:59:59Z\"}")
-    , ("thru shifts back with -",                   compilesToJSON "let g : Document =\n  d = (\"2020-01-03T00:00:00Z\" :: Date) - thru (days 1)\n"
-                                                                   "{\"d\": \"2020-01-02T00:00:00Z\"}")
     , ("all and fold under a property",             compilesToJSON "let g : Document =\n  r = all [ 1 < 2 | 2 < 3 ] :: Boolean\n  s = fold [ 2 | 3 | 4 ] 1 ( * ) :: Number\n"
                                                                    "{\"r\": true, \"s\": 24}")
     , ("a typed function body",                     compilesToJSON "let f = \"https://a.org/\" ++ (\"b/\" ++ \"c\") :: Uri\nlet g : Document =\n  r = f\n"
@@ -793,30 +791,24 @@ dates = Group "Dates: calendar arithmetic"
                                                     === [True, True, True, True])
 
       -- A date is a string in date, never converted: asserted, it passes on as written, and
-      -- shift moves it, reading it where it is used
+      -- a shift moves it, reading it where it is used
     , ("a date passes on as written",               compilesToJSON "let g : Document =\n  r = \"2020-01-31T00:00:00Z\" :: Date\n"
                                                                    "{\"r\": \"2020-01-31T00:00:00Z\"}")
-    , ("shift moves a date",                        compilesToJSON (doc' [ "a = shift " <> date "2020-01-31" <> " (days 1)", "b = shift " <> date "2020-01-31" <> " (months 1)" ])
+    , ("a shift moves an asserted date",            compilesToJSON (doc' [ "a = shift/forward " <> date "2020-01-31" <> " (days 1)", "b = shift/forward " <> date "2020-01-31" <> " (months 1)" ])
                                                                    "{\"a\": \"2020-02-01T00:00:00Z\", \"b\": \"2020-02-29T00:00:00Z\"}")
       -- A unit's amount is a magnitude, never below 0: the direction is the shift's
     , ("a unit refuses a negative amount",          failsWith "expectedRefinement = \"Natural\", actualRefinement = \"a negative integer\""
-                                                              (doc' [ "r = shift " <> date "2020-03-31" <> " (months (0 - 1))" ]))
+                                                              (doc' [ "r = shift/backward " <> date "2020-03-31" <> " (months (0 - 1))" ]))
     , ("its role the unit's argument",              failsWith "role = ArgumentOf (Primitive \"days\") 1"
                                                               "let g : Document =\n  r = days (0 - 2)\n")
     , ("and so do seconds, fractions and all",      failsWith "shift/backward moves a date back"
                                                               "let g : Document =\n  r = seconds (0 - 0.5)\n")
     , ("an amount of 0 is a duration",              compilesToJSON "let g : Document =\n  r = days 0\n  s = seconds 0\n"
                                                                    "{\"r\": \"P0D\", \"s\": \"PT0S\"}")
-    , ("through a thru, forwards",                  compilesToJSON (doc' [ "r = shift " <> date "2020-01-31" <> " (thru (days 1))" ])
-                                                                   "{\"r\": \"2020-02-01T23:59:59Z\"}")
-    , ("on a string, unasserted",                   compilesToJSON "let g : Document =\n  r = shift \"2020-01-31T00:00:00Z\" (days 1)\n"
-                                                                   "{\"r\": \"2020-02-01T00:00:00Z\"}")
-    , ("a string that is no date is refused",       failsWith "actualRefinement = \"a text that is not a date\""
-                                                              "let g : Document =\n  r = shift \"tomorrow\" (days 1)\n")
-    , ("as is a value that is no duration",         failsWith "role = ArgumentOf (Primitive \"shift\") 2"
-                                                              (doc' [ "r = shift " <> date "2020-01-31" <> " 1" ]))
-    , ("shift takes two operands",                  failsWith "shift takes a date, then the duration"
-                                                              (doc' [ "r = shift " <> date "2020-01-31" ]))
+    , ("a value that is no duration, the second argument", failsWith "role = ArgumentOf (Primitive \"shift/forward\") 2"
+                                                              (doc' [ "r = shift/forward " <> date "2020-01-31" <> " 1" ]))
+    , ("a shift takes two operands",                failsWith "shift/forward takes a date, then the duration"
+                                                              (doc' [ "r = shift/forward " <> date "2020-01-31" ]))
 
       -- The four shifts, each taking the date, then the duration, a magnitude: the direction,
       -- and whether through the end or the start of the largest unit, is the operation's
@@ -844,24 +836,18 @@ dates = Group "Dates: calendar arithmetic"
                                                                    "{\"a\": true, \"b\": false, \"c\": false}")
     , ("the shifts warn of nothing",                compilesWithoutWarnings "let g : Document =\n  a = shift/forward \"2020-01-31T00:00:00Z\" (days 1)\n  b = shift/backward_through \"2020-01-31T00:00:00Z\" (days 1)\n")
 
-      -- The old spellings still shift, each warned of with what replaces it
+      -- The old spellings are errors, each naming what replaces it, + and - adding and
+      -- subtracting numbers only
     , ("+ of a date and a duration is refused",     failsWith "expectedRefinement = \"Number\""
                                                               "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" + days 1\n")
-    , ("as - is",                                   warnsWith "'date - duration' is now written 'shift/backward'"
+    , ("and so is -",                               failsWith "expectedRefinement = \"Number\""
                                                               "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" - days 1\n")
-    , ("+ of thru, with the shift through",         warnsWith "'date + duration' is now written 'shift/forward_through'"
-                                                              "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" + thru (days 1)\n")
-    , ("- of thru, backward",                       warnsWith "'date - duration' is now written 'shift/backward_through'"
-                                                              "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" - thru (days 1)\n")
-    , ("the old shift, either way",                 warnsWith "'shift' is now written 'shift/forward or shift/backward'"
+    , ("the old shift names the two",               failsWith "'shift' is now shift/forward or shift/backward"
                                                               (doc' [ "a = shift \"2020-01-03T00:00:00Z\" (days 1)" ]))
-    , ("and through a thru, forward",               warnsWith "'shift' is now written 'shift/forward_through'"
-                                                              "let g : Document =\n  a = shift \"2020-01-03T00:00:00Z\" (thru (days 1))\n")
-    , ("the old spellings shift as the new",        compilesToJSON (doc' [ "a = shift \"2020-01-03T00:00:00Z\" (days 1)", "b = shift \"2020-01-03T00:00:00Z\" (thru (days 1))"
-                                                                         , "c = \"2020-01-03T00:00:00Z\" + thru (days 1)", "d = \"2020-01-03T00:00:00Z\" - thru (days 1)" ])
-                                                                   "{\"a\": \"2020-01-04T00:00:00Z\", \"b\": \"2020-01-04T23:59:59Z\", \"c\": \"2020-01-04T23:59:59Z\", \"d\": \"2020-01-02T00:00:00Z\"}")
-    , ("a thru outside a shift is unbound",         failsWith "ScopeError {variableName = \"thru\"}"
-                                                              "let g : Document =\n  a = thru (days 1)\n")
+    , ("and thru the shifts through",               failsWith "'thru' is now shift/forward_through or shift/backward_through"
+                                                              "let g : Document =\n  a = shift/forward \"2020-01-03T00:00:00Z\" (thru (days 1))\n")
+    , ("as a date + thru does",                     failsWith "'thru' is now shift/forward_through"
+                                                              "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" + thru (days 1)\n")
     ]
 
     where

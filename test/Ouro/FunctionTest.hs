@@ -107,7 +107,7 @@ signatures = Group "Functions: signatures are properties in the header"
                                                                  "{\"r\": 42}")
     , ("an untyped parameter beside a typed one", compilesToJSON "let pair (a : Number) b = [ a | b ]\nlet g : Document =\n  r = pair 1 \"two\"\n"
                                                                  "{\"r\": [1, \"two\"]}")
-    , ("a typed parameter converts to a date",    compilesToJSON "let year_end (d : Date) : Date = d + thru (years 1)\nlet g : Document =\n  r = year_end \"2020-01-01T00:00:00Z\"\n"
+    , ("a typed parameter converts to a date",    compilesToJSON "let year_end (d : Date) : Date = shift/forward_through d (years 1)\nlet g : Document =\n  r = year_end \"2020-01-01T00:00:00Z\"\n"
                                                                  "{\"r\": \"2021-12-31T23:59:59Z\"}")
     , ("#record and #array in a signature",       compilesToJSON "let wrap (r : Record) : Array = [ r ]\nlet g : Document =\n  r = wrap (a = 1)\n"
                                                                  "{\"r\": [{\"a\": 1}]}")
@@ -132,7 +132,7 @@ signatures = Group "Functions: signatures are properties in the header"
       -- signatures, the requirement a refinement's name
     , ("a binder types a parameter",              compilesToJSON "let node (id : Uri) type : Record =\n  id   = id\n  type = type\nlet g : Document =\n  r = node \"https://a.org/x\" \"Type\"\n"
                                                                  "{\"r\": {\"id\": \"https://a.org/x\", \"type\": \"Type\"}}")
-    , ("and converts as a tag does",              compilesToJSON "let year_end (d : Date) : Date = d + thru (years 1)\nlet g : Document =\n  r = year_end \"2020-01-01T00:00:00Z\"\n"
+    , ("and converts as a tag does",              compilesToJSON "let year_end (d : Date) : Date = shift/forward_through d (years 1)\nlet g : Document =\n  r = year_end \"2020-01-01T00:00:00Z\"\n"
                                                                  "{\"r\": \"2021-12-31T23:59:59Z\"}")
     , ("a constant's return type",                compilesToJSON "let c : Text = \"a\"\nlet g : Document =\n  r = c\n"
                                                                  "{\"r\": \"a\"}")

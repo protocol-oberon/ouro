@@ -147,7 +147,7 @@ lintGraph known refinements results (M.Graph pos name expr) =
 -- types of the parameters around it, if there are any.
 lintExpression :: Lat.Known -> Declared -> S.Expr -> [OuroWarning]
 lintExpression known declared expr =
-    concatMap ($ expr) [ lintFns, lintShifts, lintPaths, lintPatterns, lintHeads, lintCases known declared ]
+    concatMap ($ expr) [ lintFns, lintPaths, lintPatterns, lintHeads, lintCases known declared ]
 
 
 -- A function's or a document's name, not in kebab-case
@@ -583,54 +583,6 @@ typedParameters params body =
         S.Asserted _ _ inner -> names inner
         S.Hole _ hole        -> [T.dropWhile (`elem` ['?', '.']) hole]
         _leaf                -> []
-
-
--- The old spellings of a shift, each warned of with the operation that replaces it: + and -
--- of a date and a duration, written with a unit, (+ d (days 1)), or with thru; thru, which
--- only a shift through the end of a unit meant; and the shift whose duration's sign said its
--- direction. Read before Canon, which rewrites thru away.
-lintShifts :: S.Expr -> [OuroWarning]
-lintShifts = \case
-    S.Form _ [S.Symbol pos op, a, b]
-        | op `elem` ["+", "-"], Just replacement <- shiftWritten op a b
-        -> OuroWarning pos (deprecatedSyntax ("date " <> op <> " duration") replacement) : concatMap operand [a, b]
-    S.Form _ [S.Symbol pos "shift", date, duration]
-        -> OuroWarning pos (deprecatedSyntax "shift" (shiftReplacement duration)) : lintShifts date <> operand duration
-    S.Form _ (S.Symbol pos "thru" : rest)
-        -> OuroWarning pos (deprecatedSyntax "thru" "shift/forward_through or shift/backward_through") : concatMap lintShifts rest
-    S.Form _ items
-        -> concatMap lintShifts items
-    S.Asserted _ _ inner
-        -> lintShifts inner
-    _leaf
-        -> []
-
-    where
-    -- What + or - of a unit's duration, or of a thru, is now written
-    shiftWritten op a b = case (any isThru [a, b], any isUnit [a, b], op) of
-        (True, _, "+")  -> Just "shift/forward_through"
-        (True, _, _)    -> Just "shift/backward_through"
-        -- + of a date and a unit's duration is refused, + adding numbers only
-        (_, True, "+")  -> Nothing
-        (_, True, _)    -> Just "shift/backward"
-        _notAShift      -> Nothing
-
-    shiftReplacement duration = case isThru duration of
-        True  -> "shift/forward_through"
-        False -> "shift/forward or shift/backward"
-
-    -- An operand already warned of with its shift: a thru's own warning is not repeated
-    operand = \case
-        S.Form _ (S.Symbol _ "thru" : rest) -> concatMap lintShifts rest
-        other                               -> lintShifts other
-
-    isThru = \case
-        S.Form _ (S.Symbol _ "thru" : _) -> True
-        _other                           -> False
-
-    isUnit = \case
-        S.Form _ [S.Symbol _ unit, _] -> unit `elem` ["years", "months", "days", "hours", "minutes", "seconds"]
-        _other                        -> False
 
 
 -- lintTypes.
