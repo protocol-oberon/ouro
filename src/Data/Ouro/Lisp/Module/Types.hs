@@ -161,13 +161,4 @@ mapModuleExpr transform m = m
     }
 
 
--- Applies an expression transformation to the patterns of every function's parameters.
--- A fn's parameters are part of its form, so they are reached by 'mapModuleExpr'.
-mapParamPatterns :: (Expr -> Expr) -> Module -> Module
-mapParamPatterns transform m = m
-    { _functionRegistry = Map.map patterns (_functionRegistry m) }
-    where
-    patterns (SomeFunction (Function kind pos name doc args result expr)) =
-        SomeFunction (Function kind pos name doc [ arg { paramPattern = transform <$> paramPattern arg } | arg <- args ] result expr)
-
 makeLenses ''Module

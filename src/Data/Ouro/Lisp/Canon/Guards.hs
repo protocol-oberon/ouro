@@ -5,7 +5,6 @@ module Data.Ouro.Lisp.Canon.Guards
 
 import           Data.Maybe                        (isJust)
 import           Data.Ouro.Lisp.Canon.Connectives  (connectives)
-import           Data.Ouro.Lisp.Canon.Placeholders (placeholders)
 import           Data.Ouro.Lisp.Canon.Traverse     (topDown)
 import qualified Data.Ouro.Lisp.Surface            as S
 import qualified Data.Ouro.Refinement.Type         as R
@@ -36,11 +35,10 @@ import qualified Data.Text                         as T
 --
 --   (case x ((lt 10) e) ...)   (let ((%bind "%target" x)) (case %target ((%when (lt %target 10)) e) ...))
 --
--- A branch head is matched, not evaluated, so 'placeholders' and 'connectives' left it
--- alone; a condition is evaluated, so they are run on it here. A comparison takes two
+-- A branch head is matched, not evaluated, so 'connectives' left it alone; a condition is
+-- evaluated, so it is run on it here. A comparison takes two
 -- operands, so a guard takes one: ((lt 10 20) e) is (lt %target 10 20), an arity error.
--- Top-down, after 'bindings', so the binding is written as bindings writes one; before
--- 'alternatives', which keeps a (%when ...) head.
+-- Top-down, after 'bindings', so the binding is written as bindings writes one.
 guards :: S.Expr -> S.Expr
 guards = topDown $ \case
     S.Form pos (cSym@(S.Symbol _ (S.formName -> "case")) : target : branches)
@@ -109,7 +107,7 @@ guards = topDown $ \case
     guardHeads = "in" : "satisfies" : guardOperators
 
     -- The passes a condition would have had, had it not been in a branch head
-    evaluated = connectives . placeholders
+    evaluated = connectives
 
     -- A value written, a text or a number, or named, which a type can take
     written = \case

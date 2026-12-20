@@ -15,7 +15,6 @@ import qualified Data.Ouro.Lisp.Surface as S
 --   <a lt b>             (lt a b)
 --   <a + b + c>          (-> a (+ b) (+ c))         that is (+ (+ a b) c)
 --   <a lt <b + 1>>       (lt a (+ b 1))             nested by the brackets, inner first
---   <? gt 1600>          (gt ? 1600)                a function of its hole, by 'placeholders'
 --
 -- Runs first, top-down, so every later pass sees prefix forms only. The outer form is at
 -- the '<', and each operator keeps its own position, which an arity error is reported at.

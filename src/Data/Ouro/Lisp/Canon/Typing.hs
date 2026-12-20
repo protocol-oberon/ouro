@@ -20,9 +20,8 @@ import           Data.Ouro.Refinement.Requirement (Role (CaseResult))
 --
 -- %in is in, written so that no binding, of satisfies or any name, can capture it. Any other
 -- shape is left as it is, for the evaluator to report as a misplaced assert or in. Runs after
--- 'infix', so <x ⊢ p> is already (⊢ x p); after 'threading', so a chain <x ⊢ p ⊢ q>, which
--- infix threads, is read; and after 'placeholders', so <? ∈ p> is already a function whose
--- body it reads.
+-- 'infix', so <x ⊢ p> is already (⊢ x p); and after 'threading', so a chain <x ⊢ p ⊢ q>,
+-- which infix threads, is read.
 typing :: S.Expr -> S.Expr
 typing = \case
     S.Form _ [S.Symbol _ "assert", value, written]

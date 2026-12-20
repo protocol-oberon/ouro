@@ -97,8 +97,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   parser having done it for both. The Lisp's lexer, parser and token lints are gone, and with
   them the conversion from the Lisp; its printer is kept as `ouro fmt`'s core,
   `Data.Ouro.ML.Fmt`, writing what ML parses (gaps 83 and 92, the conversion's, go with it).
-  The test suites share one set of helpers, the Lisp's and ML's having been two.
-  <!-- nqunprqq pvmqsxss xknlmrwp lqmxynzk -->
+  The test suites share one set of helpers, the Lisp's and ML's having been two. Canon's passes
+  for what only the Lisp wrote, placeholders, a branch of alternatives and a parameter's
+  pattern, are gone. <!-- nqunprqq pvmqsxss xknlmrwp lqmxynzk vkslvvlz -->
 - **Breaking**: in ML, items written on one line are separated by `;`: a record's pairs,
   `(a = 1; b = 2)`, a record type's maplets, `Record a -> Number; b -> Text ..`, and a `where`'s
   bindings, `where a = 1; b = 2`, the offside rule's block written flat. A value ends at its `;`,

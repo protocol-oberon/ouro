@@ -173,7 +173,7 @@ evalExpr expr = do
                                           value
                                               -> pure value
 
-        -- Holes left by 'Canon.placeholders': outside a call's arguments and case patterns
+        -- A hole outside a case pattern, a binder's, written where no pattern is read
         S.Hole   pos hole          -> pure (EvalError (strayHole hole pos))
 
         -- A special form's name that a binding around the form has is the binding's: as in
@@ -1312,8 +1312,7 @@ data PathStep
 --
 -- Checks that every path component after the 'get' target is a bare symbol or a whole
 -- number, and returns the steps with their positions. A colon-prefixed attribute, a
--- fraction, a hole or any other form is rejected with a hint. A hole reaches here as the
--- name the placeholders pass gave it, which cannot be written: '%1' for '?', and '?k' for '?k'.
+-- fraction, a hole or any other form is rejected with a hint.
 validatePath :: [S.Expr] -> Either OuroError [(PathStep, SourcePos)]
 validatePath = traverse $ \case
     S.Symbol holePos k

@@ -16,8 +16,7 @@ import qualified Data.Ouro.Lisp.Surface as S
 --                                            a step that is a function, as a placeholder is,
 --                                            is called with the value
 --
--- Runs after 'placeholders', so (g b ?) is already a fn, and (-> ? step ...) is already a
--- function of the value it threads. Runs before 'construct', top-down, so a step is rewritten
+-- Runs before 'construct', top-down, so a step is rewritten
 -- before it is desugared: in (-> x (with :k v)), 'with' sees x as its base. '%apply' cannot be
 -- written in Ouro: a form headed by a fn is an array, so the evaluator applies it instead.
 threading :: S.Expr -> S.Expr
