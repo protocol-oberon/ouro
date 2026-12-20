@@ -94,7 +94,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `compileWith` and `compileUsing` read ML, and `compileML` and `compileUsingML` are gone; the
   loader reads a module's source with `readModuleSource`, where `readMLSource` read ML and
   `readSource` the Lisp. A module's declarations are assembled by ML's parser, the Lisp's
-  parser having done it for both. <!-- nqunprqq pvmqsxss -->
+  parser having done it for both. The Lisp's lexer, parser and token lints are gone, and with
+  them the conversion from the Lisp; its printer is kept as `ouro fmt`'s core,
+  `Data.Ouro.ML.Fmt`, writing what ML parses (gaps 83 and 92, the conversion's, go with it).
+  <!-- nqunprqq pvmqsxss xknlmrwp -->
 - **Breaking**: in ML, items written on one line are separated by `;`: a record's pairs,
   `(a = 1; b = 2)`, a record type's maplets, `Record a -> Number; b -> Text ..`, and a `where`'s
   bindings, `where a = 1; b = 2`, the offside rule's block written flat. A value ends at its `;`,

@@ -1,165 +1,32 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE GADTs     #-}
 
--- The printer of ML Ouro: the surface tree written as ML Ouro, and a Lisp file converted by it.
--- Names are written in ML's spelling, the compiler's kebab-case as snake_case and a refinement's
--- name capitalised, the parser's translation run backwards; keys are data, written as they are.
+-- ouro fmt's core: the surface tree written as ML Ouro. Names are written in ML's spelling, the
+-- compiler's kebab-case as snake_case and a refinement's name capitalised, the parser's
+-- translation run backwards; keys are data, written as they are.
 --
--- What the ML parser reads back is the very tree printed, after Canon, but where the ML has one
--- spelling for what the Lisp writes two ways: a threading of withs, (-> r (with :a 1) (with :b
--- 2)), is written as one record, include r then its pairs, which means the same and is another
--- tree. A form the ML has no spelling for is written as a comment saying so, and counted.
-module Data.Ouro.ML.Printer
-( convertLisp
-, Conversion (..)
-, printDecl
+-- What the ML parser reads back is the very tree printed, after Canon. A form the ML has no
+-- spelling for is written as a comment saying so, and counted.
+module Data.Ouro.ML.Fmt
+( printDecl
+, unspelt
 ) where
 
-import           Control.Monad.State.Strict  (runStateT)
 import           Data.List                   (intersperse)
 import           Data.Maybe                  (isJust)
-import           Data.Ouro.Error.Types       (OuroError)
 import           Data.Ouro.Lisp.Analysis.Forms (BlockTarget (..), determineBlockTarget)
-import qualified Data.Ouro.Lisp.Lexer        as LX
 import           Data.Ouro.Lisp.Module.Types (Associativity (..), Fixity (..), HigherExpression (..), Import (..),
                                               SomeFunction (..))
 import qualified Data.Ouro.Lisp.Module.Types as M
-import           Data.Ouro.Lisp.Parser       (ParseState (..), collectHigherExpressions)
 import           Data.Ouro.ML.Parser         (ParsedDecl (..), foldProse)
-import           Data.Ouro.Lisp.Canon.Traverse (bottomUp)
 import           Data.Ouro.ML.Fixity         (alike, builtinFixities, tighterIn)
 import           Data.Ouro.ML.Spelling       (isOperatorName, numberText, operatorValue, quoted,
                                               typeName, valueName)
 import qualified Data.Ouro.Lisp.Surface      as S
-import qualified Data.Ouro.Lisp.Tokens       as Tkn
 import qualified Data.Ouro.Refinement.Type   as R
 import           Data.Text                   (Text)
 import qualified Data.Text                   as T
-import           Text.Megaparsec             (SourcePos, sourceLine, unPos)
-import qualified Text.Megaparsec.Pos         as MP
-
-
--- A file converted: its ML text, and each form the ML has no spelling for, by where it was
-data Conversion = Conversion
-    { convertedText :: Text
-    , unconverted   :: [(SourcePos, Text)]
-    } deriving (Show)
-
-
--- A Lisp file, read in its own order, written as ML Ouro: its declarations in turn, each after
--- the comments written above it
-convertLisp :: FilePath -> Text -> Either OuroError Conversion
-convertLisp file source = do
-    tokens <- LX.tokenize file source
-    let start = case tokens of
-                    t : _ -> Tkn.pos t
-                    []    -> MP.initialPos file
-    (read', _) <- runStateT (collectHigherExpressions []) (ParseState tokens (start, ")"))
-    let rewritten = map adjoinCalls read'
-        decls     = map snd rewritten
-        -- record/adjoin needs std/record, unless a module named record is imported already
-        needed    = or (map fst rewritten) && not (any importsRecord decls)
-        comments  = commentLines source
-        placed    = [ (declLine d, d) | d <- decls ]
-        lastImport = case [ line' | (line', PImport _) <- placed ] of
-                         [] -> 0
-                         ls -> maximum ls
-        -- The module's refinements, whose names its export writes as types
-        refinements = [ name | PFunction (SomeFunction (Function M.RefinementKind _ name _ _ _ _)) <- decls ]
-        withImport line' d = case (needed, line' == lastImport, d) of
-                                 (True, True, PImport _) -> printDecl refinements d <> stdApart d <> "import std/record\n"
-                                 _otherwise              -> printDecl refinements d
-        stdApart d = case rootOf d of
-                         Just "std" -> ""
-                         _other     -> "\n"
-        opening   = case (needed, lastImport) of
-                        (True, 0) -> ["import std/record\n"]
-                        _other    -> []
-        pieces    = [ (rootOf d, comment, comment <> withImport line' d)
-                    | ((line', d), previous) <- zip placed (0 : map fst placed)
-                    , let comment = commentsBefore comments previous line' ]
-        chunks    = opening <> grouped pieces
-        trailing = commentsBefore comments (maybe 0 fst (lastOf placed)) maxBound
-        written  = T.intercalate "\n" (filter (not . T.null) (chunks <> [trailing]))
-    pure (Conversion (T.stripEnd written <> "\n") (concatMap unspelt decls))
-    where
-    lastOf xs = case reverse xs of
-        x : _ -> Just x
-        []    -> Nothing
-
-    -- The imports grouped by their root, linked_art/ apart from aat/ and std/: an import with no
-    -- comment above it joins the one before it, of the same root, with no blank line between
-    grouped = \case
-        (Just root, comment, first) : (Just root', "", next) : rest
-            | root == root'
-            -> grouped ((Just root, comment, first <> next) : rest)
-        (_, _, chunk) : rest
-            -> chunk : grouped rest
-        []
-            -> []
-
-    -- An import's root, std of std/text; nothing for any other declaration
-    rootOf = \case
-        PImport imp -> Just (T.takeWhile (/= '/') (importPath imp))
-        _other      -> Nothing
-
-
--- adjoin with its additions written loose, (adjoin r :k v :l w), as ML writes it: a call of
--- record/adjoin, its additions one record, record/adjoin r (k = v l = w); a step of a threading
--- has its base given. Whether any was rewritten, as std/record is then imported. Additions of
--- another kind, an element or an inlay among them, are left, unspelt.
-adjoinCalls :: ParsedDecl -> (Bool, ParsedDecl)
-adjoinCalls = \case
-    PFunction (SomeFunction (Function kind pos name doc params result body))
-        -> let body' = rewrite body in (body' /= body, PFunction (SomeFunction (Function kind pos name doc params result body')))
-    PGraph (Graph pos name body)
-        -> let body' = rewrite body in (body' /= body, PGraph (Graph pos name body'))
-    other
-        -> (False, other)
-    where
-    rewrite = bottomUp $ \case
-        S.Form pos (S.Symbol sPos "adjoin" : items)
-            | (base, additions@(_ : _)) <- span (not . isPair) items, length base <= 1, all isPair additions
-            -> S.Form pos (S.Symbol sPos "record/adjoin" : base <> [S.Form pos additions])
-        other
-            -> other
-
-    isPair = \case
-        S.Form _ (S.Symbol _ "%attr" : _) -> True
-        _other                            -> False
-
--- An import whose qualifier is record, std/record's or ouro/prim/record's
-importsRecord :: ParsedDecl -> Bool
-importsRecord = \case
-    PImport imp -> M.qualifierOf imp == "record"
-    _other      -> False
-
-
--- The whole-line comments of a source, by line, their ';' taken off
-commentLines :: Text -> [(Int, Text)]
-commentLines source =
-    [ (n, T.strip (T.dropWhile (== ';') stripped))
-    | (n, l) <- zip [1 ..] (T.lines source)
-    , let stripped = T.stripStart l
-    , ";" `T.isPrefixOf` stripped ]
-
--- The comments after one line and before another, as one ML comment, with a blank line before
-commentsBefore :: [(Int, Text)] -> Int -> Int -> Text
-commentsBefore comments after before =
-    case [ c | (n, c) <- comments, n > after, n < before ] of
-        []    -> ""
-        lines' -> "(* " <> T.intercalate "\n   " lines' <> " *)\n"
-
-declLine :: ParsedDecl -> Int
-declLine = \case
-    PFunction (SomeFunction (Function _ pos _ _ _ _ _)) -> lineOf pos
-    PGraph (Graph pos _ _)                              -> lineOf pos
-    PImport imp                                         -> lineOf (importPos imp)
-    PExport pos _                                       -> lineOf pos
-    PInfix fixity                                       -> lineOf (fixityPos fixity)
-
-lineOf :: SourcePos -> Int
-lineOf = unPos . sourceLine
+import           Text.Megaparsec             (SourcePos, initialPos)
 
 
 -- A declaration as ML Ouro, ending with a line break: a blank line before each definition. The
@@ -342,7 +209,7 @@ arrayElements = \case
     _notAnArray
         -> Nothing
     where
-    undefinedPos = MP.initialPos ""
+    undefinedPos = initialPos ""
 
 -- adjoin's additions written loose, :k v, which ML has no spelling for until adjoin takes a
 -- record of them (the switch)

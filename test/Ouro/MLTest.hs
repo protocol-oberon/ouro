@@ -1,3 +1,4 @@
+{-# LANGUAGE GADTs             #-}
 {-# LANGUAGE OverloadedStrings #-}
 module Ouro.MLTest
 ( layout
@@ -14,13 +15,13 @@ module Ouro.MLTest
 
 import           Data.Ouro                   (CompilationResult (..), compile, defaultOptions, toJSON)
 import           Data.Ouro.Lisp.Canon        (canonicalModule)
-import           Data.Ouro.Lisp.Module.Types (Module (..))
+import           Data.Ouro.Lisp.Module.Types (FunctionKind (..), HigherExpression (..), Module (..), SomeFunction (..))
 import           Data.Ouro.Error.Types       (OuroError, OuroWarning)
 import qualified Data.Text.Lazy              as TL
 import           Utils                       (fixedGap, squash)
 import           Data.Ouro.ML.Fixity         (builtinFixities, coherent, groupModule)
 import qualified Data.Ouro.ML.Parser         as ML
-import           Data.Ouro.ML.Printer        (Conversion (..), convertLisp)
+import           Data.Ouro.ML.Fmt            (printDecl)
 import           Data.Text                   (Text)
 import qualified Data.Text                   as T
 import           Hedgehog
@@ -132,13 +133,6 @@ knownMLGaps = Group "ML Ouro: known gaps"
           "let f (xs : Array (Number ∩ α)) : α = xs")
     , ("gap 82 (fixed): an error in a parameter's type is reported at its (", fixedGap $ refusedWith "line 1, col 7" "unexpected '('"
           "let f (x : Array ]) = x")
-    , ("gap 83: a lone maplet type converts closed, its record type without ..", withTests 1 . property $
-          case convertLisp "p.ouro" "(define/refinement p <r ⊢ <k ↦ number>>)" of
-              Right (Conversion converted _) -> do
-                                                annotate (T.unpack converted)
-                                                assert ("Record k -> Number" `T.isInfixOf` converted)
-                                                assert (not (".." `T.isInfixOf` converted))
-              Left err                       -> annotateShow err >> failure)
     , ("gap 84 (fixed): a boolean has no spelling in a type", fixedGap $ mlFailsToParse "let f (x : true) = x")
     , ("gap 85 (fixed, with gap 114): in a set-builder, x ∈ Has k and x ∈ ( … ) is refused", fixedGap $ mlFailsToParse (ml
           [ "refinement P = <w ∈ Record : w ∈ Has a and w ∈ (Record a -> Number ..)>" ]))
@@ -153,10 +147,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("a text's escapes, \\r among them",         mlCompiles "let out : Document =\n  r = \"a\\rb\\tc\\\"d\\\\e\"\n" "{\"r\": \"a\\rb\\tc\\\"d\\\\e\"}")
     , ("and a code point, \\u{2028}",              mlCompiles "let out : Document =\n  r = \"a\\u{2028}b\\u{1}c\"\n" "{\"r\": \"a\x2028\&b\\u0001c\"}")
     , ("an escape it does not know is refused",    mlFailsToParse "let out : Document =\n  r = \"a\\qb\"\n")
-    , ("and the conversion writes the Lisp's so",  withTests 1 . property $
-          case convertLisp "p.ouro" "(document g (:r \"a\\rb\\x2028\\&c\"))" of
-              Right (Conversion converted _) -> annotate (T.unpack converted) >> assert ("\"a\\rb\\u{2028}c\"" `T.isInfixOf` converted)
-              Left err                       -> annotateShow err >> failure)
+    , ("and the printer writes them so",           printsWith "let out : Document =\n  r = \"a\\rb\\u{2028}c\"\n" "\"a\\rb\\u{2028}c\"")
     , ("gap 95 (fixed): .. right before a set-builder's > is refused", fixedGap $ mlFailsToParse openBeforeClose)
     , ("an open record type ends a set-builder",   mlCompiles openBeforeClose "{\"r\": true}")
     , ("gap 96 (fixed): a qualified type after ∈ is refused", fixedGap $ mlFailsToParse qualifiedAsked)
@@ -197,24 +188,8 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 90 (fixed): an import has no other name, as", fixedGap $ mlFailsToParse "import aat/currency/iso as currency_iso\nlet g : Document =\n  r = 1\n")
     , ("an import under another name, as",         mlCompiles "import aat/currency/iso as currency_iso\nlet out : Document =\n  r = currency_iso/us_dollars\n"
                                                    "{\"r\": {\"id\": \"http://vocab.getty.edu/aat/300411994\", \"type\": \"Currency\", \"_label\": \"US Dollars\", \"notation\": \"USD\"}}")
-    , ("and the conversion writes it so",          withTests 1 . property $
-          case convertLisp "p.ouro" "(import aat/currency/iso as currency-iso)\n(document g (:r 1))" of
-              Right (Conversion converted unspelt) -> do
-                                                      annotate (T.unpack converted)
-                                                      assert ("import aat/currency/iso as currency_iso\n" `T.isPrefixOf` converted && null unspelt)
-              Left err                             -> annotateShow err >> failure)
-    , ("gap 92: a fn of no parameters converts unlisted, to fn =>", withTests 1 . property $
-          case convertLisp "p.ouro" "(document g (let ($f (fn () 1)) (:r (f))))" of
-              Right (Conversion converted unspelt) -> do
-                                                      annotate (T.unpack converted)
-                                                      assert ("fn  =>" `T.isInfixOf` converted && null unspelt)
-              Left err                             -> annotateShow err >> failure)
-    , ("gap 92: a let of several bodies converts unlisted, its binder raw", withTests 1 . property $
-          case convertLisp "p.ouro" "(document g (:r (let ($a 1) a a)))" of
-              Right (Conversion converted unspelt) -> do
-                                                      annotate (T.unpack converted)
-                                                      assert ("%binder" `T.isInfixOf` converted && null unspelt)
-              Left err                             -> annotateShow err >> failure)
+    , ("and the printer writes it so",             printsWith "import aat/currency/iso as currency_iso\nlet out : Document =\n  r = 1\n"
+                                                   "import aat/currency/iso as currency_iso\n")
     , ("gap 91: has r _label, as the converter writes the Lisp's, is refused", mlFailsToParse (ml
           [ "refinement Labelled = <r ∈ Record : has r _label>"
           , "let out : Document ="
@@ -351,10 +326,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           fixedGap $ refusedWith "line 2, col 9" "this line is at column 9, not right of 9" (ml [ "let r = [ 1", "        | 2 ]" ]))
     , ("gap 87 (fixed): an export cannot name a refinement as a type", fixedGap $ mlFailsToParse exportsTitled)
     , ("an export names a refinement as a type",  mlCompiles exportsTitled "{\"titled\": true}")
-    , ("and the conversion writes it so",         withTests 1 . property $
-          case convertLisp "p.ouro" "(export titled)\n(define/refinement titled <r ⊢ record>)" of
-              Right (Conversion converted _) -> annotate (T.unpack converted) >> assert ("export Titled\n" `T.isPrefixOf` converted)
-              Left err                       -> annotateShow err >> failure)
+    , ("and the printer writes it so",            printsWith exportsTitled "export Titled\n")
     ]
     where
     openBeforeClose = ml
@@ -386,10 +358,6 @@ keysAsData = Group "ML Ouro: keys as data"
           [ "let r = (classified_as = 1)"
           , "let out : Document ="
           , "  asked = r ∈ Has classified_as" ]) "{\"asked\": true}")
-    , ("a value pattern heading a branch, listed unspelt", withTests 1 . property $
-          case convertLisp "p.ouro" "(define/procedure f (s) (case s ((:found () ?..rest) true) (otherwise false)))" of
-              Right (Conversion _ unspelt) -> map snd unspelt === ["a value pattern heading a case branch"]
-              Left err                     -> annotateShow err >> failure)
     ]
 
 -- A name's case says its kind: a type's in Big-Kebab-Case, one spelling; a type variable Lean's
@@ -417,12 +385,7 @@ typedLambdas = Group "ML Ouro: a fn's typed parameters"
     , ("beside one untyped",                       mlCompiles "let out : Document =\n  r = fold [ 1 | 2 ] 0 (fn sum (n : Number) => sum + n)\n" "{\"r\": 3}")
     , ("an argument outside it is refused, blamed on the fn", mlFails
           "let out : Document =\n  r = f \"x\"\n  where f = fn (n : Number) => n\n" ["role = ArgumentOf Lambda 1"])
-    , ("and the conversion writes it so",          withTests 1 . property $
-          case convertLisp "p.ouro" "(define/constant f (fn (<n ⊢ number>) n))" of
-              Right (Conversion converted unspelt) -> do
-                                                      annotate (T.unpack converted)
-                                                      assert ("fn (n : Number) => n" `T.isInfixOf` converted && null unspelt)
-              Left err                             -> annotateShow err >> failure)
+    , ("and the printer writes it so",             printsWith "let f = fn (n : Number) => n\nlet out : Document =\n  r = 1\n" "fn (n : Number) => n")
     ]
 
 -- A type's argument is a value, so a computed one is written as an expression, in parentheses
@@ -432,43 +395,51 @@ computedArguments = Group "ML Ouro: a type's argument computed"
     , ("in a signature",                           mlCompiles "let f (n : Gt (1 + 1)) = n\nlet out : Document =\n  r = f 3\n" "{\"r\": 3}")
     , ("refusing what is outside it",              mlFails "let f (n : Gt (1 + 1)) = n\nlet out : Document =\n  r = f 2\n" ["RefinementFailed"])
     , ("an argument that errs is the check's error", mlFails "let f (n : Gt (1 / 0)) = n\nlet out : Document =\n  r = f 2\n" ["zero"])
-    , ("and the conversion writes it so",          withTests 1 . property $
-          case convertLisp "p.ouro" "(define/procedure f (<n ⊢ (gt (+ limit 1))>) n)" of
-              Right (Conversion converted unspelt) -> do
-                                                      annotate (T.unpack converted)
-                                                      assert ("Gt (limit + 1)" `T.isInfixOf` converted && null unspelt)
-              Left err                             -> annotateShow err >> failure)
+    , ("and the printer writes it so",             printsWith "let limit = 1\nlet f (n : Gt (limit + 1)) = n\nlet out : Document =\n  r = 1\n" "Gt (limit + 1)")
     ]
 
--- The printer's layout: a signature that fits kept on the let's line, a longer one F*'s; imports by root
+-- The printer's layout, ouro fmt's: a signature that fits kept on the let's line, a longer one F*'s
 printerLayout :: Group
 printerLayout = Group "ML Ouro: the printer's layout"
-    [ ("a short signature on the let's line",     convertsTo
-          "(define/procedure concept ⊢ record (<slug ⊢ line> <label ⊢ line>) (:id slug :_label label))"
+    [ ("a short signature on the let's line",     printsAs
+          "let concept (slug : Line) (label : Line) : Record =\n  id = slug\n  _label = label\n"
           [ "let concept (slug : Line) (label : Line) : Record ="
           , "  id     = slug"
           , "  _label = label" ])
-    , ("a long one laid out as F*'s",             convertsTo
-          ( "(define/procedure acquisition ⊢ record (<buyer ⊢ record> <seller ⊢ record> <object ⊢ record>"
-            <> " <amount ⊢ number> <currency ⊢ record>) (:buyer buyer :seller seller))" )
+    , ("a long one laid out as F*'s",             printsAs
+          ( "let acquisition (buyer : Record) (seller : Record) (object : Record) (amount : Number) (currency : Record) : Record =\n"
+            <> "  buyer = buyer\n  seller = seller\n" )
           [ "let acquisition (buyer : Record) (seller : Record) (object : Record) (amount : Number) (currency : Record)"
           , "  : Record"
           , "  = buyer  = buyer"
           , "    seller = seller" ])
-    , ("imports grouped by root",                 convertsTo
-          "(import linked-art/base) (import linked-art/vocab) (import aat/place-type) (import std/text)"
-          [ "import linked_art/base"
-          , "import linked_art/vocab"
-          , ""
-          , "import aat/place_type"
-          , ""
-          , "import std/text" ])
     ]
     where
-    convertsTo source expected = withTests 1 . property $
-        case convertLisp "p.ouro" source of
-            Right (Conversion converted _) -> T.lines (T.strip converted) === expected
-            Left err                       -> annotateShow err >> failure
+    printsAs source expected = withTests 1 . property $
+        case printed source of
+            Right written -> T.lines (T.strip written) === expected
+            Left err      -> annotateShow err >> failure
+
+-- An ML program as the printer writes it back, its declarations in the order written
+printed :: Text -> Either OuroError Text
+printed source = do
+    decls <- ML.parseText "p.ouro" source
+    pure (T.concat (map (printDecl (refinementsOf decls)) decls))
+    where
+    refinementsOf :: [ML.ParsedDecl] -> [Text]
+    refinementsOf decls = concatMap refinementOf decls
+
+    refinementOf :: ML.ParsedDecl -> [Text]
+    refinementOf = \case
+        ML.PFunction (SomeFunction (Function RefinementKind _ name _ _ _ _)) -> [name]
+        _other                                                              -> []
+
+-- The printer writes the program with the given text in it
+printsWith :: Text -> Text -> Property
+printsWith source fragment = withTests 1 . property $
+    case printed source of
+        Right written -> annotate (T.unpack written) >> assert (fragment `T.isInfixOf` written)
+        Left err      -> annotateShow err >> failure
 
 mlFailsToParse :: Text -> Property
 mlFailsToParse source = withTests 1 . property $

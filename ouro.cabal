@@ -103,17 +103,14 @@ library
         Data.Ouro.Lisp.Eval.Structural
         Data.Ouro.Lisp.Eval.Types
         Data.Ouro.Lisp.Function
-        Data.Ouro.Lisp.Lexer
         Data.Ouro.Lisp.Module.Bundled
         Data.Ouro.Lisp.Module.Loader
         Data.Ouro.Lisp.Module.Prim
         Data.Ouro.Lisp.Module.Types
-        Data.Ouro.Lisp.Parser
         Data.Ouro.Lisp.Surface
-        Data.Ouro.Lisp.Tokens
         Data.Ouro.ML.Fixity
+        Data.Ouro.ML.Fmt
         Data.Ouro.ML.Parser
-        Data.Ouro.ML.Printer
         Data.Ouro.ML.Spelling
         Data.Ouro.Refinement
         Data.Ouro.Refinement.Check

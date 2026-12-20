@@ -12,11 +12,9 @@ import           Data.Ouro.Error.Diagnostics (bodyIsAType, bodyOfTrue, booleanIn
                                               deprecatedSyntax, emptyRecordType, emptyType, notKebabCase,
                                               resultOutside, unreachableBranch, unstatedResult,
                                               parenthesisedResult,
-                                              procedureOfNoParameters,
                                               refinementNamedAsVariable,
                                               refinementOverValue,
                                               shadowedBuiltin,
-                                              tripleQuotedString,
                                               undocumentedRefinement)
 import           Data.Ouro.Error.Types       (OuroWarning (..))
 import           Data.Maybe                  (isJust)
@@ -25,7 +23,6 @@ import qualified Data.Ouro.Lisp.Eval.Types   as L
 import           Data.Ouro.Lisp.Function     (specialForms)
 import qualified Data.Ouro.Lisp.Module.Types as M
 import qualified Data.Ouro.Lisp.Surface      as S
-import qualified Data.Ouro.Lisp.Tokens       as Tkn
 import           Control.Monad.Reader        (runReader)
 import qualified Data.Ouro.Internal.Expr     as I
 import           Data.Ouro.Lisp.Canon.Guards (guardOperators)
@@ -38,85 +35,7 @@ import qualified Data.Set                    as Set
 import           Data.Text                   (Text)
 import qualified Data.Text                   as T
 import           Lens.Micro                  ((^.))
-import           Text.Megaparsec             (SourcePos (sourceColumn, sourceLine), initialPos, unPos)
-
-
--- Checks the tokens, for what the parsed tree does not keep. (WRN0000, a string after the old
--- hash-marked empty record or array, was read here, and retired: gap 41.)
-lintTokens :: [Tkn.Token] -> [OuroWarning]
-lintTokens =
-    \case
-     -- A define/procedure of no parameters, (define/procedure c () value) or with a return
-     -- type, (define/procedure c ⊢ string () value), is a constant: define/constant says so.
-     -- The parsed tree does not keep which keyword was written, so it is found in the tokens.
-     (Tkn.Token pos Tkn.OpenParen : more@(Tkn.Token _ Tkn.DefineProcedure : Tkn.Token _ (Tkn.Symbol name) : rest))
-         | Tkn.Token _ Tkn.OpenParen : Tkn.Token _ Tkn.CloseParen : _ <- afterReturnType rest
-         -> OuroWarning pos (procedureOfNoParameters name) : lintTokens more
-
-     -- graph, the old name of document: it still works, with a warning that names document
-     (Tkn.Token pos Tkn.RetiredGraph : rest)
-         -> OuroWarning pos (deprecatedSyntax "graph" "document") : lintTokens rest
-
-     -- string, the old name of text, read as text wherever it is written
-     (Tkn.Token pos (Tkn.Symbol "string") : rest)
-         -> OuroWarning pos (deprecatedSyntax "string" "text") : lintTokens rest
-
-     -- function, procedure and refinement together, which nothing does alike: a refinement is
-     -- a set, asked and asserted, and a procedure is called
-     (Tkn.Token pos (Tkn.Symbol "function") : rest)
-         -> OuroWarning pos (deprecatedSyntax "function" "procedure, or refinement") : lintTokens rest
-
-     -- (record :k p), the old record type, now built from maplet types, (record <k ↦ p>). A
-     -- record form is only ever a type, values being made, so it cannot be read for one.
-     (Tkn.Token pos Tkn.OpenParen : Tkn.Token _ (Tkn.Symbol "record") : rest@(Tkn.Token _ (Tkn.Attr _) : _))
-         -> OuroWarning pos (deprecatedSyntax "(record :k p)" "(record <k ↦ p>)") : lintTokens rest
-
-     -- The old hash-marked spellings still work until 0.8.0.0, each with a warning that names
-     -- what replaces it. A refinement's, written as a definition's return type, is now ⊢ p
-     (Tkn.Token _ definer : Tkn.Token _ (Tkn.Symbol _) : Tkn.Token pos (Tkn.RetiredRefinement p) : rest)
-         | definer `elem` [Tkn.DefineProcedure, Tkn.DefineConstant]
-         -> OuroWarning pos (deprecatedSyntax ("#" <> p) ("⊢ " <> p)) : lintTokens rest
-     (Tkn.Token _ (Tkn.Symbol "fn") : Tkn.Token pos (Tkn.RetiredRefinement p) : rest)
-         -> OuroWarning pos (deprecatedSyntax ("#" <> p) ("⊢ " <> p)) : lintTokens rest
-
-     -- A refinement at the end of a form is satisfies's, which asks: a case head's
-     -- (satisfies #p) is now (∈ p), and (satisfies x #p) is <x ∈ p>
-     (Tkn.Token pos Tkn.OpenParen : Tkn.Token _ (Tkn.Symbol "satisfies") : Tkn.Token _ (Tkn.RetiredRefinement p)
-        : rest@(Tkn.Token _ Tkn.CloseParen : _))
-         -> OuroWarning pos (deprecatedSyntax ("(satisfies #" <> p <> ")") ("(∈ " <> p <> ")")) : lintTokens rest
-     (Tkn.Token pos (Tkn.RetiredRefinement p) : rest@(Tkn.Token _ Tkn.CloseParen : _))
-         -> OuroWarning pos (deprecatedSyntax ("(satisfies x #" <> p <> ")") ("<x ∈ " <> p <> ">")) : lintTokens rest
-
-     -- Anywhere else it asserts, as <x ⊢ p> does, of a value or a parameter
-     (Tkn.Token pos (Tkn.RetiredRefinement p) : rest)
-         -> OuroWarning pos (deprecatedSyntax ("#" <> p) ("<x ⊢ " <> p <> ">")) : lintTokens rest
-
-     (Tkn.Token pos Tkn.RetiredEmptyRecord : rest)
-         -> OuroWarning pos (deprecatedSyntax "#record-empty" "(make record)") : lintTokens rest
-     (Tkn.Token pos Tkn.RetiredEmptyArray : rest)
-         -> OuroWarning pos (deprecatedSyntax "#array-empty" "(make array)") : lintTokens rest
-
-     -- """Spring""": an empty string, then a string opening where it closed, two columns on,
-     -- which only a triple quote writes; "" "x", written apart, is two strings
-     (Tkn.Token pos (Tkn.String "") : rest@(Tkn.Token next (Tkn.String _) : more))
-         | sourceLine next == sourceLine pos
-         , unPos (sourceColumn next) == unPos (sourceColumn pos) + 2
-         -> OuroWarning pos tripleQuotedString : lintTokens more
-         | otherwise
-         -> lintTokens rest
-
-     -- Structural recursion to keep scanning down the token stream
-     (_ : rest) -> lintTokens rest
-     []         -> []
-
-    where
-    -- The tokens after a definition's return type, ⊢ and a refinement's name, or a refinement in
-    -- its old spelling, if it has one
-    afterReturnType = \case
-        Tkn.Token _ (Tkn.Symbol "assert") : Tkn.Token _ (Tkn.Symbol _) : rest
-                                                   -> rest
-        Tkn.Token _ (Tkn.RetiredRefinement _) : rest -> rest
-        tokens                                     -> tokens
+import           Text.Megaparsec             (SourcePos, initialPos)
 
 
 -- lintModule.
