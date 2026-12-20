@@ -1,23 +1,10 @@
-Warning [WRN0001]: 'get' is now written 'a binder where the record is asked: (r : Record k -> ?v ..), or r | Record k -> ?v .. = …'
-  ┌── │SYN0003-TargetMismatchAttr.ouro:3:7│
-  │
-3 │   r = get [ 1 | 2 ] 1.5
-  │       ^
-  │       Instead: a binder where the record is asked: (r : Record k -> ?v ..), or r | Record k -> ?v .. = …
-  │ 
-
-'get' still works, as 'a binder where the record is asked: (r : Record k -> ?v ..), or r | Record k -> ?v
-.. = …' does, and will be an error in a later version.
-
-Perhaps write 'a binder where the record is asked: (r : Record k -> ?v ..), or r | Record k -> ?v .. = …'
-in its place.
 Error [SYN0003]: Target Mismatch
-  ┌── │SYN0003-TargetMismatchAttr.ouro:3:21│
+  ┌── │SYN0003-TargetMismatchAttr.ouro:3:31│
   │
-3 │   r = get [ 1 | 2 ] 1.5
-  │                     ^
-  │                     Expected: a whole number to index an Array with
-  │                     Got:      1.5
+3 │   r = image (k = [ 1 | 2 ]) k 0
+  │                               ^
+  │                               Expected: a key
+  │                               Got:      0
   │ 
 
-An index in a path counts the elements of an Array: (get r part 0) is the first part.
+A path reads keys. An Array's elements are read with a case: xs | [ ?first | ?..rest ] = ….

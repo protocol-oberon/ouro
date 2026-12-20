@@ -53,7 +53,7 @@ names = Group "Static analysis: names are checked where they are written"
                                                                 "let f =\n  a = b\n  b = 1\nlet g : Document =\n  r = 1\n")
     , ("a let binding never sees itself",         importsFailAt "SCP0000" ("inline-test", 3, 13) ["variableName = \"x\""] []
                                                                 "let f =\n  x\n  where x = x\nlet g : Document =\n  r = 1\n")
-    , ("a path's keys are not names",             compilesToJSON "let f r = get r nope\nlet g : Document =\n  r = 1\n"
+    , ("has's key is not a name",                 compilesToJSON "let f r = has r nope\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
     ]
 
@@ -149,9 +149,9 @@ recursion = Group "Static analysis: recursion goes down into a value"
       -- What goes down: a part of a parameter, passed on
     , ("a hole of a case pattern",                compilesToJSON "let f n =\n  n\n    | [?h | ?..t] = f t\n    | otherwise = 0\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
-    , ("a path into it",                          compilesToJSON "let f n = f (get n part)\nlet g : Document =\n  r = 1\n"
+    , ("a key's value, by a binder",              compilesToJSON "let f (n : Record part -> ?p ..) = f p\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
-    , ("a let binding of a part",                 compilesToJSON "let f n =\n  f p\n  where p = get n part\nlet g : Document =\n  r = 1\n"
+    , ("a where binding of a part",               compilesToJSON "let f (n : Record part -> ?q ..) =\n  f p\n  where p = q\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
     , ("an element, through map by name",         compilesToJSON "let f x = map x f\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
@@ -159,11 +159,11 @@ recursion = Group "Static analysis: recursion goes down into a value"
                                                                  "{\"r\": 1}")
     , ("an element of image, through forall",     compilesToJSON "let named n = forall (image n part) named\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
-    , ("mutual, one call going down is enough",   compilesToJSON "let f n = h n\nlet h n = f (get n b)\nlet g : Document =\n  r = 1\n"
+    , ("mutual, one call going down is enough",   compilesToJSON "let f n = h n\nlet h (n : Record b -> ?p ..) = f p\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
-    , ("one parameter going down is enough",      compilesToJSON "let f n acc = f (get n part) (acc + 1)\nlet g : Document =\n  r = 1\n"
+    , ("one parameter going down is enough",      compilesToJSON "let f (n : Record part -> ?p ..) acc = f p (acc + 1)\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
-    , ("arguments that change places",            compilesToJSON "let f a b = f b (get a k)\nlet g : Document =\n  r = 1\n"
+    , ("arguments that change places",            compilesToJSON "let f (a : Record k -> ?p ..) b = f b p\nlet g : Document =\n  r = 1\n"
                                                                  "{\"r\": 1}")
 
       -- What does not: the same value, a value computed, or one no part of a parameter
@@ -173,20 +173,18 @@ recursion = Group "Static analysis: recursion goes down into a value"
                                                                 "let f n = f (n + 1)\nlet g : Document =\n  r = 1\n")
     , ("a number counting down",                  failsWith "A number counting down is not a part."
                                                                 "let f n =\n  n\n    | 0 = 0\n    | otherwise = f (n - 1)\nlet g : Document =\n  r = 1\n")
-    , ("get-or may pass its fallback, again",     failsWith "'f' calls itself, and might never finish."
-                                                                "let f n = f (get_or n [ ] part)\nlet g : Document =\n  r = 1\n")
     , ("a rest hole alone may be all of it",      failsWith "'f' calls itself, and might never finish."
                                                                 "let f n =\n  n | [?..t] = f t\n    | otherwise = 0\nlet g : Document =\n  r = 1\n")
     , ("a let binding of the whole",              failsWith "'f' calls itself, and might never finish."
                                                                 "let f n =\n  f m\n  where m = n\nlet g : Document =\n  r = 1\n")
     , ("a sibling of the parameter's name is not it", failsWith "'f' calls itself, and might never finish."
-                                                                "let f n =\n  f m\n  where n = 1\n        m = get n k\nlet g : Document =\n  r = 1\n")
+                                                                "let k_of (r : Record k -> ?q ..) = q\nlet f n =\n  f m\n  where n = (k = 1)\n        m = k_of n\nlet g : Document =\n  r = 1\n")
     , ("one way round that does not go down",     failsWith "'f' calls itself, and might never finish."
                                                                 "let f n =\n  n\n    | [?h | ?..t] = f t\n    | otherwise = f n\nlet g : Document =\n  r = 1\n")
     , ("arguments that change places, neither going down", failsWith "'f' calls itself, and might never finish."
                                                                 "let f a b = f b a\nlet g : Document =\n  r = 1\n")
     , ("a part captured by a fn is not the fn's parameter", failsWith "'f' calls itself, through f "
-                                                                "let f n =\n  g 1\n  where g = fn y => f (get n k)\nlet g : Document =\n  r = 1\n")
+                                                                "let f (n : Record k -> ?p ..) =\n  g 1\n  where g = fn y => f p\nlet g : Document =\n  r = 1\n")
     ]
 
 
@@ -211,8 +209,8 @@ descending = Group "Recursion: a call that goes down into a value runs"
                                                                  "{\"r\": 1}")
 
       -- An error is no part of a value, so it ends the recursion
-    , ("a path past a leaf ends at its error",    failsWithout "a recursive function call"
-                                                                "let f n = f (get n part)\nlet g : Document =\n  r = f (part = (part = 1))\n")
+    , ("a part past a leaf ends at its error",    failsWithout "a recursive function call"
+                                                                "let f (n : Record part -> ?p ..) = f p\nlet g : Document =\n  r = f (part = (part = 1))\n")
     , ("an error in an argument ends it",         failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
                                                                 "let f n junk =\n  n\n    | [?h | ?..t] = f t (1 + \"a\")\n    | otherwise = 0\nlet g : Document =\n  r = f [ 1 | 2 ] 0\n")
 

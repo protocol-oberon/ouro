@@ -499,18 +499,9 @@ size scope = \case
     S.Required _ _ _ inner -> size scope inner
     S.Form _ items
         | shadowsForm (bound scope) items                         -> Map.empty
-    S.Form _ (S.Symbol _ "get" : target : _ : _)                  -> partOf (size scope target)
-    S.Form _ (S.Symbol _ "get-or" : target : fallback : _ : _)
-        | empty fallback                                          -> noLargerThan (size scope target)
     S.Form _ (S.Symbol _ "image" : target : _ : _)                -> noLargerThan (size scope target)
     S.Form _ [S.Symbol _ "filter", xs, _]                         -> noLargerThan (size scope xs)
     _unknown                                                      -> Map.empty
-    where
-    empty = \case
-        S.Literal _ S.EmptyArr -> True
-        S.Literal _ S.EmptyRec -> True
-        S.Form _ []            -> True
-        _notEmpty              -> False
 
 -- An element of an Array of known size is a part of it
 elementSize :: Scope -> S.Expr -> Size
@@ -873,11 +864,8 @@ form pos items = withScope $ \here -> case items of
     S.Symbol _ "attr" : _                            -> mempty
 
     -- A path's keys are not names
-    S.Symbol _ "get" : target : _path                -> names target
     S.Symbol _ "has" : target : _ : _                -> names target
     S.Symbol _ "has" : _                             -> mempty
-    S.Symbol _ "get-or" : target : fallback : _ : _  -> names target <> names fallback
-    S.Symbol _ "get-or" : _                          -> mempty
     S.Symbol _ "image" : target : _ : _              -> names target
     S.Symbol _ "image" : _                           -> mempty
 

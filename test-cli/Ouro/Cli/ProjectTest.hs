@@ -142,7 +142,7 @@ projectsOnDisk = Group "Builds: projects on disk"
     where
     package settings = ("package.ouro", "let package : Document = " <> settings)
     helpers root     = (root <> "/helpers.ouro", "export greet\nlet greet n = \"Hello, \" ++ n")
-    broken           = "let g : Document =\n  r = get [ ] 5"
+    broken           = "let g : Document =\n  r = 1 / 0"
 
 
 -- Vendored libraries: each folder of vendor/ a collection, imported by its name, its modules
@@ -197,7 +197,7 @@ vendoredLibraries = Group "Builds: vendored libraries"
     ]
     where
     person file = (file, "export person\nlet person n = \"Person: \" ++ n")
-    broken      = "let g : Document =\n  r = get [ ] 5"
+    broken      = "let g : Document =\n  r = 1 / 0"
 
     -- Only a file system that ignores case, as Windows' and macOS's do, finds the file, which
     -- is then refused (BLD0014); any other does not find it (SCP0006)
@@ -233,7 +233,7 @@ chosenGraphs = Group "Builds: the graphs chosen"
     where
     package settings = ("package.ouro", "let package : Document = " <> settings)
     two            = ("a.ouro", "let x : Document =\n  r = 1\nlet y : Document =\n  r = 2")
-    broken           = ("b.ouro", "let g : Document =\n  r = get [ ] 5")
+    broken           = ("b.ouro", "let g : Document =\n  r = 1 / 0")
 
 
 -- Modules in files on disk, read as the command line reads them: from the directory of the
@@ -256,8 +256,8 @@ modulesOnDisk = Group "Modules: imported from files on disk"
                                                                 "{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}")
     , ("a missing module says where it looked",    onDiskFails "missing" [main' "import nope\nlet g : Document =\n  r = 1"]
                                                                (\dir -> ("SCP0006", dir </> "main.ouro", 1, 1, ["Looked for " <> T.pack (dir </> "nope.ouro")])))
-    , ("an error in a module is in its file",      onDiskFails "broken" [("broken.ouro", "export bad\nlet bad = get [ ] 5"), main' "import broken\nlet g : Document =\n  r = broken/bad"]
-                                                               (\dir -> ("SCP0003", dir </> "broken.ouro", 2, 19, ["attemptedIndex = 5"])))
+    , ("an error in a module is in its file",      onDiskFails "broken" [("broken.ouro", "export bad\nlet bad = 1 / 0"), main' "import broken\nlet g : Document =\n  r = broken/bad"]
+                                                               (\dir -> ("TYP0000", dir </> "broken.ouro", 2, 13, ["A non-zero Number divisor"])))
     , ("a cycle on disk",                          onDiskFails "cycle" [("a.ouro", "import b\nexport f\nlet f = 1"), ("b.ouro", "import a\nexport f\nlet f = 2"), main' "import a\nlet g : Document =\n  r = a/f"]
                                                                (\dir -> ("SCP0009", dir </> "b.ouro", 1, 1, ["cyclePath = [\"a\",\"b\",\"a\"]"])))
     , ("a module that is not UTF-8",               onDiskFails "not-utf8" [("latin.ouro", "export f\nlet f = \"café\""), main' "import latin\nlet g : Document =\n  r = latin/f"]
@@ -278,7 +278,7 @@ modulesOnDisk = Group "Modules: imported from files on disk"
 -- Temp/cli-mods\broken.ouro, because the module's name was joined to the path as written.
 slashedPath :: Property
 slashedPath = withTests 1 . property $ do
-    (dir, _) <- evalIO (compileOnDisk "slashed" [("broken.ouro", "export bad\nlet bad = get [ ] 5"), ("main.ouro", "import broken\nlet g : Document =\n  r = broken/bad")])
+    (dir, _) <- evalIO (compileOnDisk "slashed" [("broken.ouro", "export bad\nlet bad = 1 / 0"), ("main.ouro", "import broken\nlet g : Document =\n  r = broken/bad")])
     let written = map (\case '\\' -> '/'; c -> c) (dir </> "main.ouro")
     source <- evalIO (either (error . T.unpack) id <$> readSource written)
     result <- evalIO (compileFile written "g" source)
@@ -338,8 +338,8 @@ releaseRemovals = Group "Releases: what a version removes"
       -- The reads retired with get-or: get and has read one key, a step at a time
     , ("0.10.0.0: get is gone, binders in its place", removedBy [0, 10] $ refused "let g : Document =\n  r = get (x = 1) x\n")
     , ("0.10.0.0: get-or is gone",                   removedBy [0, 10] $ refused "let g : Document =\n  r = get_or (x = 1) 0 x\n")
-    , ("0.10.0.0: and a path in get or has",         removedBy [0, 10] $ refused "let g : Document =\n  a = get (x = (y = 1)) x y\n  b = has (x = 1) x y\n")
-    , ("0.10.0.0: and an index in get or has",       removedBy [0, 10] $ refused "let g : Document =\n  a = get [ 1 ] 0\n  b = has [ 1 ] 0\n")
+    , ("0.10.0.0: and a path in has",                removedBy [0, 10] $ refused "let g : Document =\n  b = has (x = (y = 1)) x y\n")
+    , ("0.10.0.0: and an index in has",              removedBy [0, 10] $ refused "let g : Document =\n  b = has [ 1 ] 0\n")
       -- The lattice: a type that holds no value is an error where it is written, never reached
     , ("0.10.0.0: an empty type is an error",        removedBy [0, 10] $ refused "let f (x : Number ∩ Text) = x\nlet g : Document =\n  ok = 1\n")
     , ("0.10.0.0: and a branch outside its stated type", removedBy [0, 10] $ refused "let k x : Text =\n  x | Number = 5\n    | otherwise = \"o\"\nlet g : Document =\n  r = k \"a\"\n")

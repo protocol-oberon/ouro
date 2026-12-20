@@ -23,7 +23,7 @@ import           Data.Ouro.Error.Diagnostics    (astCorruption, incorrectArity,
                                                  malformedCaseBranch,
                                                  missingOtherwise,
                                                  missingOtherwiseBlurb,
-                                                 missingPathKey, notARefinement,
+                                                 notARefinement,
                                                  refinementMismatch, targetMismatch,
                                                  typeMismatch,
                                                  unbalancedDelimiter,
@@ -60,7 +60,6 @@ import           Data.Ouro.Refinement           (Evaluator (..), Role (..),
 import qualified Data.Ouro.Refinement           as R
 import           Data.Text                      (Text)
 import qualified Data.Text                      as T
-import qualified Data.Vector                    as V
 import           Lens.Micro.Platform            ((%~), (.~), (^.))
 import           Text.Megaparsec                (SourcePos)
 
@@ -187,44 +186,19 @@ evalExpr expr = do
         S.Form pos (S.Symbol _ "attr" : _)
             -> pure (EvalError (removedAttrForm pos))
 
-        -- 'get' walks the evaluated value, so it works through functions, inlays and case
-        S.Form _ (S.Symbol _ "get" : rootTarget : pathExpressions)
-            -> case validatePath pathExpressions of
-                   Left  err  -> pure (EvalError err)
-                   Right keys -> (`getPath` keys) <$> evalExpr rootTarget
+        -- (has record key): whether the record has the key. One key, as a type asks one: a
+        -- nested key is asked with a nested type, and an element of an array with a case.
+        S.Form _ [S.Symbol _ "has", rootTarget, keyExpr]
+            -> case validateKey keyExpr of
+                   Left  err           -> pure (EvalError err)
+                   Right (key, keyPos) -> hasKey key keyPos <$> evalExpr rootTarget
 
-        -- (has record key ...): whether the path reaches a value. A missing key or an index
-        -- past the end is false; anything else that stops the walk is reported as get reports it.
-        S.Form _ (S.Symbol _ "has" : rootTarget : pathExpressions@(_ : _))
-            -> case validatePath pathExpressions of
-                   Left  err  -> pure (EvalError err)
-                   Right keys -> (\root -> case findPath root keys of
-                                               Nothing                -> Primitive (I.Boolean False)
-                                               Just err@(EvalError _) -> err
-                                               Just _found            -> Primitive (I.Boolean True))
-                                 <$> evalExpr rootTarget
-
-        -- (get-or record default key ...): the value at the path, or the default when a record
-        -- on the way has no such key or an Array no such index. The record comes first, as in
-        -- every path form, and the default before the path, whose end it would otherwise blur.
-        -- The default is evaluated only when it is used.
-        S.Form _ (S.Symbol _ "get-or" : rootTarget : defaultExpr : pathExpressions@(_ : _))
-            -> case validatePath pathExpressions of
-                   Left  err  -> pure (EvalError err)
-                   Right keys -> evalExpr rootTarget >>= \root -> case findPath root keys of
-                                     Nothing    -> evalExpr defaultExpr
-                                     Just value -> pure value
+        S.Form pos (S.Symbol _ "has" : _ : _ : _ : _)
+            -> pure (EvalError (oneKey pos))
 
         S.Form pos (S.Symbol _ "has" : _)
-            -> lexicalError "has is written (has record key ...): a Record, then the path of keys to look for."
-               & withBlurb "Perhaps write (has book ntp46), which is true when the Record has an attribute ntp46."
-               & OuroError pos
-               & EvalError
-               & pure
-
-        S.Form pos (S.Symbol _ "get-or" : _)
-            -> lexicalError "get-or is written (get-or record default key ...): a Record, the value to use when a key is missing, then the path of keys."
-               & withBlurb "Perhaps write (get-or book () ntp46), which is the Record's ntp46, or () when it has none."
+            -> lexicalError "has is written has r k: a Record, then the key to look for."
+               & withBlurb "Perhaps write has book ntp46, which is true when the Record has the key ntp46."
                & OuroError pos
                & EvalError
                & pure
@@ -240,8 +214,8 @@ evalExpr expr = do
                                      Right values -> runReader (distinctValues pos "image" values) <$> ask
 
         S.Form pos (S.Symbol _ "image" : _)
-            -> lexicalError "image is written (image record key ...): a Record, or an Array of them, then the path of keys to follow."
-               & withBlurb "Perhaps write (image book part classified_as), every classification of every part."
+            -> lexicalError "image is written image r k …: a Record, or an Array of them, then the path of keys to follow."
+               & withBlurb "Perhaps write image book part classified_as, every classification of every part."
                & OuroError pos
                & EvalError
                & pure
@@ -1302,19 +1276,16 @@ literalMatch :: Env -> SourcePos -> L.Expr -> L.Expr -> L.Expr
 literalMatch env pos target literal = runReader (handleEquality pos [target, literal]) env
 
 
--- One step of a path: a key into a Record, or an index into an Array
-data PathStep
-    = Key   Text
-    | Index Int
-
-
 -- validatePath.
 --
--- Checks that every path component after the 'get' target is a bare symbol or a whole
--- number, and returns the steps with their positions. A colon-prefixed attribute, a
--- fraction, a hole or any other form is rejected with a hint.
-validatePath :: [S.Expr] -> Either OuroError [(PathStep, SourcePos)]
-validatePath = traverse $ \case
+-- The keys of a path, as has and image read them, each with its position: a key is written,
+-- so a hole, a number or any other form is refused with a hint. An Array's elements are read
+-- with a case, never by position.
+validatePath :: [S.Expr] -> Either OuroError [(Text, SourcePos)]
+validatePath = traverse validateKey
+
+validateKey :: S.Expr -> Either OuroError (Text, SourcePos)
+validateKey = \case
     S.Symbol holePos k
         | isHoleName k
         -> holeInPath holePos
@@ -1324,111 +1295,52 @@ validatePath = traverse $ \case
         -> holeInPath holePos
 
     S.Symbol keyPos k
-        -> Right (Key k, keyPos)
+        -> Right (k, keyPos)
 
     S.Literal indexPos (S.Num n)
-        | n == fromIntegral (floor n :: Int)
-        -> Right (Index (floor n), indexPos)
-
-        | otherwise
-        -> targetMismatch "a whole number to index an Array with" (T.pack (show n))
-           & withBlurb "An index in a path counts the elements of an Array: (get r part 0) is the first part."
+        -> targetMismatch "a key" (I.renderNumber n)
+           & withBlurb "A path reads keys. An Array's elements are read with a case: xs | [ ?first | ?..rest ] = …."
            & OuroError indexPos
            & Left
 
-    S.Form aPos (S.Symbol _ "%attr" : S.Literal _ (S.Str rawAttr) : _)
-        -> targetMismatch "a lookup Symbol path component" (":" <> rawAttr)
-           & withBlurb ( "The 'get' path operator expects bare lookup symbols (e.g., properties) "
-                      <> "to walk into the value's records. You provided a colon-prefixed attribute identifier.\n\n"
-                      <> "Perhaps remove the leading colon operator from '" <> ":" <> rawAttr <> "' to "
-                      <> "transition the token from a property key to an active navigation handle."
-                       )
-           & OuroError aPos
-           & Left
-
     badNode
-        -> targetMismatch "a lookup Symbol property identifier" "a structural node form"
-           & withBlurb ( "Path navigation parameters following the target node must evaluate "
-                      <> "strictly to atomic path components. Compound S-Expression trees, properties, "
-                      <> "and loose primitive values cannot be read as horizontal layout lookup slots."
-                       )
+        -> targetMismatch "a key" "an expression"
+           & withBlurb "A path is its keys, written: image book part classified_as."
            & OuroError (S.exprPos badNode)
            & Left
 
     where
     isHoleName k = any (`T.isPrefixOf` k) ["%", "?"]
 
-    -- Paths are written, so a hole cannot stand for a step: that would make a key or an
-    -- index computed, which Ouro never allows
+    -- Paths are written, so a hole cannot stand for a step: that would make a key computed,
+    -- which Ouro never allows
     holeInPath pos =
-        lexicalError "A path is written: a hole cannot stand for a key or an index."
-        & withBlurb ( "A hole can stand for the target: (get ? 0) is a function that takes the first element. "
-                   <> "Keys and indexes are always written, so a path never depends on the values it is given."
-                    )
+        lexicalError "A path is written: a hole cannot stand for a key."
+        & withBlurb "Keys are always written, so a path never depends on the values it is given."
         & OuroError pos
         & Left
 
 
--- getPath.
---
--- Walks a path through an evaluated value: a key into a Record, an index into an Array.
--- Only a Record's attribute pairs can be reached by key, and an Array's elements by index.
-getPath :: L.Expr -> [(PathStep, SourcePos)] -> L.Expr
-getPath value = \case
-    [] -> value
-
-    (step, stepPos) : rest
-        -> case (step, value) of
-               (_, EvalError err)                -> EvalError err
-               (Key key, Record pairs)           -> lookupKey key stepPos (map fst pairs) (lookup key pairs) rest
-               (Key key, notARecord)             -> typeMismatch ("a Record to look up '" <> key <> "' in") (humanReadableType notARecord)
-                                                    & withBlurb (keyBlurb key notARecord)
-                                                    & OuroError stepPos
-                                                    & EvalError
-               (Index i, other)
-                   | Just xs <- L.asArray other  -> case elementAt i xs of
-                                                        Just x  -> getPath x rest
-                                                        Nothing -> indexOutOfBounds "get" "Array" i (length xs)
-                                                                   & OuroError stepPos
-                                                                   & EvalError
-               (Index i, notAnArray)             -> typeMismatch ("an Array to take element " <> T.pack (show i) <> " of") (humanReadableType notAnArray)
-                                                    & withBlurb "An index in a path counts the elements of an Array. A Record's attribute pairs are reached by their keys."
-                                                    & OuroError stepPos
-                                                    & EvalError
-
-    where
-    keyBlurb key = \case
-        Array _              -> arrayBlurb key
-        _notAnArray         -> "Only the attribute pairs of a Record can be reached by key, and the elements of an Array by index."
-
-    arrayBlurb key = "An Array's elements are reached by index: write one before '" <> key <> "', as in (get r part 0 " <> key <> "), "
-                  <> "or read '" <> key <> "' from every element with image."
-
-    lookupKey key keyPos available found rest =
-        case found of
-            Just attrValue -> getPath attrValue rest
-            Nothing         -> missingPathKey key available
-                               & withBlurb ("The Record has no attribute '" <> key <> "'.")
-                               & OuroError keyPos
-                               & EvalError
+-- Whether a record has a key: only a Record's pairs have keys, an Array's elements being
+-- read with a case
+hasKey :: Text -> SourcePos -> L.Expr -> L.Expr
+hasKey key keyPos = \case
+    EvalError err -> EvalError err
+    Record pairs  -> Primitive (I.Boolean (any ((== key) . fst) pairs))
+    notARecord    -> typeMismatch ("a Record to look for '" <> key <> "' in") (humanReadableType notARecord)
+                     & withBlurb ( "Only a Record's pairs have keys. An Array's elements are read with a case, "
+                                <> "xs | [ ?first | ?..rest ] = …, and a key of every element with image." )
+                     & OuroError keyPos
+                     & EvalError
 
 
--- The value at a path, or Nothing when a record on the way has no such key or an Array no
--- such index. Anything else that stops the walk, an error or a value of the wrong kind, is
--- the value 'get' would give, so that has and get-or report it as get does.
-findPath :: L.Expr -> [(PathStep, SourcePos)] -> Maybe L.Expr
-findPath value = \case
-    []                      -> Just value
-    path@((step, _) : rest) -> case (step, value) of
-        (Key key, Record pairs)          -> lookup key pairs >>= (`findPath` rest)
-        (Index i, other)
-            | Just xs <- L.asArray other -> elementAt i xs >>= (`findPath` rest)
-        _stopped                         -> Just (getPath value path)
-
-
--- The element at an index, counting from the end when it is negative
-elementAt :: Int -> [a] -> Maybe a
-elementAt i xs = V.fromList xs V.!? (case i < 0 of True -> length xs + i; False -> i)
+-- has asked of more than one key, or of an index: a type asks one key at a time
+oneKey :: SourcePos -> OuroError
+oneKey pos =
+    lexicalError "has reads one key: has r k."
+    & withBlurb ( "A nested key is asked with a nested type, r ∈ Record a -> Has b .., and an Array's element "
+               <> "with a case, xs | [ ?first | ?..rest ] = …." )
+    & OuroError pos
 
 
 -- imageOf.
@@ -1436,18 +1348,11 @@ elementAt i xs = V.fromList xs V.!? (case i < 0 of True -> length xs + i; False 
 -- The values a path reaches, read as JSON-LD reads a property's values: an Array is its
 -- elements and any other value is one value. Each key is followed from every value reached
 -- so far, and a Record without the key adds nothing. A value on the way that is not a
--- Record is an error, as it is for get, and so is the first error reached. A set has no
--- positions, so an index is an error too.
-imageOf :: L.Expr -> [(PathStep, SourcePos)] -> Either L.Expr [L.Expr]
+-- Record is an error, and so is the first error reached.
+imageOf :: L.Expr -> [(Text, SourcePos)] -> Either L.Expr [L.Expr]
 imageOf root = foldM step (valuesOf root)
     where
-    step reached = \case
-        (Key key, keyPos)  -> concat <$> traverse (follow key keyPos) reached
-        (Index _, indexPos) -> typeMismatch "a key to follow" "an index"
-                               & withBlurb "image reads a path as a set of values, and a set has no positions. To take one element, use get: (get r part 0)."
-                               & OuroError indexPos
-                               & EvalError
-                               & Left
+    step reached (key, keyPos) = concat <$> traverse (follow key keyPos) reached
 
     follow key keyPos = \case
         err@(EvalError _)    -> Left err

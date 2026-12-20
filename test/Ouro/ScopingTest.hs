@@ -51,7 +51,7 @@ baseline = Group "Scoping: baseline (must keep passing)"
     , ("cyclic bindings are an error",            failsToCompile "let g : Document =\n  a = a\n  where a = b\n        b = a\n")
     , ("wrong arity is an error",                 failsToCompile "let id a = a\nlet g : Document =\n  r = id 1 2\n")
     , ("direct recursion is an error",            failsToCompile "let f n = f n\nlet g : Document =\n  r = f 1\n")
-    , ("let values stay private to get",          failsToCompile "let g : Document =\n  rec = a = 1\n        where hidden = 5\n  r   = get rec hidden\n")
+    , ("where values stay private to their value", failsToCompile "let g : Document =\n  rec = a = 1\n        where hidden = 5\n  r   = hidden\n")
     , ("local functions shadow top-level ones",   compilesLike (T.unlines
                                                                  [ "let helper = \"top\"\n"
                                                                  , "let caller =\n  r = helper\n  where helper = \"local\"\n"
@@ -109,12 +109,12 @@ valuePatterns = Group "Scoping: value patterns, no quoting"
     ]
 
 valueGetAndErrors :: Group
-valueGetAndErrors = Group "Scoping: value-based get, no hidden errors"
-    [ ("get through a function result",           compilesLike "let mk n =\n  a = n\nlet g : Document =\n  rec = rec\n  r   = get rec a\n  where rec = mk 1\n"
+valueGetAndErrors = Group "Scoping: binders read values, no hidden errors"
+    [ ("a binder reads a function's result",      compilesLike "let mk n =\n  a = n\nlet a_of (r : Record a -> ?v ..) = v\nlet g : Document =\n  rec = rec\n  r   = a_of rec\n  where rec = mk 1\n"
                                                                "let g : Document =\n  rec =\n    a = 1\n  r   = 1\n")
-    , ("get through a case result",               compilesLike "let g : Document =\n  f   = f\n  rec = rec\n  r   = get rec a\n  where f   = 1\n        rec = (f\n                 | 1 = (a = \"one\")\n                 | otherwise = (a = \"other\"))\n"
+    , ("and a case's result",                     compilesLike "let a_of (r : Record a -> ?v ..) = v\nlet g : Document =\n  f   = f\n  rec = rec\n  r   = a_of rec\n  where f   = 1\n        rec = (f\n                 | 1 = (a = \"one\")\n                 | otherwise = (a = \"other\"))\n"
                                                                "let g : Document =\n  f   = 1\n  rec =\n    a = \"one\"\n  r   = \"one\"\n")
-    , ("get through an inlay",                    compilesLike "let mk n =\n  a = n\nlet g : Document =\n  rec = rec\n  r   = get rec inner a\n  where rec = (inner = (x = 0; include (mk 1)))\n"
+    , ("and through an inlay",                    compilesLike "let mk n =\n  a = n\nlet inner_a (r : Record inner -> (Record a -> ?v ..) ..) = v\nlet g : Document =\n  rec = rec\n  r   = inner_a rec\n  where rec = (inner = (x = 0; include (mk 1)))\n"
                                                                "let g : Document =\n  rec =\n    inner =\n      x = 0\n      a = 1\n  r   = 1\n")
     , ("errors in unused let bindings are reported", failsToCompile "let g : Document =\n  a = 1\n  where unused = 1 / 0\n")
     , ("errors in unused arguments are reported", failsToCompile "let k a b = a\nlet g : Document =\n  a = k 1 (1 / 0)\n")

@@ -180,6 +180,9 @@ unboundName name aKey inScope =
     renamed = [ ("list", "an array: [ 1 | 2 | 3 ]")
               , ("=",    "'==': a == b")
               , ("/=",   "'!=': a != b") ]
+           -- The reads retired at 0.10.0.0: a type names a record's part where the record is asked
+           <> [ ("get",    "a binder in the type that asks the record for its key: f (r : Record k -> ?v ..) = v")
+              , ("get-or", "a case with otherwise, r | Record k -> ?v .. = v | otherwise = fallback, or image") ]
            -- The old spellings of a shift, errors since 0.10.0.0: the direction is the operation's
            <> [ ("shift", "shift/forward or shift/backward, a date then a duration: shift/forward d (days 1)")
               , ("thru",  "shift/forward_through or shift/backward_through: shift/forward_through d (days 1)") ]

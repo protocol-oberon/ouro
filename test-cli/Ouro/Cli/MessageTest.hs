@@ -35,7 +35,7 @@ import           Text.Megaparsec     (sourceName)
 -- the warnings ElidedPropertyAssign and UnboundTypeReference, and the retired WRN0000 and WRN0005.
 -- The fixtures are ML; a code only the Lisp raises has none, to go with the Lisp: SYN0001,
 -- SYN0006, SYN0008, SYN0009, SYN0011, WRN0001, WRN0002, WRN0006, WRN0008, WRN0009 and BLD0020,
--- names in ML having one case. TYP0000's Russell waits for a refinement written as a value.
+-- names in ML having one case, and PTH0000, a key a parameter's record pattern misses, get gone. TYP0000's Russell waits for a refinement written as a value.
 messages :: IO Group
 messages = do
     fixtures <- sort . filter isFixture <$> listDirectory messagesDir

@@ -473,7 +473,7 @@ importedModules = Group "Modules: imported modules, in memory"
                                                              "import linked_art/base\nlet g : Document =\n  base/aat 1 2 3\n")
     , ("a bad argument is blamed at the call",     importsFailIn "inline-test" ["expectedRefinement = \"Line\""] []
                                                                    "import linked_art/base\nlet g : Document =\n  base/aat 5 \"A\"\n")
-    , ("an error in its body is in its module",    importsFailIn "broken-body.ouro" ["Index"] [("broken-body", "export bad\nlet bad = get [ ] 5\n")]
+    , ("an error in its body is in its module",    importsFailIn "broken-body.ouro" ["A non-zero Number divisor"] [("broken-body", "export bad\nlet bad = 1 / 0\n")]
                                                                    "import broken_body\nlet g : Document =\n  r = broken_body/bad\n")
 
       -- Errors and warnings inside an imported module are reported, in its file
@@ -681,7 +681,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "import unparsed\nlet g : Document =\n  r = 1\n")
     , ("a bad export inside a module",             importsFailAt "SYN0000" ("misexported.ouro", 1, 8) ["The module exports 'g'"] [("misexported", "export g\nlet f = 1\n")]
                                                                  "import misexported\nlet g : Document =\n  r = 1\n")
-    , ("an error in an imported function's body",  importsFailAt "SCP0003" ("broken-body.ouro", 2, 19) ["attemptedIndex = 5"] [("broken-body", "export bad\nlet bad = get [ ] 5\n")]
+    , ("an error in an imported function's body",  importsFailAt "TYP0000" ("broken-body.ouro", 2, 13) ["expectedType = \"A non-zero Number divisor\""] [("broken-body", "export bad\nlet bad = 1 / 0\n")]
                                                                  "import broken_body\nlet g : Document =\n  r = broken_body/bad\n")
 
       -- Qualified names
@@ -702,7 +702,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
 
       -- A failed import stops the compile: nothing after it is evaluated, so nothing echoes it
     , ("a missing module is the only error",       importsFailTimes 1 [] "import nope\nlet g : Document =\n  a = nope/f\n  b = base/name 1 2\n")
-    , ("as is a broken module",                    importsFailTimes 1 [unparsed] "import unparsed\nlet g : Document =\n  a = unparsed/f\n  b = get [ ] 5\n")
+    , ("as is a broken module",                    importsFailTimes 1 [unparsed] "import unparsed\nlet g : Document =\n  a = unparsed/f\n  b = 1 / 0\n")
 
       -- Warnings inside a module are reported in its file
     , ("a warning inside a module",                importsWarnIn "badly-named.ouro" "The procedure 'badName' is not named in kebab-case" [("badly-named", "export badName\nlet badName = 1\n")]
@@ -730,9 +730,9 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
 sourceFrames :: Group
 sourceFrames = Group "Modules: each diagnostic is shown in its own file"
     [ ("an error in a module, in that module",     frameOfError [brokenBody] "import broken_body\nlet g : Document =\n  r = broken_body/bad\n"
-                                                                (SourceFrame "broken-body.ouro" 2 19 "let bad = get [ ] 5"))
-    , ("an error in the file, in the file",        frameOfError [] "let g : Document =\n  r = get [ ] 5\n"
-                                                                (SourceFrame "inline-test" 2 15 "  r = get [ ] 5"))
+                                                                (SourceFrame "broken-body.ouro" 2 13 "let bad = 1 / 0"))
+    , ("an error in the file, in the file",        frameOfError [] "let g : Document =\n  r = 1 / 0\n"
+                                                                (SourceFrame "inline-test" 2 9 "  r = 1 / 0"))
     , ("a cycle, in the module that closes it",    frameOfError [("a", "import b\nexport f\nlet f = 1\n"), ("b", "export f\nimport a\nlet f = 2\n")] "import a\nlet g : Document =\n  r = a/f\n"
                                                                 (SourceFrame "b.ouro" 2 1 "import a"))
     , ("a warning in a module, in that module",    frameOfWarning [("badly-named", "export badName\nlet badName = 1\n")] "import badly_named\nlet g : Document =\n  r = badly_named/badName\n"
@@ -749,7 +749,7 @@ sourceFrames = Group "Modules: each diagnostic is shown in its own file"
     ]
 
     where
-    brokenBody = ("broken-body", "export bad\nlet bad = get [ ] 5\n")
+    brokenBody = ("broken-body", "export bad\nlet bad = 1 / 0\n")
 
     at file line column = SourcePos file (mkPos line) (mkPos column)
 

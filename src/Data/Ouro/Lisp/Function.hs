@@ -290,14 +290,12 @@ removedAttrForm pos =
     & OuroError pos
 
 
--- '(nth index coll)' was replaced by indexes in get's path: an index is written, never
--- computed, and indexes only Arrays, since a Record's attribute pairs have no order in JSON-LD
+-- nth is gone, as get's indexes went after it: an Array's elements are read with a case
 removedNth :: SourcePos -> OuroError
 removedNth pos =
-    lexicalError "The (nth index array) form has been replaced by get."
-    & withBlurb ( "An index is written in get's path: (get xs 0) is the first element, (get xs -1) the last, "
-               <> "and (get p classified_as 0 _label) reaches through an Array. "
-               <> "A Record's attribute pairs are reached by key, never by position."
+    lexicalError "nth is gone: an Array's elements are read with a case."
+    & withBlurb ( "xs | [ ?first | ?..rest ] = first reads the first element, and image p classified_as _label "
+               <> "a key of every element."
                 )
     & OuroError pos
 
@@ -413,7 +411,7 @@ duplicateFunction name pos =
 -- name, which shadows the form, as in Scheme (see 'Analysis.Forms.shadowsForm')
 specialForms :: [Text]
 specialForms = [ "->", "adjoin", "all", "and", "any", "array", "assert", "attr", "case", "define/constant", "define/procedure", "define/refinement", "doc"
-               , "exists", "filter", "fn", "fold", "forall", "get", "get-or", "graph", "has", "image", "in", "inlay", "insert"
+               , "exists", "filter", "fn", "fold", "forall", "graph", "has", "image", "in", "inlay", "insert"
                , "let", "make", "map", "nth", "omits", "or", "replace-at", "satisfies", "when", "with" ]
 
 

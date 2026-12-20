@@ -99,6 +99,15 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `std/array`'s, imported. A name it held is refused bare, naming its replacement and its
   import, `'upper_case' is now text/upper_case, from std/text: import std/text`, where it was
   warned of. <!-- rznwxvsp -->
+- **Breaking**: `get` and `get_or`, warned of since 0.9.0.0, are gone: a binder in the type that
+  asks the record for the key names its value, `f (r : Record k -> ?v ..) = v`, the call
+  checking the key is there; where a key may be missing, a case's `otherwise` says what that
+  means. Each is refused as unbound, naming
+  its replacement. `has` reads one key, `has r k`: a path, `has r x y`, is refused, a nested
+  key being asked with a nested type, and an index, `has xs 0`, an Array's elements being read
+  with a case; a path in `image` reads keys only. `nth`'s error names a case, no longer `get`.
+  PTH0000, a missing key, is raised only by the Lisp's parameter patterns, and has no fixture.
+  <!-- olkqwqqu -->
 - **Breaking**: the old spellings of a shift, warned of since 0.9.0.0, are errors. `shift d dur`
   is refused as unbound, naming `shift/forward` and `shift/backward`; `thru`, naming
   `shift/forward_through` and `shift/backward_through`; and `-` subtracts numbers only, a date

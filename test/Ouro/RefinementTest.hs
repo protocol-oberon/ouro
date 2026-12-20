@@ -286,7 +286,7 @@ requirements = Group "Refinements: a failure, its role and its trail"
     , ("an error in an array is reported once",       importsFailTimes 1 []
                                                               "let total (xs : Array Number) : Number = fold xs 0 (+)\nlet g : Document =\n  xs = [ \"a\" :: Number ]\n  r  = total xs\n")
     , ("as is one in a record",                       importsFailTimes 1 []
-                                                              "let k_of (r : Record k -> Number ..) : Number = get r k\nlet g : Document =\n  rr =\n    k = \"b\" :: Number\n  s  = k_of rr\n")
+                                                              "let k_of (r : Record k -> (?v : Number) ..) : Number = v\nlet g : Document =\n  rr =\n    k = \"b\" :: Number\n  s  = k_of rr\n")
     , ("and one checked as a whole",                  importsFailTimes 1 []
                                                               "let f (n : Number) = n\nlet g : Document =\n  x = \"a\" :: Number\n  r = f x\n")
 

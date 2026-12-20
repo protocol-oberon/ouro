@@ -102,8 +102,6 @@ serialisation = Group "Serialisation: only values reach the output"
                                                               "let c = 1\nlet g : Document =\n  r = c 1\n")
 
       -- The rest of gap 10's stale wording, fixed
-    , ("get's missing key: the record has no such attribute", failsWith "The Record has no attribute 'b'.\""
-                                                              "let g : Document =\n  r = get p b\n  where p = (a = 1)\n")
     , ("+ adds two numbers",                         failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
                                                               "let g : Document =\n  r = \"Type \" + 1\n")
     , ("subtraction takes two numbers",             failsWith "role = ArgumentOf (Primitive \"-\") 1"
@@ -136,10 +134,8 @@ formsAndBuiltins :: Group
 formsAndBuiltins = Group "Special forms and built-ins"
     [ ("insert counts negative indexes from the end", compilesToJSON "let g : Document =\n  r = insert [ 1 | 2 | 3 ] (0 - 1) 4\n"
                                                                    "{\"r\": [1, 2, 4, 3]}")
-    , ("nth is replaced by get",                    failsWith "has been replaced by get"
+    , ("nth is gone, for a case",                   failsWith "nth is gone: an Array's elements are read with a case."
                                                               "let g : Document =\n  r = nth 0 [ 1 | 2 ]\n")
-    , ("get walks a path of keys",                  compilesToJSON "let g : Document =\n  p = p\n  v = get p q r\n  where p = (q = (r = 5))\n"
-                                                                   "{\"p\": {\"q\": {\"r\": 5}}, \"v\": 5}")
     , ("empty records and arrays",                  compilesToJSON "let g : Document =\n  r = (empty :: Record)\n  s = [ ]\n  t = [ ]\n"
                                                                    "{\"r\": {}, \"s\": [], \"t\": []}")
     , ("array makes an array headed by a variable",  compilesToJSON "let g : Document =\n  r = [ x | x ]\n  where x = 1\n"
@@ -221,11 +217,11 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"a\": true, \"b\": false, \"c\": true}")
     , ("any is true when one element is",           compilesToJSON "let g : Document =\n  a = any [ false | true | false ]\n  b = any [ false | false ]\n  c = any [ ]\n"
                                                                    "{\"a\": true, \"b\": false, \"c\": false}")
-    , ("all written in place stops at the first false", compilesToJSON "let g : Document =\n  r = all [ has r year | get r year > 1600 ]\n  where r = (x = 1)\n"
+    , ("all written in place stops at the first false", compilesToJSON "let g : Document =\n  r = all [ has r year | 1 / 0 > 1600 ]\n  where r = (x = 1)\n"
                                                                        "{\"r\": false}")
-    , ("any written in place stops at the first true", compilesToJSON "let g : Document =\n  r = any [ true | get [ ] 5 ]\n"
+    , ("any written in place stops at the first true", compilesToJSON "let g : Document =\n  r = any [ true | 1 / 0 ]\n"
                                                                       "{\"r\": true}")
-    , ("a list is written in place",                compilesToJSON "let g : Document =\n  r = all [ a | get [ ] 5 ]\n  where a = false\n"
+    , ("a list is written in place",                compilesToJSON "let g : Document =\n  r = all [ a | 1 / 0 ]\n  where a = false\n"
                                                                    "{\"r\": false}")
     , ("an Array given another way is read whole",  compilesToJSON "let g : Document =\n  a = all conds\n  b = any conds\n  c = any (map [ 1 | 2 ] (fn n => n > 1))\n  where conds = [ true | false ]\n"
                                                                    "{\"a\": false, \"b\": true, \"c\": true}")
@@ -237,9 +233,9 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                               "let g : Document =\n  r = all true false\n")
     , ("\8896 and \8897 are all and any",           compilesToJSON "let g : Document =\n  a = all [ true | true ]\n  b = any [ false | true ]\n"
                                                                    "{\"a\": true, \"b\": true}")
-    , ("and stops at the first false",              compilesToJSON "let g : Document =\n  r = false and get [ ] 5\n  s = false and 1\n"
+    , ("and stops at the first false",              compilesToJSON "let g : Document =\n  r = false and 1 / 0\n  s = false and 1\n"
                                                                    "{\"r\": false, \"s\": false}")
-    , ("or stops at the first true",                compilesToJSON "let g : Document =\n  r = true or get [ ] 5\n"
+    , ("or stops at the first true",                compilesToJSON "let g : Document =\n  r = true or 1 / 0\n"
                                                                    "{\"r\": true}")
     , ("an operand must be a #boolean",             failsWith "expectedRefinement = \"Boolean\", actualRefinement = \"Number\""
                                                               "let g : Document =\n  r = true and 1\n")
@@ -247,9 +243,9 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                               "let g : Document =\n  r = 1 or true\n")
     , ("and and or combine comparisons",            compilesToJSON "let g : Document =\n  r = 2 > 1 and (\"a\" == \"b\" or \"a\" == \"a\")\n"
                                                                    "{\"r\": true}")
-    , ("and and or guard an index",                 compilesToJSON "import std/array\nlet g : Document =\n  featured = array/length tags > 0 and get tags 0 == \"featured\"\n  listed   = array/length tags == 0 or get tags 0 == \"listed\"\n  where tags = [ ]\n"
+    , ("and and or guard what would fail",          compilesToJSON "import std/array\nlet g : Document =\n  featured = array/length tags > 0 and 1 / array/length tags == 1\n  listed   = array/length tags == 0 or 1 / array/length tags == 1\n  where tags = [ ]\n"
                                                                    "{\"featured\": false, \"listed\": true}")
-    , ("a chain of comparisons is all over its pairs", compilesToJSON "let g : Document =\n  r = all [ 2 < 1 | 1 < get [ ] 5 ]\n"
+    , ("a chain of comparisons is all over its pairs", compilesToJSON "let g : Document =\n  r = all [ 2 < 1 | 1 < 1 / 0 ]\n"
                                                                        "{\"r\": false}")
 
       -- (fold array init f): a left fold, f called on the running value and each element
@@ -271,8 +267,8 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                               "let g : Document =\n  r = fold 5 0 (+)\n")
     , ("fold is written with three",                failsWith "fold is written fold xs init f"
                                                               "let g : Document =\n  r = fold [ 1 | 2 ] (+)\n")
-    , ("an error stops it",                         failsWith "Index"
-                                                              "let g : Document =\n  r = fold [ 1 | 2 ] 0 (fn s x => s + get [ ] 5)\n")
+    , ("an error stops it",                         failsWith "A non-zero Number divisor"
+                                                              "let g : Document =\n  r = fold [ 1 | 2 ] 0 (fn s x => s + 1 / 0)\n")
     ]
 
 
@@ -615,7 +611,7 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": 1}")
     , ("nested, and in a union",                    compilesToJSON "let g : Document =\n  a = (t = (b = \"x\")) ∈ Record t -> (Record b -> Text ..) ..\n  b = (n = 1) ∈ Record s -> Text .. ∪ Record n -> Number ..\n"
                                                                    "{\"a\": true, \"b\": true}")
-    , ("in a binder",                               compilesToJSON "let label_of (r : Record label -> Text ..) : Text = get r label\nlet g : Document =\n  r = label_of (label = \"a\")\n"
+    , ("in a binder",                               compilesToJSON "let label_of (r : Record label -> (?l : Text) ..) : Text = l\nlet g : Document =\n  r = label_of (label = \"a\")\n"
                                                                    "{\"r\": \"a\"}")
     , ("as a case head",                            compilesToJSON "let g : Document =\n  r = (part = [ ]) | Record part -> Array .. = \"node\"\n                   | otherwise = \"leaf\"\n"
                                                                    "{\"r\": \"node\"}")
@@ -1103,8 +1099,7 @@ stringBuiltins = Group "Strings: built-ins, each taking the string first"
 
 -- not negates; exists, forall and filter call a function on each element, as map does,
 -- and exists and forall stop at the element that decides; contains and distinct compare as eq
--- does; has and get-or walk a path as get does, and tell a missing key from an error; image
--- reads a path as a set, through Arrays.
+-- does; has reads one key; image reads a path as a set, through Arrays.
 logicAndCollections :: Group
 logicAndCollections = Group "Built-ins: logic, arrays and records"
     [ ("not negates",                            compilesToJSON "let g : Document =\n  a = not true\n  b = not false\n"
@@ -1174,40 +1169,33 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
     , ("distinct needs an Array",                failsWith "role = ArgumentOf (Primitive \"distinct\") 1"
                                                            "import std/array\nlet g : Document =\n  r = array/distinct \"aa\"\n")
 
-      -- has and get-or
-    , ("has follows a path",                     compilesToJSON "let g : Document =\n  a = has (x = (y = 1)) x y\n  b = has (x = 1) z\n"
+      -- has reads one key, as a type asks one: a nested key is asked with a nested type, and an
+      -- Array's element with a case
+    , ("has reads one key",                      compilesToJSON "let g : Document =\n  a = has (x = 1) x\n  b = has (x = 1) z\n"
                                                                 "{\"a\": true, \"b\": false}")
-    , ("has reports a path through a value",     failsWith "a Record to look up"
-                                                           "let g : Document =\n  r = has (x = 1) x y\n")
-    , ("get-or gives the value when it is there", compilesToJSON "let g : Document =\n  r = get_or (x = 1) \"none\" x\n"
-                                                                 "{\"r\": 1}")
-    , ("get-or gives the default when it is not", compilesToJSON "let g : Document =\n  a = get_or (x = 1) \"none\" z\n  b = get_or (x = (y = 1)) 0 x z\n"
-                                                                 "{\"a\": \"none\", \"b\": 0}")
-    , ("get-or evaluates the default only when used", compilesToJSON "let g : Document =\n  r = get_or (x = 1) (get [ ] 5) x\n"
-                                                                     "{\"r\": 1}")
-    , ("a malformed get-or is an error",         failsWith "get-or is written (get-or record default key ...)"
-                                                           "let g : Document =\n  r = get_or (x = 1) 1\n")
-      -- A default cannot tell a missing key from one that holds it, so a check that a value is
-      -- empty reads a missing key as empty; has, under and, tells them apart without reading it
-    , ("get-or reads a missing key as its default", compilesToJSON "let g : Document =\n  a = get_or (x = 1) [ ] found == [ ]\n  b = get_or (found = [ ]) [ ] found == [ ]\n"
-                                                                 "{\"a\": true, \"b\": true}")
-    , ("has under and tells them apart",         compilesToJSON "let found_nothing (s : Record) : Boolean = has s found and get s found == [ ]\nlet g : Document =\n  a = found_nothing (x = 1)\n  b = found_nothing (found = [ ])\n  c = found_nothing (found = [ \"A. Reid\" ])\n"
-                                                                "{\"a\": false, \"b\": true, \"c\": false}")
-
-      -- Retired until 0.10.0.0: get-or, and a path or an index in get or has, each read one key;
-      -- get of one key, has of one key and image's paths are not warned of
-    , ("get-or is warned of",                    warnsWith "'get-or' is now written 'image, or case with otherwise'"
-                                                           "let g : Document =\n  r = get_or (x = 1) 0 x\n")
-    , ("get is warned of, a binder in its place", warnsWith "'get' is now written 'a binder where the record is asked: (r : Record k -> ?v ..), or r | Record k -> ?v .. = \8230'"
-                                                           "let g : Document =\n  r = get (x = 1) x\n")
-    , ("with a path or an index alike",          warnsWith "'get' is now written"
-                                                           "let g : Document =\n  a = get (x = (y = 1)) x y\n  b = get [ 1 | 2 ] 0\n")
-    , ("a path in has is warned of",             warnsWith "'a path in has' is now written 'has of one key, and a nested type: Record a -> Has b ..'"
+    , ("has needs a Record",                     failsWith "a Record to look for 'y' in"
+                                                           "let g : Document =\n  r = has 1 y\n")
+    , ("has of a path is refused",               failsWith "has reads one key: has r k."
                                                            "let g : Document =\n  r = has (x = (y = 1)) x y\n")
-    , ("as is an index in has",                  warnsWith "'an index in has' is now written 'a case on the array: xs | [ ?first | ?..rest ] = \8230'"
+    , ("as is has of an index",                  failsWith "A path reads keys. An Array's elements are read with a case"
                                                            "let g : Document =\n  r = has [ 1 | 2 ] 0\n")
-    , ("has of one key is not",                  compilesWithoutWarnings "let g : Document =\n  b = has (x = 1) x\n")
+    , ("a malformed has is an error",            failsWith "has is written has r k"
+                                                           "let g : Document =\n  r = has (x = 1)\n")
+    , ("has of one key is not warned of",        compilesWithoutWarnings "let g : Document =\n  b = has (x = 1) x\n")
     , ("nor is image's path",                    compilesWithoutWarnings "let g : Document =\n  r = image (x = (y = 1)) x y\n")
+
+      -- get and get_or are gone: a binder names the part where the record is asked, and a
+      -- case's otherwise is what a missing key gives
+    , ("get is refused, naming a binder",        failsWith "'get' is now a binder in the type that asks the record for its key: f (r : Record k -> ?v ..) = v"
+                                                           "let g : Document =\n  r = get (x = 1) x\n")
+    , ("and get_or, naming a case with otherwise", failsWith "'get_or' is now a case with otherwise"
+                                                           "let g : Document =\n  r = get_or (x = 1) 0 x\n")
+    , ("a binder reads the part get read",       compilesToJSON "let x_of (r : Record x -> ?v ..) = v\nlet g : Document =\n  r = x_of (x = (y = 1))\n"
+                                                                "{\"r\": {\"y\": 1}}")
+      -- A binder tells a missing key from one holding an empty value, as get_or's default
+      -- could not
+    , ("and tells a missing key from an empty one", compilesToJSON "let found_nothing (s : Record) : Boolean =\n  s | Record found -> ?v .. = v == [ ]\n    | otherwise = false\nlet g : Document =\n  a = found_nothing (x = 1)\n  b = found_nothing (found = [ ])\n  c = found_nothing (found = [ \"A. Reid\" ])\n"
+                                                                "{\"a\": false, \"b\": true, \"c\": false}")
 
       -- Retired until 0.10.0.0: (record :k p), and record patterns, which a refinement with
       -- binders asks; array patterns wait for size and slices, a record's rest for anything
@@ -1216,22 +1204,8 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
     , ("an array pattern is not, yet",           compilesWithoutWarnings "let g : Document =\n  r = [ 1 | 2 ]\n        | [?a | ?b] = a\n        | otherwise = 0\n")
     , ("nor a branch asking a refinement",       compilesWithoutWarnings "let g : Document =\n  r = (x = 1)\n        | Record x -> ?v = v\n        | otherwise = 0\n")
 
-      -- indexes in paths
-    , ("get takes an index into an Array",       compilesToJSON "let g : Document =\n  r = get (k = [ (a = 1) | (a = 2) ]) k 1 a\n"
-                                                                "{\"r\": 2}")
-    , ("an index past the end is an error",      failsWith "Index"
-                                                           "let g : Document =\n  r = get (k = [ 1 | 2 ]) k 5\n")
-    , ("an index needs an Array",                failsWith "an Array to take element 0 of"
-                                                           "let g : Document =\n  r = get (k = (a = 1)) k 0\n")
-    , ("an index is a whole number",             failsWith "a whole number to index an Array with"
-                                                           "let g : Document =\n  r = get (k = [ 1 | 2 ]) k 0.5\n")
-    , ("a key on an Array suggests an index",    failsWith "or read 'a' from every element with image"
-                                                           "let g : Document =\n  r = get (k = [ (a = 1) ]) k a\n")
-    , ("has is false past the end",              compilesToJSON "let g : Document =\n  a = has (k = [ 1 | 2 ]) k 1\n  b = has (k = [ 1 | 2 ]) k 2\n"
-                                                                "{\"a\": true, \"b\": false}")
-    , ("get-or gives the default past the end",  compilesToJSON "let g : Document =\n  r = get_or (k = [ ]) 0 k 0\n"
-                                                                "{\"r\": 0}")
-    , ("image takes no index",                   failsWith "a set has no positions"
+      -- A path reads keys, never positions
+    , ("image takes no index",                   failsWith "A path reads keys"
                                                            "let g : Document =\n  r = image (k = [ 1 | 2 ]) k 0\n")
 
       -- image reads a path as a set
@@ -1251,9 +1225,9 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                 "{\"r\": [[1], [2, 3]]}")
     , ("image reports a value on the way",       failsWith "a Record to follow 'j' from"
                                                            "let g : Document =\n  r = image (k = 1) k j\n")
-    , ("image keeps errors",                     failsWith "Index"
-                                                           "let g : Document =\n  r = image (p = [ (k = get [ ] 5) ]) p k\n")
-    , ("a malformed image is an error",          failsWith "image is written (image record key ...)"
+    , ("image keeps errors",                     failsWith "A non-zero Number divisor"
+                                                           "let g : Document =\n  r = image (p = [ (k = 1 / 0) ]) p k\n")
+    , ("a malformed image is an error",          failsWith "image is written image r k"
                                                            "let g : Document =\n  r = image (k = 1)\n")
     , ("image can name a function",              compilesToJSON "let image x = x\nlet g : Document =\n  r = image 1\n"
                                                            "{\"r\": 1}")

@@ -25,8 +25,8 @@ builds = Group "Builds: every graph of every module"
                                                              [(("a", "x"), "{\"r\":1}"), (("a", "y"), "{\"r\":2}"), (("lib/b", "z"), "{\"r\":3}")])
     , ("a module of functions writes nothing",      buildsTo [("helpers", "export f\nlet f = 1\n"), ("main", "import helpers\nlet g : Document =\n  r = helpers/f\n")]
                                                              [(("main", "g"), "{\"r\":1}")])
-    , ("one failing graph fails the build",         buildFailsWith [("good", "let g : Document =\n  r = 1\n"), ("bad", "let g : Document =\n  r = get [ ] 5\n")] ["attemptedIndex = 5"])
-    , ("every failing module is reported",          buildFailsTimes 2 [("one", "let g : Document =\n  r = get [ ] 5\n"), ("two", "let g : Document =\n  r = get [ ] 6\n"), ("fine", "let g : Document =\n  r = 1\n")])
+    , ("one failing graph fails the build",         buildFailsWith [("good", "let g : Document =\n  r = 1\n"), ("bad", "let g : Document =\n  r = 1 / 0\n")] ["A non-zero Number divisor"])
+    , ("every failing module is reported",          buildFailsTimes 2 [("one", "let g : Document =\n  r = 1 / 0\n"), ("two", "let g : Document =\n  r = 2 / 0\n"), ("fine", "let g : Document =\n  r = 1\n")])
     , ("a module imported by many warns once",      buildWarnsTimes 1 "badName" [("badly-named", "export badName\nlet badName = 1\n"), ("one", "import badly_named\nlet g : Document =\n  r = badly_named/badName\n"), ("two", "import badly_named\nlet g : Document =\n  r = badly_named/badName\n")])
     , ("an import cycle among modules",             buildFailsWith [("a", "import b\nexport f\nlet f = 1\n"), ("b", "import a\nexport f\nlet f = 2\n")] ["ImportCycle"])
       -- A module that fails is reported once, however many modules reach it (gap 40, fixed)
@@ -46,7 +46,7 @@ chosenGraphs = Group "Builds: the graphs chosen"
                                                              [(("a", "y"), "{\"r\":2}")])
     , ("in the order named",                        chosenTo [("a", "let x : Document =\n  r = 1\nlet y : Document =\n  r = 2\n")] [("a", OnlyGraphs ["y", "x"])]
                                                              [(("a", "y"), "{\"r\":2}"), (("a", "x"), "{\"r\":1}")])
-    , ("a graph not named is not compiled",         chosenTo [("a", "let x : Document =\n  r = 1\nlet bad : Document =\n  r = get [ ] 5\n")] [("a", OnlyGraphs ["x"])]
+    , ("a graph not named is not compiled",         chosenTo [("a", "let x : Document =\n  r = 1\nlet bad : Document =\n  r = 1 / 0\n")] [("a", OnlyGraphs ["x"])]
                                                              [(("a", "x"), "{\"r\":1}")])
     , ("a graph its module lacks suggests the closest", chosenFailsWith [("a", "let x : Document =\n  r = 1\nlet person : Document =\n  r = 2\n")] [("a", OnlyGraphs ["persn"])]
                                                              ["trgtGraph = \"persn\"", "suggestedGraph = \"person\""])

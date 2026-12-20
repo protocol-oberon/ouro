@@ -33,7 +33,7 @@ builds = Group "CLI: ouro build"
                                                         json <- evalIO (readText (dir </> "out" </> "main" </> "g.json"))
                                                         squash json === "{\"r\":1}")
     , ("a failure writes nothing, its errors on stderr", withTests 1 . property $ do
-                                                        dir <- evalIO (writeFolder "build-failure" [ ("main.ouro", "let g : Document =\n  r = get [ ] 5") ])
+                                                        dir <- evalIO (writeFolder "build-failure" [ ("main.ouro", "let g : Document =\n  r = 1 / 0") ])
                                                         run <- evalIO (ouro dir ["build"])
                                                         exitCode run === ExitFailure 1
                                                         assert ("Build Failed: nothing was written, due to compiler errors." `T.isInfixOf` plain (out run))
@@ -55,7 +55,7 @@ builds = Group "CLI: ouro build"
                                                         written <- evalIO (doesDirectoryExist (dir </> "out"))
                                                         written === False)
     , ("-t builds only the graphs named",           withTests 1 . property $ do
-                                                        dir <- evalIO (writeFolder "build-chosen" [ ("a.ouro", "let x : Document =\n  r = 1\nlet y : Document =\n  r = 2"), ("b.ouro", "let g : Document =\n  r = get [ ] 5") ])
+                                                        dir <- evalIO (writeFolder "build-chosen" [ ("a.ouro", "let x : Document =\n  r = 1\nlet y : Document =\n  r = 2"), ("b.ouro", "let g : Document =\n  r = 1 / 0") ])
                                                         run <- evalIO (ouro dir ["build", "-t", "a/y"])
                                                         exitCode run === ExitSuccess
                                                         assert ("Build Success:       1 document" `T.isInfixOf` plain (out run))
@@ -154,11 +154,11 @@ builds = Group "CLI: ouro build"
                                                         staged  <- evalIO (doesFileExist (dir </> "out" </> "a" </> "g.json.partial"))
                                                         (written, staged) === (True, False))
     , ("gap 37 (fixed): colours are written when the output is not a terminal", fixedGap . withTests 1 . property $ do
-                                                        dir <- evalIO (writeFolder "build-colours" [ ("main.ouro", "let g : Document =\n  r = get [ ] 5") ])
+                                                        dir <- evalIO (writeFolder "build-colours" [ ("main.ouro", "let g : Document =\n  r = 1 / 0") ])
                                                         run <- evalIO (ouro dir ["build"])
                                                         assert ("\ESC[" `T.isInfixOf` err run))
     , ("a diagnostic written to a file is plain text", withTests 1 . property $ do
-                                                        dir <- evalIO (writeFolder "build-plain" [ ("main.ouro", "let g : Document =\n  r = get [ ] 5") ])
+                                                        dir <- evalIO (writeFolder "build-plain" [ ("main.ouro", "let g : Document =\n  r = 1 / 0") ])
                                                         run <- evalIO (ouro dir ["build"])
                                                         exitCode run === ExitFailure 1
                                                         assert ("Error [" `T.isInfixOf` err run)

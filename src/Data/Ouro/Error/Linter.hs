@@ -147,7 +147,7 @@ lintGraph known refinements results (M.Graph pos name expr) =
 -- types of the parameters around it, if there are any.
 lintExpression :: Lat.Known -> Declared -> S.Expr -> [OuroWarning]
 lintExpression known declared expr =
-    concatMap ($ expr) [ lintFns, lintPaths, lintPatterns, lintHeads, lintCases known declared ]
+    concatMap ($ expr) [ lintFns, lintPatterns, lintHeads, lintCases known declared ]
 
 
 -- A function's or a document's name, not in kebab-case
@@ -192,37 +192,6 @@ lintPrelude prelude ouroModule =
     | Just p <- [prelude]
     , f@(M.SomeFunction (M.Function _ pos name _ _ _ _)) <- Map.elems (ouroModule ^. M.functionRegistry)
     , isJust (L.definedIn p name) ]
-
-
--- The reads retired until 0.10.0.0: get, whose part a binder names where the record is asked,
--- in a parameter's type or a case branch's refinement; get-or, whose default image or case
--- states; and a path or an index in has, which asks of one key, a path being a nested type.
--- Read by name, before Canon, so a get inside -> is read too.
-lintPaths :: S.Expr -> [OuroWarning]
-lintPaths = \case
-    S.Form _ (S.Symbol pos "get-or" : rest)
-        -> OuroWarning pos (deprecatedSyntax "get-or" "image, or case with otherwise") : concatMap lintPaths rest
-    S.Form _ (S.Symbol pos "get" : rest)
-        -> OuroWarning pos (deprecatedSyntax "get" "a binder where the record is asked: (r : Record k -> ?v ..), or r | Record k -> ?v .. = …")
-           : concatMap lintPaths rest
-    S.Form _ (S.Symbol pos "has" : target : path)
-        | any isIndex path
-        -> OuroWarning pos (deprecatedSyntax "an index in has" "a case on the array: xs | [ ?first | ?..rest ] = …")
-           : concatMap lintPaths (target : path)
-    S.Form _ (S.Symbol pos "has" : target : path@(_ : _ : _))
-        -> OuroWarning pos (deprecatedSyntax "a path in has" "has of one key, and a nested type: Record a -> Has b ..")
-           : concatMap lintPaths (target : path)
-    S.Form _ items
-        -> concatMap lintPaths items
-    S.Asserted _ _ inner
-        -> lintPaths inner
-    _leaf
-        -> []
-
-    where
-    isIndex = \case
-        S.Literal _ (S.Num _) -> True
-        _other                -> False
 
 
 -- Record patterns, retired until 0.10.0.0: a case branch's, which a refinement with binders

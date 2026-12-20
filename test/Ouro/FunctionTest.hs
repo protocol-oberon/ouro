@@ -174,7 +174,7 @@ mapping :: Group
 mapping = Group "Functions: map calls a function on each element"
     [ ("map with a defn",                         compilesToJSON "let label who =\n  _label = who\nlet g : Document =\n  r = map [ \"Manet\" | \"Proust\" ] label\n"
                                                                  "{\"r\": [{\"_label\": \"Manet\"}, {\"_label\": \"Proust\"}]}")
-    , ("map with a fn over records",              compilesToJSON "let g : Document =\n  r = map [ (id = 1) | (id = 2) ] (fn r => get r id)\n"
+    , ("map with a fn over records",              compilesToJSON "let g : Document =\n  r = map [ (id = 1) | (id = 2) ] (fn (r : Record id -> ?i ..) => i)\n"
                                                                  "{\"r\": [1, 2]}")
     , ("map with a built-in",                     compilesToJSON "let g : Document =\n  r = map [ 1 | 2 ] years\n"
                                                                  "{\"r\": [\"P1Y\", \"P2Y\"]}")
