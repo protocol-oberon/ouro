@@ -90,6 +90,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   is; a procedure an import exports is refused there as no refinement. <!-- pnorpwwt -->
 
 ### Changed
+- **Breaking**: the Lisp is deleted, and ML Ouro is the only surface. A module's declarations
+  are assembled by ML's parser, the Lisp's parser having done it for both. <!-- nqunprqq -->
 - **Breaking**: in ML, items written on one line are separated by `;`: a record's pairs,
   `(a = 1; b = 2)`, a record type's maplets, `Record a -> Number; b -> Text ..`, and a `where`'s
   bindings, `where a = 1; b = 2`, the offside rule's block written flat. A value ends at its `;`,

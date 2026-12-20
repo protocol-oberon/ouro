@@ -24,7 +24,8 @@ import qualified Data.Ouro.Lisp.Lexer        as LX
 import           Data.Ouro.Lisp.Module.Types (Associativity (..), Fixity (..), HigherExpression (..), Import (..),
                                               SomeFunction (..))
 import qualified Data.Ouro.Lisp.Module.Types as M
-import           Data.Ouro.Lisp.Parser       (ParseState (..), ParsedDecl (..), collectHigherExpressions, foldProse)
+import           Data.Ouro.Lisp.Parser       (ParseState (..), collectHigherExpressions)
+import           Data.Ouro.ML.Parser         (ParsedDecl (..), foldProse)
 import           Data.Ouro.Lisp.Canon.Traverse (bottomUp)
 import           Data.Ouro.ML.Fixity         (alike, builtinFixities, tighterIn)
 import           Data.Ouro.ML.Spelling       (isOperatorName, numberText, operatorValue, quoted,

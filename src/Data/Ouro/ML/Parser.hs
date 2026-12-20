@@ -16,29 +16,40 @@
 module Data.Ouro.ML.Parser
 ( parseModule
 , parseText
+, ParsedDecl (..)
+, buildModuleRegistry
+, checkExports
+, foldProse
 ) where
 
-import           Control.Monad               (guard, void, when)
+import           Control.Monad               (foldM, foldM_, guard, void, when)
 import           Control.Monad.Reader        (ReaderT, ask, asks, lift, local, runReaderT)
 import           Data.Char                   (GeneralCategory (MathSymbol), chr, generalCategory, isAlphaNum,
                                               isDigit, isHexDigit, isLower, isUpper, toLower, toUpper)
 import           Numeric                     (readHex)
 import           Data.Foldable               (traverse_)
+import           Data.List                   (groupBy)
 import           Data.List.NonEmpty          (NonEmpty (..))
+import qualified Data.Map                    as Map
 import           Data.Maybe                  (isNothing, listToMaybe)
-import           Data.Ouro.Error.Diagnostics (lexicalError)
+import           Data.Ouro.Error.Diagnostics (lexicalError, withBlurb)
 import           Data.Ouro.Error.Types       (OuroError (..))
-import           Data.Ouro.Lisp.Function     (checkParams, functionBody, functionDoc, graphBody,
-                                              refinementParams, refinementResult)
-import           Data.Ouro.Lisp.Module.Types (Associativity (..), Fixity (..), FunctionKind (..),
-                                              HigherExpression (..), Import (..), Module, SomeFunction (..))
-import           Data.Ouro.Lisp.Parser       (ParsedDecl (..), buildModuleRegistry, checkExports, foldProse)
+import           Data.Ouro.Internal.Utils    (rankBySimilarity)
+import           Data.Ouro.Lisp.Function     (checkFunctionName, checkParams, duplicateFunction, functionBody,
+                                              functionDoc, graphBody, isFunctionKeyword, refinementParams,
+                                              refinementResult, removedLocalDefn)
+import           Data.Ouro.Lisp.Module.Types (Associativity (..), Declaration (..), Fixity (..), FunctionKind (..),
+                                              HigherExpression (..), Import (..), Module (..), SomeFunction (..),
+                                              exports, fixities, functionRegistry, graphRegistry, imports,
+                                              offeredName, qualifierOf, splitQualified)
 import           Data.Ouro.ML.Fixity         (builtinFixities, groupExpr)
+import qualified Data.Ouro.ML.Spelling       as Spelling
 import qualified Data.Ouro.Lisp.Surface      as S
 import qualified Data.Ouro.Refinement.Type   as R
 import qualified Data.Set                    as Set
 import           Data.Text                   (Text)
 import qualified Data.Text                   as T
+import           Lens.Micro.Platform         ((%~), (&), (.~), (^.))
 import           Text.Megaparsec             hiding (parse)
 import qualified Text.Megaparsec             as M
 import           Text.Megaparsec.Char
@@ -117,6 +128,143 @@ data RefinementBody
 
 -- A parameter: its name, and its type as written, if it has one
 data WrittenParam = WrittenParam Text (Maybe S.Expr)
+
+
+-- A declaration, checked: a function, a document, an import, an export, or an operator's order
+data ParsedDecl
+    = PFunction SomeFunction
+    | PGraph    (HigherExpression 'GraphExpr)
+    | PImport   Import
+    | PExport   SourcePos [(Text, SourcePos)]
+    | PInfix    Fixity
+
+
+-- A module's declarations gathered into it, each checked against those before it: a name defined
+-- once, imports and exports first, two imports never one qualifier
+buildModuleRegistry :: [ParsedDecl] -> Either OuroError Module
+buildModuleRegistry = foldM insertDecl emptyModule
+    where
+    emptyModule = Module Map.empty Map.empty [] [] Set.empty []
+
+    insertDecl :: Module -> ParsedDecl -> Either OuroError Module
+    insertDecl m = \case
+                    (PFunction t@(SomeFunction (Function _ pos name _ _ _ _)))
+                        -> do
+                           checkFunctionName name pos
+                           case Map.member name (m ^. functionRegistry) of
+                               True  -> Left (duplicateFunction name pos)
+                               False -> Right $ m & functionRegistry %~ Map.insert name t
+                    (PGraph    g@(Graph    _ name body)) -> do
+                                                            validateGraphBody body
+                                                            Right $ m & graphRegistry %~ Map.insert name g
+                    (PImport imp)
+                        -> do
+                           comesFirst m (importPos imp)
+                           reservedQualifier imp
+                           case filter ((== qualifierOf imp) . qualifierOf) (m ^. imports) of
+                               earlier : _ -> Left (qualifierClash earlier imp)
+                               []          -> Right $ m & imports %~ (<> [imp])
+                    (PInfix fixity)
+                        -> Right $ m & fixities %~ (<> [fixity])
+                    (PExport pos names)
+                        -> do
+                           comesFirst m pos
+                           case m ^. exports of
+                               []         -> Right $ m & exports .~ names
+                               _secondOne -> lexicalError "A module has one export, naming every function it exports."
+                                             & withBlurb "Perhaps join them into one: (export f g)."
+                                             & OuroError pos
+                                             & Left
+
+    -- Imports and exports are the first thing in a file: they say what it depends on and offers
+    comesFirst m pos =
+        when (not (Map.null (m ^. functionRegistry) && Map.null (m ^. graphRegistry))) $
+            lexicalError "Imports and exports come first in a file, before any definition or document."
+            & withBlurb "Perhaps move it to the top of the file, so the file's dependencies and exports are the first thing read."
+            & OuroError pos
+            & Left
+
+    -- define/procedure, define/refinement and define/constant are keywords, and defn/const and
+    -- defn/property retired ones, so the functions of an import qualified define or defn would
+    -- read as them. 'as define' and 'as defn' cannot be written (each on its own is an error); a
+    -- path ending in either can.
+    reservedQualifier imp =
+        case lookup (qualifierOf imp) reservedQualifiers of
+            Just keywords'
+                -> lexicalError ("The import " <> importPath imp <> " would be qualified '" <> qualifierOf imp <> "', which begins the keywords " <> keywords' <> ".")
+                   & withBlurb ("Perhaps name it with as: import " <> Spelling.valueName (importPath imp) <> " as another_name.")
+                   & OuroError (importPos imp)
+                   & Left
+            Nothing
+                -> Right ()
+
+    reservedQualifiers = [ ("define", "define/procedure, define/refinement and define/constant")
+                         , ("defn",   "defn/const and defn/property, which define/constant and define/refinement replace") ]
+
+    qualifierClash earlier imp =
+        lexicalError ("Two imports are both qualified '" <> qualifierOf imp <> "': " <> importPath earlier <> " and " <> importPath imp <> ".")
+        & withBlurb ( "Each import's functions are written qualifier/name, so two imports need two qualifiers. "
+                   <> "Perhaps name one with as: import " <> Spelling.valueName (importPath imp) <> " as another_name."
+                    )
+        & OuroError (importPos imp)
+
+    -- Semantic validation
+    validateGraphBody :: S.Expr -> Either OuroError ()
+    validateGraphBody =
+        \case
+         S.Form pos (S.Symbol _ keyword' : _)
+             | isFunctionKeyword keyword'       -> Left (removedLocalDefn pos)
+         S.Form _   exprs                       -> traverse_ validateGraphBody exprs
+         _safeLeafs                             -> Right ()
+
+
+-- Every exported name is offered once, and an unqualified one is a function of this module. A
+-- qualified one is an import's, re-exported, which the static analysis checks once the imports
+-- are loaded.
+checkExports :: Module -> Either OuroError ()
+checkExports m = foldM_ check Map.empty (m ^. exports)
+    where
+    defined = Map.keys (m ^. functionRegistry)
+
+    check seen (name, pos)
+        | Just earlier <- Map.lookup (offeredName name) seen
+        , earlier == name
+            = lexicalError ("The function '" <> name <> "' is exported twice.")
+              & withBlurb "Perhaps remove one of them from the export."
+              & OuroError pos
+              & Left
+        | Just earlier <- Map.lookup (offeredName name) seen
+            = lexicalError ("'" <> earlier <> "' and '" <> name <> "' are both exported as '" <> offeredName name <> "'.")
+              & withBlurb "A module offers one function by each name; perhaps wrap one, or import the other from its own module."
+              & OuroError pos
+              & Left
+        | Nothing <- splitQualified name
+        , not (name `elem` defined)
+            = lexicalError ("The module exports '" <> name <> "', but defines no function by that name.")
+              & withBlurb (exportBlurb name)
+              & OuroError pos
+              & Left
+        | otherwise
+            = Right (Map.insert (offeredName name) name seen)
+
+    exportBlurb name =
+        case rankBySimilarity name defined of
+            (closest, score) : _ | score <= 3 -> "Perhaps you meant '" <> closest <> "'."
+            _noneClose                         -> "A module exports its own functions only, defined in the same file."
+
+
+-- prose's string, as the prose looks: the lines of each paragraph trimmed and joined with single
+-- spaces, and each bare bar a paragraph break, "\n\n", wherever it is written: two in a row are
+-- two breaks, and one at the start or the end is a break there.
+foldProse :: [Text] -> Text
+foldProse = T.concat . map piece . groupBy (\a b -> not (blank a) && not (blank b))
+    where
+    blank = T.null . T.strip
+
+    -- A bare bar, alone in its group, or a paragraph's lines
+    piece = \case
+        [line'] | blank line' -> "\n\n"
+        paragraph             -> T.unwords (map T.strip paragraph)
 
 
 -- A module's source, read: its imports and exports, its definitions and its documents, as the
