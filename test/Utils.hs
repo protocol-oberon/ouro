@@ -140,8 +140,8 @@ nullPos :: SourcePos
 nullPos = initialPos "test-suite"
 
 
--- Inline programs written in the Lisp: compile the graph 'g' from source text. MLUtils has the
--- same helpers for ML Ouro; a test file moves to it as its programs are converted.
+-- Inline programs: compile the graph g from source text. A program imports the bundled modules
+-- and any held in memory.
 compileG :: Text -> CompilationResult
 compileG = compile "inline-test" "g"
 

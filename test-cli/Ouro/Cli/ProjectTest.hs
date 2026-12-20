@@ -46,8 +46,7 @@ import           System.FilePath              (normalise, takeDirectory, (</>))
 import           System.Info                  (os)
 import           Text.Megaparsec              (initialPos, sourceColumn, sourceLine,
                                                sourceName, unPos)
-import           MLUtils                      (compileG)
-import           Utils                        (describe, errorText, fixedGap,
+import           Utils                        (compileG, describe, errorText, fixedGap,
                                                fixture, outputsAre, squash,
                                                warningText)
 

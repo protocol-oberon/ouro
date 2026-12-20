@@ -37,12 +37,11 @@ import qualified Data.Text.Lazy            as TL
 import           Hedgehog
 import qualified Hedgehog.Gen              as Gen
 import qualified Hedgehog.Range            as Range
-import           MLUtils                   (compilesToJSON,
+import           Utils                     (compilesToJSON,
                                             compilesWithoutWarnings, emitsExactly,
-                                            failsWith, failsWithout, importsFailAt,
+                                            failsWith, failsWithout, fixedGap, fixture,
+                                            importsFailAt, readSourceFile, shouldCompileTo,
                                             warnsWith, warnsWithout)
-import           Utils                     (fixedGap, fixture, readSourceFile,
-                                            shouldCompileTo)
 
 
 -- Only attribute pairs and elements reach the output. Functions, built-ins and other

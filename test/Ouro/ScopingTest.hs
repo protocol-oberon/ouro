@@ -18,7 +18,7 @@ import           Hedgehog
 import qualified Hedgehog.Gen      as Gen
 import qualified Hedgehog.Range    as Range
 import           System.Timeout    (timeout)
-import           MLUtils           (compileG, compiledLike, compilesLike, compilesToJSON,
+import           Utils             (compileG, compiledLike, compilesLike, compilesToJSON,
                                     failsToCompile, failsWith, tshow)
 
 

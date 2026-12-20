@@ -38,7 +38,7 @@ import           Hedgehog
 import           System.Directory              (doesDirectoryExist,
                                                 listDirectory)
 import           Text.Megaparsec               (SourcePos (..), initialPos, mkPos)
-import           MLUtils                       (compileG, compileWithModules,
+import           Utils                         (compileG, compileWithModules,
                                                 compilesToJSON,
                                                 compilesWithoutWarnings,
                                                 describe, failsWith,

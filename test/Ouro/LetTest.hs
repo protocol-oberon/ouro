@@ -3,7 +3,7 @@ module Ouro.LetTest
 ) where
 
 import           Hedgehog
-import           MLUtils  (compilesToJSON, failsWith)
+import           Utils    (compilesToJSON, failsWith)
 
 
 -- Bindings:

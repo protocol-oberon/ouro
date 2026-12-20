@@ -11,7 +11,7 @@ import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinArity, b
 import           Data.Ouro.Lisp.Eval.Prelude  (PreludeEntry (..), defaultPrelude, kernelNames, readPrelude)
 import qualified Data.Text                    as T
 import           Hedgehog
-import           MLUtils                      (compilesToJSON, failsWith,
+import           Utils                        (compilesToJSON, failsWith,
                                                failsWithout, importsFailAt,
                                                importsFailTimes)
 

@@ -9,9 +9,9 @@ import           Data.Text                     (Text)
 import qualified Data.Text                     as T
 import           Hedgehog
 import           Data.Ouro.ML.Parser           (parseModule)
-import           MLUtils                       (compilesToJSON,
-                                                compilesWithoutWarnings, failsWith)
-import           Utils                         (readSourceFile)
+import           Utils                         (compilesToJSON,
+                                                compilesWithoutWarnings, failsWith,
+                                                readSourceFile)
 
 
 -- A program that imports every aat/ module

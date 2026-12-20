@@ -14,7 +14,7 @@ module Ouro.StdTest
 import           Data.Text (Text)
 import qualified Data.Text as T
 import           Hedgehog
-import           MLUtils   (compilesToJSON, compilesWithoutWarnings, failsWith,
+import           Utils     (compilesToJSON, compilesWithoutWarnings, failsWith,
                             importsFailIn)
 
 

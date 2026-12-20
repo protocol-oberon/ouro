@@ -1,6 +1,5 @@
--- The helpers that compile an inline program, shared by Utils (the Lisp) and MLUtils (ML Ouro):
--- each includer defines compileG, the graph g of a program, and compileWithModules, a program
--- importing modules held in memory, in its own surface. The Lisp's half goes with the Lisp.
+-- The helpers that compile an inline program, included by Utils, which defines compileG, the
+-- graph g of a program, and compileWithModules, a program importing modules held in memory.
 
 -- Both programs compile, to identical output
 compilesLike :: Text -> Text -> Property

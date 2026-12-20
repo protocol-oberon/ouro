@@ -18,7 +18,7 @@ import           Hedgehog
 import qualified Hedgehog.Gen                 as Gen
 import qualified Hedgehog.Range               as Range
 import           Ouro.Generators              (genData, inType)
-import           MLUtils                      (compilesWithoutWarnings, warnsWith, warnsWithout)
+import           Utils                        (compilesWithoutWarnings, warnsWith, warnsWithout)
 
 
 -- What the lattice decides is decided from what is written, and must never be wrong, only

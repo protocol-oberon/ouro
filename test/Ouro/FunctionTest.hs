@@ -19,7 +19,7 @@ import qualified Data.Ouro.Lisp.Module.Types as M
 import qualified Data.Ouro.ML.Parser         as ML
 import qualified Data.Text                   as T
 import           Hedgehog
-import           MLUtils                     (compilesLike, compilesToJSON,
+import           Utils                       (compilesLike, compilesToJSON,
                                               compilesWithoutWarnings,
                                               failsWith, failsWithout,
                                               importsFailAt, warnsWith)

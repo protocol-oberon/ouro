@@ -13,7 +13,7 @@ import qualified Data.Ouro.Refinement      as R
 import           Data.Text                 (Text)
 import qualified Data.Text                 as T
 import           Hedgehog
-import           MLUtils                   (compilesToJSON, compilesWithoutWarnings, failsWith,
+import           Utils                     (compilesToJSON, compilesWithoutWarnings, failsWith,
                                             failsWithout, importsFailTimes, warnsWith, warnsWithout)
 
 
