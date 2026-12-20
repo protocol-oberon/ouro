@@ -4157,6 +4157,14 @@ An =export= naming nothing, and a =let f == with no value, are refused at the ne
 :END:
 =Record leaf -> Number ∪ Record other -> Text= is read as one record, =Record leaf -> (Number ∪ Record other -> Text)=, a key's type reaching over the =∪=, so =(other = "x")= is not in it and =(leaf = (other = "x"))= is. An open record type ends at its =..=, so =Record a -> X .. ∪ Record b -> Y ..= is the union written, and every union of record types in the library and the tests is open; a closed one needs =( )= around each record. The maplet =->= has no place in the precedence table, so how far a key's type reaches was never decided. Found asking whether a union of record types reads as an inductive type (2026-12-17).
 
+** OPEN A constant nothing uses is never evaluated, its error unreported
+:PROPERTIES:
+:ID:       129
+:FOUND:    2026-12-20
+:PINNED:   =gap 129= in =knownMLGaps=
+:END:
+=let unused = 1 :: Text=, a top-level constant no document reaches, is never evaluated, so its type error goes unreported and the document compiles; a =where='s binding nothing uses is evaluated and its error reported. Every binding with a value is to be evaluated and its errors reported, the whole document forced, nothing dropped silently. An uncalled function and an untaken branch hold no value to evaluate, so their errors are for static checking, the open part of gap 44. Found deciding how evaluation on Haskell's lazy machine reports errors (2026-12-20).
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE

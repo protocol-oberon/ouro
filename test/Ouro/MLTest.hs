@@ -293,6 +293,14 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "let out : Document ="
           , "  a = (other = \"x\") ∈ Two"
           , "  b = (leaf = (other = \"x\")) ∈ Two" ]) "{\"a\": false, \"b\": true}")
+    , ("gap 129: a constant nothing uses holds an error, unreported", mlCompiles (ml
+          [ "let unused = 1 :: Text"
+          , "let out : Document ="
+          , "  r = 1" ]) "{\"r\": 1}")
+    , ("but a where's binding nothing uses is reported", mlFails (ml
+          [ "let out : Document ="
+          , "  r = 1"
+          , "  where unused = 1 :: Text" ]) ["expectedRefinement = \"Text\""])
     , ("gap 128: in ( ), each record is a branch", mlCompiles (ml
           [ "refinement Two ="
           , "  (Record leaf -> Number) ∪ (Record other -> Text)"
