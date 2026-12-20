@@ -196,6 +196,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- In ML, `λ` is `fn`'s sign, `λ x => x + 1`, and like `fn` names no value; `λx`, joined to a
+  name, is a name (gap 131). <!-- yvtnsnzm -->
 - In ML, a record on the lines below its key has a `where` of its own, at its column or right of
   it, scoping over that record alone. Such a `where` was the enclosing record's: alone it scoped
   over the whole document, silently, and with the enclosing record's own `where` after it, the

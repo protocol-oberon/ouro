@@ -4176,13 +4176,16 @@ An =export= naming nothing, and a =let f == with no value, are refused at the ne
 :END:
 =x | [ 6 | ?x ] = x= is refused, =unexpected '6'=: an array pattern in a case head is binders alone, =[ ?h | ?..t ]=, where the Lisp matched a literal element, =((6 ?x) x)=, and a nested array of literals exactly. A head asking a position's value waits on arrays at the resolution of records (0.10.x). Found writing the scoping tests in ML (2026-12-20).
 
-** OPEN In ML, λ is not read as fn
+** FIXED In ML, λ is not read as fn
 :PROPERTIES:
 :ID:       131
 :FOUND:    2026-12-20
-:PINNED:   =gap 131= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 131 (fixed)= in =knownMLGaps=
 :END:
 =λ x => x + 1= is refused at its ==>=: =λ= is read as a name, applied to =x=, where the Lisp read =λ= as =fn= and the operators' table writes =λ (fn)=, a sign and its word doing the same. =fn x => x + 1= is read, and =λx=, a name beginning with =λ=, is an ordinary name. Found compiling a scratch file written with =λ= (2026-12-20).
+
+/Fixed/ (2026-12-20): =λ= standing alone is =fn='s sign, a keyword as =fn= is, so it names no value; joined to a name's letters, =λx=, it is a name.
 
 * Appendix C: Benchmarks
 :PROPERTIES:

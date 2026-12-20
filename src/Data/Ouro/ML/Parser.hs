@@ -355,7 +355,7 @@ sym s = void (token' (try (string s <* whole)))
         False -> pure ()
 
 keywords :: [Text]
-keywords = [ "let", "refinement", "import", "export", "include", "doc", "prose", "fn", "where", "with"
+keywords = [ "let", "refinement", "import", "export", "include", "doc", "prose", "fn", "λ", "where", "with"
            , "and", "or", "otherwise", "in", "true", "false", "empty", "infix" ]
 
 keyword :: Text -> Parser ()
@@ -797,11 +797,11 @@ binderHole = do
 expression :: Parser S.Expr
 expression = lambda <|> asserted
 
--- fn x y => e
+-- fn x y => e, or λ x y => e, the sign and its word; λx, the letter joined to a name, is a name
 lambda :: Parser S.Expr
 lambda = do
     pos <- here
-    keyword "fn"
+    keyword "fn" <|> keyword "λ"
     params <- some fnParameter
     sym "=>"
     body <- expression
