@@ -144,7 +144,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "let f (root : Root) : Text = \"a root\""
           , "let out : Document ="
           , "  one = f (id = \"x\")" ]) ["names it"])
-    , ("gap 89: a number has no exponent, 1e308",  mlFailsToParse "let g : Document =\n  big = 1e308\n")
+    , ("gap 89 (fixed): a number has no exponent, 1e308", fixedGap $ mlFailsToParse "let g : Document =\n  big = 1e308\n")
     , ("gap 93: a number has no minus, -1",        mlFailsToParse "let g : Document =\n  a = -1\n")
     , ("gap 98 (fixed): a text has no \\r escape, read as r", fixedGap $ mlCompiles "let out : Document =\n  r = \"a\\rb\"\n" "{\"r\": \"arb\"}")
     , ("a text's escapes, \\r among them",         mlCompiles "let out : Document =\n  r = \"a\\rb\\tc\\\"d\\\\e\"\n" "{\"r\": \"a\\rb\\tc\\\"d\\\\e\"}")

@@ -599,12 +599,23 @@ stringLiteral = token' (char '"' *> (T.pack <$> manyTill character (char '"')))
             [(n, "")] | n <= 0x10FFFF -> pure (chr n)
             _beyond                   -> fail "a code point is at most 10FFFF"
 
+-- Digits, a fraction and an exponent, each after the first optional: 3, 3.72, 1e308, 2.5e-3
 number :: Parser Double
 number = token' . try $ do
     whole    <- takeWhile1P Nothing isDigit
     fraction <- optional (try (char '.' *> takeWhile1P Nothing isDigit))
+    power    <- optional (try (exponentPart <* notFollowedBy (satisfy identChar)))
     notFollowedBy (satisfy identChar)
-    pure (read (T.unpack whole <> maybe "" (("." <>) . T.unpack) fraction))
+    pure (read (T.unpack whole <> maybe "" (("." <>) . T.unpack) fraction <> maybe "" T.unpack power))
+    where
+    -- read takes 1e5 and 1e-5, never 1e+5, so a + is dropped
+    exponentPart = do
+        _      <- oneOf ['e', 'E']
+        sign   <- optional (oneOf ['+', '-'])
+        digits <- takeWhile1P Nothing isDigit
+        pure $ case sign of
+            Just '-' -> "e-" <> digits
+            _plus    -> "e" <> digits
 
 
 -- A module

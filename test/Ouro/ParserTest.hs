@@ -142,8 +142,12 @@ declarations = Group "ML parser: declarations"
 -- Expressions: application, operators, threading, fn, case, ranges, assertions
 expressions :: Group
 expressions = Group "ML parser: expressions"
-    [ -- Application and grouping
-      ("a space applies, every argument given",   writes (ml [ "let f a b = a - b", "let out : Document =", "  r = f 5 2" ]) "{\"r\": 3}")
+    [ -- Numbers: digits, a fraction and an exponent, e or E, its sign optional
+      ("a number with an exponent",               writes (ml [ "let out : Document =", "  a = 1e3", "  b = 2.5e-3", "  c = 1E+2" ])
+                                                         "{\"a\": 1000, \"b\": 0.0025, \"c\": 100}")
+    , ("an exponent with no digits is refused",   refused "line 1, col 9" "unexpected \\\"1e\\\"" "let n = 1e")
+      -- Application and grouping
+    , ("a space applies, every argument given",   writes (ml [ "let f a b = a - b", "let out : Document =", "  r = f 5 2" ]) "{\"r\": 3}")
     , ("parentheses group an argument",           writes (ml [ "let f a = a * 2", "let out : Document =", "  r = f (f 2)" ]) "{\"r\": 8}")
     , ("* before +",                              writes (ml [ "let out : Document =", "  r = 1 + 2 * 3" ]) "{\"r\": 7}")
     , ("parentheses before *",                    writes (ml [ "let out : Document =", "  r = (1 + 2) * 3" ]) "{\"r\": 9}")

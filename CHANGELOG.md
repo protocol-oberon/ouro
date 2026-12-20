@@ -260,6 +260,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- In ML, a number may have an exponent, `1e308`, `2.5e-3`, `1E+2`, where only digits and a
+  fraction were read (gap 89). <!-- vkvpslqm -->
 - An import may be qualified `define` or `defn`, `import linked_art/base as define`, refused
   for the Lisp's `define/` keywords, which ML has none of (gap 132). <!-- xzlywxrm -->
 - Messages and hints write ML, where many wrote the Lisp: a document's pairs as a record's

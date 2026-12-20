@@ -3780,13 +3780,16 @@ Left as it is: the conversion was deleted with the Lisp (2026-12-20), its printe
 :END:
 =let document (root : Root)= is refused, "The type of the parameter 'root' names it": the compiler spells a type's name as a value's, =root= for =Root=, so the type is read as naming its own parameter. In ML the two are distinct names. Found writing =linked_art/document= (2026-12-14), whose parameter is =entity= meanwhile. Fixed at the cleanup, when names are kept as ML writes them (with gap 78).
 
-** OPEN In ML, a number has no exponent
+** FIXED In ML, a number has no exponent
 :PROPERTIES:
 :ID:       89
 :FOUND:    2026-12-14
-:PINNED:   =gap 89= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 89 (fixed)= in =knownMLGaps=
 :END:
 The Lisp read =1e308=; ML reads digits and a fraction only, so =1e308= is refused, and the converter writes it out in full, a 1 and 308 zeros. Nothing is lost, the number being the same, but a very large or very small number has no short spelling. Found converting the evaluation tests (2026-12-14).
+
+/Fixed/ (2026-12-20): a number is digits, an optional fraction and an optional exponent, =e= or =E= and an optional sign, =1e308=, =2.5e-3=, =1E+2=; an exponent with no digits is refused.
 
 ** FIXED In ML, an import has no other name
 :PROPERTIES:
