@@ -99,6 +99,14 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `std/array`'s, imported. A name it held is refused bare, naming its replacement and its
   import, `'upper_case' is now text/upper_case, from std/text: import std/text`, where it was
   warned of. <!-- rznwxvsp -->
+- **Breaking**: the words of the forms to come are reserved, so that each arrives as an
+  addition: `the` and its plural `members` (the value a type determines, 0.10.x), `absurd`
+  (the branch no value reaches, 0.11.0.0), `establish` and `admitted` (goals for the model).
+  No function, parameter, `where` binding, `fn` parameter or binder may be named one, each
+  refused where it is written with the form it is kept for and a name to use instead; a key
+  may be one, keys being data, `members = […]`, `Record members -> ?m ..`, and so may a longer
+  name, `the_one`. A key after `has` in an expression is still read as a name (gap 79), so
+  `has r the` is refused, where `r ∈ Has the` is not. <!-- skuvkomn -->
 - **Breaking**: a type that holds no value, as far as the lattice decides from what is written,
   is an error where a value is required of it: a parameter's type, a result type, a
   constant's among them, or an assertion's, `let f (x : Number ∩ Text) = x`, no argument

@@ -10,6 +10,7 @@ module Ouro.ParserTest
 , types
 , texts
 , refusals
+, reservedWords
 ) where
 
 import           Data.Ouro                   (CompilationResult (..), compile, defaultOptions, toJSON)
@@ -323,6 +324,24 @@ refusals = Group "ML parser: what is refused, where"
     , ("an import path with an empty part",       refused "line 1, col 9" "unexpected '/'" "import a//b")
     , ("a token left mid-line, at its place",     refused "line 1, col 11" "unexpected ')'" "let a = 1 )")
     , ("a case without otherwise",                fails (ml [ "let out : Document =", "  r = 3", "        | Gt 2 = \"big\"" ]) ["otherwise"])
+    ]
+
+
+-- The words of the forms to come, reserved: no name may be one, where it is bound or used; a key,
+-- being data, may, and so may a longer name holding one
+reservedWords :: Group
+reservedWords = Group "ML parser: the words reserved for the forms to come"
+    [ ("a function named the",                    refused "line 1, col 5" "'the' is reserved for the form to come, the T" "let the = 1")
+    , ("a parameter named members",               refused "line 1, col 7" "'members' is reserved for the form to come, the plural of the" "let f members = 1")
+    , ("or typed",                                refused "line 1, col 8" "'members' is reserved" "let f (members : Array) = 1")
+    , ("a where binding named absurd",            refused "line 3, col 9" "'absurd' is reserved for the form to come, absurd, the branch no value reaches" (ml [ "let r =", "  x", "  where absurd = 1", "        x = 2" ]))
+    , ("a binder named establish",                refused "line 1, col 24" "'establish' is reserved" "let f (r : Record k -> ?establish ..) = 1")
+    , ("a fn's parameter named admitted",         refused "line 1, col 23" "'admitted' is reserved" "let f = map [ 1 ] (fn admitted => 1)")
+    , ("or typed",                                refused "line 1, col 24" "'admitted' is reserved" "let f = map [ 1 ] (fn (admitted : Number) => 1)")
+    , ("a name suggested in its place",           refused "line 1, col 5" "name it otherwise, group_members" "let members g = g")
+    , ("a key may be one",                        writes (ml [ "let f (r : Record members -> ?m ..) = m", "let out : Document =", "  the = 1", "  r = f (members = 2)", "  s = (members = 1) ∈ Has members" ])
+                                                         "{\"the\": 1, \"r\": 2, \"s\": true}")
+    , ("as may a longer name",                    writes (ml [ "let the_one = 1", "let out : Document =", "  r = the_one" ]) "{\"r\": 1}")
     ]
 
 

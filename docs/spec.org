@@ -3685,7 +3685,9 @@ The cleanup, names kept as ML writes them, removes the translation and the gap w
 
 /Fixed in part/ (2026-12-13): =Has= reads its argument as a key, as a record type's keys are read, so =Has classified_as= names =classified_as= (=ML.Parser.appliedType=; pinned =gap 79 (fixed, Has)=). =image='s path stays open until the cleanup.
 
-=get='s and =get_or='s paths are the same (2026-12-14, converting the analysis tests): =get n _label= is refused, a key that begins with =_= being no value's name, and the recursion analysis does not see =get_or n [ ] part= as a part of =n=, so a function recursing through it is refused as one that might never finish. Their tests stay the Lisp's; ML reads a key by a binder.
+=has='s key in an expression is the same, and with the words reserved for the forms to come (2026-12-20) a key that is one is refused there as a name, ~has r the~, where ~r ∈ Has the~ reads it as the key it is; pinned =gap 79: so has's key, a reserved word, is refused as a name=.
+
+=get='s and =get_or='s paths are the same (2026-12-14, converting the analysis tests), gone at 0.10.0.0: =get n _label= is refused, a key that begins with =_= being no value's name, and the recursion analysis does not see =get_or n [ ] part= as a part of =n=, so a function recursing through it is refused as one that might never finish. Their tests stay the Lisp's; ML reads a key by a binder.
 
 ** FIXED In ML, a key with a hyphen has no spelling
 :PROPERTIES:

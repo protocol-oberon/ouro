@@ -133,6 +133,7 @@ main = withUtf8Console $ do
         , Parser.types
         , Parser.texts
         , Parser.refusals
+        , Parser.reservedWords
         ] <>
         -- Known gaps: pinned as they are today; a fixed gap keeps its pin, run negated
         [ Language.knownGaps

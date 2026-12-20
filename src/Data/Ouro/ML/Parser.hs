@@ -488,6 +488,25 @@ keywords :: [Text]
 keywords = [ "let", "refinement", "import", "export", "include", "doc", "prose", "fn", "λ", "where", "with"
            , "and", "or", "otherwise", "in", "true", "false", "empty", "infix" ]
 
+-- The words of the forms to come, kept so that each arrives as an addition: no value, parameter,
+-- binding or binder may be named one, a key alone, being data, may. With the form each is kept
+-- for, and a name to suggest in its place.
+reserved :: [(Text, (Text, Text))]
+reserved =
+    [ ("the",       ("the T, the value a type determines (0.10.x)", "the_one"))
+    , ("members",   ("the plural of the, the values a type determines (0.10.x)", "group_members"))
+    , ("absurd",    ("absurd, the branch no value reaches (0.11.0.0)", "is_absurd"))
+    , ("establish", ("establish, a goal for the model", "to_establish"))
+    , ("admitted",  ("admitted, a goal's state, taken as given", "was_admitted")) ]
+
+-- A name that is a reserved word, refused where it is written, at the start of the name
+reservedName :: Int -> Text -> Parsec Layout Text Text
+reservedName start written = case lookup written reserved of
+    Nothing                 -> pure written
+    Just (form, suggestion) -> setOffset start
+                               *> fail (T.unpack ( "'" <> written <> "' is reserved for the form to come, " <> form
+                                                <> ": name it otherwise, " <> suggestion ))
+
 keyword :: Text -> Parser ()
 keyword w = void (token' (try (string w <* notFollowedBy (satisfy identChar))))
 
@@ -501,15 +520,19 @@ lowerPart = do
     cs <- takeWhileP Nothing (\x -> identChar x || x == '\'')
     pure (T.cons c cs)
 
--- A value's name, maybe qualified, in the compiler's spelling: linked_art/base is linked-art/base
+-- A value's name, maybe qualified, in the compiler's spelling: linked_art/base is linked-art/base.
+-- A reserved word is refused, never read as another token.
 valueName :: Parser (SourcePos, Text)
 valueName = do
     pos <- here
-    name <- token' . try $ do
-        parts <- lowerPart `sepBy1` try (char '/' <* lookAhead (satisfy isLower))
-        let written = T.intercalate "/" parts
-        guard (written `notElem` keywords)
-        pure written
+    name <- token' $ do
+        start   <- getOffset
+        written <- try $ do
+            parts <- lowerPart `sepBy1` try (char '/' <* lookAhead (satisfy isLower))
+            let written = T.intercalate "/" parts
+            guard (written `notElem` keywords)
+            pure written
+        reservedName start written
     pure (pos, internal name)
 
 -- snake_case into kebab-case, part by part
@@ -726,7 +749,9 @@ refinementBody = setBuilder <|> (TypeAlone <$> typeExpr)
 parameter :: Parser WrittenParam
 parameter = choice
     [ do
-          (_, name) <- try (sym "(" *> (valueName <|> typeName) <* sym ":")
+          -- ( name : seen first, so a reserved name is refused as one, not read past
+          try (sym "(" <* lookAhead ((key <|> typeName) *> sym ":"))
+          (_, name) <- (valueName <|> typeName) <* sym ":"
           written <- typeExpr
           sym ")"
           pure (WrittenParam name (Just written))
@@ -914,11 +939,11 @@ arrayPattern = do
 binderHole :: Parser S.Expr
 binderHole = do
     pos <- here
-    hole <- token' . try $ do
-        _    <- char '?'
-        dots <- optional (string "..")
-        name <- lowerPart
-        pure (maybe "?" (const "?..") dots <> internal name)
+    hole <- token' $ do
+        start        <- getOffset
+        (dots, name) <- try ((,) <$> (char '?' *> optional (string "..")) <*> lowerPart)
+        written      <- reservedName start name
+        pure (maybe "?" (const "?..") dots <> internal written)
     pure (S.Hole pos hole)
 
 
@@ -942,7 +967,8 @@ lambda = do
     fnParameter = choice
         [ do
               p <- here
-              (_, name) <- try (sym "(" *> valueName <* sym ":")
+              try (sym "(" <* lookAhead (key *> sym ":"))
+              (_, name) <- valueName <* sym ":"
               written <- typeExpr
               sym ")"
               pure (S.Form p [S.Symbol p "%infix", S.Symbol p name, S.Symbol p "assert", written])

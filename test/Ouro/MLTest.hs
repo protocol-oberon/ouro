@@ -122,6 +122,9 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "let out : Document ="
           , "    direct = image r part classified_as"
           , "    asked  = r ∈ Has part" ]) "{\"direct\": [], \"asked\": true}")
+    , ("gap 79: so has's key, a reserved word, is refused as a name", mlFails (ml
+          [ "let out : Document ="
+          , "    r = has (the = 1) the" ]) ["'the' is reserved"])
     , ("gap 79 (fixed, Has): so Has names a key no record has", fixedGap $ mlCompiles (ml
           [ "let r = (classified_as = 1)"
           , "let out : Document ="
