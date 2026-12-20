@@ -32,9 +32,10 @@ import           Data.List.NonEmpty           (NonEmpty)
 import qualified Data.List.NonEmpty           as NE
 import qualified Data.Map.Lazy                as Lazy
 import qualified Data.Map.Strict              as Map
-import           Data.Ouro.Error.Diagnostics  (ambiguousModule, deprecatedSyntax,
+import           Data.Ouro.Error.Diagnostics  (ambiguousModule,
                                                importCycle, moduleNotFound,
-                                               moduleUnreadable)
+                                               moduleUnreadable, withBlurb)
+import           Data.Ouro.ML.Spelling        (valueName)
 import qualified Data.Ouro.Error.Linter       as LN
 import           Data.Ouro.Error.Types        (ErrorContext, OuroError (..),
                                                OuroWarning (..))
@@ -261,10 +262,11 @@ loadImport imp = do
 -- ones, so the host is never asked from one. Anything wrong is reported at the given position.
 resolve :: Monad m => SourcePos -> Text -> LoaderT m ModuleKey
 resolve pos path
+    -- An old std/ path of a module moved to linked_art/, warned of until 0.10.0.0, is refused
+    -- naming where it is
     | Just moved <- Map.lookup path movedModules
-        = do
-          tell [OuroWarning pos (deprecatedSyntax path moved)]
-          resolve pos moved
+        = refute (pure (OuroError pos (moduleNotFound path [] bundledPaths
+                                       & withBlurb ("'" <> path <> "' is now " <> valueName moved <> ": import " <> valueName moved <> "."))))
     | Map.member path primModules
         = pure (BundledModule path)
     | T.takeWhile (/= '/') path `Set.member` bundledRoots

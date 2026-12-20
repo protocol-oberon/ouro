@@ -90,6 +90,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   is; a procedure an import exports is refused there as no refinement. <!-- pnorpwwt -->
 
 ### Changed
+- **Breaking**: the old paths of Linked Art's modules, `std/base` and the rest, warned of since
+  0.9.0.0, are errors naming the path to import, `linked_art/base`. <!-- lpyvsyso -->
+- **Breaking**: `String`, `Text`'s old name, is no type, its message naming `Text`; it was read
+  as `Text`, warned of until the Lisp's lints went. <!-- nuklyyvk -->
 - **Breaking**: a project's `graphs` setting, `documents`' old name, warned of since 0.7.0.0,
   is an error naming `documents`. <!-- vxnwlqnx -->
 - **Breaking**: the Lisp is deleted, and ML Ouro is the only surface. The library's `compile`,

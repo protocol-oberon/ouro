@@ -358,26 +358,21 @@ imports = Group "Modules: import, export and the bundled libraries"
     , ("nor a let binding's",                      failsWith "has a '/' in it"
                                                              "let g : Document =\n  r = 1\n  where std/x = 1\n")
 
-      -- Linked Art's patterns were std's, and are linked-art's: an old path is the same module,
-      -- warned of with the path to write, until it is an error
-    , ("an old std path is warned of",             warnsWith "'std/base' is now written 'linked-art/base'"
-                                                             "import std/base\nlet g : Document =\n  base/aat \"1\" \"A\"\n")
-    , ("and compiles as the new one does",         withTests 1 . property $ sameAsMoved ("std/base", "linked-art/base") === True)
+      -- Linked Art's patterns were std's, and are linked_art's: an old path, warned of until
+      -- 0.10.0.0, is refused, naming the path to write
+    , ("an old std path is refused",               failsWith "'std/base' is now linked_art/base: import linked_art/base."
+                                                             "import std/base\nlet g : Document =\n  r = 1\n")
     , ("for every one of std's old modules",       withTests 1 . property $
-                                                   [ old | (old, new) <- Map.toList movedModules, not (sameAsMoved (old, new)) ] === [])
-    , ("each warned of once",                      importsWarnTimes 1 "is now written 'linked-art/time'" []
-                                                             "import std/time\nlet g : Document =\n  r = time/year \"1881\"\n")
+                                                   [ old | (old, new) <- Map.toList movedModules, not (refusedNaming old new) ] === [])
     ]
 
     where
-    -- An old path compiles to the same document as its new one, with one warning more, naming it
-    sameAsMoved (old, new) = case (compileG (program old), compileG (program new)) of
-        (CompilationSuccess oldWarnings oldAst, CompilationSuccess newWarnings newAst)
-            -> oldAst == newAst && length oldWarnings == length newWarnings + 1
-        _failed
-            -> False
+    -- An old path is refused, the message naming its new one
+    refusedNaming old new = case compileG (program old) of
+        CompilationFailure _ errs -> any (T.isInfixOf ("import " <> T.replace "-" "_" new) . T.pack . show) errs
+        _compiled                 -> False
 
-    program path = "import " <> T.replace "-" "_" path <> "\nlet g : Document =\n  r = 1\n"
+    program path = "import " <> path <> "\nlet g : Document =\n  r = 1\n"
 
 
 -- Imports are independent, so two missing modules are both reported
