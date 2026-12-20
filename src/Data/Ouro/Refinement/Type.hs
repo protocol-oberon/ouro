@@ -146,13 +146,12 @@ variablesRead isVariable domainOf declared asserted =
         _unread                                             -> []
 
 
--- The refinement a name names, as ⊢ and ∈ and a binder write it: a built-in by its word, any
--- other name one defined in Ouro. string is text's old name, and function names procedure and
--- refinement together, each warned of where it is written.
+-- The refinement a name names, as :: and ∈ and a binder write it: a built-in by its word, any
+-- other name one defined in Ouro. string, text's old name, is no longer one: it is unknown, and
+-- its message names Text.
 refinementNamed :: Text -> Refinement
 refinementNamed = \case
     "text"       -> RText
-    "string"     -> RText
     "line"       -> RLine
     "number"     -> RNumber
     "integer"    -> RInteger

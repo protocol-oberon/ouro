@@ -196,9 +196,11 @@ unknownRefinement name refinements =
     -- The built-in names, longest first: on a tie the earlier name is suggested, so the short
     -- names come last, and str is string, not data or uri. Ranked as the compiler keeps them,
     -- shown as ML writes them.
-    suggestion = case rankBySimilarity name (refinements <> sortOn (negate . T.length) builtInNames) of
-                     (bestMatch, score) : _ | score <= 3 -> "\n\nPerhaps you meant: '" <> typeName bestMatch <> "'?"
-                     _noneNear                           -> ""
+    suggestion = case (name, rankBySimilarity name (refinements <> sortOn (negate . T.length) builtInNames)) of
+                     -- string, text's old name, an error since 0.10.0.0
+                     ("string", _)                            -> "\n\nString is Text's old name: write Text."
+                     (_, (bestMatch, score) : _) | score <= 3 -> "\n\nPerhaps you meant: '" <> typeName bestMatch <> "'?"
+                     _noneNear                                -> ""
 
 
 -- A refinement's name that names a function of the procedure kind: only a refinement is asserted

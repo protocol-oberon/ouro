@@ -374,6 +374,11 @@ kinds = Group "Refinements: every level of the tree is written"
                                                                     "let f (n : Number) (m : N) : Number =\n  doc \"d\"\n  m\nlet g : Document =\n  one = f 3 4\n")
     , ("a typo of a refinement stays one",            failsWith "Unknown refinement: Titeld"
                                                                 "let f (x : Titeld) =\n  doc \"d\"\n  x\nlet g : Document =\n  one = 1\n")
+      -- String, Text's old name, warned of until 0.10.0.0, is an error naming Text
+    , ("String is no refinement",                     failsWith "Unknown refinement: String"
+                                                                "let f (x : String) =\n  doc \"d\"\n  x\nlet g : Document =\n  one = f \"a\"\n")
+    , ("and its message names Text",                  failsWith "String is Text's old name: write Text."
+                                                                "let f (x : String) =\n  doc \"d\"\n  x\nlet g : Document =\n  one = f \"a\"\n")
     , ("a refinement named as a variable is warned of", warnsWith "The refinement 'P' takes a type variable's name"
                                                                   "refinement P =\n  doc \"d\"\n  Number\nlet g : Document =\n  one = 1 ∈ P\n")
     , ("a variable in no parameter is refused",       failsWith "names the type variable 'a', which no parameter's type names"
