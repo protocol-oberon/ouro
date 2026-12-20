@@ -68,11 +68,8 @@ packageFiles = Group "Builds: package.ouro"
     , (":name is not a setting",                    packageFails "let package : Document = (name = \"p\")" "BLD0000" ["unknownSetting = \"name\""])
     , (":documents chooses the graphs built",          readsGraphs "let package : Document = (documents = [ \"people/person\" | \"places/tate\" ])" (Just ["people/person", "places/tate"]))
     , ("without it, every graph is",                readsGraphs "let package : Document = (sources = \"src\")" Nothing)
-    , (":graphs, its old name, still chooses them", readsGraphs "let package : Document = (graphs = [ \"people/person\" ])" (Just ["people/person"]))
-    , ("with a warning that names :documents",     withTests 1 . property $
-                                                    assert (any (T.isInfixOf "replacement = \":documents\"" . T.pack . show)
-                                                                (fst (readPackage "package.ouro" "let package : Document = (graphs = [ \"people/person\" ])"))))
-    , (":documents is read before :graphs",         readsGraphs "let package : Document = (documents = [ \"a/x\" ]; graphs = [ \"a/y\" ])" (Just ["a/x"]))
+    , (":graphs, its old name, is an error",       packageFails "let package : Document = (graphs = [ \"people/person\" ])" "BLD0000" ["unknownSetting = \"graphs\""])
+    , ("naming :documents",                         packageFails "let package : Document = (graphs = [ \"people/person\" ])" "BLD0000" ["graphs is now documents"])
     , (":documents is an Array, even of one",          packageFails "let package : Document = (documents = \"people/person\")" "TYP0000" ["even when it names one"])
     , (":ouro is the version needed",               readsAs "let package : Document = (ouro = \"0.5\")" (".", "out"))
     , ("no newer than this compiler",               packageFails "let package : Document = (ouro = \"99.0\")" "BLD0015" ["neededOuro = \"99.0\"", "compilerOuro = \"" <> ouroVersion <> "\""])

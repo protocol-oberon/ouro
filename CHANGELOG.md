@@ -90,6 +90,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   is; a procedure an import exports is refused there as no refinement. <!-- pnorpwwt -->
 
 ### Changed
+- **Breaking**: a project's `graphs` setting, `documents`' old name, warned of since 0.7.0.0,
+  is an error naming `documents`. <!-- vxnwlqnx -->
 - **Breaking**: the Lisp is deleted, and ML Ouro is the only surface. The library's `compile`,
   `compileWith` and `compileUsing` read ML, and `compileML` and `compileUsingML` are gone; the
   loader reads a module's source with `readModuleSource`, where `readMLSource` read ML and

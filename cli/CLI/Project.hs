@@ -25,7 +25,6 @@ module CLI.Project
 ) where
 
 import           CLI.Source                   (readSource)
-import           Control.Applicative          ((<|>))
 import           Control.Monad                (filterM)
 import           Control.Monad.Validate       (refute, runValidateT)
 import           Control.Monad.Writer         (runWriterT, tell)
@@ -42,7 +41,6 @@ import           Data.Ouro                    (CompilationResult (..),
 import           Data.Ouro.Build              (BuildResult (..), Graphs (..),
                                                buildModules)
 import           Data.Ouro.Error.Diagnostics  (buildSettings, collectionOverlap,
-                                               deprecatedSyntax,
                                                graphSelectionForm, importCase,
                                                invalidVersion, missingSourceFolder,
                                                nestedVendor, newerOuro,
@@ -157,8 +155,6 @@ readPackage file source = swap (runIdentity (runWriterT (runValidateT readIt)))
              -- Its value is the document's, evaluated as any document is, with ouro/prelude: the
              -- project's own prelude is one of the settings it holds
              value               <- either refute pure (evaluateGraph (Just prelude) imported canonical package)
-             -- :graphs, the old name of :documents, still chooses the documents, with a warning
-             tell [ OuroWarning pos (deprecatedSyntax ":graphs" ":documents") | L.Record pairs <- [value], Just _ <- [lookup "graphs" pairs] ]
              either refute pure (settings pos value)
 
 
@@ -216,11 +212,10 @@ settings pos = \case
     where
     fromPairs pairs =
         let setting key = lookup key pairs
-            unknown     = [ at (unknownBuildSetting key) | (key, _) <- pairs, key `notElem` ("graphs" : buildSettings) ]
+            unknown     = [ at (unknownOrRenamed key) | (key, _) <- pairs, key `notElem` buildSettings ]
             sources     = maybe (Right ".") (fmap T.unpack . text "sources") (setting "sources")
             outputs     = maybe (Right "out") (fmap T.unpack . text "outputs") (setting "outputs")
-            -- :graphs, the old name of :documents, is read when :documents is not given
-            graphs      = maybe (Right Nothing) (fmap Just . graphNames) (setting "documents" <|> setting "graphs")
+            graphs      = maybe (Right Nothing) (fmap Just . graphNames) (setting "documents")
             needed      = maybe (Right ()) (\value -> text "ouro" value >>= ouro) (setting "ouro")
             -- :prelude is a module, whose names its modules see unqualified in ouro/prelude's place
             prelude     = maybe (Right Nothing) (fmap Just . text "prelude") (setting "prelude")
@@ -229,6 +224,12 @@ settings pos = \case
                Nothing   -> Package <$> sources <*> outputs <*> graphs <*> prelude <*> pure pos
 
     at = OuroError pos
+
+    -- graphs, documents' old name, is refused naming it
+    unknownOrRenamed = \case
+        "graphs" -> unknownBuildSetting "graphs"
+                    & withBlurb "graphs is now documents: documents = [ \"module/document\" ]."
+        key      -> unknownBuildSetting key
 
     problems = either toList (const [])
 
