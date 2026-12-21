@@ -197,6 +197,11 @@ expressions = Group "ML parser: expressions"
     , ("an element matched by a literal",         writes (ml [ "let out : Document =", "  a = [ 2 + 4 | 3 ] | [ 6 | ?x ] = x", "                    | otherwise = 0"
                                                              , "  b = [ 1 | 2 ] | [ 6 | ?x ] = x", "                | otherwise = 0" ]) "{\"a\": 3, \"b\": 0}")
     , ("and by an array pattern",                 writes (ml [ "let out : Document =", "  r = [ [ 1 | 5 ] | 9 ] | [ [ 1 | ?y ] | ?..rest ] = y", "                        | otherwise = 0" ]) "{\"r\": 5}")
+    , ("a pattern of literals alone, exactly",    writes (ml [ "let out : Document ="
+                                                             , "  d = [ \"a\" | true ] | [ \"a\" | true ] = 1", "                       | otherwise = 0"
+                                                             , "  e = [ \"a\" | false ] | [ \"a\" | true ] = 1", "                        | otherwise = 0"
+                                                             , "  f = [ ] | [ ] = \"none\"", "          | otherwise = \"some\"" ])
+                                                         "{\"d\": 1, \"e\": 0, \"f\": \"none\"}")
     , ("a record type with a binder",             writes (ml [ "let out : Document =", "  r = (a = 1)", "        | Record a -> ?v .. = v", "        | otherwise = 0" ]) "{\"r\": 1}")
     , ("a case asserted, its type around it",     writes (ml [ "let out : Document =", "  r = (2 | Number = \"n\" | otherwise = \"o\") :: Text" ]) "{\"r\": \"n\"}")
 

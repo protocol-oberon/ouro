@@ -261,8 +261,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
 
 ### Fixed
 - In ML, an array pattern's element may be a literal, matched by value, or an array pattern,
-  `[ 6 | ?x ]`, `[ [ 1 | ?y ] | ?..rest ]`, where only binders were read (gap 130, in part: a
-  pattern of literals alone is not yet matched). <!-- vynvpolx -->
+  `[ 6 | ?x ]`, `[ [ 1 | ?y ] | ?..rest ]`, where only binders were read; and a pattern of
+  literals alone, `[ "a" | true ]` or `[ ]`, matches an array equal to it, where it was the
+  Lisp's alternatives, warned of and then an error as it ran (gap 130). <!-- vynvpolx -->
+  <!-- oqktwuzv -->
 - In ML, a number may have an exponent, `1e308`, `2.5e-3`, `1E+2`, where only digits and a
   fraction were read (gap 89). <!-- vkvpslqm -->
 - An import may be qualified `define` or `defn`, `import linked_art/base as define`, refused

@@ -194,12 +194,18 @@ exprPos = \case
     Chain     pos _ _   -> pos
 
 
--- A case branch head is a destructuring pattern when it is a record form, or when a ? hole
--- appears anywhere inside it; other forms keep their meaning as guards or alternatives
+-- A case branch head is a destructuring pattern when it is a record form, when a ? hole appears
+-- anywhere inside it, or when it is an array pattern of literals alone; other forms are guards
 isPatternForm :: Expr -> Bool
 isPatternForm = \case
-    Form _ elems -> any isAttrForm elems || any containsHole elems
+    Form _ elems -> any isAttrForm elems || any containsHole elems || all literalElement elems
     _notAForm    -> False
+    where
+    -- An array pattern of literals alone, [ "a" | true ] or [ ], each element matched by value
+    literalElement = \case
+        Literal _ _ -> True
+        Form _ es   -> all literalElement es
+        _other      -> False
 
 
 -- Whether a ? hole appears anywhere inside

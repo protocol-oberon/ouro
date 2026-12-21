@@ -4183,15 +4183,16 @@ An =export= naming nothing, and a =let f == with no value, are refused at the ne
 :END:
 =let unused = 1 :: Text=, a top-level constant no document reaches, is never evaluated, so its type error goes unreported and the document compiles; a =where='s binding nothing uses is evaluated and its error reported. Every binding with a value is to be evaluated and its errors reported, the whole document forced, nothing dropped silently. An uncalled function and an untaken branch hold no value to evaluate, so their errors are for static checking, the open part of gap 44. Found deciding how evaluation on Haskell's lazy machine reports errors (2026-12-20).
 
-** OPEN In ML, an array pattern holds binders only
+** FIXED In ML, an array pattern holds binders only
 :PROPERTIES:
 :ID:       130
 :FOUND:    2026-12-20
+:FIXED_IN: 0.10.0.0
 :PINNED:   =gap 130 (fixed)= in =knownMLGaps=
 :END:
 =x | [ 6 | ?x ] = x= is refused, =unexpected '6'=: an array pattern in a case head is binders alone, =[ ?h | ?..t ]=, where the Lisp matched a literal element, =((6 ?x) x)=, and a nested array of literals exactly. A head asking a position's value waits on arrays at the resolution of records (0.10.x). Found writing the scoping tests in ML (2026-12-20).
 
-/Fixed in part/ (2026-12-20): an element of an array pattern is a binder, a literal, matched by value, or an array pattern, =[ 6 | ?x ]=, =[ [ 1 | ?y ] | ?..rest ]=. A pattern of literals alone, =[ "a" | true ]=, holding no binder, is not yet read as a pattern: the evaluator takes a form as one only by a hole or a record in it, and the linter warns of it as the Lisp's alternatives.
+/Fixed/ (2026-12-20, 2026-12-21): an element of an array pattern is a binder, a literal, matched by value, or an array pattern, =[ 6 | ?x ]=, =[ [ 1 | ?y ] | ?..rest ]=; and a pattern of literals alone, =[ "a" | true ]= or =[ ]=, holding no binder, is a pattern too, matching an array equal to it (=Surface.isPatternForm=), where the evaluator had taken a form as one only by a hole or a record in it and the linter had warned of it as the Lisp's alternatives, a warning now gone.
 
 ** FIXED In ML, λ is not read as fn
 :PROPERTIES:

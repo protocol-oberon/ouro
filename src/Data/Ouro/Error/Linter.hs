@@ -331,10 +331,10 @@ caseOf = \case
 
 
 -- A case's heads written another way, retired until 0.10.0.0: (∈ T), a head being a type written
--- raw, (T …); a branch of alternatives, (("a" "b") e), whose meaning is a union,
--- ((∪ "a" "b") e); and (when c), no refinement, replaced by a section where c is a built-in
--- relation of the subject with values written or named, ((gt limit) …), and otherwise by a case
--- on c. Read before Canon, which expands alternatives and conditions.
+-- raw, (T …); and (when c), no refinement, replaced by a section where c is a built-in relation of
+-- the subject with values written or named, ((gt limit) …), and otherwise by a case on c. A head
+-- of literals alone is an array pattern, matched by value. Read before Canon, which expands
+-- conditions.
 lintHeads :: S.Expr -> [OuroWarning]
 lintHeads = \case
     S.Form _ (S.Symbol _ "case" : (caseOf -> Just (_, subject, branches)))
@@ -352,9 +352,6 @@ lintHeads = \case
             -> [OuroWarning hPos (deprecatedSyntax "∈ T heading a branch" "T alone, a head being a type: x | T = …")]
         S.Form _ [S.Form hPos (S.Symbol _ "when" : condition), _]
             -> [OuroWarning hPos (deprecatedSyntax "When c heading a branch" (replacing subject condition))]
-        S.Form _ [S.Form hPos alternatives@(_ : _ : _), _]
-            | all isValue alternatives
-            -> [OuroWarning hPos (deprecatedSyntax "a branch of alternatives" "a union: x | a ∪ b = …")]
         _otherHead
             -> []
 
@@ -372,12 +369,6 @@ lintHeads = \case
         S.Literal _ (S.Num n)                             -> Just (R.renderType (R.Is (R.IsNumber n)))
         S.Symbol _ name | not ("/" `T.isInfixOf` name)    -> Just name
         _computed                                         -> Nothing
-
-    isValue = \case
-        S.Literal _ (S.Str _)  -> True
-        S.Literal _ (S.Num _)  -> True
-        S.Literal _ (S.Bool _) -> True
-        _notAValue             -> False
 
 
 -- A case's branches that are never taken: one asking a type that meets the subject's in nothing,
