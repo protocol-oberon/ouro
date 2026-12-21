@@ -363,6 +363,13 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 138: adjoin's hint writes adjoin r (k = v), which adjoin refuses", mlFails (ml
           [ "let out : Document ="
           , "  r = adjoin (a = 1) (b = 2)" ]) ["elements, which adjoin adds to an Array", "adjoin r (classified_as = t)"])
+    , ("gap 139: a refinement named as a built-in is silently ignored, the built-in asked", mlCompiles (ml
+          [ "refinement Text ="
+          , "  doc \"Numbers, by this module's own name.\""
+          , "  Number"
+          , "let out : Document ="
+          , "  a = \"a\" ∈ Text"
+          , "  b = 1 ∈ Text" ]) "{\"a\": true, \"b\": false}")
     , ("gap 136: a body outside its stated result, not a case, passes the analysis", mlCompiles (ml
           [ "let f (x : Number) : Text = x"
           , "let out : Document ="
