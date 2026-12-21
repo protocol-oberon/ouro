@@ -2889,6 +2889,8 @@ Perhaps call it: (aat id label).
 :END:
 The call was read as the special form, with a confusing error about =fn= syntax. A binding now shadows a special form, as in Scheme, so the call is the parameter's.
 
+/After the switch/ (2026-12-21): its pin went with the Lisp. In ML a keyword names no value, so =(fn : Number)= is refused; the refusal does not say =fn= is a keyword (gap 137).
+
 ** FIXED Zero-argument functions re-evaluate on every call
 :PROPERTIES:
 :ID:       12
@@ -2931,6 +2933,8 @@ Waits on a decision of syntax: whether an =inlay= makes the form it is written i
 
 /Fixed/ (2026-11-19) by =make=: ~(make record (inlay (a)) (inlay (b)))~ is a record. The classification is unchanged, as both readings are wanted: inlays alone in a form are an array, splicing arrays, and =make record= says when a record is meant.
 
+/After the switch/ (2026-12-21): its pin went with the Lisp, and ML has the gap again, a record of =include= lines alone read as an array: gap 120.
+
 ** FIXED Empty arrays could not be joined
 :PROPERTIES:
 :ID:       15
@@ -2962,11 +2966,12 @@ This gave misleading arity or parenthesis errors. =$name= is now read on its own
 :ID:       18
 :FOUND:    2026-10-12
 :FIXED_IN: 0.8.0.1
-:PINNED:   =gap 18 (fixed)= in =knownGaps=
 :END:
 ~(1 :a 2)~ is read as a record (one attribute pair makes the form a record), so =1= is reported as an unbound expression. The error is right, but it could suggest ~(1 (:a 2))~.
 
 /Fixed/ (2026-11-26): the value is "a value without a key", where "an attribute pair, an inlay or a context" is expected, and the blurb gives both readings: give it a key, ~(:k value)~, or, if an array was meant, put the attribute pair in a record of its own, ~(1 (:a 2))~.
+
+/After the switch/ (2026-12-21): its pin, =gap 18 (fixed)= in =knownGaps=, went with the Lisp. ML has no such reading: =[ 1 | a = 2 ]= is an array of a number and a record, and =[ 1 a = 2 ]= is refused at =a=, the signs expected listing =|=.
 
 ** FIXED Strings were not escaped in the output, which is invalid JSON
 :PROPERTIES:
@@ -3013,6 +3018,8 @@ It rejects the valid JSON escapes =\u00e9= and =\/=, and accepts the invalid =\x
 ~(:r "open)~ is a lexical error at the end of the file, not at the opening quote, so in a long file the error points far from its cause. Found while testing errors inside imported modules (2026-10-24).
 
 /Fixed/ (2026-11-17): it is =SYN0000= at the opening quote, "This string is never closed: the file ends before its closing '\"'". The lexer looks at each character rather than trying the closing quote as an alternative, since Megaparsec keeps the error furthest into the input, which was the quote's, at the end.
+
+/After the switch/ (2026-12-21): its pin went with the Lisp, and ML has the gap again, a text never closed reported at the input's end: gap 121.
 
 ** FIXED A =date= accepted a year of fewer than four digits
 :PROPERTIES:
@@ -3249,6 +3256,7 @@ A library's broken function is found by whoever first calls it. Found while weig
 :PROPERTIES:
 :ID:       45
 :FOUND:    2026-11-08
+:PINNED:   =gap 45= in =knownMLGaps=
 :END:
 Canon rewrites some forms by their syntax, before any name is bound:
 
@@ -3258,6 +3266,8 @@ Canon rewrites some forms by their syntax, before any name is bound:
 So a binding of one of their names never shadows them, as a binding shadows every other special form: ~(let ($and (fn (a b) 1)) (:r (and true false)))~ is ={"r": false}=. Their names cannot name a =define/procedure= (=SYN0008=), but a key, a =let= binding or a parameter of the name is accepted and ignored at the call.
 
 Scheme avoids this because its expander knows the scope at each point; the fix is a scope-aware Canon. Found while fixing gap 43 (2026-11-08).
+
+/After the switch/ (2026-12-21): its Lisp pins went with the Lisp. In ML =and=, =or= and =with= are keywords and cannot be bound (refused, though not by name: gap 137), =->= and the case heads are grammar, and =thru= is gone; =adjoin= remains, a =where adjoin = …= accepted and ignored at the call, =adjoin [ 1 ] 2= still =[1, 2]=, as the ML pin shows.
 
 ** FIXED An unknown top-level form was named by its Haskell constructor
 :PROPERTIES:
@@ -3322,6 +3332,8 @@ Inside an expression, the keywords =defn/const= and =defn/property= were read as
 #+begin_example
 A definition can only appear at the top level of a file.
 #+end_example
+
+/After the switch/ (2026-12-21): its pins went with the Lisp. ML has no such keyword to misread: a definition is =let= or =refinement=, and a =let= inside a block is the nested lets' (/TO-DO/, 0.10.x).
 
 ** FIXED =satisfies= is false when an assertion inside the refinement fails
 :PROPERTIES:
@@ -4216,13 +4228,56 @@ An =export= naming nothing, and a =let f == with no value, are refused at the ne
 
 /Fixed/ (2026-12-20): the refusal is gone; =import linked_art/base as define= reads =define/aat=, as any qualifier does.
 
-** OPEN An operator refused for its operands' kind names no operation that takes them
+** FIXED An operator refused for its operands' kind names no operation that takes them
 :PROPERTIES:
 :ID:       133
 :FOUND:    2026-12-20
-:PINNED:   =gap 133= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 133 (fixed)= in =knownMLGaps=
 :END:
 ="Type " + 1= is refused as =Expected: Number, Got: Text=, and =d - days 2= of a date likewise, with no word of =++= or =shift/backward=. Since =+= and =-= take numbers only, their signatures refuse such operands before the handlers' blurbs, which named them, are reached; a signature's hint is shown only for the wrong number of arguments. A hint per argument, or per kind given, would restore them. Found deleting =ouro/prim/legacy= and the old date spellings (2026-12-20).
+
+/Fixed/ (2026-12-21): a built-in argument refused is given a hint by the operator and the value given, after its type's blurb (=Engine.operationFor=): =+= of a text names =++= and =to_string=, =+= of an array =array/join=, and =+= or =-= of a date the two shifts. Other operators and kinds name nothing more.
+
+** OPEN A refusal writes a type variable a as A
+:PROPERTIES:
+:ID:       134
+:FOUND:    2026-12-21
+:PINNED:   =gap 134= in =knownMLGaps=
+:END:
+=let ts (p : Record timespan -> (?t : a) ..) : a = t= given =(label = 1)= is refused with =required: Record timespan -> (?t : A) ..=: the type variable =a= is written as a refinement's name, capitalised, as though =A= were a refinement. The message should write =a= as the signature does. Found composing getters through type variables (2026-12-21).
+
+** OPEN A refinement and a procedure differing only in case are one name defined twice
+:PROPERTIES:
+:ID:       135
+:FOUND:    2026-12-21
+:PINNED:   =gap 135= in =knownMLGaps=
+:END:
+=refinement Produced = …= beside =let produced (o : …) = …= is refused as =The function 'produced' is defined more than once in the same scope=, a =Lexical Error=: the refinement's name is stored lowered, as the Lisp wrote it, and meets the procedure's. A name's case is its result's, so =Produced= and =produced= are two names, a type and a value, and both should be defined. Found naming a getter after the refinement it reads (2026-12-21).
+
+** OPEN A body outside its stated result, not a case, passes the analysis
+:PROPERTIES:
+:ID:       136
+:FOUND:    2026-12-21
+:PINNED:   =gap 136= in =knownMLGaps=
+:END:
+=let f (x : Number) : Text = x= passes the static analysis, its body a =Number= stated as =Text=, refused only when =f= is called. A case's branch that shares nothing with the type stated is an error (=Linter.lintCases=, =branchOutside=), so a body is judged only when it is a case; a body of one result is a case of one branch and should be judged so. Found checking a getter chain against its stated result (2026-12-21).
+
+** OPEN A keyword written as a name is refused without being named a keyword
+:PROPERTIES:
+:ID:       137
+:FOUND:    2026-12-21
+:PINNED:   =gap 137= in =knownMLGaps=
+:END:
+=where and = 1= is refused at its === as =expecting '/'=, and =let f (fn : Number) = …= at =fn= as =unexpected 'f'=: the parser fails inside the name and reports where it stopped, never that =and= and =fn= are keywords and name no value. The words reserved for the forms to come, =the= among them, are refused by name (=Parser.reservedName=); the keywords in use should be refused the same way. Found auditing the gaps the switch's tests dropped, the Lisp's gap 45 and gap 11 (2026-12-21).
+
+** OPEN adjoin's hint writes adjoin r (k = v), which adjoin refuses
+:PROPERTIES:
+:ID:       138
+:FOUND:    2026-12-21
+:PINNED:   =gap 138= in =knownMLGaps=
+:END:
+=adjoin (a = 1) (b = 2)= is refused, =Got: elements, which adjoin adds to an Array=, and its hint gives that very form, =adjoin r (classified_as = t)=. The bare =adjoin= adds attribute pairs only as the Lisp's were written, inline or by =inlay=; an ML record, =(b = 2)=, is a value, read as an element. =record/adjoin r (k = v)= takes it. The hint is the Lisp's =(adjoin r :classified_as t)= in ML spelling, a form ML reads otherwise. Found auditing gap 45 (2026-12-21).
 
 * Appendix C: Benchmarks
 :PROPERTIES:

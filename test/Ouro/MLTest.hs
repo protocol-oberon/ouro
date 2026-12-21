@@ -337,12 +337,36 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "refinement Big = Gt 10"
           , "let out : Document ="
           , "  r = filter [ 50 | \"a\" ] (asks (Big ∪ Text))" ]) ["No refinement of this module, and no built-in refinement, is named 'Big'"])
-    , ("gap 133: + of a text is refused as no number, naming no ++", mlFailsWithout (ml
+    , ("gap 133 (fixed): + of a text is refused as no number, naming no ++", fixedGap $ mlFailsWithout (ml
           [ "let out : Document ="
           , "  r = \"Type \" + 1" ]) "++")
-    , ("gap 133: nor does - of a date name shift/backward", mlFailsWithout (ml
+    , ("gap 133 (fixed): nor does - of a date name shift/backward", fixedGap $ mlFailsWithout (ml
           [ "let out : Document ="
           , "  r = (\"2019-07-19T00:00:00Z\" :: Date) - days 2" ]) "shift/backward")
+    , ("gap 134: a refusal writes a type variable a as A", mlFails (ml
+          [ "let ts (p : Record timespan -> (?t : a) ..) : a = t"
+          , "let out : Document ="
+          , "  r = ts (label = 1)" ]) ["expectedRefinement = \"Record timespan -> (?t : A) ..\""])
+    , ("gap 135: a refinement and a procedure differing only in case are one name defined twice", mlFails (ml
+          [ "refinement Produced = Record produced_by -> (Record ..) .."
+          , "let produced (o : Record produced_by -> (?p : a) ..) : a = p"
+          , "let out : Document ="
+          , "  r = 1" ]) ["defined more than once"])
+    , ("gap 137: a keyword bound by a where is refused as expecting a '/', not named a keyword",
+          refusedWith "line 3, col 12" "expecting '/'" (ml [ "let out : Document =", "  r = x", "  where and = 1; x = 2" ]))
+    , ("gap 137: and a keyword as a parameter as an unexpected 'f'",
+          refusedWith "line 1, col 8" "unexpected 'f'" (ml [ "let f (fn : Number) : Number = fn", "let out : Document =", "  r = f 1" ]))
+    , ("gap 45: a binding of adjoin is ignored at a call", mlCompiles (ml
+          [ "let out : Document ="
+          , "  r = adjoin [ 1 ] 2"
+          , "  where adjoin = fn x => 1" ]) "{\"r\": [1, 2]}")
+    , ("gap 138: adjoin's hint writes adjoin r (k = v), which adjoin refuses", mlFails (ml
+          [ "let out : Document ="
+          , "  r = adjoin (a = 1) (b = 2)" ]) ["elements, which adjoin adds to an Array", "adjoin r (classified_as = t)"])
+    , ("gap 136: a body outside its stated result, not a case, passes the analysis", mlCompiles (ml
+          [ "let f (x : Number) : Text = x"
+          , "let out : Document ="
+          , "  r = 1" ]) "{\"r\": 1}")
     , ("gap 102 (fixed): pairs on one line outside ( ) are refused as a line out of its block",
           fixedGap $ refusedWith "line 1, col 15" "This line is at column 15, but the lines of the block above it are at column 9"
                       "let r = a = 1 b = 2")

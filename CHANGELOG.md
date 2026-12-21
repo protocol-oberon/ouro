@@ -260,6 +260,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- `+` or `-` refused for an operand not a number names the operation that takes it, after the
+  type's own words: a text is joined with `++`, an array with `array/join`, and a date moves
+  with `shift/forward` or `shift/backward` (gap 133). <!-- ttpmwluo -->
 - In ML, an array pattern's element may be a literal, matched by value, or an array pattern,
   `[ 6 | ?x ]`, `[ [ 1 | ?y ] | ?..rest ]`, where only binders were read; and a pattern of
   literals alone, `[ "a" | true ]` or `[ ]`, matches an array equal to it, where it was the

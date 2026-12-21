@@ -28,7 +28,7 @@ import           Data.Ouro.Error.Diagnostics    (astCorruption, incorrectArity,
                                                  typeMismatch,
                                                  unbalancedDelimiter,
                                                  unknownRefinement, withBlurb)
-import           Data.Ouro.Error.Types          (ErrorContext, OuroError (..))
+import           Data.Ouro.Error.Types          (ErrorContext (AnnotatedContext), OuroError (..))
 import qualified Data.Ouro.Internal.Expr        as I
 import           Data.Ouro.Lisp.Analysis.Forms  (BlockTarget (..),
                                                  determineBlockTarget,
@@ -1392,14 +1392,40 @@ primitiveArguments name at argumentExprs values =
             | length (signatureParams signature) == length values
             -- A value holding an error is that error, as a function's argument is (see 'errorWithin'),
             -- never a type failure in its place
-            -> sequence [ checkRefinement builtInSide (ArgumentOf (R.Primitive name) i) (R.eraseVariables ty) at
-                                          (S.exprPos argumentExpr) (errorWithin value)
+            -> sequence [ hinted value <$> checkRefinement builtInSide (ArgumentOf (R.Primitive name) i) (R.eraseVariables ty) at
+                                                       (S.exprPos argumentExpr) (errorWithin value)
                         | (i, (_, ty), argumentExpr, value) <- zip4 [1 ..] (signatureParams signature) argumentExprs values ]
 
         _unchecked
             -> pure values
     where
     builtInSide = evaluator { boundValue = \_ _ -> pure Nothing, definedAt = \_ -> pure False }
+
+    -- A refused argument, with the operation that takes it where there is one, after its blurb
+    hinted value checked = case (checked, operationFor name value) of
+        (EvalError (OuroError pos (AnnotatedContext blurb ctx)), Just hint)
+            -> EvalError (OuroError pos (AnnotatedContext (blurb <> "\n\n" <> hint) ctx))
+        (EvalError (OuroError pos ctx), Just hint)
+            -> EvalError (OuroError pos (AnnotatedContext hint ctx))
+        _noHint
+            -> checked
+
+
+-- The operation that takes what an operator was given, where the operator takes numbers only: a
+-- text is joined with ++, an array with array/join, and a date moved with a shift
+operationFor :: Text -> L.Expr -> Maybe Text
+operationFor name given = case (name, given) of
+    (op, Primitive (I.String s))
+        | op `elem` ["+", "-"], Just _ <- I.parseDate (T.unpack s)
+        -> Just ( "A date moves on with shift/forward, shift/forward d (days 1), and back with shift/backward, "
+               <> "shift/backward d (days 1)." )
+    ("+", Primitive (I.String _))
+        -> Just "Texts are joined with ++, a ++ b, and a number is made a text with to_string, \"No. \" ++ to_string n."
+    ("+", other)
+        | Just _ <- L.asArray other
+        -> Just "Arrays are joined with array/join, from std/array: array/join xs ys."
+    _noOperation
+        -> Nothing
 
 
 -- Calls a function on one element of an Array, for map, exists, forall, omits and filter. The call

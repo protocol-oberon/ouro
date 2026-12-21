@@ -838,6 +838,15 @@ dates = Group "Dates: calendar arithmetic"
                                                               "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" + days 1\n")
     , ("and so is -",                               failsWith "expectedRefinement = \"Number\""
                                                               "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" - days 1\n")
+      -- An operator taking numbers only names the operation that takes what it was given
+    , ("each naming the shifts",                    failsWith "back with shift/backward, shift/backward d (days 1)"
+                                                              "let g : Document =\n  a = \"2020-01-03T00:00:00Z\" - days 1\n")
+    , ("+ of a text names ++",                      failsWith "Texts are joined with ++"
+                                                              "let g : Document =\n  a = \"No. \" + 1\n")
+    , ("+ of an array names array/join",            failsWith "Arrays are joined with array/join"
+                                                              "let g : Document =\n  a = [ 1 ] + [ 2 ]\n")
+    , ("* of a text names nothing",                 failsWithout "joined with"
+                                                              "let g : Document =\n  a = 1 * \"a\"\n")
     , ("the old shift names the two",               failsWith "'shift' is now shift/forward or shift/backward"
                                                               (doc' [ "a = shift \"2020-01-03T00:00:00Z\" (days 1)" ]))
     , ("and thru the shifts through",               failsWith "'thru' is now shift/forward_through or shift/backward_through"
