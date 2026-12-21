@@ -507,6 +507,29 @@ reservedName start written = case lookup written reserved of
                                *> fail (T.unpack ( "'" <> written <> "' is reserved for the form to come, " <> form
                                                 <> ": name it otherwise, " <> suggestion ))
 
+-- The signs of the operators to come, kept as the words are: an operator is declared once in a
+-- program, so one a program defined would meet the built-in's. With the form each is kept for.
+reservedSigns :: [(Text, Text)]
+reservedSigns =
+    [ ("⊕", "a record overridden, with")
+    , ("⊔", "records joined, adjoin")
+    , ("⊎", "records joined where no key is shared")
+    , ("⊢", "a statement established, establish")
+    , ("⊆", "a type within another, subset")
+    , ("~", "a number negated, negate")
+    , ("¬", "a boolean negated, not")
+    , ("⋃", "the union of an array of types")
+    , ("⋂", "the intersection of an array of types") ]
+
+-- An operator a program names as its own, defined or ordered, that is a sign kept for a form to
+-- come, refused where it is written
+reservedSign :: Int -> Text -> Parsec Layout Text Text
+reservedSign start written = case lookup written reservedSigns of
+    Nothing   -> pure written
+    Just form -> setOffset start
+                 *> fail (T.unpack ( "'" <> written <> "' is reserved for the form to come, " <> form
+                                  <> ": name the operator otherwise" ))
+
 keyword :: Text -> Parser ()
 keyword w = void (token' (try (string w <* notFollowedBy (satisfy identChar))))
 
@@ -651,7 +674,7 @@ infixDecl = do
     pos <- here
     keyword "infix"
     chaining  <- choice [ LeftToRight <$ word "left", RightToLeft <$ word "right", NotChaining <$ word "none" ]
-    operators <- some fixityOperator
+    operators <- some ownFixityOperator
     above     <- option [] (word "above" *> some fixityOperator)
     below     <- option [] (word "below" *> some fixityOperator)
     pure (WrittenDecl (PInfix (Fixity pos chaining operators above below)))
@@ -665,6 +688,13 @@ infixDecl = do
         , "in"  <$ (keyword "in" <|> sym "∈")
         , snd <$> operatorRef ]
 
+    -- The operators the line declares, its module's own, none a sign kept for a form to come
+    ownFixityOperator = choice
+        [ "and" <$ keyword "and"
+        , "or"  <$ keyword "or"
+        , "in"  <$ (keyword "in" <|> sym "∈")
+        , snd <$> ownOperator ]
+
 -- An operator named as a value, (<>), or qualified, number/(-), in the compiler's spelling. Spaces
 -- may sit inside the parentheses, and must for one beginning with *, ( * ), (* opening a comment.
 operatorRef :: Parser (SourcePos, Text)
@@ -677,6 +707,19 @@ operatorRef = do
         _ <- hspace *> char ')'
         pure (T.intercalate "/" (map internal qualifiers <> [internalOperator op]))
     pure (pos, name)
+
+-- An operator a module defines or orders as its own, (<+>), unqualified: a sign kept for a form to
+-- come is refused at the sign
+ownOperator :: Parser (SourcePos, Text)
+ownOperator = do
+    pos <- here
+    name <- token' $ do
+        _       <- try (char '(' <* hspace <* lookAhead (satisfy isOperatorChar))
+        start   <- getOffset
+        written <- operatorToken
+        _       <- hspace *> char ')'
+        reservedSign start written
+    pure (pos, internalOperator name)
 
 -- import linked_art/base, or under another name, import aat/currency/iso as currency_iso
 importDecl :: Parser Written
@@ -709,7 +752,7 @@ letDecl = do
     pos <- here
     keyword "let"
     -- a value's name, or an operator's in parentheses, let (<>) (xs : Array a) (ys : Array a)
-    (_, name) <- operatorRef <|> valueName
+    (_, name) <- ownOperator <|> valueName
     params    <- many parameter
     -- The result's type runs to the body's =: Array a =, a its argument and never a pair's key
     result    <- optional (sym ":" *> local (\o -> o { pairsAhead = False }) typeExpr)

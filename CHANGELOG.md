@@ -107,6 +107,14 @@ version is 0.x, a new minor version may break programs, and each change that doe
   may be one, keys being data, `members = […]`, `Record members -> ?m ..`, and so may a longer
   name, `the_one`. A key after `has` in an expression is still read as a name (gap 79), so
   `has r the` is refused, where `r ∈ Has the` is not. <!-- skuvkomn -->
+- **Breaking**: the signs of the operators to come are reserved as the words are, so that each
+  arrives as an addition: `⊕`, `⊔` and `⊎` (the record operators), `⊢` (`establish`), `⊆`
+  (`subset`), `~` (negation), `¬` (`not`), `⋃` and `⋂` (the union and intersection of an array
+  of types). An operator is declared once in a program, so one a program defined would meet the
+  built-in's; `let (⊕) r s = …` and `infix left (⊕) …` are refused at the sign, with the form it
+  is kept for. A longer operator holding one, `<⊕>` or `~>`, is still a program's to define, and
+  an `infix` line may still order its operators above or below one. <!-- zzqltony -->
+
 - **Breaking**: a type that holds no value, as far as the lattice decides from what is written,
   is an error where a value is required of it: a parameter's type, a result type, a
   constant's among them, or an assertion's, `let f (x : Number ∩ Text) = x`, no argument

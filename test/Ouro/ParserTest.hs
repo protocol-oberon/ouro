@@ -11,6 +11,7 @@ module Ouro.ParserTest
 , texts
 , refusals
 , reservedWords
+, reservedSigns
 ) where
 
 import           Data.Ouro                   (CompilationResult (..), compile, defaultOptions, toJSON)
@@ -354,6 +355,41 @@ reservedWords = Group "ML parser: the words reserved for the forms to come"
     , ("a key may be one",                        writes (ml [ "let f (r : Record members -> ?m ..) = m", "let out : Document =", "  the = 1", "  r = f (members = 2)", "  s = (members = 1) ∈ Has members" ])
                                                          "{\"the\": 1, \"r\": 2, \"s\": true}")
     , ("as may a longer name",                    writes (ml [ "let the_one = 1", "let out : Document =", "  r = the_one" ]) "{\"r\": 1}")
+    ]
+
+-- The signs of the operators to come, kept as the words are: a program may define none as its own
+-- operator, nor declare one's order. A refusal's text is matched without the sign, which show
+-- escapes.
+reservedSigns :: Group
+reservedSigns = Group "ML parser: the signs reserved for the operators to come"
+    [ ("an operator defined as ⊕",                refused "line 1, col 6"
+                                                      "a record overridden, with: name the operator otherwise"
+                                                      "let (⊕) (r : Record) (s : Record) : Record = r")
+    , ("or ⊔",                                    refused "line 1, col 6" "records joined, adjoin" "let (⊔) r s = r")
+    , ("or ⊎",                                    refused "line 1, col 6" "records joined where no key is shared"
+                                                      "let (⊎) r s = r")
+    , ("or ⊢",                                    refused "line 1, col 6" "a statement established, establish"
+                                                      "let (⊢) a b = a")
+    , ("or ⊆",                                    refused "line 1, col 6" "a type within another, subset"
+                                                      "let (⊆) a b = a")
+    , ("or ~",                                    refused "line 1, col 6" "a number negated, negate" "let (~) a b = a")
+    , ("or ¬",                                    refused "line 1, col 6" "a boolean negated, not" "let (¬) a b = a")
+    , ("or ⋃",                                    refused "line 1, col 6" "the union of an array of types"
+                                                      "let (⋃) a b = a")
+    , ("or ⋂",                                    refused "line 1, col 6" "the intersection of an array of types"
+                                                      "let (⋂) a b = a")
+    , ("refused at the sign, spaces around it",   refused "line 1, col 7" "a record overridden, with"
+                                                      "let ( ⊕ ) r s = r")
+    , ("an infix line declaring one",             refused "line 2, col 13" "a record overridden, with"
+                                                      (ml [ "let (<+>) a b = a", "infix left (⊕) below (+)" ]))
+    , ("a longer operator holding one is free",   writes (ml [ "let (<⊕>) (a : Number) (b : Number) : Number = a"
+                                                             , "infix left (<⊕>) below (+)"
+                                                             , "let out : Document ="
+                                                             , "  r = 1 <⊕> 2" ]) "{\"r\": 1}")
+    , ("as is one beginning with ~",              writes (ml [ "let (~>) (a : Number) (b : Number) : Number = b"
+                                                             , "infix left (~>) below (+)"
+                                                             , "let out : Document ="
+                                                             , "  r = 1 ~> 2" ]) "{\"r\": 2}")
     ]
 
 
