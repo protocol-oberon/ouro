@@ -4287,6 +4287,14 @@ An =export= naming nothing, and a =let f == with no value, are refused at the ne
 :END:
 =refinement Text = Number= compiles with no word, and =Text= still names the built-in: ="a" ∈ Text= is =true=, =1 ∈ Text= =false=. A procedure named as a built-in replaces it throughout its file and is warned of (=WRN0003=); a refinement so named is neither used nor reported. Besides misleading its author, it makes every built-in refinement added later a silent change of meaning for a program that defined one of its name, so adding a built-in is a break. Found auditing the TO-DO for what later releases break (2026-12-21).
 
+** OPEN A fraction where a natural is required is told what an integer is
+:PROPERTIES:
+:ID:       140
+:FOUND:    2026-12-21
+:PINNED:   =gap 140= in =knownMLGaps=
+:END:
+=1.5 :: Natural= and =days 1.5= are refused rightly, =given: 1.5, a number with a fraction=, but the blurb is the integer's, =An integer is a whole number, finite: -1, 0, 42, never 2.5=, its example =-1= no natural. =Check.hs= gives a fraction, and a number not finite, =integerBlurb= whichever of the two was required; a negative integer is given =naturalBlurb=, rightly. The blurb should be the required refinement's. Found writing the design's section on totality (2026-12-21).
+
 * Appendix C: Benchmarks
 :PROPERTIES:
 :COLUMNS:  %16ITEM %MEASURED %CHANGE %GHC %MACHINE

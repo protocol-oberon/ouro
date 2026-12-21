@@ -370,6 +370,9 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "let out : Document ="
           , "  a = \"a\" ∈ Text"
           , "  b = 1 ∈ Text" ]) "{\"a\": true, \"b\": false}")
+    , ("gap 140: a fraction where a natural is required is told what an integer is, -1 among them", mlFails (ml
+          [ "let out : Document ="
+          , "  a = 1.5 :: Natural" ]) ["a number with a fraction", "An integer is a whole number, finite: -1, 0, 42"])
     , ("gap 136: a body outside its stated result, not a case, passes the analysis", mlCompiles (ml
           [ "let f (x : Number) : Text = x"
           , "let out : Document ="
