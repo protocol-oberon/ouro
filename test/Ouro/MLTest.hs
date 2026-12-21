@@ -363,13 +363,19 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 138: adjoin's hint writes adjoin r (k = v), which adjoin refuses", mlFails (ml
           [ "let out : Document ="
           , "  r = adjoin (a = 1) (b = 2)" ]) ["elements, which adjoin adds to an Array", "adjoin r (classified_as = t)"])
-    , ("gap 139: a refinement named as a built-in is silently ignored, the built-in asked", mlCompiles (ml
+    , ("gap 139 (fixed): a refinement named as a built-in is silently ignored, the built-in asked",
+          fixedGap $ mlCompiles (ml
           [ "refinement Text ="
           , "  doc \"Numbers, by this module's own name.\""
           , "  Number"
           , "let out : Document ="
           , "  a = \"a\" ∈ Text"
           , "  b = 1 ∈ Text" ]) "{\"a\": true, \"b\": false}")
+    , ("it is refused at its name",
+          refusedWith "line 1, col 12" "'Text' is a built-in refinement: name the refinement otherwise" (ml
+          [ "refinement Text ="
+          , "  doc \"Numbers, by this module's own name.\""
+          , "  Number" ]))
     , ("gap 140: a fraction where a natural is required is told what an integer is, -1 among them", mlFails (ml
           [ "let out : Document ="
           , "  a = 1.5 :: Natural" ]) ["a number with a fraction", "An integer is a whole number, finite: -1, 0, 42"])

@@ -114,6 +114,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   built-in's; `let (⊕) r s = …` and `infix left (⊕) …` are refused at the sign, with the form it
   is kept for. A longer operator holding one, `<⊕>` or `~>`, is still a program's to define, and
   an `infix` line may still order its operators above or below one. <!-- zzqltony -->
+- **Breaking**: the names of the built-in refinements to come are reserved, so that each arrives
+  as an addition: `Union`, `Intersect`, `Setminus`, `Unions`, `Intersections`, `Some`, `Wkt`,
+  `Grapheme`, `Code-Point`, `Nfc` and `Language`; a module's refinement named one is refused at
+  its name, with what the built-in will be. Those `std` will hold, `Vector` and `Pair` among them,
+  are imported and qualified, so a module may still name its own so. <!-- yrsnqzoq -->
 
 - **Breaking**: a type that holds no value, as far as the lattice decides from what is written,
   is an error where a value is required of it: a parameter's type, a result type, a
@@ -268,6 +273,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- A refinement named as a built-in, `refinement Text = Number`, is refused at its name, `'Text'
+  is a built-in refinement: name the refinement otherwise`, where it was silently ignored, the
+  built-in asked wherever the name stood (gap 139). <!-- yrsnqzoq -->
 - `+` or `-` refused for an operand not a number names the operation that takes it, after the
   type's own words: a text is joined with `++`, an array with `array/join`, and a date moves
   with `shift/forward` or `shift/backward` (gap 133). <!-- ttpmwluo -->

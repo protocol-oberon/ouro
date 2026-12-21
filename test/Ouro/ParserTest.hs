@@ -11,6 +11,7 @@ module Ouro.ParserTest
 , texts
 , refusals
 , reservedWords
+, reservedTypes
 , reservedSigns
 ) where
 
@@ -355,6 +356,41 @@ reservedWords = Group "ML parser: the words reserved for the forms to come"
     , ("a key may be one",                        writes (ml [ "let f (r : Record members -> ?m ..) = m", "let out : Document =", "  the = 1", "  r = f (members = 2)", "  s = (members = 1) ∈ Has members" ])
                                                          "{\"the\": 1, \"r\": 2, \"s\": true}")
     , ("as may a longer name",                    writes (ml [ "let the_one = 1", "let out : Document =", "  r = the_one" ]) "{\"r\": 1}")
+    ]
+
+-- The built-in refinements' names, and those the design adds, kept as the words are: a module's
+-- refinement takes none
+reservedTypes :: Group
+reservedTypes = Group "ML parser: the built-in refinements' names, and those to come"
+    [ ("a refinement named Text",                 refused "line 1, col 12"
+                                                      "'Text' is a built-in refinement: name the refinement otherwise"
+                                                      "refinement Text = Number")
+    , ("or Date",                                 refused "line 1, col 12" "'Date' is a built-in refinement"
+                                                      "refinement Date = Text")
+    , ("or Document",                             refused "line 1, col 12" "'Document' is a built-in refinement"
+                                                      "refinement Document = Record")
+    , ("or a relation's, Gt",                     refused "line 1, col 12" "'Gt' is a built-in refinement"
+                                                      "refinement Gt (n : Number) = Number")
+    , ("or Size",                                 refused "line 1, col 12" "'Size' is a built-in refinement"
+                                                      "refinement Size = Array")
+    , ("a name to come, Union",                   refused "line 1, col 12"
+                                                      "'Union' is reserved for the built-in refinement to come"
+                                                      "refinement Union = Number")
+    , ("or Code-Point",                           refused "line 1, col 12"
+                                                      "'Code-Point' is reserved for the built-in refinement to come"
+                                                      "refinement Code-Point = Text")
+    , ("or Some",                                 refused "line 1, col 12" "'Some' is reserved"
+                                                      "refinement Some = Array")
+    , ("a longer name is free",                   writes (ml [ "refinement Text-Like ="
+                                                             , "  doc \"A text, by another name.\""
+                                                             , "  Text"
+                                                             , "let out : Document ="
+                                                             , "  a = \"a\" ∈ Text-Like" ]) "{\"a\": true}")
+    , ("as is a std refinement's, Vector",        writes (ml [ "refinement Vector (b : Refinement) (n : Natural) ="
+                                                             , "  doc \"Arrays of exactly n, each a b.\""
+                                                             , "  Array b ∩ Size n"
+                                                             , "let out : Document ="
+                                                             , "  a = [ 1 ] ∈ Vector Number 1" ]) "{\"a\": true}")
     ]
 
 -- The signs of the operators to come, kept as the words are: a program may define none as its own

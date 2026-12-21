@@ -31,7 +31,8 @@ import           Data.Foldable               (traverse_)
 import           Data.List                   (groupBy)
 import           Data.List.NonEmpty          (NonEmpty (..))
 import qualified Data.Map                    as Map
-import           Data.Maybe                  (isNothing, listToMaybe)
+import           Data.Maybe                  (isJust, isNothing, listToMaybe)
+import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinSignatures)
 import           Data.Ouro.Error.Diagnostics (lexicalError, withBlurb)
 import           Data.Ouro.Error.Types       (OuroError (..))
 import           Data.Ouro.Internal.Utils    (rankBySimilarity)
@@ -521,6 +522,39 @@ reservedSigns =
     , ("⋃", "the union of an array of types")
     , ("⋂", "the intersection of an array of types") ]
 
+-- The unqualified built-in refinements the design adds, in the compiler's spelling, with what each
+-- is: kept as the words are, so each arrives as an addition. Those std holds, Vector, Pair, are
+-- imported and qualified, and meet no module's own.
+plannedTypes :: [(Text, Text)]
+plannedTypes =
+    [ ("union",         "the union of two types")
+    , ("intersect",     "the intersection of two types")
+    , ("setminus",      "the difference of two types")
+    , ("unions",        "the union of an array of types")
+    , ("intersections", "the intersection of an array of types")
+    , ("some",          "the arrays with an element in a type")
+    , ("wkt",           "a geometry written as WKT")
+    , ("grapheme",      "a text of one grapheme")
+    , ("code-point",    "a text of one code point")
+    , ("nfc",           "a text in normal form C")
+    , ("language",      "a language's tag") ]
+
+-- A refinement a module names as a built-in, or as one the design adds, refused at its name: one
+-- name is one set, never another in one file, and a module's own was never asked where the
+-- built-in's name stood (gap 139)
+ownTypeName :: Int -> Text -> Parsec Layout Text Text
+ownTypeName start name = case (builtin, lookup name plannedTypes) of
+    (True, _)        -> setOffset start
+                        *> fail (T.unpack ("'" <> shown <> "' is a built-in refinement: name the refinement otherwise"))
+    (False, Just is) -> setOffset start
+                        *> fail (T.unpack ( "'" <> shown <> "' is reserved for the built-in refinement to come, " <> is
+                                         <> ": name the refinement otherwise" ))
+    (False, Nothing) -> pure name
+    where
+    shown    = Spelling.typeName name
+    builtin  = R.refinementNamed name /= R.RDefined name || relation || name == "document"
+    relation = maybe False (isJust . signatureRelation) (Map.lookup name builtinSignatures)
+
 -- An operator a program names as its own, defined or ordered, that is a sign kept for a form to
 -- come, refused where it is written
 reservedSign :: Int -> Text -> Parsec Layout Text Text
@@ -764,7 +798,9 @@ refinementDecl :: Parser Written
 refinementDecl = do
     pos <- here
     keyword "refinement"
+    start <- lift getOffset
     (_, name) <- typeName <?> "the refinement's name, a type's, in Big-Kebab-Case: Titled, Aat-Term"
+    _ <- lift (ownTypeName start name)
     params <- many parameter
     eqLine <- line
     sym "="

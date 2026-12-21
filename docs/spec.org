@@ -4279,13 +4279,16 @@ An =export= naming nothing, and a =let f == with no value, are refused at the ne
 :END:
 =adjoin (a = 1) (b = 2)= is refused, =Got: elements, which adjoin adds to an Array=, and its hint gives that very form, =adjoin r (classified_as = t)=. The bare =adjoin= adds attribute pairs only as the Lisp's were written, inline or by =inlay=; an ML record, =(b = 2)=, is a value, read as an element. =record/adjoin r (k = v)= takes it. The hint is the Lisp's =(adjoin r :classified_as t)= in ML spelling, a form ML reads otherwise. Found auditing gap 45 (2026-12-21).
 
-** OPEN A refinement named as a built-in is silently ignored
+** FIXED A refinement named as a built-in is silently ignored
 :PROPERTIES:
 :ID:       139
 :FOUND:    2026-12-21
-:PINNED:   =gap 139= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 139 (fixed)= in =knownMLGaps=
 :END:
 =refinement Text = Number= compiles with no word, and =Text= still names the built-in: ="a" ∈ Text= is =true=, =1 ∈ Text= =false=. A procedure named as a built-in replaces it throughout its file and is warned of (=WRN0003=); a refinement so named is neither used nor reported. Besides misleading its author, it makes every built-in refinement added later a silent change of meaning for a program that defined one of its name, so adding a built-in is a break. Found auditing the TO-DO for what later releases break (2026-12-21).
+
+/Fixed/ (2026-12-21): a refinement named as a built-in refinement or relation, =Text=, =Date=, =Document=, =Gt=, =Size=, is refused at its name, =ML.Parser.ownTypeName=, one name being one set; the unqualified built-ins the design adds, =Union=, =Some=, =Wkt= and the rest, are reserved with it, so each arrives as an addition. A type's name is still read as a built-in before scope is known (=refinementNamed=); a module's refinement replacing a built-in, as a procedure may, is not taken.
 
 ** OPEN A fraction where a natural is required is told what an integer is
 :PROPERTIES:
