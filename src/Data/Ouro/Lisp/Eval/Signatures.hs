@@ -61,7 +61,7 @@ data Refusal
 -- builtinSignatures.
 --
 -- Every built-in Ouro can call, by its name in the primitive registry. A built-in Ouro cannot
--- write, as %adjoin, is made only by Canon and has none.
+-- write, as %range, is made only by the parser and has none.
 builtinSignatures :: Map.Map Text Signature
 builtinSignatures = Map.fromList $
        [ ("+", sig [("a", number), ("b", number)] number (operandHint "+"))

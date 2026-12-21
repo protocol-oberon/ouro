@@ -7,7 +7,6 @@ module Data.Ouro.Lisp.Canon
 , runPasses
 ) where
 
-import           Data.Ouro.Lisp.Canon.Adjoin       (adjoinForms)
 import           Data.Ouro.Lisp.Canon.Bindings     (bindings)
 import           Data.Ouro.Lisp.Canon.Connectives  (connectives)
 import           Data.Ouro.Lisp.Canon.Guards       (guards)
@@ -30,8 +29,8 @@ import           Data.Text                         (Text)
 --                                a through its steps, (-> a (op b) (op c)), so every pass
 --                                after it sees prefix forms only
 --    2. threading     top-down   (-> x step ...) threads x through its steps. A step is
---                                rewritten before 'adjoin' (6) and 'with' (7) are, so
---                                (-> x (with :k v)) gives with x
+--                                rewritten before 'with' (6) is, so (-> x (with :k v)) gives
+--                                with x
 --   2b. typing        top-down   (⊢ x p) becomes an Asserted node, and (∈ x p) (%in x p), the
 --                                refinement p a name, never evaluated. After threading (2),
 --                                so a chain <x ⊢ p ⊢ q> threaded is read
@@ -42,9 +41,7 @@ import           Data.Text                         (Text)
 --    4. bindings      top-down   '$name value' in a let becomes (%bind "name" value)
 --    5. guards        top-down   a case condition, (when c) or a guard ((lt 10) e), becomes a
 --                                (%when c) head; a guard names the case's target, bound once
---    6. adjoin        bottom-up  (adjoin base item ...) becomes (%adjoin base addition ...),
---                                its attribute pairs grouped into records
---    7. with          bottom-up  (with base item ...) becomes ((inlay base) item ...)
+--    6. with          bottom-up  (with base item ...) becomes ((inlay base) item ...)
 --
 -- A record's context is no pass's: ':context e' is the key "context", as any other.
 --
@@ -63,7 +60,6 @@ passes =
     , Pass "connectives"  connectives
     , Pass "bindings"     bindings
     , Pass "guards"       guards
-    , Pass "adjoin"       adjoinForms
     , Pass "with"         withForms
     ]
 

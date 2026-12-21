@@ -890,7 +890,6 @@ form pos items = withScope $ \here -> case items of
     [S.Symbol _ "%apply", f, x]                      -> applied [size here x] f <> names x
     [S.Symbol _ "->"]                                -> mempty
     [S.Symbol _ "with"]                              -> mempty
-    [S.Symbol _ "adjoin"]                            -> mempty
 
     S.Symbol _ (S.formName -> "let") : [S.Form _ bindings, body]
         | Right entries <- letBindings bindings      -> frame entries <> entering (framing entries) (names body)
@@ -1134,7 +1133,7 @@ record items = case recordValues items of
     Left _rejected -> mempty
     Right values   -> entering withKeys (foldMap names values)
                    <> withScope (\here ->
-                          mconcat [ names e | S.Form _ inlay@[S.Symbol _ (S.formName -> "inlay"), e] <- items
+                          mconcat [ names e | S.Form _ inlay@[S.Symbol _ "%inlay", e] <- items
                                             , not (shadowsForm (bound here) inlay), not (literal TargetList e) ])
     where
     withKeys scope = scope { scopeKeys = scopeKeys scope <> Set.fromList [ key | Just (key, _, _) <- map bindableAttr items ] }
@@ -1149,7 +1148,7 @@ array items = withScope $ \here -> flip foldMap items $ \case
     S.Form _ [S.Symbol _ "%binder", S.Literal _ (S.Str _)]   -> mempty
     S.Form _ (S.Symbol _ "attr" : _)                         -> mempty
     S.Form _ [S.Symbol _ "%attr", _, _]                      -> mempty
-    S.Form _ inlay@[S.Symbol _ (S.formName -> "inlay"), e]
+    S.Form _ inlay@[S.Symbol _ "%inlay", e]
         | not (shadowsForm (bound here) inlay), literal TargetRecord e
                                                              -> mempty
         | not (shadowsForm (bound here) inlay)               -> names e

@@ -89,7 +89,7 @@ emitProps evaluator env expressions = go expressions
 
                   -- Case B: Inlay evaluated record pairs directly into the current record scope, unless a
                   -- binding of the name shadows the form, as in Scheme
-                  S.Form _ inlayForm@[S.Symbol pos (S.formName -> "inlay"), iExpr] : rest
+                  S.Form _ inlayForm@[S.Symbol pos "%inlay", iExpr] : rest
                       | not (shadowsForm (`boundIn` env) inlayForm)
                       -> let blockTarget = case iExpr of
                                                S.Form _ inner -> determineBlockTarget inner
@@ -210,7 +210,7 @@ compileArray evaluator env pos elements = Array <$> compileElements env elements
 
             -- Case B.5: Inlay evaluated array elements directly into the current array scope, unless
             -- a binding of the name shadows the form, as in Scheme
-            S.Form _ inlayForm@[S.Symbol sPos (S.formName -> "inlay"), iExpr] : xs
+            S.Form _ inlayForm@[S.Symbol sPos "%inlay", iExpr] : xs
                 | not (shadowsForm (`boundIn` env') inlayForm)
                 -> let blockTarget = case iExpr of
                                          S.Form _ inner -> determineBlockTarget inner

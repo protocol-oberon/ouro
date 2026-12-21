@@ -82,7 +82,6 @@ library
         Data.Ouro.Lisp.Analysis
         Data.Ouro.Lisp.Analysis.Forms
         Data.Ouro.Lisp.Canon
-        Data.Ouro.Lisp.Canon.Adjoin
         Data.Ouro.Lisp.Canon.Bindings
         Data.Ouro.Lisp.Canon.Connectives
         Data.Ouro.Lisp.Canon.Guards

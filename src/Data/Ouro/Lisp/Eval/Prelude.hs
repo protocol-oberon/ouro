@@ -73,13 +73,13 @@ preludeNatives = case readPrelude of
 
 
 -- The names in scope that no module holds yet: dates, durations and their shifts, until where
--- they belong is decided, and the two Canon writes, which cannot be written in Ouro
+-- they belong is decided, and the one the parser writes, which cannot be written in Ouro
 kernelNames :: [Text]
 kernelNames =
     [ "years", "months", "days", "hours", "minutes", "seconds"
     , "shift/forward", "shift/backward", "shift/forward-through", "shift/backward-through"
     , "duration/add", "date/before", "date/after"
-    , "%adjoin", "%range" ]
+    , "%range" ]
 
 
 -- ouro/prelude's exports, each followed through its import to the primitive it names, offered

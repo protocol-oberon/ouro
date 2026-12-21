@@ -3252,11 +3252,12 @@ A library's broken function is found by whoever first calls it. Found while weig
 
 - /Fixed for recursion/ (2026-11-08), so the gap is fixed: a function that reaches itself by its name is reported wherever it is written, called or not.
 
-** PENDING A binding of a form Canon rewrites is ignored at a call
+** FIXED A binding of a form Canon rewrites is ignored at a call
 :PROPERTIES:
 :ID:       45
 :FOUND:    2026-11-08
-:PINNED:   =gap 45= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 45 (fixed)= in =knownMLGaps=
 :END:
 Canon rewrites some forms by their syntax, before any name is bound:
 
@@ -3268,6 +3269,8 @@ So a binding of one of their names never shadows them, as a binding shadows ever
 Scheme avoids this because its expander knows the scope at each point; the fix is a scope-aware Canon. Found while fixing gap 43 (2026-11-08).
 
 /After the switch/ (2026-12-21): its Lisp pins went with the Lisp. In ML =and=, =or= and =with= are keywords and cannot be bound (refused, though not by name: gap 137), =->= and the case heads are grammar, and =thru= is gone; =adjoin= remains, a =where adjoin = …= accepted and ignored at the call, =adjoin [ 1 ] 2= still =[1, 2]=, as the ML pin shows.
+
+/Fixed/ (2026-12-21): the Lisp's variadic =adjoin= and its =inlay= are gone, Canon's =adjoin= pass with them, so =adjoin= is a name like any other, a binding of it called as any binding is; the name, unbound, is answered with =record/adjoin=, =array/union= and =include=. No form Canon rewrites is left that a program can name.
 
 ** FIXED An unknown top-level form was named by its Haskell constructor
 :PROPERTIES:
@@ -4271,13 +4274,16 @@ An =export= naming nothing, and a =let f == with no value, are refused at the ne
 :END:
 =where and = 1= is refused at its === as =expecting '/'=, and =let f (fn : Number) = …= at =fn= as =unexpected 'f'=: the parser fails inside the name and reports where it stopped, never that =and= and =fn= are keywords and name no value. The words reserved for the forms to come, =the= among them, are refused by name (=Parser.reservedName=); the keywords in use should be refused the same way. Found auditing the gaps the switch's tests dropped, the Lisp's gap 45 and gap 11 (2026-12-21).
 
-** OPEN adjoin's hint writes adjoin r (k = v), which adjoin refuses
+** FIXED adjoin's hint writes adjoin r (k = v), which adjoin refuses
 :PROPERTIES:
 :ID:       138
 :FOUND:    2026-12-21
-:PINNED:   =gap 138= in =knownMLGaps=
+:FIXED_IN: 0.10.0.0
+:PINNED:   =gap 138 (fixed)= in =knownMLGaps=
 :END:
 =adjoin (a = 1) (b = 2)= is refused, =Got: elements, which adjoin adds to an Array=, and its hint gives that very form, =adjoin r (classified_as = t)=. The bare =adjoin= adds attribute pairs only as the Lisp's were written, inline or by =inlay=; an ML record, =(b = 2)=, is a value, read as an element. =record/adjoin r (k = v)= takes it. The hint is the Lisp's =(adjoin r :classified_as t)= in ML spelling, a form ML reads otherwise. Found auditing gap 45 (2026-12-21).
+
+/Fixed/ (2026-12-21) with gap 45: the bare =adjoin= is gone, so neither the form nor its hint remains; =adjoin= unbound is answered with =record/adjoin r (k = v)=, =array/union= and =include=.
 
 ** FIXED A refinement named as a built-in is silently ignored
 :PROPERTIES:

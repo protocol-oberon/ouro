@@ -124,7 +124,7 @@ readType = \case
     -- The heads a type is written with, and the forms that make or bind a value, which a value
     -- computed in a type waits for: no relation is named so
     typeWords = [ "array", "record", "at", "has", "assert", "in", "union", "intersect", "setminus", "%infix"
-                , "make", "fn", "let", "case", "with", "adjoin", "image", "map", "filter", "fold" ]
+                , "make", "fn", "let", "case", "with", "image", "map", "filter", "fold" ]
 
     setOperation = \case
         "union"     -> Just Union

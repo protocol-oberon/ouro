@@ -186,6 +186,10 @@ unboundName name aKey inScope =
            -- The old spellings of a shift, errors since 0.10.0.0: the direction is the operation's
            <> [ ("shift", "shift/forward or shift/backward, a date then a duration: shift/forward d (days 1)")
               , ("thru",  "shift/forward_through or shift/backward_through: shift/forward_through d (days 1)") ]
+           -- The Lisp's variadic forms, read by their syntax until 0.10.0.0
+           <> [ ("adjoin", "record/adjoin r (k = v) for a record, from std/record, "
+                           <> "or array/union xs [ … ] for an array, from std/array")
+              , ("inlay",  "include r, a record's pairs first in a record being built") ]
            -- The text and array operations the prelude held until 0.10.0.0, each its kind's
            <> [ ("len",      "text/length or array/length, from std/text and std/array: import std/text, import std/array")
               , ("contains", "text/contains or array/contains, from std/text and std/array: import std/text, import std/array")

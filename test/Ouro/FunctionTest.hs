@@ -254,10 +254,9 @@ threading = Group "Functions: with and -> build a value step by step"
     base = "let base =\n  id   = \"1\"\n  type = \"T\"\n"
 
 
--- (adjoin base item ...) is with's dual: where with sets a key, adjoin adds to the key's set
--- of values, a value unless it is already there. Rewritten by Canon into %adjoin, which
--- decides by the evaluated base whether it adds attribute pairs to a record or elements to
--- an array.
+-- record/adjoin r additions is with's dual: where with sets a key, adjoin adds to the key's set
+-- of values, a value unless it is already there. The Lisp's variadic adjoin, which Canon read
+-- by its syntax, and its inlay are gone: each is an unbound name, answered with what replaces it.
 adjoining :: Group
 adjoining = Group "Functions: adjoin adds to a property's set of values"
     [ ("a key not there holds the value",         compilesToJSON "import std/record\nlet g : Document =\n  r = record/adjoin (t = \"X\") (k = 1)\n"
@@ -274,14 +273,8 @@ adjoining = Group "Functions: adjoin adds to a property's set of values"
                                                                  "{\"r\": {\"a\": 1, \"k\": [2, 4], \"z\": 3, \"new\": [5]}}")
     , ("records are compared by value",           compilesToJSON "import std/record\nlet g : Document =\n  r = record/adjoin (k = [ (id = \"a\") ]) (k = (id = \"a\"); k2 = 1)\n"
                                                                  "{\"r\": {\"k\": [{\"id\": \"a\"}], \"k2\": [1]}}")
-    , ("an array adds elements not there",        compilesToJSON "let g : Document =\n  r = adjoin [ 1 | 2 ] 2 3\n"
-                                                                 "{\"r\": [1, 2, 3]}")
-    , ("an inlay's attribute pairs are adjoined", compilesToJSON "let g : Document =\n  r = adjoin (k = [ 1 ]) (inlay (k = 2; j = 3))\n"
-                                                                 "{\"r\": {\"k\": [1, 2], \"j\": [3]}}")
     , ("a context is gathered, as any key's",     compilesToJSON "import std/record\nlet g : Document =\n  record/adjoin (k = 1; @context = \"https://linked.art/ns/v1/linked-art.json\") (k = 2; @context = \"https://e.org/c.json\")\n"
                                                                  "{\"k\": [1, 2], \"@context\": [\"https://linked.art/ns/v1/linked-art.json\", \"https://e.org/c.json\"]}")
-    , ("adjoin with nothing to add is the value", compilesToJSON "let g : Document =\n  r = adjoin (k = 1)\n"
-                                                                 "{\"r\": {\"k\": 1}}")
     , ("adjoining twice is adjoining once",       compilesToJSON "import std/record\nlet g : Document =\n  r = record/adjoin (record/adjoin (k = 1) (k = 2)) (k = 2)\n"
                                                                  "{\"r\": {\"k\": [1, 2]}}")
     , ("with after adjoin sets the key",          compilesToJSON "import std/record\nlet g : Document =\n  r =\n    include record/adjoin (k = 1) (k = 2)\n    k = 3\n"
@@ -307,22 +300,28 @@ adjoining = Group "Functions: adjoin adds to a property's set of values"
                                                                 <> "\"identified_by\": [{\"type\": \"Name\", \"content\": \"Amsterdam\"}]}" ))
 
     -- Errors
-    , ("an element cannot be adjoined to a record", failsWith "attribute pairs, written key = value, to adjoin to a Record"
-                                                              "let g : Document =\n  r = adjoin (k = 1) 5\n")
     , ("record/adjoin's base is a record",        failsWith "expectedRefinement = \"Data \\8745 Record\", actualRefinement = \"Array\""
                                                             "import std/record\nlet g : Document =\n  r = record/adjoin [ 1 | 2 ] (k = 5)\n")
     , ("and so is what it adds",                  failsWith "expectedRefinement = \"Data \\8745 Record\", actualRefinement = \"Number\""
                                                             "import std/record\nlet g : Document =\n  r = record/adjoin (k = 1) 5\n")
-    , ("a function cannot be compared",           failsWith "values adjoin can compare"
-                                                            "import std/array\nlet g : Document =\n  r = array/length (adjoin [ (fn x => x) ] 1)\n")
+    , ("a record holding a function is no data",  failsWith "actualRefinement = \"Record\""
+                                                            ( "import std/record\nlet g : Document =\n"
+                                                           <> "  r = record/adjoin (k = [ (fn x => x) ]) (k = 1)\n" ))
     , ("an error in a value is reported",         failsWith "expectedRefinement = \"Number\", actualRefinement = \"Text\""
                                                             "import std/record\nlet g : Document =\n  r = record/adjoin (k = 1) (k = 1 + \"a\")\n")
     , ("a key is written once, as in a record",   failsWith "The key 'k' is written twice"
                                                             "import std/record\nlet g : Document =\n  r = record/adjoin (k = 1) (k = 2; k = 3)\n")
     , ("record/adjoin takes two records",         failsWith "IncorrectArity"
                                                             "import std/record\nlet g : Document =\n  r = record/adjoin (k = 1)\n")
-    , ("adjoin cannot be a function name",        failsWith "'adjoin' is read by its syntax before any name is bound"
-                                                            "let adjoin x = x\nlet g : Document =\n  r = 1\n")
+    , ("the Lisp's adjoin is no form, its replacements named",
+                                                  failsWith "'adjoin' is now record/adjoin r (k = v) for a record"
+                                                            "let g : Document =\n  r = adjoin (k = 1) (k = 2)\n")
+    , ("an array's among them",                   failsWith "or array/union xs"
+                                                            "let g : Document =\n  r = adjoin [ 1 | 2 ] 3\n")
+    , ("nor is its inlay, include named",         failsWith "'inlay' is now include r, a record's pairs first"
+                                                            "let g : Document =\n  r = inlay (k = 1)\n")
+    , ("adjoin is a name like any other",         compilesToJSON "let adjoin x = x\nlet g : Document =\n  r = adjoin 1"
+                                                      "{\"r\": 1}")
     ]
 
 

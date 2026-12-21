@@ -183,11 +183,10 @@ recordLines = \case
         S.Form _ [S.Symbol _ "%attr", S.Literal _ (S.Str _), _] -> True
         _other                                                -> False
     isInlay = \case
-        S.Form _ [S.Symbol _ head', _] -> head' `elem` ["inlay", "%inlay"]
-        _other                         -> False
+        S.Form _ [S.Symbol _ "%inlay", _] -> True
+        _other                            -> False
     item = \case
         S.Form _ [S.Symbol _ "%attr", S.Literal _ (S.Str k), v] -> Pair k v
-        S.Form _ [S.Symbol _ "inlay", e]                        -> Include e
         S.Form _ [S.Symbol _ "%inlay", e]                       -> Include e
         other                                                   -> Include other
     withPairs = \case
@@ -459,7 +458,7 @@ expr context e =
     -- An item of a record on one line: a pair, or an include
     inlineItem = \case
         S.Form _ [S.Symbol _ "%attr", S.Literal _ (S.Str k), v] -> Just (k <> " = " <> expr 1 v)
-        S.Form _ [S.Symbol _ i, base] | i `elem` ["inlay", "%inlay"] -> Just ("include " <> expr 10 base)
+        S.Form _ [S.Symbol _ "%inlay", base]                    -> Just ("include " <> expr 10 base)
         _notAnItem                                              -> Nothing
 
     withPair = \case

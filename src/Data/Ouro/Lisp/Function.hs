@@ -391,12 +391,13 @@ checkFunctionName name pos
 
 
 -- The forms read by their syntax before any name is bound: the declarations, a module's
--- definitions, a function's doc, and the forms Canon rewrites (and, or, ->, with, adjoin, and
--- assert and in, whose refinement is a name in a type position), and make, whose kind is
--- one. A function may be named document, ML writing a document as let x : Document.
--- A binding of one of their names is never called by them.
+-- definitions, a function's doc, and the forms Canon rewrites (and, or, ->, with, and assert
+-- and in, whose refinement is a name in a type position), and make, whose kind is one. A
+-- function may be named document, ML writing a document as let x : Document. A binding of one
+-- of their names is never called by them.
 readBySyntax :: [Text]
-readBySyntax = ["define/procedure", "define/refinement", "define/constant", "graph", "doc", "->", "adjoin", "and", "or", "with", "assert", "in", "make"]
+readBySyntax = [ "define/procedure", "define/refinement", "define/constant", "graph", "doc", "->", "and", "or", "with"
+               , "assert", "in", "make" ]
 
 
 -- A function can be defined once in each scope
@@ -410,8 +411,9 @@ duplicateFunction name pos =
 -- Forms the evaluator recognises by their head symbol, unless a binding around them has the
 -- name, which shadows the form, as in Scheme (see 'Analysis.Forms.shadowsForm')
 specialForms :: [Text]
-specialForms = [ "->", "adjoin", "all", "and", "any", "array", "assert", "attr", "case", "define/constant", "define/procedure", "define/refinement", "doc"
-               , "exists", "filter", "fn", "fold", "forall", "graph", "has", "image", "in", "inlay", "insert"
+specialForms = [ "->", "all", "and", "any", "array", "assert", "attr", "case", "define/constant", "define/procedure"
+               , "define/refinement", "doc", "exists", "filter", "fn", "fold", "forall", "graph", "has", "image", "in"
+               , "insert"
                , "let", "make", "map", "nth", "omits", "or", "replace-at", "satisfies", "when", "with" ]
 
 

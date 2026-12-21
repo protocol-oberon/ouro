@@ -445,13 +445,6 @@ evalExpr expr = do
                & EvalError
                & pure
 
-        S.Form pos [S.Symbol _ "adjoin"]
-            -> lexicalError "adjoin is written adjoin value (key = value): a value, then what to add to it."
-               & withBlurb "Each value is added to its key's values unless it is already there: adjoin base (classified_as = [ painting ])."
-               & OuroError pos
-               & EvalError
-               & pure
-
         -- (let ($name expr ...) expr): private bindings, in any order, around one result
         S.Form pos (S.Symbol _ (S.formName -> "let") : rest)
             -> case rest of

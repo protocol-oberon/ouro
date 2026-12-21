@@ -119,6 +119,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `Grapheme`, `Code-Point`, `Nfc` and `Language`; a module's refinement named one is refused at
   its name, with what the built-in will be. Those `std` will hold, `Vector` and `Pair` among them,
   are imported and qualified, so a module may still name its own so. <!-- yrsnqzoq -->
+- **Breaking**: the Lisp's variadic `adjoin` and its `inlay`, which ML had kept as forms read by
+  their syntax, are gone, so that `adjoin`, `⊔`'s word, arrives as an ordinary function. Each is
+  now an unbound name answered with what replaces it: `record/adjoin r (k = v)` for a record,
+  `array/union xs [ … ]` for an array, `include r` for an inlay. An array's union drops repeats
+  its base held, where `adjoin [ 1 | 1 ] 2` kept them. `adjoin` may now name a function or a
+  binding, and a binding of it is called as any is. <!-- klntzspw -->
 
 - **Breaking**: a type that holds no value, as far as the lattice decides from what is written,
   is an error where a value is required of it: a parameter's type, a result type, a
@@ -273,6 +279,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- A binding named `adjoin`, `where adjoin = …`, is called as any binding is, where the call was
+  read as the Lisp's form by its syntax and the binding ignored (gap 45); and `adjoin`'s hint no
+  longer writes a form it refuses (gap 138), the form being gone. <!-- klntzspw -->
 - A refinement named as a built-in, `refinement Text = Number`, is refused at its name, `'Text'
   is a built-in refinement: name the refinement otherwise`, where it was silently ignored, the
   built-in asked wherever the name stood (gap 139). <!-- yrsnqzoq -->

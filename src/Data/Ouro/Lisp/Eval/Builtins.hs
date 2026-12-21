@@ -58,8 +58,6 @@ builtinRegistry = Map.fromList
                       , ("setminus",    handleSetminus)
                       , ("subset",      handleSubset)
                       , ("unions",        handleUnions)
-                      -- (adjoin base item ...), from Canon.Adjoin: '%' cannot be written in Ouro
-                      , ("%adjoin",     handleAdjoin)
                       , ("intersections", handleIntersections)
                       , ("years",       handleYearsModifier)
                       , ("months",      handleMonthsModifier)
@@ -994,15 +992,13 @@ uncomparable pos name f =
 
 -- handleAdjoin.
 --
--- (%adjoin base addition ...), which (adjoin base item ...) becomes (see 'Canon.Adjoin'), adds
--- each addition to base in turn: a record's attribute pairs to a record, each value to its
--- key's set of values, and an array's elements to an array. A value is added unless it is
--- already there, compared as eq compares; the values already there are kept as they are,
--- repeats included, and a key that is added to always holds an Array:
+-- record/adjoin base additions adds each addition to base in turn: a record's attribute pairs to
+-- a record, each value to its key's set of values. A value is added unless it is already there,
+-- compared as eq compares; the values already there are kept as they are, repeats included, and
+-- a key that is added to always holds an Array:
 --
---   (adjoin (:k 1) :k 2)              {"k": [1, 2]}
---   (adjoin (:k (1 1)) :k (1 3))      {"k": [1, 1, 3]}
---   (adjoin (1 2) 2 3)                (1 2 3)
+--   record/adjoin (k = 1) (k = 2)                 {"k": [1, 2]}
+--   record/adjoin (k = [ 1 | 1 ]) (k = [ 1 | 3 ])   {"k": [1, 1, 3]}
 --
 -- A key keeps its place in the record, and a new key goes after the others. "@context" is a
 -- key as any other, its values gathered as any key's are.

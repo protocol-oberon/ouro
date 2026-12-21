@@ -356,11 +356,15 @@ knownMLGaps = Group "ML Ouro: known gaps"
           refusedWith "line 3, col 12" "expecting '/'" (ml [ "let out : Document =", "  r = x", "  where and = 1; x = 2" ]))
     , ("gap 137: and a keyword as a parameter as an unexpected 'f'",
           refusedWith "line 1, col 8" "unexpected 'f'" (ml [ "let f (fn : Number) : Number = fn", "let out : Document =", "  r = f 1" ]))
-    , ("gap 45: a binding of adjoin is ignored at a call", mlCompiles (ml
+    , ("gap 45 (fixed): a binding of adjoin is ignored at a call", fixedGap $ mlCompiles (ml
           [ "let out : Document ="
           , "  r = adjoin [ 1 ] 2"
           , "  where adjoin = fn x => 1" ]) "{\"r\": [1, 2]}")
-    , ("gap 138: adjoin's hint writes adjoin r (k = v), which adjoin refuses", mlFails (ml
+    , ("a binding of adjoin is called as any binding is", mlCompiles (ml
+          [ "let out : Document ="
+          , "  r = adjoin 2"
+          , "  where adjoin = fn x => x + 1" ]) "{\"r\": 3}")
+    , ("gap 138 (fixed): adjoin's hint writes adjoin r (k = v), which adjoin refuses", fixedGap $ mlFails (ml
           [ "let out : Document ="
           , "  r = adjoin (a = 1) (b = 2)" ]) ["elements, which adjoin adds to an Array", "adjoin r (classified_as = t)"])
     , ("gap 139 (fixed): a refinement named as a built-in is silently ignored, the built-in asked",
