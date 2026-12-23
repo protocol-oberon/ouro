@@ -1,6 +1,6 @@
 # Builds every component and runs both test suites, on each system Ouro is used on.
 # The benchmarks are built, so they keep compiling, but not run: a shared runner's
-# timings are too noisy to compare (see the spec's Appendix C for how they are recorded).
+# timings are too noisy to compare, so each release's are recorded on one machine (bench/results/).
 # A second job checks that the generated files match the scripts and tables they come from.
 name: CI
 

@@ -1404,7 +1404,7 @@ specialFormsAreBindings = Group "Special forms are bindings, as in Scheme"
     ]
 
 
--- Known gaps, numbered as in the specification's Appendix B. Each test pins the current,
+-- Known gaps, numbered as the changelog cites them. Each test pins the current,
 -- incorrect behaviour; the change that fixes a gap adds a test of the correct behaviour and
 -- keeps the pin, run negated (fixedGap), so the old behaviour coming back fails the suite.
 knownGaps :: Group

@@ -10,7 +10,7 @@ import           Text.Megaparsec                  (SourcePos)
 
 
 -- The source as written, untyped, each node at its position. Canon rewrites it, the analysis
--- checks it, and the engine evaluates it into the core Expr. docs/spec.org says what it means.
+-- checks it, and the engine evaluates it into the core Expr. The specification says what it means.
 data Expr
     = Symbol      SourcePos Text            -- a name: a variable, a function, a special form's head
     | Literal     SourcePos LiteralValue    -- a string, number or boolean, or an empty array or record

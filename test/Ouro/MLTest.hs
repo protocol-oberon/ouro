@@ -114,7 +114,7 @@ closedRecords = Group "ML Ouro: a record type closed unless it says .."
                     , "let out : Document ="
                     , "    out = f " <> r ]
 
--- ML Ouro's known gaps, each as it behaves today (see spec Appendix B)
+-- ML Ouro's known gaps, each as it behaves today, numbered as the changelog cites them
 knownMLGaps :: Group
 knownMLGaps = Group "ML Ouro: known gaps"
     [ ("gap 79: a key named as a value's name is translated, and names no key", mlCompiles (ml
