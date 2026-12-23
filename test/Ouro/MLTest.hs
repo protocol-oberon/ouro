@@ -383,6 +383,16 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 140: a fraction where a natural is required is told what an integer is, -1 among them", mlFails (ml
           [ "let out : Document ="
           , "  a = 1.5 :: Natural" ]) ["a number with a fraction", "An integer is a whole number, finite: -1, 0, 42"])
+    , ("gap 143: a conserving call's result outside is blamed on the assertion, its conservation on the body", mlFails (ml
+          [ "refinement Year ="
+          , "  doc \"A year between 1000 and 2100.\""
+          , "  Integer ∩ Gt 999 ∩ Lt 2101"
+          , "let later (x : a) : a ="
+          , "  doc \"A century after.\""
+          , "  x + 100"
+          , "let out : Document ="
+          , "  a = later 2063 :: Year" ])
+          ["role = Assertion", "they are Year, so its result should be too"])
     , ("gap 142: a parameter named alone in a later one's type is shown as the caller's value", mlFails (ml
           [ "let span (begun : Number) (ended : Gt begun) : Number = ended"
           , "let out : Document ="
