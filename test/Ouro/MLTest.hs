@@ -387,10 +387,15 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "let span (begun : Number) (ended : Gt begun) : Number = ended"
           , "let out : Document ="
           , "  a = span 1863 1862" ]) ["expectedRefinement = \"Gt 1863\""])
-    , ("gap 142: but inside a compound type, by its name", mlFails (ml
+    , ("gap 142 (fixed): but inside a compound type, by its name", fixedGap $ mlFails (ml
           [ "let span (begun : Number) (ended : Number ∩ Gt begun) : Number = ended"
           , "let out : Document ="
           , "  a = span 1863 1862" ]) ["expectedRefinement = \"Gt Begun\""])
+    , ("gap 142 (fixed): inside a compound type too, as the caller's value", mlFails (ml
+          [ "let span (begun : Number) (ended : Number ∩ Gt begun) : Number = ended"
+          , "let out : Document ="
+          , "  a = span 1863 1862" ])
+          ["expectedRefinement = \"Gt 1863\"", "stepType = Applied \"gt\" [Is (IsNumber 1863.0)]"])
     , ("gap 141: a refinement failed directly is told its doc as the rule it broke", mlFails (ml
           [ "refinement Year ="
           , "  doc \"A year between 1000 and 2100.\""

@@ -409,6 +409,22 @@ boundHere ev typePos ty = do
         Nothing                                                -> Nothing
 
 
+-- A type with each name bound to a value where it is written put in place as that value's
+-- singleton, Gt 1863 for Gt begun, for a failure to show; a refinement's name, a type given as an
+-- argument and a name bound to nothing or to an error are kept as written
+valuesInPlace :: Evaluator -> SourcePos -> R.Type -> EvalM R.Type
+valuesInPlace ev typePos ty = do
+    bound <- traverse (\name -> fmap ((,) name) <$> valueOf name) (R.definedNames ty)
+    pure (R.substitute (Map.fromList [ found | Just found <- bound ]) ty)
+    where
+    valueOf name = boundValue ev typePos name <&> \case
+        Just (EvalError _)                -> Nothing
+        Just (TypeValue _)                -> Nothing
+        Just (FunctionClosure {})         -> Nothing
+        Just value                        -> R.Is <$> singletonOf value
+        Nothing                           -> Nothing
+
+
 -- A value as a type writes it: a text, a number or a boolean; Nothing for any other
 singletonOf :: L.Expr -> Maybe R.Singleton
 singletonOf = \case

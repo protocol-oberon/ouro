@@ -56,7 +56,7 @@ import qualified Data.Ouro.Lisp.Surface         as S
 import           Data.Ouro.ML.Spelling          (typeName, valueName)
 import           Data.Ouro.Refinement           (Evaluator (..), Role (..),
                                                  boundHere, checkRefinement, isOutside,
-                                                 refinementOf)
+                                                 refinementOf, valuesInPlace)
 import qualified Data.Ouro.Refinement           as R
 import           Data.Text                      (Text)
 import qualified Data.Text                      as T
@@ -689,10 +689,26 @@ assertType role typePos ty payload = do
     case evaluatedVal of
         err@(EvalError _) -> pure err
         _notError         -> local whereWritten
-                                   (checkRefinement evaluator role ty typePos (S.exprPos payload) evaluatedVal)
+                                   (checkRefinement evaluator role ty typePos (S.exprPos payload) evaluatedVal
+                                    >>= withValuesShown evaluatedVal)
                              >>= local outsideSignature . conserving payload ty
     where
     outsideSignature here = here & L.signatureScope .~ Map.empty & L.signatureFrames .~ Nothing
+
+    -- Outside, the failure as the type reads with the values its names are bound to put in place,
+    -- Year ∩ Gt 1863 for Year ∩ Gt begun, checked again so that what is required and the trail
+    -- both show them; refinements and types named keep their names, so the type checked is the
+    -- same set; a value in its type, or a type naming no value, keeps the check's own answer
+    withValuesShown value = \case
+        -- Outside its type: the names put in place, and the value checked against what they make
+        failed@(EvalError (OuroError _ ctx)) | isOutside ctx
+            -> valuesInPlace evaluator typePos ty >>= \case
+                   shown | shown /= ty -> checkRefinement evaluator role shown typePos (S.exprPos payload) value
+                   _unchanged          -> pure failed
+
+        -- In it, or the check broken: its own answer
+        checked
+            -> pure checked
 
     -- An argument's type is read where its signature is written: its names are the signature's,
     -- the arguments before it, then the frames around the function and its module; the calls

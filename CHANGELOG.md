@@ -281,6 +281,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- A value refused by a type naming an earlier parameter inside a compound type, `(ended : Year ∩
+  Gt begun)`, is shown with the caller's value in place, `required: Year ∩ Gt 1863`, as it was
+  for the relation alone, where it showed the parameter's name capitalised, `Gt Begun` (gap 142).
+  <!-- qwwqylqr -->
 - A binding named `adjoin`, `where adjoin = …`, is called as any binding is, where the call was
   read as the Lisp's form by its syntax and the binding ignored (gap 45); and `adjoin`'s hint no
   longer writes a form it refuses (gap 138), the form being gone. <!-- klntzspw -->
