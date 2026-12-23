@@ -383,6 +383,27 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 140: a fraction where a natural is required is told what an integer is, -1 among them", mlFails (ml
           [ "let out : Document ="
           , "  a = 1.5 :: Natural" ]) ["a number with a fraction", "An integer is a whole number, finite: -1, 0, 42"])
+    , ("gap 141: a refinement failed directly is told its doc as the rule it broke", mlFails (ml
+          [ "refinement Year ="
+          , "  doc \"A year between 1000 and 2100.\""
+          , "  Integer ∩ Gt 999 ∩ Lt 2101"
+          , "let out : Document ="
+          , "  a = 18930 :: Year" ]) ["A year between 1000 and 2100."])
+    , ("gap 141: but failed inside another refinement, its doc is not told", mlFailsWithout (ml
+          [ "refinement Year ="
+          , "  doc \"A year between 1000 and 2100.\""
+          , "  Integer ∩ Gt 999 ∩ Lt 2101"
+          , "refinement Work ="
+          , "  doc \"A work, with its year.\""
+          , "  Record year -> Year"
+          , "let out : Document ="
+          , "  a = (year = 18930) :: Work" ]) "A year between 1000 and 2100.")
+    , ("gap 141: nor inside an array's type", mlFailsWithout (ml
+          [ "refinement Year ="
+          , "  doc \"A year between 1000 and 2100.\""
+          , "  Integer ∩ Gt 999 ∩ Lt 2101"
+          , "let out : Document ="
+          , "  a = [ 1863 | 18930 ] :: Array Year" ]) "A year between 1000 and 2100.")
     , ("gap 136: a body outside its stated result, not a case, passes the analysis", mlCompiles (ml
           [ "let f (x : Number) : Text = x"
           , "let out : Document ="
