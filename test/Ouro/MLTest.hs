@@ -383,6 +383,14 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 140: a fraction where a natural is required is told what an integer is, -1 among them", mlFails (ml
           [ "let out : Document ="
           , "  a = 1.5 :: Natural" ]) ["a number with a fraction", "An integer is a whole number, finite: -1, 0, 42"])
+    , ("gap 142: a parameter named alone in a later one's type is shown as the caller's value", mlFails (ml
+          [ "let span (begun : Number) (ended : Gt begun) : Number = ended"
+          , "let out : Document ="
+          , "  a = span 1863 1862" ]) ["expectedRefinement = \"Gt 1863\""])
+    , ("gap 142: but inside a compound type, by its name", mlFails (ml
+          [ "let span (begun : Number) (ended : Number ∩ Gt begun) : Number = ended"
+          , "let out : Document ="
+          , "  a = span 1863 1862" ]) ["expectedRefinement = \"Gt Begun\""])
     , ("gap 141: a refinement failed directly is told its doc as the rule it broke", mlFails (ml
           [ "refinement Year ="
           , "  doc \"A year between 1000 and 2100.\""
