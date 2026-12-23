@@ -518,9 +518,10 @@ reservedSigns =
     , ("⊢", "a statement established, establish")
     , ("⊆", "a type within another, subset")
     , ("~", "a number negated, negate")
-    , ("¬", "a boolean negated, not")
     , ("⋃", "the union of an array of types")
-    , ("⋂", "the intersection of an array of types") ]
+    , ("⋂", "the intersection of an array of types")
+    , ("∀", "every member satisfying a condition, forall")
+    , ("∃", "some member satisfying a condition, exists") ]
 
 -- The unqualified built-in refinements the design adds, in the compiler's spelling, with what each
 -- is: kept as the words are, so each arrives as an addition. Those std holds, Vector, Pair, are

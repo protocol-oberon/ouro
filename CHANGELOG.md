@@ -109,8 +109,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `has r the` is refused, where `r ∈ Has the` is not. <!-- skuvkomn -->
 - **Breaking**: the signs of the operators to come are reserved as the words are, so that each
   arrives as an addition: `⊕`, `⊔` and `⊎` (the record operators), `⊢` (`establish`), `⊆`
-  (`subset`), `~` (negation), `¬` (`not`), `⋃` and `⋂` (the union and intersection of an array
-  of types). An operator is declared once in a program, so one a program defined would meet the
+  (`subset`), `~` (negation), `⋃` and `⋂` (the union and intersection of an array of types),
+  and `∀` and `∃` (`forall` and `exists`, the quantifiers of a refinement's condition). `¬` is
+  not among them: a refinement's complement is `⊤ ∖ R` and a Boolean's is `not`, so it would
+  repeat both, and is a program's to define, as `∧` and `∨` are. An operator is declared once in a program, so one a program defined would meet the
   built-in's; `let (⊕) r s = …` and `infix left (⊕) …` are refused at the sign, with the form it
   is kept for. A longer operator holding one, `<⊕>` or `~>`, is still a program's to define, and
   an `infix` line may still order its operators above or below one. <!-- zzqltony -->

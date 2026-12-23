@@ -409,11 +409,19 @@ reservedSigns = Group "ML parser: the signs reserved for the operators to come"
     , ("or ⊆",                                    refused "line 1, col 6" "a type within another, subset"
                                                       "let (⊆) a b = a")
     , ("or ~",                                    refused "line 1, col 6" "a number negated, negate" "let (~) a b = a")
-    , ("or ¬",                                    refused "line 1, col 6" "a boolean negated, not" "let (¬) a b = a")
     , ("or ⋃",                                    refused "line 1, col 6" "the union of an array of types"
                                                       "let (⋃) a b = a")
     , ("or ⋂",                                    refused "line 1, col 6" "the intersection of an array of types"
                                                       "let (⋂) a b = a")
+    , ("or ∀",                                    refused "line 1, col 6"
+                                                      "every member satisfying a condition, forall"
+                                                      "let (∀) a b = a")
+    , ("or ∃",                                    refused "line 1, col 6"
+                                                      "some member satisfying a condition, exists"
+                                                      "let (∃) a b = a")
+    , ("¬ is free, Boolean not its word alone",   writes (ml [ "let (¬) (a : Number) (b : Number) : Number = a"
+                                                             , "let out : Document ="
+                                                             , "  r = 1 ¬ 2" ]) "{\"r\": 1}")
     , ("refused at the sign, spaces around it",   refused "line 1, col 7" "a record overridden, with"
                                                       "let ( ⊕ ) r s = r")
     , ("an infix line declaring one",             refused "line 2, col 13" "a record overridden, with"
