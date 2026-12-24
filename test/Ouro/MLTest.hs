@@ -384,6 +384,14 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 140: a fraction where a natural is required is told what an integer is, -1 among them", mlFails (ml
           [ "let out : Document ="
           , "  a = 1.5 :: Natural" ]) ["a number with a fraction", "An integer is a whole number, finite: -1, 0, 42"])
+    , ("gap 145 (fixed): an error inside a parenthesised type is reported at its parenthesis",
+          fixedGap $ refusedWith "line 1, col 29" "(Array" "let f (p : Record makers -> (Array Text ∩ <0 -> Text>) ..) = 1")
+    , ("an error inside a parenthesised type is reported where it is",
+          refusedWith "line 1, col 43" "<0 -> " "let f (p : Record makers -> (Array Text ∩ <0 -> Text>) ..) = 1")
+    , ("and a type in parentheses after a key is read",
+          mlCompiles (ml [ "let f (p : Record makers -> (Array Text ∩ Size (Gt 0)) ..) : Number = 1"
+                         , "let out : Document ="
+                         , "  a = f (makers = [ \"Rembrandt\" ])" ]) "{\"a\": 1}")
     , ("gap 144: a record type inside a union is rendered without its parentheses", withTests 1 . property $
           R.renderType (R.Union (R.RecordOf R.Closed [("begin", year), ("end", year)]) (R.RecordOf R.Closed [("end", year)]))
               === "Record begin -> Year; end -> Year ∪ Record end -> Year")

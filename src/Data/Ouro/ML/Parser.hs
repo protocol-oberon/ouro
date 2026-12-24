@@ -1420,7 +1420,8 @@ typeAtom = choice
     , typeBoolean
     , binderHole
     , typedBinder
-    , try (sym "(" *> typeExpr <* sym ")") ]
+      -- ( and no binder after it opens a type, so an error inside is the inner type's, where it is
+    , sym "(" *> typeExpr <* sym ")" ]
 
 -- Record, then its maplets, key -> Type, one a line and aligned, and .. last if it is open: the
 -- records with exactly these keys, or with .. at least them, the Lisp's (record <k ↦ p> …),

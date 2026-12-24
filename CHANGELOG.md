@@ -281,6 +281,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- An error inside a parenthesised type, `makers -> (Array Text ∩ <0 -> Text>)`, is reported where
+  it is, `unexpected "<0 -> "`, where it was reported at the `(`, `unexpected "(Array"`, the type
+  inside never named (gap 145). <!-- pnrsxnpn -->
 - A value refused by a type naming an earlier parameter inside a compound type, `(ended : Year ∩
   Gt begun)`, is shown with the caller's value in place, `required: Year ∩ Gt 1863`, as it was
   for the relation alone, where it showed the parameter's name capitalised, `Gt Begun` (gap 142).
