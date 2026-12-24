@@ -353,6 +353,9 @@ reservedWords = Group "ML parser: the words reserved for the forms to come"
     , ("a binder named establish",                refused "line 1, col 24" "'establish' is reserved" "let f (r : Record k -> ?establish ..) = 1")
     , ("a fn's parameter named admitted",         refused "line 1, col 23" "'admitted' is reserved" "let f = map [ 1 ] (fn admitted => 1)")
     , ("or typed",                                refused "line 1, col 24" "'admitted' is reserved" "let f = map [ 1 ] (fn (admitted : Number) => 1)")
+    , ("a function named doctest",                refused "line 1, col 5" "'doctest' is reserved" "let doctest = 1")
+    , ("or subset, pointing arrays to theirs",    refused "line 1, col 5" "for arrays, array/subset" "let subset = 1")
+    , ("or negate",                               refused "line 1, col 5" "'negate' is reserved" "let negate = 1")
     , ("a name suggested in its place",           refused "line 1, col 5" "name it otherwise, group_members" "let members g = g")
     , ("a key may be one",                        writes (ml [ "let f (r : Record members -> ?m ..) = m", "let out : Document =", "  the = 1", "  r = f (members = 2)", "  s = (members = 1) ∈ Has members" ])
                                                          "{\"the\": 1, \"r\": 2, \"s\": true}")
@@ -382,6 +385,12 @@ reservedTypes = Group "ML parser: the built-in refinements' names, and those to 
                                                       "refinement Code-Point = Text")
     , ("or Some",                                 refused "line 1, col 12" "'Some' is reserved"
                                                       "refinement Some = Array")
+    , ("or Shape",                                refused "line 1, col 12" "'Shape' is reserved"
+                                                      "refinement Shape = Record")
+    , ("or Finite",                               refused "line 1, col 12" "'Finite' is reserved"
+                                                      "refinement Finite = Number")
+    , ("or Module",                               refused "line 1, col 12" "'Module' is reserved"
+                                                      "refinement Module = Record")
     , ("a longer name is free",                   writes (ml [ "refinement Text-Like ="
                                                              , "  doc \"A text, by another name.\""
                                                              , "  Text"

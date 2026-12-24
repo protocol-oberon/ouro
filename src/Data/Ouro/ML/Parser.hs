@@ -496,9 +496,12 @@ reserved :: [(Text, (Text, Text))]
 reserved =
     [ ("the",       ("the T, the value a type determines (0.10.x)", "the_one"))
     , ("members",   ("the plural of the, the values a type determines (0.10.x)", "group_members"))
-    , ("absurd",    ("absurd, the branch no value reaches (0.11.0.0)", "is_absurd"))
+    , ("absurd",    ("absurd, the branch no value reaches (0.10.x)", "is_absurd"))
     , ("establish", ("establish, a goal for the model", "to_establish"))
-    , ("admitted",  ("admitted, a goal's state, taken as given", "was_admitted")) ]
+    , ("admitted",  ("admitted, a goal's state, taken as given", "was_admitted"))
+    , ("doctest",   ("doctest, a function's example, run at every build", "an_example"))
+    , ("subset",    ("subset, ⊆'s word, a type within another; for arrays, array/subset", "is_subset"))
+    , ("negate",    ("negate, ~'s word, a number negated", "negated")) ]
 
 -- A name that is a reserved word, refused where it is written, at the start of the name
 reservedName :: Int -> Text -> Parsec Layout Text Text
@@ -556,7 +559,10 @@ plannedTypes =
     , ("grapheme",      "a text of one grapheme")
     , ("code-point",    "a text of one code point")
     , ("nfc",           "a text in normal form C")
-    , ("language",      "a language's tag") ]
+    , ("language",      "a language's tag")
+    , ("shape",         "the refinements that render as SHACL shapes")
+    , ("finite",        "the numbers that are not infinite, those data holds")
+    , ("module",        "a module, the record of what it exports") ]
 
 -- A refinement a module names as a built-in, or as one the design adds, refused at its name: one
 -- name is one set, never another in one file, and a module's own was never asked where the

@@ -106,12 +106,13 @@ version is 0.x, a new minor version may break programs, and each change that doe
   warned of. <!-- rznwxvsp -->
 - **Breaking**: the words of the forms to come are reserved, so that each arrives as an
   addition: `the` and its plural `members` (the value a type determines, 0.10.x), `absurd`
-  (the branch no value reaches, 0.11.0.0), `establish` and `admitted` (goals for the model).
-  No function, parameter, `where` binding, `fn` parameter or binder may be named one, each
+  (the branch no value reaches, 0.10.x), `establish` and `admitted` (goals for the model),
+  `doctest` (a function's example, run at every build), `subset` (`⊆`'s word, arrays keeping
+  `array/subset`) and `negate` (`~`'s word). No function, parameter, `where` binding, `fn` parameter or binder may be named one, each
   refused where it is written with the form it is kept for and a name to use instead; a key
   may be one, keys being data, `members = […]`, `Record members -> ?m ..`, and so may a longer
   name, `the_one`. A key after `has` in an expression is still read as a name (gap 79), so
-  `has r the` is refused, where `r ∈ Has the` is not. <!-- skuvkomn -->
+  `has r the` is refused, where `r ∈ Has the` is not. <!-- skuvkomn wwprxrqs -->
 - **Breaking**: the signs of the operators to come are reserved as the words are, so that each
   arrives as an addition: `⊕`, `⊔` and `⊎` (the record operators), `⊢` (`establish`), `⊆`
   (`subset`), `~` (negation), `⋃` and `⋂` (the union and intersection of an array of types),
@@ -129,8 +130,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `λx` being `λ` and its parameter there. `fn x => e` is unchanged. <!-- nmvsxrlt -->
 - **Breaking**: the names of the built-in refinements to come are reserved, so that each arrives
   as an addition: `Union`, `Intersect`, `Setminus`, `Unions`, `Intersections`, `Some`, `Wkt`,
-  `Grapheme`, `Code-Point`, `Nfc` and `Language`; a module's refinement named one is refused at
-  its name, with what the built-in will be. Those `std` will hold, `Vector` and `Pair` among them,
+  `Grapheme`, `Code-Point`, `Nfc`, `Language`, `Shape` (the refinements that render as SHACL
+  shapes), `Finite` (the numbers data holds, infinity not among them) and `Module` (a module, the
+  record of what it exports); a module's refinement named one is refused at its name, with what
+  the built-in will be. Those `std` will hold, `Vector` and `Pair` among them,
   are imported and qualified, so a module may still name its own so. <!-- yrsnqzoq -->
 - **Breaking**: the Lisp's variadic `adjoin` and its `inlay`, which ML had kept as forms read by
   their syntax, are gone, so that `adjoin`, `⊔`'s word, arrives as an ordinary function. Each is
