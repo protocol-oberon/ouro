@@ -90,6 +90,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   is; a procedure an import exports is refused there as no refinement. <!-- pnorpwwt -->
 
 ### Changed
+- A value's errors are found once: every check, a built-in's argument or a signature's, asked
+  whether the value held an error anywhere, and walked it whole to answer, so an array given to
+  each of n calls was walked n times. A record or an array now keeps the errors it holds, found
+  the first time they are asked, so mapping over 2000 coins a function that takes the whole
+  array, the `len in map` benchmark, is about five times faster, back to 0.8.0.0's time and
+  growing linearly again. <!-- mvlslvtz -->
 - An array is read once: it was read whole as a range, `[1 .. n]`, and when no `..` followed,
   read again as elements, so an array within an array was read four times and one nested n
   deep 2^n times. Its first element is now read once and a range told by the `..` after it.

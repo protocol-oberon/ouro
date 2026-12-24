@@ -1,8 +1,13 @@
 {-# LANGUAGE DataKinds       #-}
 {-# LANGUAGE GADTs           #-}
+{-# LANGUAGE PatternSynonyms #-}
 {-# LANGUAGE TemplateHaskell #-}
 
-module Data.Ouro.Lisp.Eval.Types where
+-- Expr is exported with its pattern synonyms, Record and Array, so that Expr (..) brings them
+module Data.Ouro.Lisp.Eval.Types
+    ( module Data.Ouro.Lisp.Eval.Types
+    , Expr (Primitive, Record, Array, PrimitiveOp, FunctionClosure, TypeValue, EvalError)
+    ) where
 
 import           Control.Monad.Reader        (Reader, ReaderT, runReaderT)
 import           Control.Monad.State.Strict  (State, evalState)
@@ -113,9 +118,11 @@ data Expr where
 
     -- A record or an array, whose values may still hold errors or program-only values. A record
     -- is its attribute pairs and nothing else, a context the ordinary key "@context"; an
-    -- attribute pair is part of a record, never a value of its own.
-    Record      :: [(Text, Expr)] -> Expr
-    Array       :: [Expr]         -> Expr
+    -- attribute pair is part of a record, never a value of its own. Each keeps the errors it
+    -- holds, lazily, so they are found once however often it is checked: written and matched
+    -- through Record and Array, which fill and ignore them (see 'errorsIn')
+    RecordNode  :: [(Text, Expr)] -> [OuroError] -> Expr
+    ArrayNode   :: [Expr]         -> [OuroError] -> Expr
 
     -- A built-in, by its name in the primitive registry, so its signature can be found and a
     -- failure can name it
@@ -186,14 +193,30 @@ runEvalM :: Env -> EvalM a -> a
 runEvalM env m = evalState (runReaderT m env) (Store IntMap.empty Map.empty)
 
 
+-- A record, its errors those of its values, kept with it
+pattern Record :: [(Text, Expr)] -> Expr
+pattern Record pairs <- RecordNode pairs _
+    where Record pairs = RecordNode pairs (concatMap (errorsIn . snd) pairs)
+
+-- An array, its errors those of its elements, kept with it
+pattern Array :: [Expr] -> Expr
+pattern Array items <- ArrayNode items _
+    where Array items = ArrayNode items (concatMap errorsIn items)
+
+{-# COMPLETE Primitive, Record, Array, PrimitiveOp, FunctionClosure, TypeValue, EvalError #-}
+
+
 -- The errors embedded anywhere in a value. Only error leaves count: a binding that
--- holds a Duration or a function is fine, as long as it never reaches the output.
+-- holds a Duration or a function is fine, as long as it never reaches the output. A record's
+-- or an array's are kept with it, computed the first time they are asked from its parts' own,
+-- so a value checked at every call, an array given to each of 2000 calls, is walked once: values
+-- never change, so the answer kept is the answer.
 errorsIn :: Expr -> [OuroError]
 errorsIn = \case
-    EvalError err -> [err]
-    Record kvs    -> concatMap (errorsIn . snd) kvs
-    Array  elems  -> concatMap errorsIn elems
-    _noErrors     -> []
+    EvalError err      -> [err]
+    RecordNode _ errs  -> errs
+    ArrayNode  _ errs  -> errs
+    _noErrors          -> []
 
 
 instance Eq Expr where
