@@ -503,6 +503,11 @@ reserved =
 -- A name that is a reserved word, refused where it is written, at the start of the name
 reservedName :: Int -> Text -> Parsec Layout Text Text
 reservedName start written = case (lookup written reserved, T.isPrefixOf "λ" written) of
+    -- null: no value, so no name either; a name only beginning with it, null_result, is a name
+    _ | written == "null"        -> setOffset start
+                                    *> fail (T.unpack ( "null is no value in Ouro: absence is structure. Leave the key "
+                                                     <> "out, or state the absence as data, with its reason" ))
+
     (Just (form, suggestion), _) -> setOffset start
                                     *> fail (T.unpack ( "'" <> written <> "' is reserved for the form to come, " <> form
                                                      <> ": name it otherwise, " <> suggestion ))

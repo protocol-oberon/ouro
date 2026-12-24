@@ -287,6 +287,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- `null` is refused wherever it is written, as no value and no name, `null is no value in Ouro:
+  absence is structure. Leave the key out, or state the absence as data, with its reason`, as it
+  was in the Lisp; ML had read it as an ordinary name, `let null = 1` defining it and `null`
+  unbound told only that no binding has the name (gap 146). A name beginning with it,
+  `null_result`, is a name, and a key may be `null`, keys being data. <!-- kumvonnt -->
 - A value outside a refinement nested in another states every documented rule it crossed,
   outermost first, one a line, where only the outermost refinement's was stated:
   `(year = 18930) :: Work` states `Work: A work, with its year.` and then `Year: A year between

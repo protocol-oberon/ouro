@@ -385,6 +385,19 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 140: a fraction where a natural is required is told what an integer is, -1 among them", mlFails (ml
           [ "let out : Document ="
           , "  a = 1.5 :: Natural" ]) ["a number with a fraction", "An integer is a whole number, finite: -1, 0, 42"])
+    , ("gap 146 (fixed): null is an ordinary name, defined and read as any other", fixedGap $ mlCompiles (ml
+          [ "let null = 1"
+          , "let out : Document ="
+          , "  a = null" ]) "{\"a\": 1}")
+    , ("null is no value, refused where it is written", refusedWith "line 2, col 7" "null is no value in Ouro" (ml
+          [ "let out : Document ="
+          , "  a = null" ]))
+    , ("and no name", refusedWith "line 1, col 5" "absence is structure" (ml
+          [ "let null = 1" ]))
+    , ("but a name beginning with it is a name, and a key may be it", mlCompiles (ml
+          [ "let null_result = 1"
+          , "let out : Document ="
+          , "  null = null_result" ]) "{\"null\": 1}")
     , ("gap 145 (fixed): an error inside a parenthesised type is reported at its parenthesis",
           fixedGap $ refusedWith "line 1, col 29" "(Array" "let f (p : Record makers -> (Array Text ∩ <0 -> Text>) ..) = 1")
     , ("an error inside a parenthesised type is reported where it is",
