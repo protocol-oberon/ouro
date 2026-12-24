@@ -406,6 +406,13 @@ knownMLGaps = Group "ML Ouro: known gaps"
           mlCompiles (ml [ "let f (p : Record makers -> (Array Text ∩ Size (Gt 0)) ..) : Number = 1"
                          , "let out : Document ="
                          , "  a = f (makers = [ \"Rembrandt\" ])" ]) "{\"a\": 1}")
+    , ("gap 148: a refinement naming itself with no key between is refused as a function's recursion", mlFails (ml
+          [ "refinement Loop ="
+          , "  doc \"Names itself with no key between.\""
+          , "  Loop ∩ Text"
+          , "let x : Loop = \"a\""
+          , "let out : Document = (v = x)" ])
+          ["'loop' calls itself", "a recursive function call", "through map"])
     , ("gap 144: a record type inside a union is rendered without its parentheses", withTests 1 . property $
           R.renderType (R.Union (R.RecordOf R.Closed [("begin", year), ("end", year)]) (R.RecordOf R.Closed [("end", year)]))
               === "Record begin -> Year; end -> Year ∪ Record end -> Year")
