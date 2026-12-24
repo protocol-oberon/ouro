@@ -90,6 +90,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   is; a procedure an import exports is refused there as no refinement. <!-- pnorpwwt -->
 
 ### Changed
+- An array is read once: it was read whole as a range, `[1 .. n]`, and when no `..` followed,
+  read again as elements, so an array within an array was read four times and one nested n
+  deep 2^n times. Its first element is now read once and a range told by the `..` after it.
+  Parsing linked.art's `object/nightwatch/70`, arrays nested four deep on one line, is about
+  five times faster, and every array about twice as fast. <!-- yowvyuxk -->
 - **Breaking**: `ouro/prim/legacy` is deleted, its operations each kind's. `+` adds numbers
   only, `ouro/prim/number`'s: texts join with `++`, arrays with `array/join`, and a date moves
   by a duration with `shift/forward`. `len`, `contains` and `join` are gone, for

@@ -1332,20 +1332,29 @@ prose = do
     pure (foldProse (first : rest))
 
 -- [ a | b ], or elements down the page between ---: the Lisp's (make array a b). An element of
--- pairs is one record.
+-- pairs is one record. [1 .. n], Haskell's range, the whole numbers from one to the other, the
+-- Lisp's (1..n), is told by the .. after its first element, which is read once: an array read
+-- whole and then again as a range would read an array within it four times, and one n deep 2^n
 array :: Parser S.Expr
-array = range <|> do
-    pos <- here
+array = do
+    pos   <- here
     sym "["
-    elements <- local (\o -> o { inBrackets = True }) (concat <$> (element `sepBy` (sym "---" <|> sym "|")))
-    sym "]"
-    pure (S.Form pos (S.Symbol pos "make" : S.Symbol pos "array" : elements))
+    first <- optional inside
+    case first of
+        Just [start] -> (sym ".." *> range pos start) <|> elements pos [start]
+        Just firsts  -> elements pos firsts
+        Nothing      -> elements pos []
     where
-    -- [1 .. n], Haskell's range, the whole numbers from one to the other: the Lisp's (1..n)
-    range = do
-        pos   <- here
-        start <- try (sym "[" *> expression <* sym "..")
-        end   <- expression
+    inside = local (\o -> o { inBrackets = True }) element
+
+    -- The rest of an array, after its first element and each separator
+    elements pos firsts = do
+        rest <- many ((sym "---" <|> sym "|") *> inside)
+        sym "]"
+        pure (S.Form pos (S.Symbol pos "make" : S.Symbol pos "array" : firsts <> concat rest))
+
+    range pos start = do
+        end <- expression
         sym "]"
         pure (S.Form pos [S.Symbol pos "%range", start, end])
 
