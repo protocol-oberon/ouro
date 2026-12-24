@@ -37,7 +37,7 @@ pBuild =  Build
       <*> many (strOption ( long "target"
                          <> short 't'
                          <> metavar "MODULE/DOCUMENT"
-                         <> help "A document to build, as people/person; may be given more than once, and replaces :documents"
+                         <> help "A document to build, as people/person; may be given more than once, and replaces the setting documents"
                           ))
       -- -g, the old spelling of -t, still works with a warning until 0.8.0.0, and is left out of the help
       <*> many (strOption ( long "graph"

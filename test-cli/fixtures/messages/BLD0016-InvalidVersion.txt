@@ -6,4 +6,4 @@ Error [BLD0016]: Invalid Version
   │ Written: latest
   │ 
 
-The package setting :ouro is the version of Ouro the project needs, numbers apart by dots, as "0.5".
+The package setting ouro is the version of Ouro the project needs, numbers apart by dots, as "0.5".

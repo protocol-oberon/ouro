@@ -250,7 +250,7 @@ settings pos = \case
                       Nothing   -> sequence checked
         other
             -> Left (pure (mismatch "an Array of string" other
-                             "The package setting :documents is an Array of documents, as in (\"people/person\"), even when it names one."))
+                             "The package setting documents is an Array of documents, as in [ \"people/person\" ], even when it names one."))
 
     -- :ouro is the version of Ouro the project needs: no newer than this compiler
     ouro written = case traverse number (T.splitOn "." written) of

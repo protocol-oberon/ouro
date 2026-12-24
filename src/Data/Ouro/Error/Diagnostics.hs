@@ -404,7 +404,7 @@ unsupportedBuildSetting setting =
 missingSourceFolder :: Text -> Text -> ErrorContext
 missingSourceFolder folder looked =
     withBlurb ( "The source folder '" <> folder <> "' does not exist: looked for " <> looked <> ". "
-             <> "package.ouro's :sources is a folder beside it, such as \"src\"."
+             <> "package.ouro's sources is a folder beside it, such as \"src\"."
               )
               (Build (MissingSourceFolder { sourceFolder = folder }))
 
@@ -508,7 +508,7 @@ importCase written spelt =
 newerOuro :: Text -> Text -> ErrorContext
 newerOuro needed have =
     withBlurb ( "The project needs Ouro " <> needed <> ", and this is Ouro " <> have <> ". Perhaps update Ouro, "
-             <> "or lower :ouro if the project builds with this version."
+             <> "or lower ouro, the setting, if the project builds with this version."
               )
               (Build (NewerOuro { neededOuro = needed, compilerOuro = have }))
 
@@ -516,7 +516,7 @@ newerOuro needed have =
 -- An :ouro that is not a version
 invalidVersion :: Text -> ErrorContext
 invalidVersion written =
-    withBlurb ( "The package setting :ouro is the version of Ouro the project needs, numbers apart by dots, as \"0.5\"."
+    withBlurb ( "The package setting ouro is the version of Ouro the project needs, numbers apart by dots, as \"0.5\"."
               )
               (Build (InvalidVersion { writtenVersion = written }))
 

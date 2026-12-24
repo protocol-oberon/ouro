@@ -287,6 +287,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- The package settings are named as ML writes them, in BLD0005 (`package.ouro's sources is a
+  folder beside it`), BLD0015 (`or lower ouro, the setting`), BLD0016 (`The package setting
+  ouro`), the error for `documents` not an array (now `as in [ "people/person" ]`) and `ouro build
+  -h` (`replaces the setting documents`), where they wrote the Lisp's `:sources`, `:ouro` and
+  `:documents` (gap 147). <!-- xrlmklry -->
 - `null` is refused wherever it is written, as no value and no name, `null is no value in Ouro:
   absence is structure. Leave the key out, or state the absence as data, with its reason`, as it
   was in the Lisp; ML had read it as an ordinary name, `let null = 1` defining it and `null`
