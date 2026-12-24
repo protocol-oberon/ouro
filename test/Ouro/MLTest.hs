@@ -424,7 +424,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  Integer ∩ Gt 999 ∩ Lt 2101"
           , "let out : Document ="
           , "  a = 18930 :: Year" ]) ["A year between 1000 and 2100."])
-    , ("gap 141: but failed inside another refinement, its doc is not told", mlFailsWithout (ml
+    , ("gap 141 (fixed): but failed inside another refinement, its doc is not told", fixedGap $ mlFailsWithout (ml
           [ "refinement Year ="
           , "  doc \"A year between 1000 and 2100.\""
           , "  Integer ∩ Gt 999 ∩ Lt 2101"
@@ -433,12 +433,52 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  Record year -> Year"
           , "let out : Document ="
           , "  a = (year = 18930) :: Work" ]) "A year between 1000 and 2100.")
-    , ("gap 141: nor inside an array's type", mlFailsWithout (ml
+    , ("gap 141 (fixed): nor inside an array's type", fixedGap $ mlFailsWithout (ml
           [ "refinement Year ="
           , "  doc \"A year between 1000 and 2100.\""
           , "  Integer ∩ Gt 999 ∩ Lt 2101"
           , "let out : Document ="
           , "  a = [ 1863 | 18930 ] :: Array Year" ]) "A year between 1000 and 2100.")
+    , ("every rule a failure crosses is stated, outermost first", mlFails (ml
+          [ "refinement Year ="
+          , "  doc \"A year between 1000 and 2100.\""
+          , "  Integer ∩ Gt 999 ∩ Lt 2101"
+          , "refinement Work ="
+          , "  doc \"A work, with its year.\""
+          , "  Record year -> Year"
+          , "let out : Document ="
+          , "  a = (year = 18930) :: Work" ])
+          ["Work: A work, with its year.\\nYear: A year between 1000 and 2100."])
+    , ("inside an array's type, the element's", mlFails (ml
+          [ "refinement Year ="
+          , "  doc \"A year between 1000 and 2100.\""
+          , "  Integer ∩ Gt 999 ∩ Lt 2101"
+          , "let out : Document ="
+          , "  a = [ 1863 | 18930 ] :: Array Year" ]) ["Year: A year between 1000 and 2100."])
+    , ("a refinement given arguments named as applied", mlFails (ml
+          [ "import std/array"
+          , "refinement Classified (term : Text) ="
+          , "  doc \"A record classified as the term.\""
+          , "  <r ∈ Record classified_as -> ?terms .. : array/contains terms term>"
+          , "refinement Painting ="
+          , "  doc \"A work classified as a painting.\""
+          , "  Record title -> Text .. ∩ Classified \"painting\""
+          , "let out : Document ="
+          , "  a = (title = \"Olympia\"; classified_as = [ \"print\" ]) :: Painting" ])
+          [ "Painting: A work classified as a painting.\\n"
+            <> "Classified \\\"painting\\\": A record classified as the term." ])
+    , ("a union outside both states none below it", mlFailsWithout (ml
+          [ "refinement Year ="
+          , "  doc \"A year between 1000 and 2100.\""
+          , "  Integer ∩ Gt 999 ∩ Lt 2101"
+          , "let out : Document ="
+          , "  a = \"x\" :: Year ∪ Number" ]) "A year between")
+    , ("nor a branch given up for one that holds", mlCompiles (ml
+          [ "refinement Year ="
+          , "  doc \"A year between 1000 and 2100.\""
+          , "  Integer ∩ Gt 999 ∩ Lt 2101"
+          , "let out : Document ="
+          , "  a = 18930 :: Year ∪ Number" ]) "{\"a\": 18930}")
     , ("gap 136: a body outside its stated result, not a case, passes the analysis", mlCompiles (ml
           [ "let f (x : Number) : Text = x"
           , "let out : Document ="

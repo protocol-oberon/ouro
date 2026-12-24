@@ -281,6 +281,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
 
 ### Fixed
+- A value outside a refinement nested in another states every documented rule it crossed,
+  outermost first, one a line, where only the outermost refinement's was stated:
+  `(year = 18930) :: Work` states `Work: A work, with its year.` and then `Year: A year between
+  1000 and 2100.`, the rule the value broke; inside an array's type, `Array Year`, where none was
+  stated, the element's. A refinement given arguments is named as applied, `Vector Number 3: …`
+  for `Vector: …` (gap 141). <!-- yprzllxm -->
 - An error inside a parenthesised type, `makers -> (Array Text ∩ <0 -> Text>)`, is reported where
   it is, `unexpected "<0 -> "`, where it was reported at the `(`, `unexpected "(Array"`, the type
   inside never named (gap 145). <!-- pnrsxnpn -->

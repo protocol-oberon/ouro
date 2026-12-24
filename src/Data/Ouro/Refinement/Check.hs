@@ -110,40 +110,40 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
                                       Just (actual, blurb) -> pure (refinementFailure pos (failureOf role (R.Named builtIn) typePos evaluatedVal actual Nothing) blurb)
 
     -- ∪: in a or in b: b is asked only when the value is outside a. Outside both, no one part
-    -- failed, so the trail stops at the union
+    -- failed, so the trail stops at the union, and no rule below it is stated
     R.Union a b -> inType a >>= \case
-        In       -> pure evaluatedVal
-        Out _ _  -> inType b >>= \case
-                        In         -> pure evaluatedVal
-                        Out _ _    -> notIn [] Nothing
-                        Broken err -> pure err
+        In         -> pure evaluatedVal
+        Out {}     -> inType b >>= \case
+                          In         -> pure evaluatedVal
+                          Out {}     -> notIn [] Nothing mempty
+                          Broken err -> pure err
         Broken err -> pure err
 
     -- ∩: in a and in b: b is asked only when the value is in a, and the operand it is outside
-    -- is the step the trail takes
+    -- is the step the trail takes, its rules the ones stated
     R.Inter a b -> inType a >>= \case
-        In               -> inType b >>= \case
-                                In               -> pure evaluatedVal
-                                Out below found  -> notIn (Q.Step typePos Q.Whole b : below) found
-                                Broken err       -> pure err
-        Out below found  -> notIn (Q.Step typePos Q.Whole a : below) found
-        Broken err       -> pure err
+        In                      -> inType b >>= \case
+                                       In                      -> pure evaluatedVal
+                                       Out below found stated  -> notIn (Q.Step typePos Q.Whole b : below) found stated
+                                       Broken err              -> pure err
+        Out below found stated  -> notIn (Q.Step typePos Q.Whole a : below) found stated
+        Broken err              -> pure err
 
     -- ∖: in a and not in b: it holds only when b answers that the value is outside it. In b,
     -- the value failed nothing below, so the trail stops at the difference
     R.Minus a b -> inType a >>= \case
-        In               -> inType b >>= \case
-                                In         -> notIn [] Nothing
-                                Out _ _    -> pure evaluatedVal
-                                Broken err -> pure err
-        Out below found  -> notIn (Q.Step typePos Q.Whole a : below) found
-        Broken err       -> pure err
+        In                      -> inType b >>= \case
+                                       In         -> notIn [] Nothing mempty
+                                       Out {}     -> pure evaluatedVal
+                                       Broken err -> pure err
+        Out below found stated  -> notIn (Q.Step typePos Q.Whole a : below) found stated
+        Broken err              -> pure err
 
     -- (array p): an array whose every element is in p: the elements are asked in order, and
     -- the first outside is named
     R.ArrayOf element
         -> case L.asArray evaluatedVal of
-               Nothing    -> notIn [] Nothing
+               Nothing    -> notIn [] Nothing mempty
                Just items -> everyElement element (zip [1 :: Int ..] items)
 
     -- Record k -> p: a record with these keys, each value in its type: the keys are asked in
@@ -151,27 +151,29 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
     -- first the type does not list named after them
     R.RecordOf openness pairs
         -> case L.asRecord evaluatedVal of
-               Nothing     -> notIn [] Nothing
+               Nothing     -> notIn [] Nothing mempty
                Just fields -> everyKey fields pairs >>= \case
                    err@(EvalError _) -> pure err
                    inIt              -> case (openness, [ key | (key, _) <- fields, key `notElem` map fst pairs ]) of
                        (R.Closed, extra : _) -> failRefinement ty ("a record with " <> extra)
-                                                               [Q.Step typePos (Q.Extra extra) ty] Nothing
+                                                               [Q.Step typePos (Q.Extra extra) ty] Nothing mempty
                        _openOrNoOther        -> pure inIt
 
     -- <k ↦ p>: a record whose value at k is in p, checked as a record type of that one key;
     -- with a position, an array whose element there is in p, counted from 0
     R.At (R.KeyAt key) keyType
         -> case L.asRecord evaluatedVal of
-               Nothing     -> notIn [] Nothing
+               Nothing     -> notIn [] Nothing mempty
                Just fields -> everyKey fields [(key, keyType)]
 
     R.At (R.PositionAt i) elementType
         -> case L.asArray evaluatedVal of
-               Nothing -> notIn [] Nothing
+               Nothing -> notIn [] Nothing mempty
                Just items
                    | i < length items -> everyElement elementType [(i + 1, items !! i)]
-                   | otherwise        -> failRefinement ty ("an array of " <> T.pack (show (length items)) <> " elements") [] Nothing
+                   | otherwise        -> failRefinement ty
+                                             ("an array of " <> T.pack (show (length items)) <> " elements")
+                                             [] Nothing mempty
 
     -- ?x: a value in its type, the name bound where the type is checked, never part of the check
     R.Bind _ bound
@@ -183,7 +185,7 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
                (R.IsText    s, Primitive (I.String v))  | s == v -> pure evaluatedVal
                (R.IsNumber  n, Primitive (I.Number v))  | n == v -> pure evaluatedVal
                (R.IsBoolean b, Primitive (I.Boolean v)) | b == v -> pure evaluatedVal
-               _otherValue                                       -> notIn [] Nothing
+               _otherValue                                       -> notIn [] Nothing mempty
 
     -- (gt 1600): a relation given all but its subject
     R.Applied name args
@@ -209,9 +211,9 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
     inTypeOf part value = checkRefinement ev role part typePos pos value <&> answerOf
 
     -- A value outside a compound type is reported against the whole of it, with the trail
-    -- down to the part that failed and what was found there
-    notIn :: [Q.Step] -> Maybe Text -> EvalM L.Expr
-    notIn below found = failRefinement ty (refinementOf evaluatedVal) below found
+    -- down to the part that failed, what was found there and the rules it crossed
+    notIn :: [Q.Step] -> Maybe Text -> Q.Rules -> EvalM L.Expr
+    notIn below found stated = failRefinement ty (refinementOf evaluatedVal) below found stated
 
     -- Each element in the element type, in order, stopping at the first outside it; an element
     -- that is an error, or an error inside an element's check, stays that error
@@ -221,10 +223,11 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
         (i, item) : rest -> case item of
             err@(EvalError _) -> pure err
             _value            -> inTypeOf element item >>= \case
-                In              -> everyElement element rest
-                Out below found -> failRefinement ty ("an array whose element " <> T.pack (show i) <> " is " <> refinementOf item)
-                                                  (Q.Step typePos (Q.Element i) element : below) found
-                Broken err      -> pure err
+                In                     -> everyElement element rest
+                Out below found stated -> failRefinement ty ("an array whose element " <> T.pack (show i) <> " is "
+                                                             <> refinementOf item)
+                                                         (Q.Step typePos (Q.Element i) element : below) found stated
+                Broken err             -> pure err
 
     -- Each written key present, and its value in the key's type, in order, stopping at the
     -- first missing or outside; a value that is an error, or an error inside a key's check,
@@ -236,19 +239,23 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
 
         (key, keyType) : rest
             -> case lookup key fields of
-                   Nothing    -> failRefinement ty ("a record without " <> key) [Q.Step typePos (Q.Missing key) keyType] Nothing
+                   Nothing    -> failRefinement ty ("a record without " <> key) [Q.Step typePos (Q.Missing key) keyType]
+                                                Nothing mempty
                    Just err@(EvalError _) -> pure err
                    Just value -> inTypeOf keyType value >>= \case
-                       In              -> everyKey fields rest
-                       Out below found -> failRefinement ty ("a record whose " <> key <> " is " <> refinementOf value)
-                                                         (Q.Step typePos (Q.Key key) keyType : below) found
-                       Broken err      -> pure err
+                       In                     -> everyKey fields rest
+                       Out below found stated -> failRefinement ty
+                                                     ("a record whose " <> key <> " is " <> refinementOf value)
+                                                     (Q.Step typePos (Q.Key key) keyType : below) found stated
+                       Broken err             -> pure err
 
-    -- A value outside the type it is checked against, at the value, with the trail below it and
-    -- what was found where it ends
-    failRefinement :: R.Type -> Text -> [Q.Step] -> Maybe Text -> EvalM L.Expr
-    failRefinement required actual below found =
-        pure (refinementFailure pos ((failureOf role required typePos evaluatedVal actual Nothing) { Q.trail = below, Q.found = found }) "")
+    -- A value outside the type it is checked against, at the value, with the trail below it, what
+    -- was found where it ends, and the rules it crossed on the way, stated as its blurb
+    failRefinement :: R.Type -> Text -> [Q.Step] -> Maybe Text -> Q.Rules -> EvalM L.Expr
+    failRefinement required actual below found stated =
+        pure (refinementFailure pos ((failureOf role required typePos evaluatedVal actual Nothing)
+                                         { Q.trail = below, Q.found = found, Q.stated = stated })
+                                (Q.renderRules stated))
 
 
 -- A refinement defined in Ouro, titled: the value has it if it is in the refinement's domain,
@@ -287,7 +294,7 @@ checkDefined ev role typePos pos name arguments v = outsideSlot ev typePos name 
     asking askedPos asked doc = \case
         EvalError (OuroError _ ctx) | isOutside ctx
             -> let (below, found) = outsideOf ctx
-               in outside doc (Q.Step askedPos (Q.Asks name) asked : below) found
+               in outside doc (Q.Step askedPos (Q.Asks name) asked : below) found (statedIn ctx)
 
         err@(EvalError _)
             -> throughStep (Q.Step typePos (Q.Body name) refinement) err
@@ -297,22 +304,25 @@ checkDefined ev role typePos pos name arguments v = outsideSlot ev typePos name 
 
     run = runDefined ev typePos name arguments v <&> \case
         Right (True, _)    -> v
-        Right (False, doc) -> outside doc [] Nothing
+        Right (False, doc) -> outside doc [] Nothing mempty
         Left err           -> throughStep (Q.Step typePos (Q.Body name) refinement) err
 
-    outside doc below found =
-        refinementFailure pos ((failureOf role refinement typePos v given doc) { Q.trail = below, Q.found = found }) (rule doc)
+    -- Outside: its own rule, if it has a doc, before the rules the value crossed below it
+    outside doc below found inner =
+        let stated = foldMap (\text -> Q.Rules [Q.RefinementRule refinement text]) doc <> inner
+        in refinementFailure pos ((failureOf role refinement typePos v given doc)
+                                      { Q.trail = below, Q.found = found, Q.stated = stated })
+                             (case stated of
+                                  Q.Rules [] -> undocumented
+                                  _rules     -> Q.renderRules stated)
 
     refinement = case arguments of
                      []       -> R.Named (R.RDefined name)
                      _applied -> R.Applied name arguments
     given      = aValue v
 
-    -- The refinement's doc, stated as the rule it asserts
-    rule = \case
-        Just text -> typeName name <> ": " <> text
-        Nothing   -> typeName name <> " has no doc, so the rule it asserts cannot be shown. "
-                  <> "Perhaps write one, the first line of its body: doc \"...\"."
+    undocumented = typeName name <> " has no doc, so the rule it asserts cannot be shown. "
+                <> "Perhaps write one, the first line of its body: doc \"...\"."
 
 
 -- A built-in relation given all but its subject, (gt 1600): the value is first in the relation's
@@ -341,7 +351,7 @@ checkApplied ev role _ typePos pos name written v = do
         (Right args, False, Just (Signature ((_, domain) : _) _ _ _ (Just rule)))
             -> checkRefinement ev role domain typePos pos v <&> answerOf >>= \case
                    In         -> related args rule
-                   Out _ _    -> pure (outside args rule)
+                   Out {}     -> pure (outside args rule)
                    Broken err -> pure err
 
         (Right _, False, _notARelation)
@@ -353,7 +363,7 @@ checkApplied ev role _ typePos pos name written v = do
             -> case L.asArray v of
                    Just items -> lengthOf items <&> answerOf <&> \case
                                      In         -> v
-                                     Out _ _    -> outside args rule
+                                     Out {}     -> outside args rule
                                      Broken err -> err
                    Nothing    -> pure (outside args rule)
             where
@@ -476,6 +486,7 @@ failureOf role required at value given doc = Q.Failure
     , Q.trail      = []
     , Q.found      = Nothing
     , Q.rule       = doc
+    , Q.stated     = mempty
     , Q.givenValue = shown <$> singletonOf value
     , Q.conservation = Nothing
     }
@@ -486,10 +497,10 @@ failureOf role required at value given doc = Q.Failure
 
 
 -- What the check of one part of a type answered: in it; outside it, with the trail below the
--- part; or broken, the check itself an error, which stays that error
+-- part and the rules it crossed; or broken, the check itself an error, which stays that error
 data Answer
     = In
-    | Out [Q.Step] (Maybe Text)
+    | Out [Q.Step] (Maybe Text) Q.Rules
     | Broken L.Expr
 
 
@@ -498,7 +509,8 @@ data Answer
 answerOf :: L.Expr -> Answer
 answerOf = \case
     EvalError (OuroError _ ctx) | isOutside ctx
-        -> uncurry Out (outsideOf ctx)
+        -> let (below, found) = outsideOf ctx
+           in Out below found (statedIn ctx)
 
     err@(EvalError _)
         -> Broken err
@@ -513,6 +525,11 @@ outsideOf :: ErrorContext -> ([Q.Step], Maybe Text)
 outsideOf ctx = case failureIn ctx of
     Just failure -> (Q.trail failure, Just (fromMaybe (Q.given failure) (Q.found failure)))
     Nothing      -> ([], Nothing)
+
+
+-- The rules a value outside a type crossed on its way out, outermost first; none for any other error
+statedIn :: ErrorContext -> Q.Rules
+statedIn = foldMap Q.stated . failureIn
 
 
 -- The requirement's failure an error carries, under any blurbs written on it; Nothing for any

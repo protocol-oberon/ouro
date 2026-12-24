@@ -1,7 +1,8 @@
 module Data.Ouro.Refinement.Requirement where
 
-import           Data.Ouro.Refinement.Type (Refinement, Type)
+import           Data.Ouro.Refinement.Type (Refinement, Type, renderType)
 import           Data.Text                 (Text)
+import qualified Data.Text                 as T
 import           GHC.Generics              (Generic)
 import           Text.Megaparsec           (SourcePos)
 
@@ -65,10 +66,42 @@ data Failure = Failure
     , trail      :: [Step]            -- From the requirement down to the part that failed, outermost first
     , found      :: Maybe Text        -- A sketch of the part that failed, where the trail ends; none without one
     , rule       :: Maybe Text        -- The failing refinement's doc, the rule it states
+    , stated     :: Rules             -- The rules the failure crossed, outermost first
     , givenValue :: Maybe Text        -- The value as a reader is shown it, 5, when it is a singleton
     , conservation :: Maybe Text      -- Why a conserving call's result is outside: its argument, or its body
     }
     deriving (Show, Eq, Ord, Generic)
+
+
+-- Rules.
+--
+-- The rules a failure crossed on its way out, outermost first, as data the error renders: each
+-- defined refinement it came out through puts its own in front, as the trail's steps are, so a
+-- failure carries exactly the rules of the types it failed, and a branch given up, a union's
+-- operand the value was in the other of, takes its rules with it. Where the trail says where the
+-- value failed, the rules say why. A set-builder's conditions, once each is named, add their own.
+newtype Rules = Rules [Rule]
+    deriving (Show, Eq, Ord, Generic)
+
+instance Semigroup Rules where
+    Rules outer <> Rules inner = Rules (outer <> inner)
+
+instance Monoid Rules where
+    mempty = Rules []
+
+
+-- One rule: a refinement's doc, the refinement as it was applied, Classified "painting"
+data Rule
+    = RefinementRule Type Text
+    deriving (Show, Eq, Ord, Generic)
+
+
+-- The rules, one a line, each its refinement as written in a type and its doc:
+-- Classified "painting": A record classified as the term.
+renderRules :: Rules -> Text
+renderRules (Rules rules) = T.intercalate "\n" (map rendered rules)
+    where
+    rendered (RefinementRule refinement doc) = renderType refinement <> ": " <> doc
 
 
 -- One boundary a failure crossed on its way out: where, which part of the value, and the type
