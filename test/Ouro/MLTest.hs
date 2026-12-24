@@ -21,6 +21,7 @@ import qualified Data.Text.Lazy              as TL
 import           Utils                       (fixedGap, squash)
 import           Data.Ouro.ML.Fixity         (builtinFixities, coherent, groupModule)
 import qualified Data.Ouro.ML.Parser         as ML
+import qualified Data.Ouro.Refinement        as R
 import           Data.Ouro.ML.Fmt            (printDecl)
 import           Data.Text                   (Text)
 import qualified Data.Text                   as T
@@ -383,6 +384,9 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 140: a fraction where a natural is required is told what an integer is, -1 among them", mlFails (ml
           [ "let out : Document ="
           , "  a = 1.5 :: Natural" ]) ["a number with a fraction", "An integer is a whole number, finite: -1, 0, 42"])
+    , ("gap 144: a record type inside a union is rendered without its parentheses", withTests 1 . property $
+          R.renderType (R.Union (R.RecordOf R.Closed [("begin", year), ("end", year)]) (R.RecordOf R.Closed [("end", year)]))
+              === "Record begin -> Year; end -> Year ∪ Record end -> Year")
     , ("gap 143: a conserving call's result outside is blamed on the assertion, its conservation on the body", mlFails (ml
           [ "refinement Year ="
           , "  doc \"A year between 1000 and 2100.\""
@@ -441,6 +445,8 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("and the printer writes it so",            printsWith exportsTitled "export Titled\n")
     ]
     where
+    year = R.Named (R.RDefined "year")
+
     openBeforeClose = ml
         [ "refinement Labelled = <r ∈ Record : r ∈ Record label -> Text ..>"
         , "let out : Document ="
