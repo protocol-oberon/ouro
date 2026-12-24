@@ -179,9 +179,10 @@ expressions = Group "ML parser: expressions"
     , ("fn of one parameter",                     writes (ml [ "let out : Document =", "  r = map [ 1 | 2 ] (fn n => n * 2)" ]) "{\"r\": [2, 4]}")
     , ("fn of two",                               writes (ml [ "let out : Document =", "  r = fold [ 1 | 2 ] 0 (fn sum n => sum + n)" ]) "{\"r\": 3}")
     , ("fn, its parameter typed",                 writes (ml [ "let out : Document =", "  r = map [ 1 ] (fn (n : Number) => n + 1)" ]) "{\"r\": [2]}")
-    , ("λ is fn, its sign",                       same (ml [ "let out : Document =", "  r = fold [ 1 | 2 ] 0 (λ sum (n : Number) => sum + n)" ])
-                                                       (ml [ "let out : Document =", "  r = fold [ 1 | 2 ] 0 (fn sum (n : Number) => sum + n)" ]))
-    , ("λ joined to a name is a name",            writes (ml [ "let out : Document =", "  r = λx", "  where λx = 1" ]) "{\"r\": 1}")
+    , ("λ is kept for λx. e, refused pointing to fn", refused "line 2, col 25" "write it fn x => x + 1"
+                                                       (ml [ "let out : Document =", "  r = fold [ 1 | 2 ] 0 (λ sum (n : Number) => sum + n)" ]))
+    , ("λ joined to a name names nothing, kept for λx. e", refused "line 2, col 7" "begins with \\955"
+                                                       (ml [ "let out : Document =", "  r = λx", "  where λx = 1" ]))
     , ("λ names no value, as fn does not",        refused "line 1, col 5" "unexpected '\\955'" (ml [ "let λ x = x" ]))
 
       -- case
@@ -422,6 +423,11 @@ reservedSigns = Group "ML parser: the signs reserved for the operators to come"
     , ("¬ is free, Boolean not its word alone",   writes (ml [ "let (¬) (a : Number) (b : Number) : Number = a"
                                                              , "let out : Document ="
                                                              , "  r = 1 ¬ 2" ]) "{\"r\": 1}")
+    , ("or .",                                    refused "line 1, col 6" "a binder's end" "let (.) f g = f")
+    , ("an operator holding a . is free",         writes (ml [ "let (<.>) (a : Number) (b : Number) : Number = a"
+                                                             , "infix left (<.>) below (+)"
+                                                             , "let out : Document ="
+                                                             , "  r = 1 <.> 2" ]) "{\"r\": 1}")
     , ("refused at the sign, spaces around it",   refused "line 1, col 7" "a record overridden, with"
                                                       "let ( ⊕ ) r s = r")
     , ("an infix line declaring one",             refused "line 2, col 13" "a record overridden, with"

@@ -110,12 +110,18 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - **Breaking**: the signs of the operators to come are reserved as the words are, so that each
   arrives as an addition: `⊕`, `⊔` and `⊎` (the record operators), `⊢` (`establish`), `⊆`
   (`subset`), `~` (negation), `⋃` and `⋂` (the union and intersection of an array of types),
-  and `∀` and `∃` (`forall` and `exists`, the quantifiers of a refinement's condition). `¬` is
-  not among them: a refinement's complement is `⊤ ∖ R` and a Boolean's is `not`, so it would
-  repeat both, and is a program's to define, as `∧` and `∨` are. An operator is declared once in a program, so one a program defined would meet the
-  built-in's; `let (⊕) r s = …` and `infix left (⊕) …` are refused at the sign, with the form it
-  is kept for. A longer operator holding one, `<⊕>` or `~>`, is still a program's to define, and
-  an `infix` line may still order its operators above or below one. <!-- zzqltony -->
+  `∀` and `∃` (`forall` and `exists`, the quantifiers of a refinement's condition), and `.` (a
+  binder's end, `λx. e`, `∀ x ∈ xs. φ`). `¬` is not among them: a refinement's complement is
+  `⊤ ∖ R` and a Boolean's is `not`, so it would repeat both, and is a program's to define, as
+  `∧` and `∨` are. An operator is declared once in a program, so one a program defined would
+  meet the built-in's; `let (⊕) r s = …` and `infix left (⊕) …` are refused at the sign, with the
+  form it is kept for. A longer operator holding one, `<⊕>`, `~>` or `<.>`, is still a program's
+  to define, and an `infix` line may still order its operators above or below one.
+  <!-- zzqltony kwsxvzto nmvsxrlt -->
+- **Breaking**: `λ` is kept for a function written as the math writes it, its body after a dot,
+  `λx. x + 1`, so that it arrives as an addition: `λ x => e`, read as `fn` until now, is refused
+  at the `λ`, `write it fn x => x + 1, the word's form, meanwhile`; and no name begins with `λ`,
+  `λx` being `λ` and its parameter there. `fn x => e` is unchanged. <!-- nmvsxrlt -->
 - **Breaking**: the names of the built-in refinements to come are reserved, so that each arrives
   as an addition: `Union`, `Intersect`, `Setminus`, `Unions`, `Intersections`, `Some`, `Wkt`,
   `Grapheme`, `Code-Point`, `Nfc` and `Language`; a module's refinement named one is refused at

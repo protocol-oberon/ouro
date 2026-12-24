@@ -926,10 +926,10 @@ encoding = Group "Encoding: source files are UTF-8"
                                                   fmap (T.isInfixOf "\201douard Manet") content === Right True)
     , ("names and keys can be any letters",  compilesToJSON "let café = \"x\"\nlet g : Document =\n  r     = café\n  naïve = 1\n"
                                                                  "{\"r\": \"x\", \"na\239ve\": 1}")
-    , ("\955 is fn",                         compilesToJSON "let g : Document =\n  r = inc 1\n  where inc = \955 x => x + 1\n"
-                                                                 "{\"r\": 2}")
-    , ("\955x is an ordinary name",          compilesToJSON "let g : Document =\n  r = λx\n  where λx = 1\n"
-                                                                 "{\"r\": 1}")
+    , ("\955 is kept for \955x. e",           failsWith "write it fn x => x + 1"
+                                                        "let g : Document =\n  r = inc 1\n  where inc = \955 x => x + 1\n")
+    , ("\955x names nothing, kept for it too", failsWith "begins with"
+                                                        "let g : Document =\n  r = λx\n  where λx = 1\n")
 
       -- The symbols of logic and sets are their names
     , ("\172 \8743 \8744 are not, and, or",  compilesToJSON "let g : Document =\n  a = not true\n  b = true and false\n  c = false or true\n"

@@ -502,11 +502,23 @@ reserved =
 
 -- A name that is a reserved word, refused where it is written, at the start of the name
 reservedName :: Int -> Text -> Parsec Layout Text Text
-reservedName start written = case lookup written reserved of
-    Nothing                 -> pure written
-    Just (form, suggestion) -> setOffset start
-                               *> fail (T.unpack ( "'" <> written <> "' is reserved for the form to come, " <> form
-                                                <> ": name it otherwise, " <> suggestion ))
+reservedName start written = case (lookup written reserved, T.isPrefixOf "λ" written) of
+    (Just (form, suggestion), _) -> setOffset start
+                                    *> fail (T.unpack ( "'" <> written <> "' is reserved for the form to come, " <> form
+                                                     <> ": name it otherwise, " <> suggestion ))
+
+    -- λx: λ and its parameter, written together as the math writes them, λx. e, so no name begins with λ
+    (Nothing, True)              -> setOffset start
+                                    *> fail (T.unpack ( "'" <> written <> "' begins with λ, which is kept for a function "
+                                                     <> "written λx. e: name it otherwise" ))
+
+    (Nothing, False)             -> pure written
+
+
+-- What λ is kept for, and what to write meanwhile
+lambdaKept :: Text
+lambdaKept = "λ is kept for a function written as the math writes it, its body after a dot, λx. x + 1: "
+          <> "write it fn x => x + 1, the word's form, meanwhile"
 
 -- The signs of the operators to come, kept as the words are: an operator is declared once in a
 -- program, so one a program defined would meet the built-in's. With the form each is kept for.
@@ -520,6 +532,7 @@ reservedSigns =
     , ("~", "a number negated, negate")
     , ("⋃", "the union of an array of types")
     , ("⋂", "the intersection of an array of types")
+    , (".", "a binder's end, λx. e, ∀ x ∈ xs. φ")
     , ("∀", "every member satisfying a condition, forall")
     , ("∃", "some member satisfying a condition, exists") ]
 
@@ -1053,11 +1066,15 @@ binderHole = do
 expression :: Parser S.Expr
 expression = lambda <|> asserted
 
--- fn x y => e, or λ x y => e, the sign and its word; λx, the letter joined to a name, is a name
+-- fn x y => e. λ, its sign, is kept for the form to come, its body after a dot as every binder's
+-- is, λx. e, so λ x => e is refused at the λ, pointing to fn
 lambda :: Parser S.Expr
 lambda = do
     pos <- here
-    keyword "fn" <|> keyword "λ"
+    start <- lift getOffset
+    choice
+        [ keyword "fn"
+        , keyword "λ" *> lift (setOffset start *> fail (T.unpack lambdaKept)) ]
     params <- some fnParameter
     sym "=>"
     body <- expression

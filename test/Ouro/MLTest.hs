@@ -181,7 +181,8 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  inner ="
           , "    z = x"
           , "    where x = \"inner\"" ]) "{\"y\": \"inner\", \"inner\": {\"z\": \"inner\"}}")
-    , ("gap 131 (fixed): λ is not read as fn, but as a name", fixedGap $ mlFailsToParse (ml
+      -- Fixed by reading λ as fn; λ is now kept for λx. e, so it is refused, as itself, never a name
+    , ("gap 131 (fixed): λ is not read as fn, but as a name", refusedWith "line 3, col 15" "is kept for a function" (ml
           [ "let out : Document ="
           , "  r = inc 1"
           , "  where inc = λ x => x + 1" ]))
