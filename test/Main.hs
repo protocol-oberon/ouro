@@ -12,6 +12,7 @@ import qualified Ouro.ImportTest     as Import
 import qualified Ouro.LanguageTest   as Language
 import qualified Ouro.LetTest        as Let
 import qualified Ouro.LatticeTest    as Lattice
+import qualified Ouro.LayeringTest   as Layering
 import qualified Ouro.MLTest         as ML
 import qualified Ouro.ParserTest     as Parser
 import qualified Ouro.RefinementTest as Refinement
@@ -136,6 +137,8 @@ main = withUtf8Console $ do
         , Parser.reservedWords
         , Parser.reservedTypes
         , Parser.reservedSigns
+        -- The compiler's modules: each imports its own subsystem or a lower one
+        , Layering.layering
         ] <>
         -- Known gaps: pinned as they are today; a fixed gap keeps its pin, run negated
         [ Language.knownGaps
