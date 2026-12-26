@@ -3,7 +3,7 @@
 
 -- A project on disk: a folder, the settings its package.ouro gives, if it has one, the modules
 -- in the files under its :sources, and where its graphs are written. The compiler knows none
--- of this: it builds the modules it is given (Data.Ouro.Build), through the loader given to it.
+-- of this: it builds the modules it is given (Language.Ouroboros.Build), through the loader given to it.
 module CLI.Project
 ( Collection (..)
 , Package (..)
@@ -24,68 +24,56 @@ module CLI.Project
 , vendorFolderName
 ) where
 
-import           CLI.Source                   (readSource)
-import           Control.Monad                (filterM)
-import           Control.Monad.Validate       (refute, runValidateT)
-import           Control.Monad.Writer         (runWriterT, tell)
-import           Data.Char                    (isDigit)
-import           Data.Either                  (partitionEithers)
-import           Data.Foldable                (toList, traverse_)
-import           Data.Function                ((&))
-import           Data.Functor.Identity        (runIdentity)
-import           Data.List                    (nub, sort, sortOn)
-import           Data.List.NonEmpty           (NonEmpty (..))
-import qualified Data.List.NonEmpty           as NE
-import qualified Data.Map.Strict              as Map
-import           Data.Ouro                    (CompilationResult (..),
-                                               compileUsing, evaluateGraph)
-import           Data.Ouro.Build              (BuildResult (..), Graphs (..),
-                                               buildModules)
-import           Data.Ouro.Error.Diagnostics  (buildSettings, collectionOverlap,
-                                               graphSelectionForm, importCase,
-                                               invalidVersion, missingSourceFolder,
-                                               nestedVendor, newerOuro,
-                                               noPackageFunction, notPackageData,
-                                               packageParameters,
-                                               reservedCollection, reservedModule,
-                                               reservedPackageName,
-                                               reservedPackageNames, typeMismatch,
-                                               unknownBuildSetting, unknownModule,
-                                               moduleSpeltTwice,
-                                               withBlurb)
-import qualified Data.Ouro.Error.Linter       as LN
-import           Data.Ouro.Error.Types        (OuroError (..), OuroWarning (..))
-import           Data.Ouro.Internal.Compiler  (CompilerM)
-import qualified Data.Ouro.Internal.Expr      as I
-import qualified Data.Ouro.Lisp.Canon         as Canon
-import qualified Data.Ouro.Lisp.Eval.Types    as L
-import           Data.Ouro.Lisp.Module.Loader (LoadEnv (..), Lookup (..),
-                                               Resolved (..), bundledOnly,
-                                               bundledRoots, hostLoader, loadImports,
-                                               loadPrelude, readModuleSource, runLoader)
-import           Data.Ouro.Lisp.Module.Types  (Declaration (..), HigherExpression (..), Module,
-                                               SomeFunction (..),
-                                               exports, functionRegistry,
-                                               graphRegistry)
-import           Data.Ouro.ML.Fixity          (builtinFixities, coherent, groupModule)
-import qualified Data.Ouro.ML.Parser          as MLP
-import qualified Data.Set                     as Set
-import           Data.Text                    (Text)
-import qualified Data.Text                    as T
-import           Data.Version                 (versionBranch)
-import           Lens.Micro.Platform          ((^.))
-import           Paths_ouro                   (version)
-import           System.Directory             (canonicalizePath,
-                                               doesDirectoryExist, doesFileExist,
-                                               listDirectory)
-import           System.FilePath              (dropExtension,
-                                               dropTrailingPathSeparator,
-                                               equalFilePath, joinPath,
-                                               makeRelative, normalise,
-                                               splitDirectories, takeDirectory,
-                                               takeExtension, takeFileName, (<.>),
-                                               (</>))
-import           Text.Megaparsec              (SourcePos, initialPos)
+import           CLI.Source                                     (readSource)
+import           Control.Monad                                  (filterM)
+import           Control.Monad.Validate                         (refute, runValidateT)
+import           Control.Monad.Writer                           (runWriterT, tell)
+import           Data.Char                                      (isDigit)
+import           Data.Either                                    (partitionEithers)
+import           Data.Foldable                                  (toList, traverse_)
+import           Data.Function                                  ((&))
+import           Data.Functor.Identity                          (runIdentity)
+import           Data.List                                      (nub, sort, sortOn)
+import           Data.List.NonEmpty                             (NonEmpty (..))
+import qualified Data.List.NonEmpty                             as NE
+import qualified Data.Map.Strict                                as Map
+import qualified Data.Set                                       as Set
+import           Data.Text                                      (Text)
+import qualified Data.Text                                      as T
+import           Data.Version                                   (versionBranch)
+import           Language.Ouroboros                             (CompilationResult (..), compileUsing, evaluateGraph)
+import           Language.Ouroboros.Build                       (BuildResult (..), Graphs (..), buildModules)
+import qualified Language.Ouroboros.Internal.Analysis.Lint      as LN
+import qualified Language.Ouroboros.Internal.Canon              as Canon
+import           Language.Ouroboros.Internal.Core.Error         (OuroError (..), OuroWarning (..))
+import qualified Language.Ouroboros.Internal.Core.Json          as I
+import           Language.Ouroboros.Internal.Core.Module        (Declaration (..), HigherExpression (..), Module,
+                                                                 SomeFunction (..), exports, functionRegistry,
+                                                                 graphRegistry)
+import qualified Language.Ouroboros.Internal.Core.Value         as L
+import           Language.Ouroboros.Internal.Diagnostic.Message (buildSettings, collectionOverlap, graphSelectionForm,
+                                                                 importCase, invalidVersion, missingSourceFolder,
+                                                                 nestedVendor, newerOuro, noPackageFunction,
+                                                                 notPackageData, packageParameters, reservedCollection,
+                                                                 reservedModule, reservedPackageName,
+                                                                 reservedPackageNames, typeMismatch,
+                                                                 unknownBuildSetting, unknownModule, moduleSpeltTwice,
+                                                                 withBlurb)
+import           Language.Ouroboros.Internal.Diagnostic.Monad   (CompilerM)
+import           Language.Ouroboros.Internal.Pipeline.Loader    (LoadEnv (..), Lookup (..), Resolved (..), bundledOnly,
+                                                                 bundledRoots, hostLoader, loadImports, loadPrelude,
+                                                                 readModuleSource, runLoader)
+import           Language.Ouroboros.Internal.Syntax.Fixity      (builtinFixities, coherent, groupModule)
+import qualified Language.Ouroboros.Internal.Syntax.Parser      as MLP
+import           Lens.Micro.Platform                            ((^.))
+import           Paths_ouro                                     (version)
+import           System.Directory                               (canonicalizePath, doesDirectoryExist, doesFileExist,
+                                                                 listDirectory)
+import           System.FilePath                                (dropExtension, dropTrailingPathSeparator,
+                                                                 equalFilePath, joinPath, makeRelative, normalise,
+                                                                 splitDirectories, takeDirectory, takeExtension,
+                                                                 takeFileName, (<.>), (</>))
+import           Text.Megaparsec                                (SourcePos, initialPos)
 
 
 -- The name of a project's settings file, in the project's folder

@@ -11,22 +11,22 @@ module Ouro.Generators
 , inType
 ) where
 
-import qualified Data.Map                     as Map
-import qualified Data.Ouro.Internal.Duration  as D
-import qualified Data.Ouro.Internal.Expr      as I
-import           Data.Ouro.Lisp.Eval.Builtins (primitiveRegistry)
-import           Data.Ouro.Lisp.Eval.Engine   (evaluator)
-import qualified Data.Ouro.Lisp.Eval.Types    as L
-import           Data.Ouro.Refinement         (checkRefinement)
-import qualified Data.Ouro.Refinement         as R
-import           Data.Scientific              (fromFloatDigits)
-import           Data.Text                    (Text)
-import qualified Data.Text                    as T
-import           Data.Time                    (UTCTime (..), fromGregorian, secondsToDiffTime)
-import           Hedgehog                     (Gen)
-import qualified Hedgehog.Gen                 as Gen
-import qualified Hedgehog.Range               as Range
-import           Text.Megaparsec              (initialPos)
+import qualified Data.Map                                  as Map
+import           Data.Scientific                           (fromFloatDigits)
+import           Data.Text                                 (Text)
+import qualified Data.Text                                 as T
+import           Data.Time                                 (UTCTime (..), fromGregorian, secondsToDiffTime)
+import           Hedgehog                                  (Gen)
+import qualified Hedgehog.Gen                              as Gen
+import qualified Hedgehog.Range                            as Range
+import qualified Language.Ouroboros.Internal.Base.Duration as D
+import qualified Language.Ouroboros.Internal.Core.Json     as I
+import qualified Language.Ouroboros.Internal.Core.Value    as L
+import           Language.Ouroboros.Internal.Eval.Builtins (primitiveRegistry)
+import           Language.Ouroboros.Internal.Eval.Engine   (evaluator)
+import           Language.Ouroboros.Internal.Types         (checkRefinement)
+import qualified Language.Ouroboros.Internal.Types         as R
+import           Text.Megaparsec                           (initialPos)
 
 
 -- Values of a type. A type the built-ins' signatures do not write has no generator.

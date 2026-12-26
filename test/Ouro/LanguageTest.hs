@@ -21,27 +21,22 @@ module Ouro.LanguageTest
 , knownGaps
 ) where
 
-import qualified Data.ByteString           as BS
-import           Data.Ouro                 (LinterWarning (..),
-                                            SemanticWarning (..),
-                                            VocabularyWarning (..),
-                                            WarningContext (..), decodeSource,
-                                            defaultOptions,
-                                            smartWarningCode, validate)
-import qualified Data.Ouro.Internal.Duration as D
-import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinSignatures)
-import qualified Data.Ouro.Refinement.Type as R
-import qualified Data.Map.Strict           as Map
-import qualified Data.Text                 as T
-import qualified Data.Text.Lazy            as TL
+import qualified Data.ByteString                             as BS
+import qualified Data.Map.Strict                             as Map
+import qualified Data.Text                                   as T
+import qualified Data.Text.Lazy                              as TL
 import           Hedgehog
-import qualified Hedgehog.Gen              as Gen
-import qualified Hedgehog.Range            as Range
-import           Utils                     (compilesToJSON,
-                                            compilesWithoutWarnings, emitsExactly,
-                                            failsWith, failsWithout, fixedGap, fixture,
-                                            importsFailAt, readSourceFile, shouldCompileTo,
-                                            warnsWith)
+import qualified Hedgehog.Gen                                as Gen
+import qualified Hedgehog.Range                              as Range
+import           Language.Ouroboros                          (LinterWarning (..), SemanticWarning (..),
+                                                              VocabularyWarning (..), WarningContext (..), decodeSource,
+                                                              defaultOptions, smartWarningCode, validate)
+import qualified Language.Ouroboros.Internal.Base.Duration   as D
+import           Language.Ouroboros.Internal.Core.Signatures (Signature (..), builtinSignatures)
+import qualified Language.Ouroboros.Internal.Core.Type       as R
+import           Utils                                       (compilesToJSON, compilesWithoutWarnings, emitsExactly,
+                                                              failsWith, failsWithout, fixedGap, fixture, importsFailAt,
+                                                              readSourceFile, shouldCompileTo, warnsWith)
 
 
 -- Only attribute pairs and elements reach the output. Functions, built-ins and other

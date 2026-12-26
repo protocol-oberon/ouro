@@ -1,0 +1,245 @@
+{-# LANGUAGE DataKinds #-}
+{-# LANGUAGE GADTs     #-}
+{-# OPTIONS_GHC -Wno-incomplete-patterns #-}
+
+module Language.Ouroboros.Internal.Render.Json where
+
+import           Control.Monad.Identity                 (Identity, runIdentity)
+import           Control.Monad.Reader                   (MonadReader (..), ReaderT (..), asks)
+import           Control.Monad.State.Strict             (MonadState, StateT (..), modify')
+import           Data.Char                              (ord)
+import           Data.Text                              (Text, replicate)
+import qualified Data.Text                              as T
+import qualified Data.Text.Lazy                         as TL
+import qualified Data.Text.Lazy.Builder                 as B
+import           Language.Ouroboros.Internal.Base.Uri   (uriText)
+import           Language.Ouroboros.Internal.Core.Json  (Expr)
+import qualified Language.Ouroboros.Internal.Core.Json  as Expr
+import qualified Language.Ouroboros.Internal.Core.Kinds as JLD
+import           Lens.Micro                             (Lens', over, to, (%~), (^.))
+import           Numeric                                (showHex)
+
+
+-- Global runtime configuration
+data PrinterOptions = PrinterOptions
+    { indentSpacing :: !Int
+    }
+
+
+defaultOptions :: PrinterOptions
+defaultOptions = PrinterOptions { indentSpacing = 2 }
+
+
+-- PrinterEnv.
+--
+-- Dynamic environment that updates as we enter sub-structures
+-- It tracks the structural depth of the JSON via nesting level
+data PrinterEnv = PrinterEnv
+    { options      :: !PrinterOptions
+    , nestingLevel :: !Int
+    }
+
+
+-- PrinterState.
+--
+-- A linear, append-only ledger for the accumulation of side effects during serialization.
+-- Uses a lazy text builder to accrue JSON as the AST is descended upon.
+--
+-- We use a Builder to drastically increase performance compared to normal string
+-- concatenation; it works by generating an internal execution graph of append actions,
+-- deferring chunk allocation until the entire output JSON is produced in a single pass.
+data PrinterState = PrinterState
+    { outputBuffer :: !B.Builder
+    }
+
+-- Printer a.
+--
+-- A newtype wrapper implementing a custom Reader-State architecture. We manually layer
+-- ReaderT and a strict StateT over the Identity monad, with strict record fields and modify',
+-- to bypass standard RWST space leaks: each step's state is evaluated as it is made. (The
+-- StateT was lazy until 2026-11-17, which kept every append as a thunk, despite the fields.)
+--
+-- ReaderT PrinterEnv handles the downward flow of contextual layout configurations, allowing
+-- functions to alter the indentation level locally without impacting parent structures.
+--
+-- StateT PrinterState serves as our linear execution timeline, recording read-write state
+-- mutations that persist across the lifetime of the AST traversal. This allows strings to be
+-- appended to the outputBuffer.
+--
+-- The Identity monad anchors the transformer stack, guaranteeing that the entire JSON
+-- serialization process remains purely functional and free of arbitrary side effects.
+newtype Printer a = Printer
+    { runPrinterP :: ReaderT PrinterEnv (StateT PrinterState Identity) a
+    } deriving (Functor, Applicative, Monad, MonadReader PrinterEnv, MonadState PrinterState)
+
+
+-- toJSON.
+--
+-- A pure function that transforms a JLD AST into a pure JSON Text stream.
+-- Monadic evaluation for the AST occurs by applying the initial environment and state to
+-- runReaderT and runStateT before passing the computation to runIdentity. Monad transformers
+-- do not exist in a vacuum; they must always layer over a base monad. Because this serializer
+-- is entirely pure, we use Identity as our base to eliminate runtime monadic overhead.
+--
+-- Running a StateT computation unpacks a tuple of (result, finalState). Because our AST engine
+-- is an append-only writer loop that returns an empty unit '()', we use a wildcard hole ('_')
+-- to discard the useless return value. The accumulated JSON data *is* our side effect; by binding
+-- only 'finalState', we capture the modified state record containing our completed buffer.
+toJSON :: PrinterOptions -> Expr t -> TL.Text
+toJSON opts expr =
+    let initEnv   = PrinterEnv   { options = opts, nestingLevel = 0 }
+        initState = PrinterState { outputBuffer = mempty }
+
+        -- Run the underlying transformer stack transformations layers
+        (_, finalState) = runIdentity $ runStateT (runReaderT (runPrinterP (buildJSON expr)) initEnv) initState
+
+        -- Append POSIX trailing newline
+        finalBuffer = outputBuffer finalState <> "\n"
+    in B.toLazyText finalBuffer
+
+
+-- buildJSON.
+--
+-- A recursive descent encoder that returns a monadic ledger of commands needed to produce the output JSON.
+-- We pattern match on each node of the JLD AST to either produce an immediate monadic command within the
+-- current context of the Printer monad, or to recur deeper down the tree.
+--
+-- Do notation is used liberally to cleanly sequence layout and indentation changes.
+buildJSON :: Expr t -> Printer ()
+buildJSON = \case
+              -- Primatives
+              Expr.String    txt   -> tell $ escapeString txt
+              Expr.Number    n     -> tell $ B.fromText $ Expr.renderNumber n
+
+              Expr.Boolean   True  -> tell "true"
+              Expr.Boolean   False -> tell "false"
+              Expr.URI       uri   -> tell $ escapeString $ uriText uri
+              Expr.Date      date  -> tell $ escapeString $ Expr.renderDate date
+              Expr.Null            -> tell "null"
+              Expr.BlankNode blank -> tell $ escapeString $ "_:" <> blank
+
+              -- Structural Closures
+              Expr.Record body -> renderRecord body
+
+              Expr.Array elems -> case elems of
+                                      [] -> tell "[]"
+                                      ls -> do
+                                            tell "[\n"
+                                            nested $ intercalateM ",\n" (map renderArrayElement ls)
+                                            tell "\n"
+                                            emitIndent
+                                            tell "]"
+
+
+-- Manual Lenses for PrinterEnv
+optionsL :: Lens' PrinterEnv PrinterOptions
+optionsL f e = (\o -> e { options = o }) <$> f (options e)
+
+
+nestingLevelL :: Lens' PrinterEnv Int
+nestingLevelL f e = (\l -> e { nestingLevel = l }) <$> f (nestingLevel e)
+
+
+outputBufferL :: Lens' PrinterState B.Builder
+outputBufferL f s = (\b -> s { outputBuffer = b }) <$> f (outputBuffer s)
+
+
+-- Layout
+-- Append a chunk to the state buffer, now: a lazy append would keep every chunk as a thunk,
+-- forced at the end down a stack as deep as the output
+tell :: B.Builder -> Printer ()
+tell chunk = modify' (outputBufferL %~ (<> chunk))
+
+
+-- nested.
+--
+-- Increments the lexical scoping level for an inner printing block.
+--
+-- We use the lens 'over' combinator to update the environment record point-free.
+-- Instead of manually extracting the structure, modifying the field, and rebuilding
+-- the record, 'over' maps (+ 1) directly over the target lens focus in-place.
+--
+-- Combined with 'local', this isolates the nesting change to just the inner computation;
+-- the state automatically rolls back when the nested block finishes executing.
+nested :: Printer a -> Printer a
+nested = local (over nestingLevelL (+ 1))
+
+
+-- Generate and emit line pading
+emitIndent :: Printer ()
+emitIndent = do
+             -- Using 'to' to safely dive inside the nested PrinterOptions record
+             spacing <- asks (^. optionsL . to indentSpacing)
+             level   <- asks (^. nestingLevelL)
+             tell $ B.fromText (Data.Text.replicate (level * spacing ) " ")
+
+
+-- A record as a JSON object, its attribute pairs in order, each on a line of its own
+renderRecord :: [(Text, Expr 'JLD.Primitive)] -> Printer ()
+renderRecord = \case
+    [] -> tell "{}"
+    ps -> do
+          tell "{\n"
+          nested $ intercalateM ",\n" (map renderProperty ps)
+          tell "\n"
+          emitIndent
+          tell "}"
+
+
+-- Formats an individual object key-value property pair with indentation alignment.
+renderProperty :: (Text, Expr 'JLD.Primitive) -> Printer ()
+renderProperty (k, v) = do
+                                      emitIndent
+                                      tell (escapeString k <> ": ")
+                                      buildJSON v
+
+
+-- Renders an individual value inside a JSON array, on a line of its own
+renderArrayElement :: Expr 'JLD.Primitive -> Printer ()
+renderArrayElement e = do
+                                       emitIndent
+                                       buildJSON e
+
+-- Text Utils
+-- Writes text as a JSON string: quotes, backslashes and control characters are escaped, and
+-- every other character is written as it is (the output is UTF-8). Each run of characters
+-- that needs no escape is written whole, as a slice of the text, so a string with nothing to
+-- escape, which is most of them, costs one chunk rather than one per character.
+escapeString :: Text -> B.Builder
+escapeString txt = "\"" <> runs txt <> "\""
+    where
+    runs rest = case T.break needsEscape rest of
+        (plain, escaped) -> case T.uncons escaped of
+            Nothing        -> B.fromText plain
+            Just (c, more) -> B.fromText plain <> B.fromText (escapeChar c) <> runs more
+
+    needsEscape c = c == '"' || c == '\\' || c < ' '
+
+escapeChar :: Char -> Text
+escapeChar c = case c of
+    '"'  -> "\\\""
+    '\\' -> "\\\\"
+    '\n' -> "\\n"
+    '\r' -> "\\r"
+    '\t' -> "\\t"
+    '\b' -> "\\b"
+    '\f' -> "\\f"
+    _ | c < ' '   -> "\\u" <> T.justifyRight 4 '0' (T.pack (showHex (ord c) ""))
+      | otherwise -> T.singleton c
+
+
+-- intercalateM.
+--
+-- A monadic intercalator that stitches a collection of layout actions together.
+-- It sequences a list of printing computations while seamlessly interleaving a static
+-- separator ('B.Builder') directly between adjacent elements.
+--
+-- We pattern match to cleanly isolate the execution tracks:
+--   1. An empty action list safely halts immediately with a no-op ('pure ()').
+--   2. A populated list runs the first element standalone ('x'), completely bypassing
+--      trailing comma artifacts. It then uses 'mapM_' to efficiently zip the separator
+--      ('tell sep') ahead of each remaining sibling node. intercalator to loop through structures
+intercalateM :: B.Builder -> [Printer ()] -> Printer ()
+intercalateM = curry $ \case
+                        (_,   [])     -> pure ()
+                        (sep, (x:xs)) -> x >> mapM_ (\action -> tell sep >> action) xs

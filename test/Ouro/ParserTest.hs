@@ -15,17 +15,17 @@ module Ouro.ParserTest
 , reservedSigns
 ) where
 
-import           Data.Ouro                   (CompilationResult (..), compile, defaultOptions, toJSON)
-import           Data.Ouro.Error.Types       (OuroError)
-import           Data.Ouro.Lisp.Canon        (canonicalModule)
-import           Data.Ouro.Lisp.Module.Types (Module (..))
-import           Data.Ouro.ML.Fixity         (builtinFixities, coherent, groupModule)
-import qualified Data.Ouro.ML.Parser         as ML
-import           Data.Text                   (Text)
-import qualified Data.Text                   as T
-import qualified Data.Text.Lazy              as TL
+import           Data.Text                                 (Text)
+import qualified Data.Text                                 as T
+import qualified Data.Text.Lazy                            as TL
 import           Hedgehog
-import           Utils                       (squash)
+import           Language.Ouroboros                        (CompilationResult (..), compile, defaultOptions, toJSON)
+import           Language.Ouroboros.Internal.Canon         (canonicalModule)
+import           Language.Ouroboros.Internal.Core.Error    (OuroError)
+import           Language.Ouroboros.Internal.Core.Module   (Module (..))
+import           Language.Ouroboros.Internal.Syntax.Fixity (builtinFixities, coherent, groupModule)
+import qualified Language.Ouroboros.Internal.Syntax.Parser as ML
+import           Utils                                     (squash)
 
 
 -- The offside rule: a block's items stand at the column of its first, each item's tokens right of

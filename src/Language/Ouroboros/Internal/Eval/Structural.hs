@@ -1,0 +1,454 @@
+{-# LANGUAGE DataKinds #-}
+{-# LANGUAGE GADTs     #-}
+
+module Language.Ouroboros.Internal.Eval.Structural where
+
+import           Control.Monad                                  (foldM)
+import           Control.Monad.Reader                           (ask, local)
+import           Data.Function                                  ((&))
+import           Data.Functor                                   ((<&>))
+import qualified Data.Map                                       as Map
+import           Data.Maybe                                     (listToMaybe)
+import qualified Data.Set                                       as Set
+import           Data.Text                                      (Text)
+import           Language.Ouroboros.Internal.Core.Error         (OuroError (..))
+import           Language.Ouroboros.Internal.Core.Names         (valueName)
+import qualified Language.Ouroboros.Internal.Core.Tree          as S
+import qualified Language.Ouroboros.Internal.Core.Type          as R
+import           Language.Ouroboros.Internal.Core.Value         (Binding (..), Env (..), EvalM, Expr (..),
+                                                                 humanReadableType)
+import qualified Language.Ouroboros.Internal.Core.Value         as L
+import           Language.Ouroboros.Internal.Diagnostic.Message (incorrectArity, lexicalError, typeMismatch,
+                                                                 typeMismatchBlurb, withBlurb)
+import           Language.Ouroboros.Internal.Eval.Check         (bindersOf)
+import           Language.Ouroboros.Internal.Eval.Pattern       (matchPattern, mismatchError)
+import           Language.Ouroboros.Internal.Eval.Scope         (allocFrame, allocValues, boundIn, force)
+import           Language.Ouroboros.Internal.Syntax.Definitions (callee, functionBody, isFunctionKeyword,
+                                                                 misplacedBinding, removedAttrForm, removedLocalDefn,
+                                                                 requiredArgument, requiredResult)
+import           Language.Ouroboros.Internal.Syntax.Forms       (BlockTarget (..), FrameEntry (..), bindableAttr,
+                                                                 determineBlockTarget, recordValues, shadowsForm)
+import           Lens.Micro.Platform                            ((.~), (^.))
+import           Text.Megaparsec                                (SourcePos)
+
+
+-- compileRecord.
+--
+-- A record is its attribute pairs and nothing else: data, with no scope. Each pair's value is
+-- evaluated in the scope around the record, so a pair never names its sibling; a value needed
+-- twice is bound around it, by a let or a where. A local definition or a '$name' binding among
+-- the pairs is reported where it is.
+compileRecord
+    :: (Env -> S.Expr -> EvalM L.Expr)
+    -> Env
+    -> [S.Expr]
+    -> EvalM L.Expr
+compileRecord evaluator env items =
+    case recordValues items of
+        Left err -> pure (EvalError err)
+        Right _  -> emitProps evaluator env items
+
+
+-- A record's items evaluated into its pairs, in order: its attribute pairs and its inlays
+emitProps
+    :: (Env -> S.Expr -> EvalM L.Expr)
+    -> Env
+    -> [S.Expr]
+    -> EvalM L.Expr
+emitProps evaluator env expressions = go expressions
+    where
+    -- The keys written in this record. A key can be written once: a later attribute pair with the
+    -- same key is an error, "@context" as any other. Inlays are layers: a later inlay overrides
+    -- an earlier one, and written attribute pairs override both.
+    writtenAttrs  = [ (key, attrPos) | Just (key, attrPos, _) <- map bindableAttr expressions ]
+    writtenKeys   = Set.fromList (map fst writtenAttrs)
+
+    writtenAgain :: Map.Map SourcePos OuroError
+    writtenAgain  = Map.fromList
+        [ (attrPos, writtenTwice key attrPos)
+        | (i, (key, attrPos)) <- zip [0 :: Int ..] writtenAttrs
+        , key `elem` map fst (take i writtenAttrs)
+        ]
+
+    -- An error where no attribute pair can hold it, kept under the error key
+    keptError err = (<&> \case
+                         Record nextPairs -> Record (("*err*", EvalError err) : nextPairs)
+                         otherVal         -> otherVal)
+
+    go :: [S.Expr] -> EvalM L.Expr
+    go = \case
+                  [] -> pure (Record [])
+
+                  -- The removed (attr key value) form, replaced by ':key value'
+                  S.Form _ (S.Symbol pos "attr" : _) : rest
+                      -> keptError (removedAttrForm pos) (go rest)
+
+                  -- Case B: Inlay evaluated record pairs directly into the current record scope, unless a
+                  -- binding of the name shadows the form, as in Scheme
+                  S.Form _ inlayForm@[S.Symbol pos "%inlay", iExpr] : rest
+                      | not (shadowsForm (`boundIn` env) inlayForm)
+                      -> let blockTarget = case iExpr of
+                                               S.Form _ inner -> determineBlockTarget inner
+                                               _              -> TargetFunctionApp -- Treat symbols/primitives as dynamic
+                         in case blockTarget of
+                                TargetList -> let err = typeMismatch
+                                                            "a valid Record (or Function resolving to a Record) to inlay"
+                                                            "a List/Array block target"
+                                                        & OuroError pos
+                                              in keptError err (go rest)
+
+                                -- Catch both TargetRecord AND TargetFunctionApp
+                                _ -> go rest >>= \case
+                                        Record nextPairs
+                                            -> evaluator env iExpr <&> \case
+                                                    -- 1. If evaluation fails, embed the error so the tree retains it
+                                                    EvalError err -> Record (("*err*", EvalError err) : nextPairs)
+
+                                                    -- 2. The successful path: Merge the evaluated pairs (p) into the current scope.
+                                                    --    A key written in this record, or supplied by a later inlay
+                                                    --    (already in nextPairs), overrides this inlay's attribute pair,
+                                                    --    "@context" as any other.
+                                                    Record p      -> let laterKeys = Set.fromList [ k | (k, _) <- nextPairs, k /= "*err*" ]
+                                                                         overridden k = Set.member k writtenKeys || Set.member k laterKeys
+                                                                         spliced   = [ (k, v) | (k, v) <- p, not (overridden k) ]
+                                                                     in Record (spliced <> nextPairs)
+
+                                                    -- 3. If it evaluated to something other than a record, throw a type mismatch
+                                                    otherVal      -> let err = typeMismatch
+                                                                                   "a valid Record to inlay into the current Record scope"
+                                                                                   (humanReadableType otherVal)
+                                                                               & OuroError (S.exprPos iExpr)
+                                                                     in Record (("*err*", EvalError err) : nextPairs)
+
+                                        otherVal -> pure otherVal
+
+                  -- Case C: Extract valid body pairs using the new structured attribute form.
+                  -- The value comes from the attribute pair's promise, which lookups of the same attribute share.
+                  attrExpr : rest
+                      | Just (key, attrPos, _) <- bindableAttr attrExpr
+                      , Just err <- Map.lookup attrPos writtenAgain
+                      -> go rest <&> \case
+                             Record nextPairs -> Record ((key, EvalError err) : nextPairs)
+                             otherVal         -> otherVal
+
+                  attrExpr : rest
+                      | Just (key, _, valExpr) <- bindableAttr attrExpr
+                      -> go rest >>= \case
+                             -- A record holds any value, an error kept where it is, as an array
+                             -- does; only what a document writes must be data
+                             Record nextPairs
+                                 -> evaluator env valExpr <&> \value -> Record ((key, value) : nextPairs)
+
+                             otherVal -> pure otherVal
+
+                  -- Case D (Replaces Old B.25 and Old D): Safely drop malformed/loose attribute blocks
+                  -- or attributes wrapping blocked structural layouts, and keep moving
+                  S.Form _ (S.Symbol _ "%attr" : _) : rest -> go rest
+
+                  -- Case E: Catch dangling expressions instead of silently erasing them
+                  expr : rest
+                      -> let err = typeMismatch
+                                       "an attribute pair or an inlay"
+                                       "a value without a key"
+                                   & withBlurb ( "A form with an attribute pair is a record, so everything in it is an attribute pair "
+                                              <> "or an inlay, and this value has no key. Perhaps give it one, (:k value); "
+                                              <> "or, if an array was meant, put the attribute pair in a record of its own, (1 (:a 2))." )
+                                   & OuroError (S.exprPos expr)
+                         in keptError err (go rest)
+
+
+-- A key can appear once in a record
+writtenTwice :: Text -> SourcePos -> OuroError
+writtenTwice key pos =
+    lexicalError ("The key '" <> key <> "' is written twice in the same record.")
+    & withBlurb "Each key can appear once in a record. Perhaps remove one of the attribute pairs, or rename it."
+    & OuroError pos
+
+
+-- 'insert' (or 'replace-at') would give a record the same key twice
+alreadyAField :: Text -> SourcePos -> OuroError
+alreadyAField key pos =
+    lexicalError ("The record already has an attribute '" <> key <> "'.")
+    & withBlurb "Each key can appear once in a record. Perhaps use replace-at to change the existing attribute pair."
+    & OuroError pos
+
+
+-- Compiles a collection of nested Lisp blocks into a uniform Array
+compileArray
+    :: (Env -> S.Expr -> EvalM L.Expr)
+    -> Env
+    -> SourcePos
+    -> [S.Expr]
+    -> EvalM L.Expr
+compileArray evaluator env pos elements = Array <$> compileElements env elements
+
+    where
+    compileElements :: Env -> [S.Expr] -> EvalM [L.Expr]
+    compileElements env' exprs =
+        case exprs of
+            [] -> pure []
+
+            -- Case A: a local definition was replaced by a let-bound 'fn'
+            S.Form dPos (S.Symbol _ keyword : _) : xs | isFunctionKeyword keyword
+                -> (EvalError (removedLocalDefn dPos) :) <$> compileElements env' xs
+
+            -- A private binding belongs in a let
+            S.Form dPos [S.Symbol _ "%binder", S.Literal _ (S.Str name)] : xs
+                -> (EvalError (misplacedBinding name dPos) :) <$> compileElements env' xs
+
+            -- The removed (attr key value) form
+            S.Form dPos (S.Symbol _ "attr" : _) : xs
+                -> (EvalError (removedAttrForm dPos) :) <$> compileElements env' xs
+
+            -- Case B.25 TRUE ERASURE: Skip ubound attrs from attr from
+            S.Form _ [S.Symbol _ "%attr", _, _] : xs
+                -> compileElements env' xs
+
+            -- Case B.5: Inlay evaluated array elements directly into the current array scope, unless
+            -- a binding of the name shadows the form, as in Scheme
+            S.Form _ inlayForm@[S.Symbol sPos "%inlay", iExpr] : xs
+                | not (shadowsForm (`boundIn` env') inlayForm)
+                -> let blockTarget = case iExpr of
+                                         S.Form _ inner -> determineBlockTarget inner
+                                         _              -> TargetFunctionApp -- Treat symbols/functions as dynamic
+                   in case blockTarget of
+                          TargetRecord -> let err = typeMismatch
+                                                        "a valid Array (or Function resolving to an Array) to inlay"
+                                                        "a Record block target"
+                                                    & OuroError sPos
+                                          in (EvalError err :) <$> compileElements env' xs
+
+                          -- Catch both TargetList AND TargetFunctionApp (for functions/variables)
+                          _ -> evaluator env' iExpr >>= \case
+                                   -- 1. If evaluation fails, embed the error so the tree retains it
+                                   EvalError err  -> (EvalError err :) <$> compileElements env' xs
+
+                                   -- 2. The successful path: Flatten the evaluated elements into the stream
+                                   Array elems -> (elems ++) <$> compileElements env' xs
+
+                                   -- 3. If it evaluated to something other than an array, throw a type mismatch
+                                   otherVal    -> let err = typeMismatch
+                                                                "a valid Array to inlay into the current array scope"
+                                                                (humanReadableType otherVal)
+                                                            & OuroError (S.exprPos iExpr)
+                                                  in (EvalError err :) <$> compileElements env' xs
+
+            -- Case C: a form among the elements, a record or an array of its own
+            ((S.Form _ items) : xs)
+                -- 1. An array inside the array, compiled as one
+                | TargetList <- determineBlockTarget items
+                -> (:) <$> compileArray evaluator env' pos items <*> compileElements env' xs
+
+                -- 2. Intercept Nested Records: compile using the record scope builder
+                | TargetRecord <- determineBlockTarget items
+                -> do
+                   evaledItem <- compileRecord evaluator env' items
+                   restL      <- compileElements env' xs
+                   pure $ case evaledItem of
+                          -- Retain independent error leaves found inside nested scopes safely
+                          EvalError err -> EvalError err : restL
+
+                          -- Seamlessly capture the open record superset node
+                          Record    p   -> Record    p   : restL
+                          Primitive p   -> Primitive p   : restL
+                          otherVal      -> typeMismatch
+                                               "data"
+                                               (humanReadableType otherVal)
+                                           & withBlurb (typeMismatchBlurb otherVal)
+                                           & OuroError pos
+                                           & (\e -> EvalError e : restL)
+
+            -- Case D: Process flat scalar values or variables evaluated within the element stream
+            (otherExpr : xs)
+                -> do
+                   -- An array holds any value, an error kept where it is, as a record does;
+                   -- only what a document writes must be data
+                   (:) <$> evaluator env' otherExpr <*> compileElements env' xs
+
+
+-- evalFunction
+--
+-- Calls a function. Each argument becomes a promise over the caller's environment,
+-- so it means what it meant where it was written, and is evaluated at most once. A
+-- typed parameter's argument is checked under its requirement, as that argument of the
+-- function, when it is forced, and the result under the return type, as the function's
+-- result. The body runs in the function's closure (the frame it was defined in) extended
+-- with a frame for the parameters.
+--
+-- Recursion goes down into a value. The call stack comes from the caller and records each
+-- function by identity, so nesting a call, like (f (f x)), is not recursion. A call of a
+-- function already being called is let through only where the static analysis found it goes
+-- down into a value, by where the function's name is written: its arguments are evaluated
+-- first, and an error in one is the call's value, since an error is no part of a value. Each
+-- argument is then a part, or no larger, as the analysis found, so the calls reach the
+-- leaves. Anything else that calls a function already being called is an error.
+evalFunction
+    :: (S.Expr -> EvalM L.Expr)       -- Core evaluator function
+    -> Env                            -- The function's closure: the frame it is defined in
+    -> SourcePos                      -- Callsite position
+    -> SourcePos                      -- Where the function's name, or what gives it, is written
+    -> L.FunctionId                   -- The function's name and definition position
+    -> [S.Param]                      -- The function's formal parameters (e.g., (name <year ⊢ number>))
+    -> Maybe (SourcePos, R.Type) -- The requirement on its result, its return type
+    -> [S.Expr]                       -- The un-evaluated body expressions of the function
+    -> [S.Expr]                       -- The actual arguments passed at the call site
+    -> EvalM L.Expr                   -- The returned evaluated expr
+evalFunction evaluator closureEnv pos site fnId@(name, _) params resultType bodyExprs actualArgs = do
+    callerEnv <- ask
+    let parLen      = length params
+        actLen      = length actualArgs
+        callerStack = callerEnv ^. L.callStack
+        again       = Set.member fnId callerStack
+
+    case (parLen == actLen, again, Set.member site (callerEnv ^. L.acceptedCalls)) of
+        (False, _, _)
+            -> incorrectArity name parLen actLen
+               & maybe id (\call -> withBlurb ("It is called " <> call <> ".")) (L.callTemplate name params)
+               & OuroError pos
+               & L.EvalError
+               & pure
+
+        (True, True, False)
+            -> typeMismatch
+                   "a terminating function call"
+                   "a recursive function call"
+               & withBlurb ( "The function '" <> valueName name <> "' called itself through a value, such as a parameter or a function a call returned. "
+                          <> "Recursion is checked to go down into a value only where a function calls itself by its name."
+                           )
+               & OuroError pos
+               & EvalError
+               & pure
+
+        (True, _, _)
+            -> do
+               -- The arguments' promises close over the caller's environment. A typed
+               -- parameter's argument is checked under its requirement, where the call is written,
+               -- its type seeing the arguments before it and none of the caller's names for them
+               allocated <- foldM argument (Right (Map.empty, [])) (zip3 [1 ..] params actualArgs)
+
+               case allocated of
+                   Left err
+                       -> pure err
+
+                   Right (_, reversed)
+                       -> do
+                          let argAddrs = reverse reversed
+
+                          -- A call of a function already being called evaluates its arguments first:
+                          -- an error in one ends the recursion, as its value
+                          stopped <- case again of
+                                         True  -> (\values -> listToMaybe [ err | err@(EvalError _) <- values ])
+                                                  <$> traverse (force evaluator pos) argAddrs
+                                         False -> pure Nothing
+
+                          case stopped of
+                              Just err -> pure err
+                              Nothing  -> enter argAddrs
+
+    where
+    -- One argument's promise, its type's scope the parameters before it. Where a type after it
+    -- names a part its type binds, <r ⊢ (record <_label ↦ ?l>)> before <s ⊢ (size l)>, the
+    -- argument is checked now and the parts bound for them; refused, it is the call's one error
+    argument (Left err) _ = pure (Left err)
+    argument (Right (earlier, addrs)) (index, param, arg) = do
+        callerEnv <- ask
+        (_, given) <- allocFrame (const (callerEnv & L.signatureScope  .~ earlier
+                                                   & L.signatureFrames .~ Just closureEnv))
+                                 [ FrameEntry (S.paramName param) (S.exprPos arg) (requiredArgument (callee name) index param arg) ]
+        let scope = Map.fromList [ (S.paramName param, Promised addr) | addr <- given ] <> earlier
+        case (given, any (`Set.member` namedInTypes) (bindersIn param)) of
+            ([addr], True)
+                -> force evaluator (S.exprPos arg) addr >>= \case
+                       err@(EvalError _) -> pure (Left err)
+                       value             -> do
+                           parts <- allocValues (\bound -> callerEnv & L.localScope .~ bound) (S.exprPos arg)
+                                                (foldMap (\(_, ty) -> bindersOf ty value) (S.paramType param))
+                           pure (Right (parts ^. L.localScope <> scope, given <> addrs))
+
+            _unnamed
+                -> pure (Right (scope, given <> addrs))
+
+    -- The names the signature's types write, and the names a parameter's type binds
+    namedInTypes = Set.fromList [ named | Just (_, ty) <- map S.paramType params, named <- R.definedNames ty ]
+
+    bindersIn param = [ bound | Just (_, ty) <- [S.paramType param], bound <- R.binderNames ty ]
+
+    -- The body, in the closure with a frame of the parameters, this call on the stack
+    enter argAddrs = do
+               callerEnv <- ask
+               let callerStack = callerEnv ^. L.callStack
+                   functionEnv = closureEnv
+                               & L.localScope       .~ Map.fromList (zip (map S.paramName params) (map Promised argAddrs))
+                               & L.functionRegistry .~ Map.empty
+                               & L.parentEnv        .~ Just closureEnv
+                               & L.callStack        .~ Set.insert fnId callerStack
+
+                   -- Evaluate an expression in an explicit environment
+                   evaluator' currentEnv expr' = local (const currentEnv) (evaluator expr')
+
+               -- The body is one expression: the function's result, under its return type. A
+               -- refinement true by its signature has none, the only function that may, and
+               -- answers true once its argument, the subject, is in its domain
+               let written = case bodyExprs of
+                                 []        -> [S.Literal pos (S.Bool True)]
+                                 _theBody  -> bodyExprs
+
+               case functionBody name pos written of
+                   Left  err    -> pure (EvalError err)
+                   Right result -> destructure evaluator' closureEnv functionEnv pos name (zip params actualArgs) >>= \case
+                                       Left  err     -> pure (EvalError err)
+                                       Right bodyEnv -> evaluator' bodyEnv (requiredResult (callee name) resultType result)
+
+
+-- destructure
+--
+-- Matches each pattern parameter's argument against its pattern when the function is
+-- called, whether or not the body uses its holes, as a typed argument is checked. The
+-- holes are bound, as already-evaluated values, in one frame around the body. A value
+-- the pattern does not match is the caller's mistake, so it is reported at the argument.
+-- A parameter whose type has binders, <r ⊢ (record <_label ↦ ?l>)>, has its argument
+-- checked, and the parts the binders name bound in the same frame.
+--
+-- The values written in a pattern are evaluated where the function is defined, so they
+-- cannot see the function's parameters: a pattern describes its own argument, and a
+-- check against another parameter is written in the body.
+destructure
+    :: (Env -> S.Expr -> EvalM L.Expr)  -- Evaluates an expression in an explicit environment
+    -> Env                              -- The function's closure: the frame it is defined in
+    -> Env                              -- The frame of the function's parameters
+    -> SourcePos                        -- Callsite position
+    -> Text                             -- The function's name
+    -> [(S.Param, S.Expr)]              -- Each parameter with its argument
+    -> EvalM (Either OuroError Env)
+destructure evaluator' closureEnv functionEnv pos name = go []
+    where
+    -- The closure, with the call stack that includes this call, so the recursion check holds
+    patternEnv = closureEnv & L.callStack .~ (functionEnv ^. L.callStack)
+
+    go bound = \case
+        []
+            | null bound -> pure (Right functionEnv)
+            | otherwise  -> Right <$> allocValues (\names -> functionEnv
+                                                             & L.localScope       .~ names
+                                                             & L.functionRegistry .~ Map.empty
+                                                             & L.parentEnv        .~ Just functionEnv)
+                                                  pos
+                                                  bound
+
+        (param, arg) : rest
+            | Just pattern <- S.paramPattern param
+            -> evaluator' functionEnv (S.Symbol (S.exprPos arg) (S.paramName param)) >>= \case
+                   EvalError err -> pure (Left err)
+                   value         -> matchPattern (evaluator' patternEnv) pattern value >>= \case
+                                        Left  err              -> pure (Left err)
+                                        Right (Right bindings) -> go (bound <> bindings) rest
+                                        Right (Left mismatch)  -> pure (Left (mismatchError name (S.exprPos arg) mismatch))
+
+            | Just (_, ty) <- S.paramType param
+            , not (null (R.binderNames ty))
+            -> evaluator' functionEnv (S.Symbol (S.exprPos arg) (S.paramName param)) >>= \case
+                   EvalError err -> pure (Left err)
+                   value         -> go (bound <> bindersOf ty value) rest
+
+            | otherwise
+            -> go bound rest

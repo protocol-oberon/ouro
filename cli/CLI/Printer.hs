@@ -8,44 +8,28 @@ module CLI.Printer
 , renderDiagnostic
 ) where
 
-import           Data.Char                     (isAlphaNum, isLetter)
-import           Data.Maybe                    (fromMaybe, isJust)
-import           Data.Ouro                     (BuildError (..),
-                                                ErrorContext (..),
-                                                InternalError (..),
-                                                LinterWarning (..),
-                                                OuroError (..),
-                                                OuroWarning (..),
-                                                PathError (..), ScopeError (..),
-                                                SemanticWarning (..),
-                                                SourceFrame (..),
-                                                SyntaxError (..),
-                                                TypeError (..),
-                                                VocabularyWarning (..),
-                                                WarningContext (..),
-                                                smartErrorCode,
-                                                smartWarningCode, sourceFrame,
-                                                warningBlurb,
-                                                warningSummary)
-import           Data.Ouro.ML.Spelling         (typeName, valueName)
-import qualified Data.Ouro.Refinement          as Ref
-import           Data.Text                     (Text)
-import qualified Data.Text                     as T
-import           Prettyprinter                (Doc, LayoutOptions (..),
-                                                PageWidth (AvailablePerLine),
-                                                Pretty (pretty), SimpleDocStream,
-                                                annotate, defaultLayoutOptions,
-                                                fillSep, flatAlt, group, hardline,
-                                                hsep, indent, layoutSmart, nest,
-                                                reAnnotateS, sep, unAnnotateS,
-                                                vsep)
-import           Prettyprinter.Render.Text     (renderStrict)
-import           Prettyprinter.Render.Terminal (AnsiStyle, Color (..), bold,
-                                                color, colorDull, renderIO)
-import           System.Environment            (lookupEnv)
-import           System.IO                     (hIsTerminalDevice, stderr)
-import           Text.Megaparsec               (SourcePos)
-import           Text.Megaparsec.Pos           (sourceColumn, sourceLine, unPos)
+import           Data.Char                              (isAlphaNum, isLetter)
+import           Data.Maybe                             (fromMaybe, isJust)
+import           Data.Text                              (Text)
+import qualified Data.Text                              as T
+import           Language.Ouroboros                     (BuildError (..), ErrorContext (..), InternalError (..),
+                                                         LinterWarning (..), OuroError (..), OuroWarning (..),
+                                                         PathError (..), ScopeError (..), SemanticWarning (..),
+                                                         SourceFrame (..), SyntaxError (..), TypeError (..),
+                                                         VocabularyWarning (..), WarningContext (..), smartErrorCode,
+                                                         smartWarningCode, sourceFrame, warningBlurb, warningSummary)
+import           Language.Ouroboros.Internal.Core.Names (typeName, valueName)
+import qualified Language.Ouroboros.Internal.Types      as Ref
+import           Prettyprinter                          (Doc, LayoutOptions (..), PageWidth (AvailablePerLine),
+                                                         Pretty (pretty), SimpleDocStream, annotate,
+                                                         defaultLayoutOptions, fillSep, flatAlt, group, hardline, hsep,
+                                                         indent, layoutSmart, nest, reAnnotateS, sep, unAnnotateS, vsep)
+import           Prettyprinter.Render.Terminal          (AnsiStyle, Color (..), bold, color, colorDull, renderIO)
+import           Prettyprinter.Render.Text              (renderStrict)
+import           System.Environment                     (lookupEnv)
+import           System.IO                              (hIsTerminalDevice, stderr)
+import           Text.Megaparsec                        (SourcePos)
+import           Text.Megaparsec.Pos                    (sourceColumn, sourceLine, unPos)
 
 
 

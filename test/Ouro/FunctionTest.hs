@@ -14,14 +14,13 @@ module Ouro.FunctionTest
 , assertions
 ) where
 
-import qualified Data.Map.Strict             as Map
-import qualified Data.Ouro.Lisp.Module.Types as M
-import qualified Data.Ouro.ML.Parser         as ML
-import qualified Data.Text                   as T
+import qualified Data.Map.Strict                           as Map
+import qualified Data.Text                                 as T
 import           Hedgehog
-import           Utils                       (compilesLike, compilesToJSON,
-                                              compilesWithoutWarnings,
-                                              failsWith, failsWithout, warnsWith)
+import qualified Language.Ouroboros.Internal.Core.Module   as M
+import qualified Language.Ouroboros.Internal.Syntax.Parser as ML
+import           Utils                                     (compilesLike, compilesToJSON, compilesWithoutWarnings,
+                                                            failsWith, failsWithout, warnsWith)
 
 
 -- A function body is exactly one expression: its result, written exactly as it would be

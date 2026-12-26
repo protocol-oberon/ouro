@@ -14,41 +14,33 @@ module Ouro.Cli.ProjectTest
 , knownGaps
 ) where
 
-import           CLI.Project                  (Package (..), Project (..),
-                                               buildProject, compileFile,
-                                               defaultPackage, discoverModules,
-                                               ouroVersion, outputFile,
-                                               readPackage)
-import           CLI.Source                   (readSource)
-import           Control.Monad                (forM_, when)
-import qualified Data.ByteString              as BS
-import           Data.Foldable                (toList)
-import           Data.Functor.Identity        (runIdentity)
-import           Data.List.NonEmpty           (NonEmpty (..))
-import qualified Data.Map.Strict              as Map
-import           Data.Ouro                    (CompilationResult (..),
-                                               OuroError (..), defaultOptions,
-                                               smartErrorCode, toJSON)
-import           Data.Ouro.Build              (BuildResult (..), Graphs (..),
-                                               buildModules)
-import           Data.Ouro.Lisp.Eval.Prelude  (defaultPrelude)
-import           Data.Ouro.Lisp.Module.Loader (fromSources)
-import           Data.Ouro.Lisp.Module.Prim   (primModules)
-import           Data.Text                    (Text)
-import qualified Data.Text                    as T
-import qualified Data.Text.Lazy               as TL
+import           CLI.Project                                 (Package (..), Project (..), buildProject, compileFile,
+                                                              defaultPackage, discoverModules, ouroVersion, outputFile,
+                                                              readPackage)
+import           CLI.Source                                  (readSource)
+import           Control.Monad                               (forM_, when)
+import qualified Data.ByteString                             as BS
+import           Data.Foldable                               (toList)
+import           Data.Functor.Identity                       (runIdentity)
+import           Data.List.NonEmpty                          (NonEmpty (..))
+import qualified Data.Map.Strict                             as Map
+import           Data.Text                                   (Text)
+import qualified Data.Text                                   as T
+import qualified Data.Text.Lazy                              as TL
 import           Hedgehog
-import           System.Directory             (createDirectoryIfMissing,
-                                               doesDirectoryExist,
-                                               getTemporaryDirectory,
-                                               removeDirectoryRecursive)
-import           System.FilePath              (normalise, takeDirectory, (</>))
-import           System.Info                  (os)
-import           Text.Megaparsec              (initialPos, sourceColumn, sourceLine,
-                                               sourceName, unPos)
-import           Utils                        (compileG, describe, errorText, fixedGap,
-                                               fixture, outputsAre, squash,
-                                               warningText)
+import           Language.Ouroboros                          (CompilationResult (..), OuroError (..), defaultOptions,
+                                                              smartErrorCode, toJSON)
+import           Language.Ouroboros.Build                    (BuildResult (..), Graphs (..), buildModules)
+import           Language.Ouroboros.Internal.Eval.Prelude    (defaultPrelude)
+import           Language.Ouroboros.Internal.Modules.Prim    (primModules)
+import           Language.Ouroboros.Internal.Pipeline.Loader (fromSources)
+import           System.Directory                            (createDirectoryIfMissing, doesDirectoryExist,
+                                                              getTemporaryDirectory, removeDirectoryRecursive)
+import           System.FilePath                             (normalise, takeDirectory, (</>))
+import           System.Info                                 (os)
+import           Text.Megaparsec                             (initialPos, sourceColumn, sourceLine, sourceName, unPos)
+import           Utils                                       (compileG, describe, errorText, fixedGap, fixture,
+                                                              outputsAre, squash, warningText)
 
 
 -- A package.ouro holds one document, let package : Document = …, whose value is checked against

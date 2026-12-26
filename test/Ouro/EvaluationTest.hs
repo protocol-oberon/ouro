@@ -1,22 +1,22 @@
 module Ouro.EvaluationTest (tests) where
 
 import           Hedgehog
-import qualified Hedgehog.Gen               as Gen
-import qualified Hedgehog.Range             as Range
+import qualified Hedgehog.Gen   as Gen
+import qualified Hedgehog.Range as Range
 
-import qualified Text.Megaparsec            as M
-import           Text.Megaparsec.Pos        (initialPos)
+import qualified Text.Megaparsec     as M
+import           Text.Megaparsec.Pos (initialPos)
 
-import           Data.Ouro                  (CompilationResult (..), compile)
-import qualified Data.Ouro.Internal.Expr    as I
-import qualified Data.Ouro.Lisp.Canon       as Canon
-import           Data.Ouro.Lisp.Eval.Engine (evalExpr)
-import           Data.Ouro.Lisp.Eval.Prelude (preludeModule)
-import           Data.Ouro.Lisp.Eval.Types  (emptyEnv, runEvalM)
-import qualified Data.Ouro.Lisp.Eval.Types  as L
-import qualified Data.Ouro.Lisp.Surface     as S
-import qualified Data.Ouro.Refinement.Type  as R
-import qualified Data.Text                  as T
+import qualified Data.Text                                as T
+import           Language.Ouroboros                       (CompilationResult (..), compile)
+import qualified Language.Ouroboros.Internal.Canon        as Canon
+import qualified Language.Ouroboros.Internal.Core.Json    as I
+import qualified Language.Ouroboros.Internal.Core.Tree    as S
+import qualified Language.Ouroboros.Internal.Core.Type    as R
+import           Language.Ouroboros.Internal.Core.Value   (emptyEnv, runEvalM)
+import qualified Language.Ouroboros.Internal.Core.Value   as L
+import           Language.Ouroboros.Internal.Eval.Engine  (evalExpr)
+import           Language.Ouroboros.Internal.Eval.Prelude (preludeModule)
 
 -- An expression evaluated in a frame of nothing but ouro/prelude
 runEval :: S.Expr -> L.Expr

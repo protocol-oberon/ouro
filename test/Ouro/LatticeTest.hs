@@ -6,20 +6,20 @@ module Ouro.LatticeTest
 , substitution
 ) where
 
-import           Control.Monad.Reader         (runReader)
-import qualified Data.Map.Strict              as Map
-import qualified Data.Ouro.Internal.Expr      as I
-import           Data.Ouro.Lisp.Eval.Builtins (primitiveRegistry)
-import           Text.Megaparsec              (initialPos)
-import qualified Data.Ouro.Lisp.Eval.Types    as L
-import qualified Data.Ouro.Refinement         as R
-import           Data.Text                    (Text)
+import           Control.Monad.Reader                      (runReader)
+import qualified Data.Map.Strict                           as Map
+import           Data.Text                                 (Text)
 import           Hedgehog
-import qualified Hedgehog.Gen                 as Gen
-import qualified Hedgehog.Range               as Range
-import           Ouro.Generators              (genData, inType)
-import           Utils                        (compilesToJSON, compilesWithoutWarnings, failsWith, warnsWith,
-                                               warnsWithout)
+import qualified Hedgehog.Gen                              as Gen
+import qualified Hedgehog.Range                            as Range
+import qualified Language.Ouroboros.Internal.Core.Json     as I
+import qualified Language.Ouroboros.Internal.Core.Value    as L
+import           Language.Ouroboros.Internal.Eval.Builtins (primitiveRegistry)
+import qualified Language.Ouroboros.Internal.Types         as R
+import           Ouro.Generators                           (genData, inType)
+import           Text.Megaparsec                           (initialPos)
+import           Utils                                     (compilesToJSON, compilesWithoutWarnings, failsWith,
+                                                            warnsWith, warnsWithout)
 
 
 -- What the lattice decides is decided from what is written, and must never be wrong, only

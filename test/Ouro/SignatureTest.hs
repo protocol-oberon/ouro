@@ -11,22 +11,22 @@ module Ouro.SignatureTest
 , results
 ) where
 
-import           Control.Monad.Reader           (runReader)
-import           Data.List                      (nub)
-import qualified Data.Map                       as Map
-import qualified Data.Ouro.Internal.Duration    as D
-import qualified Data.Ouro.Internal.Expr        as I
-import           Data.Ouro.Lisp.Eval.Builtins   (primitiveRegistry)
-import           Data.Ouro.Lisp.Eval.Signatures (Refusal (..), Signature (..), builtinSignatures)
-import qualified Data.Ouro.Lisp.Eval.Types      as L
-import qualified Data.Ouro.Refinement           as R
-import           Data.Text                      (Text)
-import qualified Data.Text                      as T
-import           Data.Time                      (UTCTime (..), toGregorian)
+import           Control.Monad.Reader                        (runReader)
+import           Data.List                                   (nub)
+import qualified Data.Map                                    as Map
+import           Data.Text                                   (Text)
+import qualified Data.Text                                   as T
+import           Data.Time                                   (UTCTime (..), toGregorian)
 import           Hedgehog
-import           Hedgehog.Internal.Property     (PropertyName (..))
-import           Ouro.Generators                (genOf, inType)
-import           Text.Megaparsec                (initialPos)
+import           Hedgehog.Internal.Property                  (PropertyName (..))
+import qualified Language.Ouroboros.Internal.Base.Duration   as D
+import qualified Language.Ouroboros.Internal.Core.Json       as I
+import           Language.Ouroboros.Internal.Core.Signatures (Refusal (..), Signature (..), builtinSignatures)
+import qualified Language.Ouroboros.Internal.Core.Value      as L
+import           Language.Ouroboros.Internal.Eval.Builtins   (primitiveRegistry)
+import qualified Language.Ouroboros.Internal.Types           as R
+import           Ouro.Generators                             (genOf, inType)
+import           Text.Megaparsec                             (initialPos)
 
 
 -- Every value a generator makes is in its type, or a property over them proves nothing

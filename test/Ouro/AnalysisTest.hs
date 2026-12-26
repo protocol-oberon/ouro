@@ -5,15 +5,15 @@ module Ouro.AnalysisTest
 , recursion
 ) where
 
-import qualified Data.Map                     as Map
-import           Data.Ouro.Lisp.Eval.Builtins (builtinRegistry, primitiveRegistry)
-import           Data.Ouro.Lisp.Eval.Signatures (Signature (..), builtinArity, builtinSignatures)
-import           Data.Ouro.Lisp.Eval.Prelude  (PreludeEntry (..), defaultPrelude, kernelNames, readPrelude)
-import qualified Data.Text                    as T
+import qualified Data.Map                                    as Map
+import qualified Data.Text                                   as T
 import           Hedgehog
-import           Utils                        (compilesToJSON, failsWith,
-                                               failsWithout, importsFailAt,
-                                               importsFailTimes)
+import           Language.Ouroboros.Internal.Core.Signatures (Signature (..), builtinArity, builtinSignatures)
+import           Language.Ouroboros.Internal.Eval.Builtins   (builtinRegistry, primitiveRegistry)
+import           Language.Ouroboros.Internal.Eval.Prelude    (PreludeEntry (..), defaultPrelude, kernelNames,
+                                                              readPrelude)
+import           Utils                                       (compilesToJSON, failsWith, failsWithout, importsFailAt,
+                                                              importsFailTimes)
 
 
 -- The static analysis checks every module as written, before anything is evaluated, so a

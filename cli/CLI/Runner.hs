@@ -3,31 +3,27 @@ module CLI.Runner
 ( runCommand
 ) where
 
-import           CLI.Printer       (pintDiagnostic)
-import           CLI.Project       (buildProject)
-import           CLI.Source        (readSource)
-import           CLI.Types         (Command (..), TargetTransform (..),
-                                    ValidateCommand (..))
-import           Control.Monad     (join)
-import           Data.Foldable     (toList)
-import           Data.List         (nub)
-import           Data.Ouro         (OuroError (..), OuroWarning (..),
-                                    PrinterOptions (..), defaultOptions)
-import qualified Data.Ouro         as O
-import           Data.Ouro.Build   (BuildResult (..))
-import qualified Data.Text         as T
-import qualified Data.Text.IO      as TIO
-import qualified Data.Text.Lazy    as TL
-import qualified Data.Text.Lazy.IO as TLIO
-import           Control.Exception (IOException, displayException, try)
-import           System.Directory  (createDirectoryIfMissing, removeFile,
-                                    renameFile)
-import           System.Exit       (exitFailure)
-import           System.FilePath   (takeDirectory)
-import           System.IO         (IOMode (..), hPutStrLn, hSetEncoding,
-                                    hSetNewlineMode, noNewlineTranslation, stderr,
-                                    stdout, utf8, withFile)
-import           Text.Megaparsec   (SourcePos, sourceName)
+import           CLI.Printer              (pintDiagnostic)
+import           CLI.Project              (buildProject)
+import           CLI.Source               (readSource)
+import           CLI.Types                (Command (..), TargetTransform (..), ValidateCommand (..))
+import           Control.Exception        (IOException, displayException, try)
+import           Control.Monad            (join)
+import           Data.Foldable            (toList)
+import           Data.List                (nub)
+import qualified Data.Text                as T
+import qualified Data.Text.IO             as TIO
+import qualified Data.Text.Lazy           as TL
+import qualified Data.Text.Lazy.IO        as TLIO
+import           Language.Ouroboros       (OuroError (..), OuroWarning (..), PrinterOptions (..), defaultOptions)
+import qualified Language.Ouroboros       as O
+import           Language.Ouroboros.Build (BuildResult (..))
+import           System.Directory         (createDirectoryIfMissing, removeFile, renameFile)
+import           System.Exit              (exitFailure)
+import           System.FilePath          (takeDirectory)
+import           System.IO                (IOMode (..), hPutStrLn, hSetEncoding, hSetNewlineMode, noNewlineTranslation,
+                                           stderr, stdout, utf8, withFile)
+import           Text.Megaparsec          (SourcePos, sourceName)
 
 
 runCommand :: Command -> IO ()

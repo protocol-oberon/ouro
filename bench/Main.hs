@@ -3,11 +3,10 @@ module Main (main) where
 import qualified Data.ByteString    as BS
 import           Data.Int           (Int64)
 import           Data.List          (sort)
-import           Data.Ouro          (CompilationResult (..), compile,
-                                     decodeSource, defaultOptions, toJSON)
 import           Data.Text          (Text)
 import qualified Data.Text          as T
 import qualified Data.Text.Lazy     as TL
+import           Language.Ouroboros (CompilationResult (..), compile, decodeSource, defaultOptions, toJSON)
 import           System.Directory   (listDirectory)
 import           System.FilePath    (takeBaseName, takeExtension, (</>))
 import           Test.Tasty.Bench   (bench, bgroup, defaultMain, whnf)

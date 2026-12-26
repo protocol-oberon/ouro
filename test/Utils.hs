@@ -3,37 +3,34 @@
 
 module Utils where
 
-import           Control.Monad.IO.Class       (MonadIO, liftIO)
-import qualified Data.ByteString              as BS
-import           Data.Char                    (isSpace)
-import           Data.Foldable                (toList)
-import qualified Data.Map.Strict              as Map
-import           Data.Maybe                   (fromJust)
-import           Data.Ouro                    (CompilationResult (..), compile,
-                                               compileWith, decodeSource,
-                                               defaultOptions, toJSON)
-import           Data.Ouro.Build              (BuildResult (..))
-import           Data.Ouro.Error.Diagnostics  (smartErrorCode, smartWarningCode,
-                                               warningBlurb,
-                                               warningSummary)
-import           Data.Ouro.Error.Types        (ErrorContext (..), OuroError (..),
-                                               OuroWarning (..))
-import qualified Data.Ouro.Internal.Expr      as I
-import qualified Data.Ouro.Internal.Kinds     as JLD
-import           Data.Ouro.Lisp.Eval.Builtins (parseISO8601)
-import           Data.Text                    (Text)
-import qualified Data.Text                    as T
-import qualified Data.Text.Lazy               as TL
+import           Control.Monad.IO.Class                         (MonadIO, liftIO)
+import qualified Data.ByteString                                as BS
+import           Data.Char                                      (isSpace)
+import           Data.Foldable                                  (toList)
+import qualified Data.Map.Strict                                as Map
+import           Data.Maybe                                     (fromJust)
+import           Data.Text                                      (Text)
+import qualified Data.Text                                      as T
+import qualified Data.Text.Lazy                                 as TL
 import           Hedgehog
-import           Hedgehog.Internal.Property   (Property (..))
-import           Hedgehog.Internal.Report     (Report (..), Result (..))
-import           Hedgehog.Internal.Runner     (checkReport)
-import qualified Hedgehog.Internal.Seed       as Seed
-import           Text.Megaparsec              (SourcePos, initialPos, sourceColumn,
-                                               sourceLine, sourceName, unPos)
+import           Hedgehog.Internal.Property                     (Property (..))
+import           Hedgehog.Internal.Report                       (Report (..), Result (..))
+import           Hedgehog.Internal.Runner                       (checkReport)
+import qualified Hedgehog.Internal.Seed                         as Seed
+import           Language.Ouroboros                             (CompilationResult (..), compile, compileWith,
+                                                                 decodeSource, defaultOptions, toJSON)
+import           Language.Ouroboros.Build                       (BuildResult (..))
+import           Language.Ouroboros.Internal.Core.Error         (ErrorContext (..), OuroError (..), OuroWarning (..))
+import qualified Language.Ouroboros.Internal.Core.Json          as I
+import qualified Language.Ouroboros.Internal.Core.Kinds         as JLD
+import           Language.Ouroboros.Internal.Diagnostic.Message (smartErrorCode, smartWarningCode, warningBlurb,
+                                                                 warningSummary)
+import           Language.Ouroboros.Internal.Eval.Builtins      (parseISO8601)
+import           Text.Megaparsec                                (SourcePos, initialPos, sourceColumn, sourceLine,
+                                                                 sourceName, unPos)
 #if defined(mingw32_HOST_OS)
-import           Control.Exception            (IOException, bracket_, catch)
-import           System.Win32.Console         (getConsoleOutputCP, setConsoleOutputCP)
+import           Control.Exception    (IOException, bracket_, catch)
+import           System.Win32.Console (getConsoleOutputCP, setConsoleOutputCP)
 #endif
 
 

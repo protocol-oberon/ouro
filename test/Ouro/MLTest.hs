@@ -13,19 +13,20 @@ module Ouro.MLTest
 , computedArguments
 ) where
 
-import           Data.Ouro                   (CompilationResult (..), compile, defaultOptions, toJSON)
-import           Data.Ouro.Lisp.Canon        (canonicalModule)
-import           Data.Ouro.Lisp.Module.Types (FunctionKind (..), HigherExpression (..), Module (..), SomeFunction (..))
-import           Data.Ouro.Error.Types       (OuroError, OuroWarning)
-import qualified Data.Text.Lazy              as TL
-import           Utils                       (fixedGap, squash)
-import           Data.Ouro.ML.Fixity         (builtinFixities, coherent, groupModule)
-import qualified Data.Ouro.ML.Parser         as ML
-import qualified Data.Ouro.Refinement        as R
-import           Data.Ouro.ML.Fmt            (printDecl)
-import           Data.Text                   (Text)
-import qualified Data.Text                   as T
+import           Data.Text                                 (Text)
+import qualified Data.Text                                 as T
+import qualified Data.Text.Lazy                            as TL
 import           Hedgehog
+import           Language.Ouroboros                        (CompilationResult (..), compile, defaultOptions, toJSON)
+import           Language.Ouroboros.Internal.Canon         (canonicalModule)
+import           Language.Ouroboros.Internal.Core.Error    (OuroError, OuroWarning)
+import           Language.Ouroboros.Internal.Core.Module   (FunctionKind (..), HigherExpression (..), Module (..),
+                                                            SomeFunction (..))
+import           Language.Ouroboros.Internal.Syntax.Fixity (builtinFixities, coherent, groupModule)
+import           Language.Ouroboros.Internal.Syntax.Format (printDecl)
+import qualified Language.Ouroboros.Internal.Syntax.Parser as ML
+import qualified Language.Ouroboros.Internal.Types         as R
+import           Utils                                     (fixedGap, squash)
 
 
 -- A key out of its block, by a column or two, as the spike measured: an error in layout's terms

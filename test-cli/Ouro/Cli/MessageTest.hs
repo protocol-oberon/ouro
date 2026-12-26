@@ -2,27 +2,25 @@ module Ouro.Cli.MessageTest
 ( messages
 ) where
 
-import           CLI.Printer         (renderDiagnostic)
-import           CLI.Project         (buildProject)
-import           CLI.Source          (readSource)
-import qualified Data.ByteString     as BS
-import           Data.Foldable       (toList)
-import           Data.List           (nub, sort)
-import           Data.String         (fromString)
-import           Data.Ouro           (CompilationResult (..), OuroError (..),
-                                      OuroWarning (..), bundledFile,
-                                      compile)
-import           Data.Ouro.Build     (BuildResult (..))
-import           Data.Text           (Text)
-import qualified Data.Text           as T
-import qualified Data.Text.Encoding  as TE
+import           CLI.Printer              (renderDiagnostic)
+import           CLI.Project              (buildProject)
+import           CLI.Source               (readSource)
+import qualified Data.ByteString          as BS
+import           Data.Foldable            (toList)
+import           Data.List                (nub, sort)
+import           Data.String              (fromString)
+import           Data.Text                (Text)
+import qualified Data.Text                as T
+import qualified Data.Text.Encoding       as TE
 import           Hedgehog
-import           System.Directory    (doesDirectoryExist, listDirectory)
-import           System.Environment  (lookupEnv)
-import           System.FilePath     (dropExtension, takeExtension,
-                                      takeFileName, (<.>), (</>))
-import           System.Info         (os)
-import           Text.Megaparsec     (sourceName)
+import           Language.Ouroboros       (CompilationResult (..), OuroError (..), OuroWarning (..), bundledFile,
+                                           compile)
+import           Language.Ouroboros.Build (BuildResult (..))
+import           System.Directory         (doesDirectoryExist, listDirectory)
+import           System.Environment       (lookupEnv)
+import           System.FilePath          (dropExtension, takeExtension, takeFileName, (<.>), (</>))
+import           System.Info              (os)
+import           Text.Megaparsec          (sourceName)
 
 
 -- Every message Ouro prints, one fixture for each code a source or a project can raise, named

@@ -3,18 +3,16 @@ module Ouro.FixtureTest (tests) where
 import qualified Data.ByteString            as BS
 import           Data.Char                  (chr, digitToInt)
 import           Data.List                  (groupBy, sort, sortOn)
-import           Data.Ouro                  (CompilationResult (..), compile,
-                                             decodeSource, defaultOptions, toJSON)
 import           Data.String                (fromString)
 import           Data.Text                  (Text)
 import qualified Data.Text                  as T
 import qualified Data.Text.Lazy             as TL
 import           Data.Void                  (Void)
 import           Hedgehog
+import           Language.Ouroboros         (CompilationResult (..), compile, decodeSource, defaultOptions, toJSON)
 import           System.Directory           (listDirectory)
 import           System.FilePath            (takeBaseName, takeExtension, (</>))
-import           Text.Megaparsec            (Parsec, anySingle, between, choice,
-                                             count, eof, errorBundlePretty,
+import           Text.Megaparsec            (Parsec, anySingle, between, choice, count, eof, errorBundlePretty,
                                              manyTill, parse, sepBy, try, (<|>))
 import           Text.Megaparsec.Char       (char, hexDigitChar, space, string)
 import qualified Text.Megaparsec.Char.Lexer as L

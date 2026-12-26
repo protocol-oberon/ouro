@@ -2,16 +2,15 @@ module Ouro.AatTest
 ( recommendedTerms
 ) where
 
-import qualified Data.Map.Strict               as Map
-import           Data.Ouro.Lisp.Module.Bundled (bundled)
-import qualified Data.Ouro.Lisp.Module.Types   as M
-import           Data.Text                     (Text)
-import qualified Data.Text                     as T
+import qualified Data.Map.Strict                             as Map
+import           Data.Text                                   (Text)
+import qualified Data.Text                                   as T
 import           Hedgehog
-import           Data.Ouro.ML.Parser           (parseModule)
-import           Utils                         (compilesToJSON,
-                                                compilesWithoutWarnings, failsWith,
-                                                readSourceFile)
+import qualified Language.Ouroboros.Internal.Core.Module     as M
+import           Language.Ouroboros.Internal.Modules.Bundled (bundled)
+import           Language.Ouroboros.Internal.Syntax.Parser   (parseModule)
+import           Utils                                       (compilesToJSON, compilesWithoutWarnings, failsWith,
+                                                              readSourceFile)
 
 
 -- A program that imports every aat/ module

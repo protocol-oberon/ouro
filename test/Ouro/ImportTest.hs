@@ -11,44 +11,35 @@ module Ouro.ImportTest
 , sourceFrames
 ) where
 
-import           Data.Char                     (isSpace)
-import           Data.Foldable                 (toList)
-import           Data.Functor.Identity         (runIdentity)
-import           Data.List                     (findIndex, isSuffixOf, sort)
-import           Data.List.NonEmpty            (NonEmpty (..))
-import qualified Data.Map.Strict               as Map
-import           Data.Ouro                     (CompilationResult (..),
-                                                OuroError (..), OuroWarning (..),
-                                                SourceFrame (..), bundledFile,
-                                                compileUsing, defaultOptions,
-                                                sourceFrame, toJSON)
-import           Data.Ouro.Lisp.Eval.Builtins  (primitiveRegistry)
-import           Data.Ouro.Lisp.Module.Bundled (bundled)
-import           Data.Ouro.Lisp.Module.Loader  (LoadEnv (..), Lookup (..),
-                                                Resolved (..), bundledRead, bundledRoots,
-                                                fromSources, hostLoader,
-                                                movedModules, readModuleSource)
-import           Data.Ouro.Lisp.Module.Prim    (primModules)
-import qualified Data.Set                      as Set
-import qualified Data.Ouro.Lisp.Module.Types   as M
-import           Data.Ouro.ML.Parser           (parseModule)
-import qualified Data.Text                     as T
-import qualified Data.Text.Lazy                as TL
+import           Data.Char                                   (isSpace)
+import           Data.Foldable                               (toList)
+import           Data.Functor.Identity                       (runIdentity)
+import           Data.List                                   (findIndex, isSuffixOf, sort)
+import           Data.List.NonEmpty                          (NonEmpty (..))
+import qualified Data.Map.Strict                             as Map
+import qualified Data.Set                                    as Set
+import qualified Data.Text                                   as T
+import qualified Data.Text.Lazy                              as TL
 import           Hedgehog
-import           System.Directory              (doesDirectoryExist,
-                                                listDirectory)
-import           Text.Megaparsec               (SourcePos (..), initialPos, mkPos)
-import           Utils                         (compileG, compileWithModules,
-                                                compilesToJSON,
-                                                compilesWithoutWarnings,
-                                                describe, failsWith,
-                                                importsFailAt, importsFailIn,
-                                                importsFailTimes,
-                                                importsFailWith,
-                                                importsFailWithEach,
-                                                importsToJSON, importsWarnIn,
-                                                importsWarnTimes, warningText,
-                                                warnsWith, warnsWithout)
+import           Language.Ouroboros                          (CompilationResult (..), OuroError (..), OuroWarning (..),
+                                                              SourceFrame (..), bundledFile, compileUsing,
+                                                              defaultOptions, sourceFrame, toJSON)
+import qualified Language.Ouroboros.Internal.Core.Module     as M
+import           Language.Ouroboros.Internal.Eval.Builtins   (primitiveRegistry)
+import           Language.Ouroboros.Internal.Modules.Bundled (bundled)
+import           Language.Ouroboros.Internal.Modules.Prim    (primModules)
+import           Language.Ouroboros.Internal.Pipeline.Loader (LoadEnv (..), Lookup (..), Resolved (..), bundledRead,
+                                                              bundledRoots, fromSources, hostLoader, movedModules,
+                                                              readModuleSource)
+import           Language.Ouroboros.Internal.Syntax.Parser   (parseModule)
+import           System.Directory                            (doesDirectoryExist, listDirectory)
+import           Text.Megaparsec                             (SourcePos (..), initialPos, mkPos)
+import           Utils                                       (compileG, compileWithModules, compilesToJSON,
+                                                              compilesWithoutWarnings, describe, failsWith,
+                                                              importsFailAt, importsFailIn, importsFailTimes,
+                                                              importsFailWith, importsFailWithEach, importsToJSON,
+                                                              importsWarnIn, importsWarnTimes, warningText, warnsWith,
+                                                              warnsWithout)
 
 
 -- The primitive modules, ouro/prim's, by kind: each name is a built-in, imported and

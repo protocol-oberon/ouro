@@ -1,13 +1,12 @@
 
 module Ouro.StructuralTest (tests) where
 
-import           Data.Ouro.Lisp.Analysis.Forms  (BlockTarget (..),
-                                                 determineBlockTarget)
-import qualified Data.Ouro.Lisp.Surface         as S
 import           Hedgehog
-import qualified Hedgehog.Gen                   as Gen
-import qualified Hedgehog.Range                 as Range
-import           Utils                          (nullPos)
+import qualified Hedgehog.Gen                             as Gen
+import qualified Hedgehog.Range                           as Range
+import qualified Language.Ouroboros.Internal.Core.Tree    as S
+import           Language.Ouroboros.Internal.Syntax.Forms (BlockTarget (..), determineBlockTarget)
+import           Utils                                    (nullPos)
 
 -- The test group that will be imported and run by Main.hs
 tests :: Group

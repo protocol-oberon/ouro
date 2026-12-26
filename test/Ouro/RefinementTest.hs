@@ -6,15 +6,15 @@ module Ouro.RefinementTest
 , heads
 ) where
 
-import qualified Data.Map.Strict           as Map
-import qualified Data.Ouro.Internal.Expr   as I
-import           Data.Ouro.Lisp.Eval.Types (Expr (..))
-import qualified Data.Ouro.Refinement      as R
-import           Data.Text                 (Text)
-import qualified Data.Text                 as T
+import qualified Data.Map.Strict                        as Map
+import           Data.Text                              (Text)
+import qualified Data.Text                              as T
 import           Hedgehog
-import           Utils                     (compilesToJSON, compilesWithoutWarnings, failsWith,
-                                            failsWithout, importsFailTimes, warnsWith, warnsWithout)
+import qualified Language.Ouroboros.Internal.Core.Json  as I
+import           Language.Ouroboros.Internal.Core.Value (Expr (..))
+import qualified Language.Ouroboros.Internal.Types      as R
+import           Utils                                  (compilesToJSON, compilesWithoutWarnings, failsWith,
+                                                         failsWithout, importsFailTimes, warnsWith, warnsWithout)
 
 
 -- A case takes its subject's type apart: each head a type written raw, asked of the subject,

@@ -5,9 +5,9 @@ module CLI.Source
 import           Control.Exception  (try)
 import qualified Data.ByteString    as BS
 import           Data.Functor       ((<&>))
-import           Data.Ouro          (decodeSource)
 import           Data.Text          (Text)
 import qualified Data.Text          as T
+import           Language.Ouroboros (decodeSource)
 import           System.IO.Error    (ioeGetErrorString, isDoesNotExistError)
 
 

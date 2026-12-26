@@ -5,16 +5,15 @@ module Ouro.BuildTest
 , chosenGraphs
 ) where
 
-import           Data.Functor.Identity        (Identity, runIdentity)
-import qualified Data.Map.Strict              as Map
-import           Data.Ouro.Build              (BuildResult (..), Graphs (..),
-                                               buildModules)
-import           Data.Ouro.Lisp.Module.Loader (LoadEnv (..), fromSources, readModuleSource)
-import           Data.Text                    (Text)
-import qualified Data.Text                    as T
+import           Data.Functor.Identity                       (Identity, runIdentity)
+import qualified Data.Map.Strict                             as Map
+import           Data.Text                                   (Text)
+import qualified Data.Text                                   as T
 import           Hedgehog
-import           Text.Megaparsec              (initialPos)
-import           Utils                        (errorText, outputsAre, warningText)
+import           Language.Ouroboros.Build                    (BuildResult (..), Graphs (..), buildModules)
+import           Language.Ouroboros.Internal.Pipeline.Loader (LoadEnv (..), fromSources, readModuleSource)
+import           Text.Megaparsec                             (initialPos)
+import           Utils                                       (errorText, outputsAre, warningText)
 
 
 -- Every graph of every module, keyed by its module and name, or nothing at all. Where a graph

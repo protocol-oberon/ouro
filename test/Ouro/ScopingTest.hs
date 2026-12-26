@@ -8,18 +8,17 @@ module Ouro.ScopingTest
 , cleanup
 ) where
 
-import           Control.Exception (evaluate)
-import           Data.Ouro         (CompilationResult (..), defaultOptions,
-                                    toJSON)
-import           Data.Text         (Text)
-import qualified Data.Text         as T
-import qualified Data.Text.Lazy    as TL
+import           Control.Exception  (evaluate)
+import           Data.Text          (Text)
+import qualified Data.Text          as T
+import qualified Data.Text.Lazy     as TL
 import           Hedgehog
-import qualified Hedgehog.Gen      as Gen
-import qualified Hedgehog.Range    as Range
-import           System.Timeout    (timeout)
-import           Utils             (compileG, compiledLike, compilesLike, compilesToJSON,
-                                    failsToCompile, failsWith, tshow)
+import qualified Hedgehog.Gen       as Gen
+import qualified Hedgehog.Range     as Range
+import           Language.Ouroboros (CompilationResult (..), defaultOptions, toJSON)
+import           System.Timeout     (timeout)
+import           Utils              (compileG, compiledLike, compilesLike, compilesToJSON, failsToCompile, failsWith,
+                                     tshow)
 
 
 -- Each step of the scoping redesign registers its group in Main.hs once it lands.
