@@ -1,3 +1,7 @@
+{-|
+Description : A @let@'s bindings paired, each name with its value
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Canon.Bindings
 ( bindings
 ) where

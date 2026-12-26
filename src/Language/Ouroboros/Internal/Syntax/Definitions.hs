@@ -1,3 +1,7 @@
+{-|
+Description : A definition's header: its name, parameters, signature and doc, refused where malformed
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Syntax.Definitions
 ( bindingWithoutValue
 , callee

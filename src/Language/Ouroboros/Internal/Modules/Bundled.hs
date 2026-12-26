@@ -1,5 +1,9 @@
 {-# LANGUAGE TemplateHaskell #-}
 
+{-|
+Description : The modules that ship inside the compiler, embedded from lib/
+Stability   : internal
+-}
 -- The modules that ship inside the compiler. Their sources are the files in lib/, embedded
 -- when the compiler is built, so (import std/base) needs no file on disk and no install path,
 -- and resolving a bundled module is pure.

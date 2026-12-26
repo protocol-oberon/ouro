@@ -1,3 +1,7 @@
+{-|
+Description : A @case@'s conditions as heads its subject is asked of
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Canon.Guards
 ( guardOperators
 , guards

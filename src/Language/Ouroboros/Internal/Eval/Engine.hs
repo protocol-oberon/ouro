@@ -2,6 +2,10 @@
 {-# LANGUAGE DataKinds      #-}
 {-# LANGUAGE GADTs          #-}
 
+{-|
+Description : The evaluator: a document evaluated in its module's frame, every promise forced
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Eval.Engine where
 
 import           Control.Applicative                            ((<|>))
@@ -806,7 +810,7 @@ domainIn env name given = case findFunction name env of
         -> Nothing
 
 
--- What the checker is given of the evaluator (Refinement.Check's Evaluator): a defined
+-- What the checker is given of the evaluator (Eval.Check's Evaluator): a defined
 -- refinement's domain, the type it asks, if that is all its body does, and running it
 evaluator :: Evaluator
 evaluator = Evaluator

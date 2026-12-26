@@ -1,6 +1,10 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE GADTs     #-}
 
+{-|
+Description : Operators' order, declared, and the pass grouping operator chains by it
+Stability   : internal
+-}
 -- Operators' order, and the pass that groups ML Ouro's operator chains by it. The order is
 -- declared, by infix lines (see 'Fixity'), the built-ins' here and a module's with its own
 -- operators, and not transitive, as Fortress's: two operators are ordered by an edge declared

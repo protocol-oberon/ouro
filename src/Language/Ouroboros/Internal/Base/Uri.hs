@@ -1,3 +1,7 @@
+{-|
+Description : A URI as written, parsed as one when it is made
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Base.Uri
 ( Uri
 , uriText

@@ -1,6 +1,12 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE GADTs     #-}
 
+{-|
+Description : Ouro's compiler as a library: a module or a document compiled, and its diagnostics
+Stability   : provisional
+
+The library: what a host needs to compile Ouro, read what it makes and report its diagnostics.
+-}
 module Language.Ouroboros
   -- * Core Compilation Pipeline
 ( compile

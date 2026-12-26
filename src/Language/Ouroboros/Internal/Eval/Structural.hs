@@ -1,6 +1,10 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE GADTs     #-}
 
+{-|
+Description : Records and arrays evaluated into their pairs and elements
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Eval.Structural where
 
 import           Control.Monad                                  (foldM)

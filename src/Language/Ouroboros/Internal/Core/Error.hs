@@ -3,6 +3,10 @@
 {-# LANGUAGE LambdaCase         #-}
 {-# LANGUAGE OverloadedStrings  #-}
 
+{-|
+Description : The compiler's errors and warnings, one type for every diagnostic
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Core.Error where
 
 import           Data.Text                                    (Text)

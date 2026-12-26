@@ -1,3 +1,7 @@
+{-|
+Description : A requirement: a type in a role, and whom its failure blames
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Core.Requirement where
 
 import           Data.Text                             (Text)

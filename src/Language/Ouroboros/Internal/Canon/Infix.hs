@@ -1,3 +1,7 @@
+{-|
+Description : Infix forms written prefix, so every later pass sees one form
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Canon.Infix
 ( infixForms
 ) where

@@ -1,4 +1,8 @@
 
+{-|
+Description : A pipeline threaded, each step given the value before it
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Canon.Threading
 ( threading
 ) where

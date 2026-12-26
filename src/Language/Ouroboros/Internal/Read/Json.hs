@@ -2,6 +2,10 @@
 {-# LANGUAGE GADTs             #-}
 {-# LANGUAGE OverloadedStrings #-}
 
+{-|
+Description : JSON read into the JSON-LD tree, for @ouro validate@
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Read.Json where
 
 import           Control.Applicative                    (empty)

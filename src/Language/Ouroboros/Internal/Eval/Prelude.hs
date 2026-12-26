@@ -1,3 +1,7 @@
+{-|
+Description : The prelude: the names in scope without an @import@
+Stability   : internal
+-}
 -- The prelude: the names in scope without an import, each with where it comes from and what
 -- it is. Every place that asks whether a name is in scope unimported asks here. Read from
 -- ouro/prelude's exports, each a primitive re-exported, beside the compiler's own names that no

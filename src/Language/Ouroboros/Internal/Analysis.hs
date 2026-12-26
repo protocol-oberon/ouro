@@ -2,6 +2,10 @@
 {-# LANGUAGE DerivingStrategies #-}
 {-# LANGUAGE GADTs              #-}
 
+{-|
+Description : The static analysis: every module's names, calls and types judged as written, before anything runs
+Stability   : internal
+-}
 -- The static analysis: every module checked as written, all of it, before anything is
 -- evaluated, so a mistake in a function no graph calls, or in a branch not taken, is reported
 -- too (see the org note, "Static analysis"). It checks names, that every name resolves where

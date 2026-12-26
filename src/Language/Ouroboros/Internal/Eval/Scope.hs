@@ -1,5 +1,9 @@
 {-# LANGUAGE GADTs #-}
 
+{-|
+Description : Frames and promises: names bound, looked up and forced
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Eval.Scope where
 
 import           Control.Monad.Reader                           (local)

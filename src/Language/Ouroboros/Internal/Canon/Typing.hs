@@ -1,3 +1,7 @@
+{-|
+Description : Assertions and questions as the nodes the evaluator reads
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Canon.Typing
 ( typing
 ) where

@@ -1,6 +1,10 @@
 {-# LANGUAGE ExplicitNamespaces #-}
 {-# LANGUAGE GADTs              #-}
 
+{-|
+Description : Every error's and warning's message: its title, its explanation and its fix
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Diagnostic.Message where
 
 import           Data.Data                                    (Proxy (..))

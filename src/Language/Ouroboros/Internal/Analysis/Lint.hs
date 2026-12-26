@@ -1,6 +1,10 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE GADTs     #-}
 
+{-|
+Description : The linter: warnings, and type errors appraised from compiled source
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Analysis.Lint where
 
 import           Control.Monad.Reader                           (runReader)

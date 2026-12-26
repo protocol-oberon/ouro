@@ -1,3 +1,7 @@
+{-|
+Description : @and@, @or@, @all@ and @any@, short-circuiting
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Canon.Connectives
 ( connectives
 ) where

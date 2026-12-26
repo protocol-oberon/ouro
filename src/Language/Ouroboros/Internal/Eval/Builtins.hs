@@ -2,6 +2,10 @@
 {-# LANGUAGE GADTs             #-}
 {-# LANGUAGE OverloadedStrings #-}
 
+{-|
+Description : The built-ins: every primitive a module can name, and its implementation
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Eval.Builtins
 ( builtinRegistry
 , primitiveRegistry

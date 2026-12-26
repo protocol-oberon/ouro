@@ -1,5 +1,9 @@
 {-# LANGUAGE OverloadedStrings #-}
 
+{-|
+Description : The built-ins' declared signatures, and the refusals no type states yet
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Core.Signatures
 ( Refusal (..)
 , Signature (..)

@@ -1,3 +1,7 @@
+{-|
+Description : A duration as xsd:duration writes it, its parts kept as written
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Base.Duration
 ( Duration (..)
 , Unit (..)

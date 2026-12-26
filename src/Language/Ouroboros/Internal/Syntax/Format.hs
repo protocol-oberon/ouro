@@ -1,6 +1,10 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE GADTs     #-}
 
+{-|
+Description : The surface tree written as Ouro: the printer, @ouro fmt@'s core
+Stability   : internal
+-}
 -- ouro fmt's core: the surface tree written as ML Ouro. Names are written in ML's spelling, the
 -- compiler's kebab-case as snake_case and a refinement's name capitalised, the parser's
 -- translation run backwards; keys are data, written as they are.

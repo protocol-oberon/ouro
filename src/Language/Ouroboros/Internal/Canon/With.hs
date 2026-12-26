@@ -1,3 +1,7 @@
+{-|
+Description : @with@: a base with items written over it
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Canon.With
 ( withForms
 ) where

@@ -1,3 +1,7 @@
+{-|
+Description : What a form is and what it binds, shared by the analysis and the evaluator
+Stability   : internal
+-}
 -- What a form is and what it binds, read off the form alone: whether it is a call, a record or
 -- an array, and the names a record, a let, a parameter or a hole binds. The static analysis and
 -- the evaluator share these, so the two cannot disagree about either (see the org note, "One

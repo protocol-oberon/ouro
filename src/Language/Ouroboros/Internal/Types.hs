@@ -1,11 +1,10 @@
--- Refinements: Ouro's second layer.
---
--- Layer 0 is data, JSON with parentheses, and the procedures that build it (Data.Ouro.Lisp).
--- Layer 1 is the sets over layer 0's values: which value is in which set, and why. A type is a
--- refinement by its name or one built from refinements with ∪ ∩ ∖, (array p) and
--- (record :k p …); a requirement is a type in a role, an argument, a result or an assertion;
--- and checking decides a value's membership, the evaluator running only a refinement defined
--- in Ouro, through the one call the checker is given.
+{-|
+Description : The types: the type language, requirements, built-in refinements and the lattice
+Stability   : internal
+-}
+-- The types: the type language, requirements, a value's built-in refinement, and the lattice,
+-- what is judged from what is written. Checking a value's membership runs in the evaluator's
+-- monad, a monitored check being evaluation, and is Eval.Check's.
 module Language.Ouroboros.Internal.Types
     ( -- * Types
       module Language.Ouroboros.Internal.Core.Type

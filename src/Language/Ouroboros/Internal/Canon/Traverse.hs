@@ -1,3 +1,7 @@
+{-|
+Description : The two ways a pass walks the tree: before its parts, or after
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Canon.Traverse
 ( bottomUp
 , topDown

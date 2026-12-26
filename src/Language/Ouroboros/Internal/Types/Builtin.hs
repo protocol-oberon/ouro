@@ -1,5 +1,9 @@
 {-# LANGUAGE GADTs #-}
 
+{-|
+Description : The built-in refinement a value has, and a value named as prose names it
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Types.Builtin where
 
 import           Data.Maybe                                  (isJust)

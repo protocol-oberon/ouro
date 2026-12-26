@@ -1,3 +1,7 @@
+{-|
+Description : Modules loaded: each read, parsed, linted, desugared and analysed once, then linked
+Stability   : internal
+-}
 -- Loading the modules a module imports. Each is read, parsed, linted, desugared and
 -- analysed on its own, loaded once however often it is imported, and linked into its own root
 -- frame.

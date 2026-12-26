@@ -1,5 +1,9 @@
 {-# LANGUAGE GADTs #-}
 
+{-|
+Description : Monitored checks: a value checked against a type, in a role, with blame
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Eval.Check where
 
 import           Control.Monad.Reader                           (local)

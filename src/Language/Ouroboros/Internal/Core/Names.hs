@@ -1,3 +1,7 @@
+{-|
+Description : Names and literals spelt as Ouro writes them, for the printer and every message
+Stability   : internal
+-}
 -- Names and literals as ML Ouro spells them, for the printer and for every message, so the two
 -- never spell one apart. The compiler keeps the Lisp's names inside until the cleanup, a value's
 -- kebab-case and a type's lowercase, the ML parser translating as it reads; 'valueName' and

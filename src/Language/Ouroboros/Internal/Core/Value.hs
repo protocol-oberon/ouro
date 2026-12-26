@@ -3,6 +3,10 @@
 {-# LANGUAGE PatternSynonyms #-}
 {-# LANGUAGE TemplateHaskell #-}
 
+{-|
+Description : The evaluator's values, with its monad, environment and store until the closures split them
+Stability   : internal
+-}
 -- Expr is exported with its pattern synonyms, Record and Array, so that Expr (..) brings them
 module Language.Ouroboros.Internal.Core.Value
     ( module Language.Ouroboros.Internal.Core.Value

@@ -1,6 +1,10 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE GADTs     #-}
 
+{-|
+Description : A value matched against a pattern, and why it does not match
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Eval.Pattern
 ( Bindings
 , Mismatch (..)

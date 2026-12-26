@@ -1,4 +1,8 @@
 
+{-|
+Description : Edit distance, and candidates ranked by it, for "perhaps you meant"
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Base.Utils where
 
 import           Data.Function (on)

@@ -1,3 +1,7 @@
+{-|
+Description : @ouro/prim@'s modules, each its names and the built-ins implementing them
+Stability   : internal
+-}
 -- The primitives: the modules of ouro/prim, by kind, whose functions are written in Haskell.
 -- Such a module has no file: it is its names, each the built-in that implements it, so that
 -- a primitive can be named for its module, text/length, and implemented by a built-in of

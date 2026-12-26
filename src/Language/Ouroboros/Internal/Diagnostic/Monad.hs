@@ -1,3 +1,7 @@
+{-|
+Description : The monad errors accumulate in, every independent error reported
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Diagnostic.Monad
 ( CompilerT
 , CompilerM

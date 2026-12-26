@@ -3,6 +3,10 @@
 {-# LANGUAGE KindSignatures  #-}
 {-# LANGUAGE TemplateHaskell #-}
 
+{-|
+Description : A module as parsed: its declarations, imports and exports
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Core.Module where
 
 import qualified Data.Map.Strict                       as Map

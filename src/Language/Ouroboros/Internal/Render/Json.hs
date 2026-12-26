@@ -2,6 +2,10 @@
 {-# LANGUAGE GADTs     #-}
 {-# OPTIONS_GHC -Wno-incomplete-patterns #-}
 
+{-|
+Description : The JSON-LD tree written as JSON, two-space indented, in source order
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Render.Json where
 
 import           Control.Monad.Identity                 (Identity, runIdentity)

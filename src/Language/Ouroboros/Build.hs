@@ -1,6 +1,10 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE GADTs     #-}
 
+{-|
+Description : Building a project's modules, every document or those named, together or not at all
+Stability   : provisional
+-}
 -- Building modules: the graphs of each module, every one or those named, compiled together
 -- or not at all. Which modules a project has, and where their graphs are written, is the host's.
 module Language.Ouroboros.Build

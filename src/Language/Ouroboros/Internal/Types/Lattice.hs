@@ -1,3 +1,7 @@
+{-|
+Description : Types as sets ordered by inclusion: meet, join and what is judged from what is written
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Types.Lattice
 ( Known (..)
 , builtInsOnly

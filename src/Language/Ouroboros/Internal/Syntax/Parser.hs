@@ -1,6 +1,10 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE GADTs     #-}
 
+{-|
+Description : Ouro's parser: the source, read by its layout, into the surface tree
+Stability   : internal
+-}
 -- The parser of ML Ouro: the source read by its layout into the surface tree the Lisp's parser
 -- builds, the same 'S.Expr' for each form, so Canon, the analysis and the engine read either
 -- alike (the switch's rule 0). The note's "The grammar, in EBNF" is its grammar.

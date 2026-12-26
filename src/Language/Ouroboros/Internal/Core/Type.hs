@@ -1,3 +1,7 @@
+{-|
+Description : The type language: refinements by name, and the types built from them
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Core.Type where
 
 import           Data.Char                              (isDigit, isLower)

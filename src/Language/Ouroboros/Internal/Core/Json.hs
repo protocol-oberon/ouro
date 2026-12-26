@@ -3,6 +3,10 @@
 {-# LANGUAGE GADTs          #-}
 {-# LANGUAGE KindSignatures #-}
 
+{-|
+Description : The JSON-LD tree a document renders as, its leaves also every scalar value
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Core.Json where
 
 import           Data.Char                              (isDigit)

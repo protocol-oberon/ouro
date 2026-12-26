@@ -1,4 +1,8 @@
 
+{-|
+Description : Desugaring: the surface tree rewritten to a smaller core, one rule a pass
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Canon
 ( Pass (..)
 , canonical

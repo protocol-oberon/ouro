@@ -1,3 +1,7 @@
+{-|
+Description : Source files decoded, always as UTF-8, on all platforms
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Base.Source
 ( decodeSource
 ) where

@@ -1,4 +1,8 @@
 
+{-|
+Description : The source as written, each node at its position
+Stability   : internal
+-}
 module Language.Ouroboros.Internal.Core.Tree where
 
 import           Data.Text                                    (Text)
