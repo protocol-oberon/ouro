@@ -13,14 +13,11 @@ module Language.Ouroboros.Internal.Types
     , module Language.Ouroboros.Internal.Core.Requirement
       -- * What a value is
     , module Language.Ouroboros.Internal.Types.Builtin
-      -- * Checking
-    , module Language.Ouroboros.Internal.Eval.Check
       -- * The lattice of types: what is decided from what is written
     , module Language.Ouroboros.Internal.Types.Lattice
     ) where
 
 import           Language.Ouroboros.Internal.Core.Requirement
 import           Language.Ouroboros.Internal.Core.Type
-import           Language.Ouroboros.Internal.Eval.Check
 import           Language.Ouroboros.Internal.Types.Builtin
 import           Language.Ouroboros.Internal.Types.Lattice

@@ -15,6 +15,7 @@ import qualified Hedgehog.Range                            as Range
 import qualified Language.Ouroboros.Internal.Core.Json     as I
 import qualified Language.Ouroboros.Internal.Core.Value    as L
 import           Language.Ouroboros.Internal.Eval.Builtins (primitiveRegistry)
+import qualified Language.Ouroboros.Internal.Eval.Check    as R
 import qualified Language.Ouroboros.Internal.Types         as R
 import           Ouro.Generators                           (genData, inType)
 import           Text.Megaparsec                           (initialPos)

@@ -23,8 +23,8 @@ import qualified Language.Ouroboros.Internal.Base.Duration as D
 import qualified Language.Ouroboros.Internal.Core.Json     as I
 import qualified Language.Ouroboros.Internal.Core.Value    as L
 import           Language.Ouroboros.Internal.Eval.Builtins (primitiveRegistry)
+import           Language.Ouroboros.Internal.Eval.Check    (checkRefinement)
 import           Language.Ouroboros.Internal.Eval.Engine   (evaluator)
-import           Language.Ouroboros.Internal.Types         (checkRefinement)
 import qualified Language.Ouroboros.Internal.Types         as R
 import           Text.Megaparsec                           (initialPos)
 

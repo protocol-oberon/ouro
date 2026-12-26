@@ -33,6 +33,9 @@ import           Language.Ouroboros.Internal.Diagnostic.Message (astCorruption, 
                                                                  refinementMismatch, targetMismatch, typeMismatch,
                                                                  unbalancedDelimiter, unknownRefinement, withBlurb)
 import           Language.Ouroboros.Internal.Eval.Builtins      (distinctValues, handleEquality, primitiveRegistry)
+import           Language.Ouroboros.Internal.Eval.Check         (Evaluator (..), boundHere, checkRefinement, isOutside,
+                                                                 valuesInPlace)
+import qualified Language.Ouroboros.Internal.Eval.Check         as R
 import           Language.Ouroboros.Internal.Eval.Pattern       (matchPattern)
 import           Language.Ouroboros.Internal.Eval.Scope         (allocFrame, allocValues, boundIn, force, lookupVar)
 import           Language.Ouroboros.Internal.Eval.Structural    (alreadyAField, compileArray, compileRecord,
@@ -43,8 +46,7 @@ import           Language.Ouroboros.Internal.Syntax.Definitions (checkParams, is
 import           Language.Ouroboros.Internal.Syntax.Forms       (BlockTarget (..), determineBlockTarget,
                                                                  hasValidOtherwise, isSubjectHole, letBindings, param,
                                                                  shadowsForm)
-import           Language.Ouroboros.Internal.Types              (Evaluator (..), Role (..), boundHere, checkRefinement,
-                                                                 isOutside, refinementOf, valuesInPlace)
+import           Language.Ouroboros.Internal.Types              (Role (..), refinementOf)
 import qualified Language.Ouroboros.Internal.Types              as R
 import           Lens.Micro.Platform                            ((%~), (.~), (^.))
 import           Text.Megaparsec                                (SourcePos)
