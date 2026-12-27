@@ -25,7 +25,12 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 151: an infinite number is in Data when asked", mlCompiles (ml
+    [ ("gap 152: a document's value may be a number", mlCompiles "let out : Document = 1" "1")
+    , ("gap 152: or a text",                       mlCompiles "let out : Document = \"Olympia\"" "\"Olympia\"")
+    , ("gap 152: and Document is no refinement to ask", mlFails (ml
+          [ "let out : Document ="
+          , "  r = (a = 1) ∈ Document" ]) ["Unknown refinement"])
+    , ("gap 151: an infinite number is in Data when asked", mlCompiles (ml
           [ "let out : Document ="
           , "  r = (1e308 * 10) ∈ Data" ]) "{\"r\": true}")
     , ("gap 151: but refused as no finite number in a document", mlFails (ml
