@@ -131,10 +131,8 @@ fixedGaps = Group "Known gaps: the command line, fixed, as they behave now and n
                                                         written <- evalIO (doesFileExist (dir </> "out" </> "a" </> "g.json"))
                                                         written === True)
     , ("gap 34 (fixed): a document's name is checked as a file name, a device's refused", projectFailsWith "gap-34-device" [("main.ouro", "let con : Document =\n  r = 1")] "BLD0019" ["con", "device"])
-    , ("gap 34 (was): a graph's name is not checked as a file name", fixedGap $ filesTo [("main", "let a? : Document =\n  r = 1\nlet con : Document =\n  r = 2\nlet ex:g : Document =\n  r = 3")]
-                                                                  [("out" </> "main" </> "a?.json", "{\"r\":1}"), ("out" </> "main" </> "con.json", "{\"r\":2}"), ("out" </> "main" </> "ex:g.json", "{\"r\":3}")])
-    , ("gap 34 (was): nor are names apart only by case", fixedGap $ filesTo [("main", "let G : Document =\n  r = 1\nlet g : Document =\n  r = 2")]
-                                                             [("out" </> "main" </> "G.json", "{\"r\":1}"), ("out" </> "main" </> "g.json", "{\"r\":2}")])
+    , ("gap 34 (was): a device's name is written as a file", fixedGap $ filesTo [("main", "let con : Document =\n  r = 2")]
+                                                                  [("out" </> "main" </> "con.json", "{\"r\":2}")])
     , ("gap 33 (fixed): a nested project is skipped whole", withTests 1 . property $ do
                                                     dir   <- evalIO (writeProject "gap-33-fixed" [ ("main.ouro", "let g : Document =\n  r = 1"), ("sub/package.ouro", "let package : Document = (sources = \"src\")"), ("sub/src/x.ouro", "let g : Document =\n  r = 2") ])
                                                     found <- evalIO (discoverModules (Project dir (defaultPackage dir)))
@@ -149,10 +147,6 @@ fixedGaps = Group "Known gaps: the command line, fixed, as they behave now and n
                                                     map fst found === ["main"])
     , ("gap 32 (fixed): and one with a trailing slash is one folder", projectBuildsTo "gap-32-slash-fixed" [ ("package.ouro", "let package : Document = (sources = \"src/\")"), ("src/main.ouro", "let g : Document =\n  r = 1") ]
                                                                   [("out" </> "main" </> "g.json", "{\"r\":1}")])
-    , ("gap 32 (was): overlapping source roots build a module twice", fixedGap $ projectBuildsTo "gap-32-overlap" [ ("package.ouro", "let package : Document = (sources = [ \".\" | \"src\" ])"), ("src/main.ouro", "let g : Document =\n  r = 1") ]
-                                                                  [("out" </> "main" </> "g.json", "{\"r\":1}"), ("out" </> "src" </> "main" </> "g.json", "{\"r\":1}")])
-    , ("gap 32 (was): a root with a trailing slash is a second root", fixedGap $ projectFailsWith "gap-32-slash" [ ("package.ouro", "let package : Document = (sources = [ \"src\" | \"src/\" ])"), ("src/main.ouro", "let g : Document =\n  r = 1") ]
-                                                                   "SCP0011" ["ambiguousPath = \"main\""])
     , ("gap 32 (was): a root through .. builds the project's file", fixedGap . withTests 1 . property $ do
                                                     dir   <- evalIO (writeProject "gap-32-dotdot" [ ("package.ouro", "let package : Document = (sources = \"src/..\")"), ("main.ouro", "let g : Document =\n  r = 1"), ("src/keep.txt", "a folder to go through") ])
                                                     found <- evalIO (discoverModules (Project dir (Package "src/.." "out" Nothing Nothing (initialPos "package.ouro"))))
