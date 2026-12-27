@@ -9,7 +9,7 @@ version is 0.x, a new minor version may break programs, and each change that doe
 
 ## [Unreleased]
 
-## [0.10.0.0] - 2027-01-01
+## [0.10.0.0] - 2026-12-27
 
 ### Added
 - A type's argument may be a value computed, written in ML in parentheses, `Gt (limit + 1)`,
