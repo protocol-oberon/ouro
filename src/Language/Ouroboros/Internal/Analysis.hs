@@ -46,8 +46,8 @@ import qualified Language.Ouroboros.Internal.Core.Tree          as S
 import qualified Language.Ouroboros.Internal.Core.Type          as R
 import qualified Language.Ouroboros.Internal.Core.Value         as L
 import           Language.Ouroboros.Internal.Diagnostic.Message (closest, incorrectArity, lexicalError, notARefinement,
-                                                                 notExported, notInPrelude, recursiveCall, unboundName,
-                                                                 unknownRefinement, unknownQualifier, withBlurb)
+                                                                 notExported, notInPrelude, recursiveCall, refinementArity,
+                                                                 unboundName, unknownRefinement, unknownQualifier, withBlurb)
 import           Language.Ouroboros.Internal.Eval.Check         (singletonInBuiltIn)
 import           Language.Ouroboros.Internal.Eval.Prelude       (defaultPrelude, kernelNames)
 import           Language.Ouroboros.Internal.Modules.Bundled    (bundledPaths)
@@ -654,7 +654,7 @@ relationIn pos name args sizes scope =
 
         (Nothing, Just (Signature (_ : params) _ _ _ (Just _)))
             | length params /= length args
-            -> report (OuroError pos (incorrectArity name (1 + length params) (1 + length args)))
+            -> report (OuroError pos (refinementArity name (length params) (length args)))
             | name /= "size", not (all written args)
             -> report (OuroError pos (lexicalError notAValue))
             | otherwise
@@ -667,14 +667,14 @@ relationIn pos name args sizes scope =
             | "/" `T.isInfixOf` name -> mempty
             | otherwise              -> report (OuroError pos (unknownRefinement name (relations <> refinements)))
     where
-    notAValue = "A relation's argument in a type is a value written: (" <> name <> " 1600)." <> nearestArgument args
+    notAValue = "A relation's argument in a type is a value written: " <> typeName name <> " 1600." <> nearestArgument args
 
     -- A refinement given as many arguments as it takes: a refinement slot takes any type, which
     -- 'typesGiven' resolves, and a data slot a value. Its subject is of the size given, and its
     -- arguments of none known
     givenArguments arguments
         | length arguments /= length args
-            = report (OuroError pos (incorrectArity name (1 + length arguments) (1 + length args)))
+            = report (OuroError pos (refinementArity name (length arguments) (length args)))
         | (argument, given) : _ <- notValues
             = report (OuroError pos (lexicalError (notAValueFor argument <> nearestArgument [given])))
         | (argument, value, slot) : _ <- outsideSlots
@@ -951,10 +951,7 @@ arity pos items = withScope $ \here -> case items of
         | Just (called, params) <- known here name
         , not (null params && not (null args) && mayBeFunction here name)
         , length params /= length args
-        -> incorrectArity called (length params) (length args)
-           & maybe id (\template -> withBlurb ("It is called " <> template <> ".")) (L.callTemplate called params)
-           & OuroError pos
-           & report
+        -> OuroError pos (miscounted here name called params args) & report
     -- A built-in, unless a binding around the call or a function of the module has its name,
     -- takes the number of arguments it is listed with, as the evaluator would report; so does
     -- a primitive, an import's name for a built-in
@@ -1028,6 +1025,20 @@ known scope name =
                    (False, Just params) -> Just (name, params)
                    (False, Nothing)     -> fromPrelude scope name >>= \(home, original) ->
                                                (name,) <$> parametersOf (L.importedRoot home ^. L.functionRegistry) original
+
+-- A call with the wrong number of arguments: a refinement named as a type and counted as a type
+-- gives it its arguments, its subject not among them, a procedure as it is called
+miscounted :: Scope -> Text -> Text -> [S.Param] -> [S.Expr] -> ErrorContext
+miscounted here name called params args = case isRefinementNamed here name of
+    True  -> refinementArity called (length params - 1) (length args - 1)
+    False -> incorrectArity called (length params) (length args)
+             & maybe id (\template -> withBlurb ("It is called " <> template <> ".")) (L.callTemplate called params)
+
+-- Whether a name is a refinement of the module, asked as a call of it on its subject
+isRefinementNamed :: Scope -> Text -> Bool
+isRefinementNamed scope name = case Map.lookup name (scopeFunctions scope) of
+    Just (SomeFunction (Function RefinementKind _ _ _ _ _ _)) -> True
+    _notARefinement                                          -> False
 
 parametersOf :: L.FunctionRegistry -> Text -> Maybe [S.Param]
 parametersOf registry called = Map.lookup called registry >>= \case

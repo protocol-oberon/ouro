@@ -7,4 +7,4 @@ Error [SCP0002]: Incorrect Arity
   │       Got:      2 arguments
   │ 
 
-It is called (f x).
+It is called f x.

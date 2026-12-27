@@ -22,13 +22,7 @@ import           Utils                (fixedGap)
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: the command line, open, as they behave today"
-    [ ("gap 170: a refinement given the wrong number of arguments is named as a value, and counted with its subject", withTests 1 . property $ do
-                                                        dir <- evalIO (writeFolder "gap-170" [ ("main.ouro", "refinement Aat-Term (n : Natural) =\n  doc \"A term.\"\n  Size n\nlet catalogue : Document =\n  r = [ 1 ] in Aat-Term") ])
-                                                        run <- evalIO (ouro dir ["build"])
-                                                        exitCode run === ExitFailure 1
-                                                        assert ("Expected: 'aat_term' takes 2 arguments" `T.isInfixOf` plain (err run))
-                                                        assert ("Got:      1 argument" `T.isInfixOf` plain (err run)))
-    , ("gap 164: ouro validate reports an error outside the diagnostic form, with no code", withTests 1 . property $ do
+    [ ("gap 164: ouro validate reports an error outside the diagnostic form, with no code", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-164" [ ("bad.json", "{bad") ])
                                                         run <- evalIO (ouro dir ["validate", "bad.json"])
                                                         exitCode run === ExitFailure 1
@@ -81,7 +75,19 @@ openGaps = Group "Known gaps: the command line, open, as they behave today"
 -- Fixed gaps, newest first: the behaviour each is now, and the pin of what it was, negated
 fixedGaps :: Group
 fixedGaps = Group "Known gaps: the command line, fixed, as they behave now and no longer"
-    [ ("gap 166 (fixed): a detail the printer wraps continues in the frame, under the caret", withTests 1 . property $ do
+    [ ("gap 170 (fixed): a refinement given the wrong number of arguments is named as a type, counted without its subject", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-170" [ ("main.ouro", "refinement Aat-Term (n : Natural) =\n  doc \"A term.\"\n  Size n\nlet catalogue : Document =\n  r = [ 1 ] in Aat-Term") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert ("Expected: 'Aat-Term' takes 1 argument" `T.isInfixOf` plain (err run))
+                                                        assert ("Got:      no arguments" `T.isInfixOf` plain (err run)))
+    , ("gap 170 (was): a refinement given the wrong number of arguments is named as a value, and counted with its subject", fixedGap . withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-170-was" [ ("main.ouro", "refinement Aat-Term (n : Natural) =\n  doc \"A term.\"\n  Size n\nlet catalogue : Document =\n  r = [ 1 ] in Aat-Term") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert ("Expected: 'aat_term' takes 2 arguments" `T.isInfixOf` plain (err run))
+                                                        assert ("Got:      1 argument" `T.isInfixOf` plain (err run)))
+    , ("gap 166 (fixed): a detail the printer wraps continues in the frame, under the caret", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-166" [ ("main.ouro", "refinement Between (lowest_year_allowed : Number) (highest_year_allowed : Geq lowest_year_allowed) =\n  doc \"A number from one to the other.\"\n  <n in Number : n >= lowest_year_allowed and n <= highest_year_allowed>\nlet catalogue : Document =\n  dated   = 1863 in Between 1900 1850") ])
                                                         run <- evalIO (ouro dir ["build"])
                                                         exitCode run === ExitFailure 1

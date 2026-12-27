@@ -398,7 +398,7 @@ checkApplied ev role _ typePos pos name written v = do
                               _notAnAnswer                -> outside args rule
                    Nothing
                        -> pure (EvalError (OuroError typePos (lexicalError
-                              ("A relation's argument in a type is a value written: (" <> name <> " 1600)."))))
+                              ("A relation's argument in a type is a value written: " <> typeName name <> " 1600."))))
 
     -- A value written as an argument, its singleton's value; or one computed, Gt (limit + 1), a
     -- built-in applied to values, its names already put in place, run: the type is pure, so its

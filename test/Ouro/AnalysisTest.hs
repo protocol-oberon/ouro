@@ -62,9 +62,9 @@ names = Group "Static analysis: names are checked where they are written"
 -- arguments as the function has parameters, wherever it is written
 calls :: Group
 calls = Group "Static analysis: a call of a known function has its arity"
-    [ ("an uncalled function's wrong arity",      importsFailAt "SCP0002" ("inline-test", 2, 9) ["nameOfFunc = \"f\"", "It is called (f x)."] []
+    [ ("an uncalled function's wrong arity",      importsFailAt "SCP0002" ("inline-test", 2, 9) ["nameOfFunc = \"f\"", "It is called f x."] []
                                                                 "let f x = x\nlet h = f 1 2\nlet g : Document =\n  r = 1\n")
-    , ("an imported function's, by its own name", importsFailAt "SCP0002" ("inline-test", 2, 9) ["nameOfFunc = \"f\"", "It is called (f x)."]
+    , ("an imported function's, by its own name", importsFailAt "SCP0002" ("inline-test", 2, 9) ["nameOfFunc = \"f\"", "It is called f x."]
                                                                 [("lib", "export f\nlet f x = x\n")]
                                                                 "import lib\nlet h = lib/f 1 2\nlet g : Document =\n  r = 1\n")
     , ("in a branch not taken",                   failsWith "IncorrectArity"
@@ -81,7 +81,7 @@ calls = Group "Static analysis: a call of a known function has its arity"
                                                                 "import std/array\nlet g : Document =\n  r = 1\n        | Eq 1 = 1\n        | otherwise = array/length [ 1 ] [ 2 ]\n")
     , ("with the hint for many sets",             importsFailAt "SCP0002" ("inline-test", 2, 9) ["For more, array/unions takes one array of them: array/unions [ a | b | c ]."] []
                                                                 "import std/array\nlet h = array/union [ 1 ] [ 2 ] [ 3 ]\nlet g : Document =\n  r = 1\n")
-    , ("and in a guard, with the target",         importsFailAt "SCP0002" ("inline-test", 3, 11) ["nameOfFunc = \"lt\""] []
+    , ("and in a guard, with the target",         importsFailAt "SCP0002" ("inline-test", 3, 11) ["nameOfFunc = \"Lt\""] []
                                                                 "let g : Document =\n  r = 5\n        | Lt 1 9 = \"a\"\n        | otherwise = \"b\"\n")
     , ("a binding of a built-in's name is its own", compilesToJSON "let g : Document =\n  r = len 1 2\n  where len = fn a b => a\n"
                                                                    "{\"r\": 1}")

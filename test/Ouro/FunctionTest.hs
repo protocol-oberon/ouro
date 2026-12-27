@@ -368,9 +368,9 @@ constants = Group "Functions: a function of no parameters, named, is its value"
                                                             "let a = b\nlet b = a\nlet g : Document =\n  r = a\n")
 
       -- What it costs: a function of no parameters cannot be passed as a function
-    , ("arguments to a constant are an error",    failsWith "It is called (c)."
+    , ("arguments to a constant are an error",    failsWith "It is called c."
                                                             "let c = 1\nlet g : Document =\n  r = c 1\n")
-    , ("-> calls a constant with the value",      failsWith "It is called (c)."
+    , ("-> calls a constant with the value",      failsWith "It is called c."
                                                             "let c = 1\nlet g : Document =\n  r = 5 |> c\n")
     , ("map receives its value",                  failsWith "a function to map with"
                                                             "let c = 1\nlet g : Document =\n  r = map [ 1 | 2 ] c\n")
@@ -449,7 +449,7 @@ properties = Group "Properties: define/refinement"
                                                                  "{\"r\": 1}")
     , ("and a type as its singleton",             compilesToJSON "refinement P (n : Number) =\n  doc \"d\"\n  Array N\nlet g : Document =\n  a = [ 3 | 3 ] ∈ P 3\n  b = [ 3 | 4 ] ∈ P 3\n"
                                                                  "{\"a\": true, \"b\": false}")
-    , ("and a refinement argument never a value", failsWith "A relation's argument in a type is a value written: (gt 1600)."
+    , ("and a refinement argument never a value", failsWith "A relation's argument in a type is a value written: Gt 1600."
                                                             "refinement P (q : Refinement) =\n  doc \"d\"\n  Gt Q\nlet g : Document =\n  r = 1\n")
     , ("a misspelt argument has the nearest",     failsWith "Perhaps you meant 'year'."
                                                             "refinement P (year : Number) =\n  doc \"d\"\n  Gt Yeer\nlet g : Document =\n  r = 1\n")
@@ -466,7 +466,7 @@ properties = Group "Properties: define/refinement"
                                                                  "{\"r\": 1}")
     , ("a literal fills a refinement slot",       compilesToJSON (vector <> "let f (rgb : Vector (\"red\" ∪ \"blue\") 2) = rgb\nlet g : Document =\n  r = 1\n")
                                                                  "{\"r\": 1}")
-    , ("it is given all its arguments",           failsWith "IncorrectArity {nameOfFunc = \"vector\", expectNoArgs = 3, actualNoArgs = 2}"
+    , ("it is given all its arguments",           failsWith "IncorrectArity {nameOfFunc = \"Vector\", expectNoArgs = 2, actualNoArgs = 1}"
                                                             (vector <> "let f (rgb : Vector Number) = rgb\nlet g : Document =\n  r = 1\n"))
     , ("a data slot takes a value",               failsWith "The argument 'n' of the refinement 'Vector' is a value written"
                                                             (vector <> "let f (rgb : Vector Number Text) = rgb\nlet g : Document =\n  r = 1\n"))

@@ -309,6 +309,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
+- A refinement given the wrong number of arguments in a type is named as a type and counted as a
+  type gives them, `'Aat-Term' takes 1 argument`, where it was named as a value and counted with
+  its subject, `'aat_term' takes 2 arguments`. A call is shown as ML writes it, `It is called
+  price_of a b.`, `Perhaps call it: inc x.`, where it was the Lisp's `(price-of a b)`, and a
+  relation's argument not a value is told `Gt 1600`, not `(gt 1600)` (gap 170). <!-- zvkusxqw -->
 - The built-ins' messages name types and calls as ML writes them: a text's kind is `Text`, not
   `String`, and a URI's `Uri`. Each operation is named as ML reaches it, `text/split`,
   `array/union`, `replace_at`, and its hint is an ML call, `text/split "Manet, Monet" ", "`,

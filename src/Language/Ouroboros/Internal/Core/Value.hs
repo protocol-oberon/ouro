@@ -26,6 +26,7 @@ import           Language.Ouroboros.Internal.Core.Error  (OuroError)
 import qualified Language.Ouroboros.Internal.Core.Json   as I
 import qualified Language.Ouroboros.Internal.Core.Kinds  as JLD
 import qualified Language.Ouroboros.Internal.Core.Module as M
+import           Language.Ouroboros.Internal.Core.Names  (valueName)
 import qualified Language.Ouroboros.Internal.Core.Tree   as S
 import qualified Language.Ouroboros.Internal.Core.Type   as R
 import           Lens.Micro                              ((^.))
@@ -296,11 +297,11 @@ callOf = \case
 callTemplate :: Text -> [S.Param] -> Maybe Text
 callTemplate name params
     | name == "fn" = Nothing
-    | otherwise    = Just ("(" <> T.unwords (name : map shown params) <> ")")
+    | otherwise    = Just (T.unwords (valueName name : map shown params))
     where
     shown param
         | "%" `T.isPrefixOf` S.paramName param = "(...)"
-        | otherwise                            = S.paramName param
+        | otherwise                            = valueName (S.paramName param)
 
 
 humanReadableType :: Expr -> Text

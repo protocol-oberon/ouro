@@ -30,7 +30,7 @@ import           Language.Ouroboros.Internal.Core.Signatures    (Signature (..),
 import qualified Language.Ouroboros.Internal.Core.Tree          as S
 import           Language.Ouroboros.Internal.Core.Value         (Env (..), EvalM, Expr (..), humanReadableType)
 import qualified Language.Ouroboros.Internal.Core.Value         as L
-import           Language.Ouroboros.Internal.Diagnostic.Message (astCorruption, incorrectArity, indexOutOfBounds,
+import           Language.Ouroboros.Internal.Diagnostic.Message (astCorruption, indexOutOfBounds, refinementArity,
                                                                  inexhaustiveCase, inexhaustiveCaseBlurb, lexicalError,
                                                                  malformedCaseBranch, missingOtherwise,
                                                                  missingOtherwiseBlurb, notARefinement,
@@ -943,7 +943,7 @@ runRefinement typePos name given v = do
     case findFunction name env of
         Just (_, M.SomeFunction (M.Function M.RefinementKind _ _ _ params _ _))
             | length (drop 1 params) /= length given
-            -> incorrectArity name (length params) (1 + length given)
+            -> refinementArity name (length (drop 1 params)) (length given)
                & OuroError typePos
                & EvalError
                & Left

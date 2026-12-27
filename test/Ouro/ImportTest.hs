@@ -150,7 +150,7 @@ reexports = Group "Modules: re-exports"
                                                                   "{\"a\": 9, \"b\": \"Hello, Bo\"}")
     , ("its arguments are its function's",         importsFailWith ["IncorrectArity", "nameOfFunc = \"numbers/(-)\"", "expectNoArgs = 2"] [helpers, numbers]
                                                                   "import numbers\nlet g : Document =\n  a = numbers/(-) 1\n")
-    , ("and a function's, through re-exports",     importsFailWith ["IncorrectArity", "nameOfFunc = \"greet\"", "expectNoArgs = 1", "It is called (greet who)."] [helpers, numbers, top]
+    , ("and a function's, through re-exports",     importsFailWith ["IncorrectArity", "nameOfFunc = \"greet\"", "expectNoArgs = 1", "It is called greet who."] [helpers, numbers, top]
                                                                   "import top\nlet g : Document =\n  a = top/greet 1 2\n")
     , ("the module's exports list it",             importsFailWith ["NotExported", "exports: (-), double, greet, max."] [helpers, numbers]
                                                                   "import numbers\nlet g : Document =\n  a = numbers/nope 1\n")
@@ -198,7 +198,7 @@ stdModules = Group "Modules: std, each kind's operations"
                                                                   "{\"a\": \"-b\"}")
     , ("join-with takes texts",                    failsWith "actualRefinement = \"an array whose element 2 is Number\"" "import std/text\nlet g : Document =\n  a = text/join_with [ \"a\" | 1 ] \", \"\n")
     , ("and a text to join with",                  failsWith "role = ArgumentOf (Defined \"join-with\") 2" "import std/text\nlet g : Document =\n  a = text/join_with [ \"a\" ] 1\n")
-    , ("join-with is called with both",            failsWith "It is called (join-with texts sep)." "import std/text\nlet g : Document =\n  a = text/join_with [ \"a\" ]\n")
+    , ("join-with is called with both",            failsWith "It is called join_with texts sep." "import std/text\nlet g : Document =\n  a = text/join_with [ \"a\" ]\n")
     , ("a kind's name suggests std's module",      failsWith "perhaps add import std/text at the top of the file" "let g : Document =\n  a = text/length \"a\"\n")
     , ("a project's std/text never stands in for it", importsToJSON [("std/text", "export join_with\nlet join_with a b = \"mine\"\n")]
                                                                   "import std/text\nlet g : Document =\n  a = text/join_with [ \"a\" | \"b\" ] \"-\"\n"
@@ -238,7 +238,7 @@ housePreludes = Group "Modules: a project's own prelude"
                                                                 "{\"a\": \"Hello, Ann\"}")
     , ("and the names it passes on",               housedToJSON "let g : Document =\n  a = 3 - 1\n  b = 1 == 1\n"
                                                                 "{\"a\": 2, \"b\": true}")
-    , ("its arity, checked as written",            housedFails ["IncorrectArity", "It is called (greet who)."] "let g : Document =\n  a = greet 1 2\n")
+    , ("its arity, checked as written",            housedFails ["IncorrectArity", "It is called greet who."] "let g : Document =\n  a = greet 1 2\n")
     , ("a name it does not pass on is unbound",    housedFails ["ScopeError", "variableName = \"( * )\""] "let g : Document =\n  a = 2 * 3\n")
     , ("and named as ouro/prelude's",              housedFails ["it is ouro/prelude's, and this project's prelude, house, does not pass it on", "Perhaps add prelude/( * ) to house's exports"]
                                                                "let g : Document =\n  a = 2 * 3\n")

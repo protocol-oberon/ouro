@@ -76,11 +76,11 @@ serialisation = Group "Serialisation: only values reach the output"
 
       -- A function where a value belongs says how it is called, with its parameters' names.
       -- This fixed the function hint of gap 10, which suggested (name! args).
-    , ("in an array, how to call it",               failsWith "Perhaps call it: (inc x)."
+    , ("in an array, how to call it",               failsWith "Perhaps call it: inc x."
                                                               "let inc x = x + 1\nlet g : Document =\n  r = [ inc ]\n")
-    , ("as an attribute value",                     failsWith "Perhaps call it: (inc x)."
+    , ("as an attribute value",                     failsWith "Perhaps call it: inc x."
                                                               "let inc x = x + 1\nlet g : Document =\n  r = inc\n")
-    , ("as an argument with a property",            failsWith "This value is a function: perhaps call it, (mk x)."
+    , ("as an argument with a property",            failsWith "This value is a function: perhaps call it, mk x."
                                                               "let f (r : Record) : Record = r\nlet mk x =\n  a = x\nlet g : Document =\n  r = f mk\n")
     , ("a built-in has no names to show",           failsWith "Perhaps call it with its arguments."
                                                               "let g : Document =\n  r = [ to_string ]\n")
@@ -88,9 +88,9 @@ serialisation = Group "Serialisation: only values reach the output"
                                                               "let g : Document =\n  r = [ (fn x => x) ]\n")
     , ("which has no call to show",                 failsWithout "(fn"
                                                                  "let g : Document =\n  r = fn x => x\n")
-    , ("the call is shown on a wrong arity",        failsWith "It is called (aat id label)."
+    , ("the call is shown on a wrong arity",        failsWith "It is called aat id label."
                                                               "let aat id label = 1\nlet g : Document =\n  r = aat 1\n")
-    , ("and to a function of none",                 failsWith "It is called (c)."
+    , ("and to a function of none",                 failsWith "It is called c."
                                                               "let c = 1\nlet g : Document =\n  r = c 1\n")
 
       -- The rest of gap 10's stale wording, fixed
@@ -114,7 +114,7 @@ serialisation = Group "Serialisation: only values reach the output"
 
       -- Pinned limits: the call is shown by the function's own name, not as it was qualified,
       -- and a function inside an array is reported at the graph, where its position is lost
-    , ("the name is unqualified",                   failsWith "Perhaps call it: (aat id label)."
+    , ("the name is unqualified",                   failsWith "Perhaps call it: aat id label."
                                                               "import linked_art/base\nlet g : Document =\n  r = [ base/aat ]\n")
     , ("an array's function is placed at its key",  importsFailAt "TYP0000" ("inline-test", 3, 7) ["The value at 'r[0]' is a function"] []
                                                                    "import linked_art/base\nlet g : Document =\n  r = [ base/aat ]\n")
@@ -452,7 +452,7 @@ operators = Group "Operators: operands and desugaring"
                                                                    "{\"r\": \"https://a.org/b/c\"}")
     , ("a guard compares the target",               compilesToJSON "let size n =\n  n\n    | Gt 100 = \"large\"\n    | Lt 10 = \"small\"\n    | otherwise = \"medium\"\nlet g : Document =\n  a = size 150\n  b = size 5\n  c = size 50\n"
                                                                    "{\"a\": \"large\", \"b\": \"small\", \"c\": \"medium\"}")
-    , ("a guard takes one operand",                 failsWith "IncorrectArity {nameOfFunc = \"lt\", expectNoArgs = 2, actualNoArgs = 3}"
+    , ("a guard takes one operand",                 failsWith "IncorrectArity {nameOfFunc = \"Lt\", expectNoArgs = 1, actualNoArgs = 2}"
                                                               "let g : Document =\n  r = 5\n        | Lt 10 20 = \"a\"\n        | otherwise = \"b\"\n")
     , ("a guard's argument is computed",            compilesToJSON "let g : Document =\n  r = 5 | Lt (fold [ 1 | 2 | 3 ] 0 (+)) = \"a\"\n        | otherwise = \"b\"\n"
                                                                    "{\"r\": \"a\"}")

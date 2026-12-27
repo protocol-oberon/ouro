@@ -245,6 +245,14 @@ incorrectArity name argNo actNo = Scope $ IncorrectArity
     , actualNoArgs = actNo
     }
 
+-- A refinement written in a type with too few or too many arguments: named as a type, and
+-- counted as a type gives them, its subject never among them
+refinementArity :: Text -> Int -> Int -> ErrorContext
+refinementArity name argNo actNo = withBlurb
+    ("A refinement in a type is given all but its subject, which is the value the type is asked of: "
+     <> "Vector Number 3, Gt 1600.")
+    (Scope (IncorrectArity { nameOfFunc = typeName name, expectNoArgs = argNo, actualNoArgs = actNo }))
+
 
 -- A function that reaches itself by its name without going down into a value each time round:
 -- the circle of functions, from the one called back to it
