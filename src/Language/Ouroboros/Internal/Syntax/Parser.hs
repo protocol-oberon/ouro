@@ -83,6 +83,7 @@ type Parser = ReaderT Offside (Parsec Layout Text)
 data Layout
     = Misaligned Pos Pos
     | LiteralApplied
+    | FnApplied
     | EmptyTagUnread
     | TopLevelIndented Pos
     | PairsOnOneLine
@@ -99,6 +100,10 @@ instance ShowErrorComponent Layout where
         LiteralApplied
             -> "A literal is never applied, so this is no call. Perhaps separate the elements with |, [ 1 | x | 2 ], "
                    <> "or group a call with ( ), [ 1 | (x 2) ]; a run of literals alone needs neither, [ 1 2 3 ]."
+        FnApplied
+            -> "A function written in place is never applied: a call is a function's name and its arguments. "
+                   <> "Perhaps name it, add_one 2 where add_one = fn x => x + 1, or give it its argument with |>, "
+                   <> "2 |> (fn x => x + 1)."
         EmptyTagUnread
             -> "empty takes its kind from a record or array type written beside it: empty :: Record, empty :: Array. "
                    <> "A refinement as its type, whose kind the lattice says, is not read yet."
@@ -1255,6 +1260,8 @@ application = do
     args <- many (notFollowedBy (try (key >> sym "=")) *> atom)
     -- A literal is never applied: the parser stops rather than read it as elements or a call
     when (isLiteral f && not (null args)) (lift (refuseAt headOffset LiteralApplied))
+    -- Nor is a function written in place, whose arguments would otherwise be dropped
+    when (isFn f && not (null args)) (lift (refuseAt headOffset FnApplied))
     nextLine <- line
     let alone = null args && nextLine > headLine && isName f
     blockArgument <- case alone of
@@ -1271,6 +1278,10 @@ application = do
     isLiteral = \case
         S.Literal _ _ -> True
         _notOne       -> False
+
+    isFn = \case
+        S.Form _ (S.Symbol _ "fn" : _) -> True
+        _notAFn                        -> False
 
     recordBelowDeeper = do
         ref <- asks refCol

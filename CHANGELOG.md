@@ -309,6 +309,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
+- A function written in place and followed by arguments, `(fn x => x + 1) 2`, is refused where it
+  is written, with the hint to name it or give it its argument with `|>`, where it was the
+  function itself, its arguments dropped without a word (gap 168). <!-- rtqkxtnu -->
 - A refinement given the wrong number of arguments in a type is named as a type and counted as a
   type gives them, `'Aat-Term' takes 1 argument`, where it was named as a value and counted with
   its subject, `'aat_term' takes 2 arguments`. A call is shown as ML writes it, `It is called

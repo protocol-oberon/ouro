@@ -27,14 +27,7 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 168: a function written in place and given an argument is the function, the argument dropped", mlFails (ml
-          [ "let out : Document ="
-          , "  r = (fn x => x + 1) 2" ]) ["TypeMismatch", "a procedure"])
-    , ("gap 168: named, the same function is called", mlCompiles (ml
-          [ "let out : Document ="
-          , "  r = add_one 2"
-          , "  where add_one = fn x => x + 1" ]) "{\"r\": 3}")
-    , ("gap 165: the library's public modules take a LoadEnv they do not export", withTests 1 . property $ do
+    [ ("gap 165: the library's public modules take a LoadEnv they do not export", withTests 1 . property $ do
           let exports = T.takeWhile (/= ')') . snd . T.breakOn "\n( "
           library <- evalIO (TIO.readFile "src/Language/Ouroboros.hs")
           build   <- evalIO (TIO.readFile "src/Language/Ouroboros/Build.hs")
@@ -207,7 +200,18 @@ openGaps = Group "Known gaps: open, as they behave today"
 -- Fixed gaps, newest first: the behaviour each is now, and the pin of what it was, negated
 fixedGaps :: Group
 fixedGaps = Group "Known gaps: fixed, as they behave now and no longer"
-    [ ("gap 167 (fixed): a text built-in's hint names its operand a text, and the call as it is reached", mlFails (ml
+    [ ("gap 168 (fixed): a function written in place and given arguments is refused where it is written", mlFails (ml
+          [ "let out : Document ="
+          , "  r = (fn x => x + 1) 2" ]) ["A function written in place is never applied"])
+    , ("gap 168 (fixed): named, or given its argument with |>, it is called", mlCompiles (ml
+          [ "let out : Document ="
+          , "  r = add_one 2 where add_one = fn x => x + 1"
+          , "  s = 2 |> (fn x => x + 1)"
+          , "  t = (+) 1 2" ]) "{\"r\": 3, \"s\": 3, \"t\": 3}")
+    , ("gap 168 (was): a function written in place and given an argument is the function, the argument dropped", fixedGap $ mlFails (ml
+          [ "let out : Document ="
+          , "  r = (fn x => x + 1) 2" ]) ["TypeMismatch", "a procedure"])
+    , ("gap 167 (fixed): a text built-in's hint names its operand a text, and the call as it is reached", mlFails (ml
           [ "import std/text"
           , "let out : Document ="
           , "  r = text/split \"a, b\"" ]) ["text/split takes a text, then the separator: text/split"])
