@@ -22,7 +22,14 @@ import           Utils                (fixedGap)
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: the command line, open, as they behave today"
-    [ ("gap 163: ouro validate reads Linked Art's four time-span keys as dates, and only those", withTests 1 . property $ do
+    [ ("gap 164: ouro validate reports an error outside the diagnostic form, with no code", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-164" [ ("bad.json", "{bad") ])
+                                                        run <- evalIO (ouro dir ["validate", "bad.json"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert ("Compilation Error:" `T.isPrefixOf` err run)
+                                                        assert ("expecting \"\"begin_of_the_begin\"\"" `T.isInfixOf` err run)
+                                                        assert (not ("Error [" `T.isInfixOf` err run)))
+    , ("gap 163: ouro validate reads Linked Art's four time-span keys as dates, and only those", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-163" [ ("span.json", "{\"begin_of_the_begin\": \"hello\"}"), ("other.json", "{\"began\": \"hello\"}") ])
                                                         span' <- evalIO (ouro dir ["validate", "span.json"])
                                                         exitCode span' === ExitFailure 1
