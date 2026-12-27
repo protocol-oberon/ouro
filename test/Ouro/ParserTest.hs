@@ -85,6 +85,9 @@ offside = Group "ML parser: the offside rule"
     , ("a definition right of column 1",          refused "line 2, col 3" "a module's definitions begin at column 1" (ml [ "let a = 1", "  let b = 2" ]))
     , ("a line left of its block, inside an item", refused "line 3, col 2" "a module's definitions begin at column 1" (ml [ "let r =", "  a = f 1", " 2" ]))
     , ("a bar at its block's column, offside",    refused "line 2, col 9" "it goes on the item above it, which begins at column 9" (ml [ "let r = [ 1", "        | 2 ]" ]))
+      -- A tab moves to the column after the next multiple of eight
+    , ("a tab stands at column 9",                writes (ml [ "let out : Document =", "        a = 1", "\tb = 2" ]) "{\"a\": 1, \"b\": 2}")
+    , ("so it is no block's column 3",            refused "line 3, col 9" "the lines of the block above it are at column 3" (ml [ "let out : Document =", "  a = 1", "\tb = 2" ]))
     ]
 
 
@@ -165,6 +168,8 @@ expressions = Group "ML parser: expressions"
     , ("a comparison after arithmetic",           writes (ml [ "let out : Document =", "  r = 1 + 1 == 2" ]) "{\"r\": true}")
     , ("and before or",                           writes (ml [ "let out : Document =", "  r = false and true or true" ]) "{\"r\": true}")
     , ("++ joins texts",                          writes (ml [ "let out : Document =", "  r = \"a\" ++ \"b\" ++ \"c\"" ]) "{\"r\": \"abc\"}")
+    , ("an operator called before its operands",  writes (ml [ "let out : Document =", "  r = (+) 1 2", "  s = (++) \"a\" \"b\"" ])
+                                                         "{\"r\": 3, \"s\": \"ab\"}")
     , ("an operator as a value",                  writes (ml [ "let out : Document =", "  r = fold [ 1 | 2 | 3 ] 0 (+)" ]) "{\"r\": 6}")
     , ("( * ), spaced, no comment",               writes (ml [ "let out : Document =", "  r = fold [ 2 | 3 ] 1 ( * )" ]) "{\"r\": 6}")
 
@@ -214,6 +219,12 @@ expressions = Group "ML parser: expressions"
     , ("an assertion",                            writes (ml [ "let out : Document =", "  r = 1 :: Number" ]) "{\"r\": 1}")
     , ("an assertion refused",                    fails (ml [ "let out : Document =", "  r = 1 :: Text" ]) ["RefinementFailed"])
     , ("∈ asks",                                  writes (ml [ "let out : Document =", "  r = 1 ∈ Number", "  s = 1 in Text" ]) "{\"r\": true, \"s\": false}")
+
+      -- Spacing never changes an operator's reading: - is always a subtraction, and -- an operator
+    , ("a minus however spaced",                  same "let f (a : Number) (b : Number) = [ a-b | a -b | a- b ]"
+                                                       "let f (a : Number) (b : Number) = [ a - b | a - b | a - b ]")
+    , ("after a call, from the call",             same "let f (x : Number) = x\nlet g = f 5 -2" "let f (x : Number) = x\nlet g = (f 5) - 2")
+    , ("-- is an operator, not a comment",        fails (ml [ "let out : Document =", "  r = 1 -- 2" ]) ["--"])
     ]
 
 
