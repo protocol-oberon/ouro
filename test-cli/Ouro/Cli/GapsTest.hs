@@ -22,7 +22,10 @@ import           Utils                (fixedGap)
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: the command line, open, as they behave today"
-    [ ("gap 27: a renamed graph's old output is left", withTests 1 . property $ do
+    [ ("gap 149: a package setting of the wrong type is named as the Lisp wrote it, :sources, a String",
+          projectFailsWith "gap-149" [ ("package.ouro", "let package : Document = (sources = 1)"), ("main.ouro", "let g : Document =\n  r = 1") ]
+                           "TYP0000" ["The package setting :sources is a String", "string"])
+    , ("gap 27: a renamed graph's old output is left", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "build-stale" [ ("main.ouro", "let g : Document =\n  r = 1") ])
                                                         _   <- evalIO (ouro dir ["build"])
                                                         evalIO (BS.writeFile (dir </> "main.ouro") "let h : Document =\n  r = 1")
