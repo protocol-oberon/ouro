@@ -1,0 +1,104 @@
+-- The command line's known gaps, numbered as the spec's Known gaps cites them. An open gap is
+-- pinned as it behaves today. A fixed gap keeps a test of the right behaviour, "gap N (fixed)",
+-- beside its old pin, "gap N (was)", run negated (fixedGap).
+module Ouro.Cli.GapsTest
+( openGaps
+, fixedGaps
+) where
+
+import qualified Data.ByteString      as BS
+import qualified Data.Text            as T
+import           CLI.Project          (Package (..), Project (..), buildProject, defaultPackage, discoverModules)
+import           Hedgehog
+import           Ouro.Cli.CommandTest (Run (..), ouro, plain, readText, writeFolder)
+import           Ouro.Cli.ProjectTest (filesTo, projectBuildsTo, projectFailsTimes, projectFailsWith, writeProject)
+import           System.Directory     (doesFileExist)
+import           System.Exit          (ExitCode (..))
+import           System.FilePath      ((</>))
+import           Text.Megaparsec      (initialPos)
+import           Utils                (fixedGap)
+
+
+-- Open gaps, and those kept as they are, each as it behaves today, newest first
+openGaps :: Group
+openGaps = Group "Known gaps: the command line, open, as they behave today"
+    [ ("gap 27: a renamed graph's old output is left", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "build-stale" [ ("main.ouro", "let g : Document =\n  r = 1") ])
+                                                        _   <- evalIO (ouro dir ["build"])
+                                                        evalIO (BS.writeFile (dir </> "main.ouro") "let h : Document =\n  r = 1")
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitSuccess
+                                                        both <- evalIO (traverse (doesFileExist . (\graph -> dir </> "out" </> "main" </> graph)) ["g.json", "h.json"])
+                                                        both === [True, True])
+    , ("gap 13 (was): without -o it rewrites its input", fixedGap . withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "validate-in-place" [ json ])
+                                                        run <- evalIO (ouro dir ["validate", "in.json"])
+                                                        exitCode run === ExitSuccess
+                                                        written <- evalIO (readText (dir </> "in.json"))
+                                                        written === formatted)
+    ]
+
+-- Fixed gaps, newest first: the behaviour each is now, and the pin of what it was, negated
+fixedGaps :: Group
+fixedGaps = Group "Known gaps: the command line, fixed, as they behave now and no longer"
+    [ ("gap 112 (was): a module whose file name has a hyphen cannot be targeted", fixedGap . withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "build-hyphen-module" [ ("test-ml.ouro", "let g : Document =\n  r = 1") ])
+                                                        run <- evalIO (ouro dir ["build", "-t", "test_ml/g"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert ("Perhaps you meant 'test_ml'" `T.isInfixOf` plain (err run)))
+    , ("gap 40 (was): one import cycle is reported three times", fixedGap $ projectFailsTimes "gap-40-cycle" 3 [ ("main.ouro", "import a\nlet g : Document =\n  r = a/f"), ("a.ouro", "import b\nexport f\nlet f = 1"), ("b.ouro", "import a\nexport f\nlet f = 2") ])
+    , ("gap 40 (was): an unreadable module is reported twice", fixedGap $ projectFailsTimes "gap-40-unreadable" 2 [ ("main.ouro", "import latin\nlet g : Document =\n  r = latin/f"), ("latin.ouro", "export f\nlet f = \"café\"") ])
+    , ("gap 38 (was): invalid JSON is reported on stdout", fixedGap . withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "validate-invalid" [ ("bad.json", "{\"a\":") ])
+                                                        run <- evalIO (ouro dir ["validate", "bad.json"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert ("Compilation Error:" `T.isInfixOf` plain (out run))
+                                                        err run === "")
+    , ("gap 38 (was): merge is not implemented, on stdout", fixedGap . withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "validate-merge" [ json ])
+                                                        run <- evalIO (ouro dir ["validate", "in.json", "merge", "in.json"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert ("Error: 'validate merge' is not implemented yet." `T.isInfixOf` plain (out run))
+                                                        err run === "")
+    , ("gap 37 (was): colours are written when the output is not a terminal", fixedGap . withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "build-colours" [ ("main.ouro", "let g : Document =\n  r = 1 / 0") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        assert ("\ESC[" `T.isInfixOf` err run))
+    , ("gap 36 (was): a folder that does not exist builds the project above it", fixedGap . withTests 1 . property $ do
+                                                    dir <- evalIO (writeProject "gap-36" [ ("package.ouro", "let package : Document = empty :: Record"), ("main.ouro", "let g : Document =\n  r = 1") ])
+                                                    evalIO (buildProject (dir </> "typo") []) >>= \case
+                                                        Right _ -> success
+                                                        Left _  -> failure)
+    , ("gap 35 (was): a build writes until a write fails", fixedGap . withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "build-partial" [ ("a.ouro", "let g : Document =\n  r = 1"), ("b.ouro", "let g : Document =\n  r = 2"), ("out/b", "a file where a folder goes") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert ("already exists" `T.isInfixOf` plain (err run))
+                                                        assert (not (any (`T.isInfixOf` plain (out run)) ["Build Success", "Build Failed"]))
+                                                        written <- evalIO (doesFileExist (dir </> "out" </> "a" </> "g.json"))
+                                                        written === True)
+    , ("gap 34 (was): a graph's name is not checked as a file name", fixedGap $ filesTo [("main", "let a? : Document =\n  r = 1\nlet con : Document =\n  r = 2\nlet ex:g : Document =\n  r = 3")]
+                                                                  [("out" </> "main" </> "a?.json", "{\"r\":1}"), ("out" </> "main" </> "con.json", "{\"r\":2}"), ("out" </> "main" </> "ex:g.json", "{\"r\":3}")])
+    , ("gap 34 (was): nor are names apart only by case", fixedGap $ filesTo [("main", "let G : Document =\n  r = 1\nlet g : Document =\n  r = 2")]
+                                                             [("out" </> "main" </> "G.json", "{\"r\":1}"), ("out" </> "main" </> "g.json", "{\"r\":2}")])
+    , ("gap 33 (was): a nested project's files are modules", fixedGap . withTests 1 . property $ do
+                                                    dir   <- evalIO (writeProject "gap-33" [ ("main.ouro", "let g : Document =\n  r = 1"), ("sub/package.ouro", "let package : Document = (sources = \"src\")"), ("sub/src/x.ouro", "let g : Document =\n  r = 2") ])
+                                                    found <- evalIO (discoverModules (Project dir (defaultPackage dir)))
+                                                    assert (any (`elem` map fst found) ["sub/package", "sub/src/x"]))
+    , ("gap 32 (was): overlapping source roots build a module twice", fixedGap $ projectBuildsTo "gap-32-overlap" [ ("package.ouro", "let package : Document = (sources = [ \".\" | \"src\" ])"), ("src/main.ouro", "let g : Document =\n  r = 1") ]
+                                                                  [("out" </> "main" </> "g.json", "{\"r\":1}"), ("out" </> "src" </> "main" </> "g.json", "{\"r\":1}")])
+    , ("gap 32 (was): a root with a trailing slash is a second root", fixedGap $ projectFailsWith "gap-32-slash" [ ("package.ouro", "let package : Document = (sources = [ \"src\" | \"src/\" ])"), ("src/main.ouro", "let g : Document =\n  r = 1") ]
+                                                                   "SCP0011" ["ambiguousPath = \"main\""])
+    , ("gap 32 (was): a root through .. builds the project's file", fixedGap . withTests 1 . property $ do
+                                                    dir   <- evalIO (writeProject "gap-32-dotdot" [ ("package.ouro", "let package : Document = (sources = \"src/..\")"), ("main.ouro", "let g : Document =\n  r = 1"), ("src/keep.txt", "a folder to go through") ])
+                                                    found <- evalIO (discoverModules (Project dir (Package "src/.." "out" Nothing Nothing (initialPos "package.ouro"))))
+                                                    map fst found === ["main", "package"])
+    ]
+
+
+-- A JSON file for ouro validate, and the JSON it writes back, indented by two
+json :: (FilePath, BS.ByteString)
+json = ("in.json", "{\"a\":1,  \"b\":[1,2]}")
+
+formatted :: T.Text
+formatted = "{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2\n  ]\n}\n"

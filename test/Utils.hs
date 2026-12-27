@@ -1,5 +1,6 @@
 {-# LANGUAGE CPP       #-}
 {-# LANGUAGE DataKinds #-}
+{-# LANGUAGE GADTs     #-}
 
 module Utils where
 
@@ -20,12 +21,18 @@ import qualified Hedgehog.Internal.Seed                         as Seed
 import           Language.Ouroboros                             (CompilationResult (..), compile, compileWith,
                                                                  decodeSource, defaultOptions, toJSON)
 import           Language.Ouroboros.Build                       (BuildResult (..))
+import           Language.Ouroboros.Internal.Canon              (canonicalModule)
 import           Language.Ouroboros.Internal.Core.Error         (ErrorContext (..), OuroError (..), OuroWarning (..))
 import qualified Language.Ouroboros.Internal.Core.Json          as I
 import qualified Language.Ouroboros.Internal.Core.Kinds         as JLD
+import           Language.Ouroboros.Internal.Core.Module        (FunctionKind (..), HigherExpression (..), Module (..),
+                                                                 SomeFunction (..))
 import           Language.Ouroboros.Internal.Diagnostic.Message (smartErrorCode, smartWarningCode, warningBlurb,
                                                                  warningSummary)
 import           Language.Ouroboros.Internal.Eval.Builtins      (parseISO8601)
+import           Language.Ouroboros.Internal.Syntax.Fixity      (builtinFixities, coherent, groupModule)
+import           Language.Ouroboros.Internal.Syntax.Format      (printDecl)
+import qualified Language.Ouroboros.Internal.Syntax.Parser      as ML
 import           Text.Megaparsec                                (SourcePos, initialPos, sourceColumn, sourceLine,
                                                                  sourceName, unPos)
 #if defined(mingw32_HOST_OS)
@@ -146,3 +153,102 @@ compileWithModules :: [(Text, Text)] -> Text -> CompilationResult
 compileWithModules modules = compileWith (Map.fromList modules) "inline-test" "g"
 
 #include "Compiling.inc"
+
+
+-- ML programs compiled, read and printed, as the language's suites check them
+-- An ML program as the printer writes it back, its declarations in the order written
+printed :: Text -> Either OuroError Text
+printed source = do
+    decls <- ML.parseText "p.ouro" source
+    pure (T.concat (map (printDecl (refinementsOf decls)) decls))
+    where
+    refinementsOf :: [ML.ParsedDecl] -> [Text]
+    refinementsOf decls = concatMap refinementOf decls
+
+    refinementOf :: ML.ParsedDecl -> [Text]
+    refinementOf = \case
+        ML.PFunction (SomeFunction (Function RefinementKind _ name _ _ _ _)) -> [name]
+        _other                                                              -> []
+
+-- The printer writes the program with the given text in it
+printsWith :: Text -> Text -> Property
+printsWith source fragment = withTests 1 . property $
+    case printed source of
+        Right written -> annotate (T.unpack written) >> assert (fragment `T.isInfixOf` written)
+        Left err      -> annotateShow err >> failure
+
+mlFailsToParse :: Text -> Property
+mlFailsToParse source = withTests 1 . property $
+    case compile "gap.ouro" "out" source of
+        CompilationFailure _ errs -> annotateShow errs >> assert (any (T.isInfixOf "Syntax" . T.pack . show) errs)
+        CompilationSuccess _ ast  -> annotateShow ast >> failure
+
+-- An ML program compiled for its document out, and its JSON; or its errors, or warnings, mentioning each text
+mlCompiles :: Text -> Text -> Property
+mlCompiles source expected = withTests 1 . property $
+    case compile "closed.ouro" "out" source of
+        CompilationSuccess _ ast  -> squash (TL.toStrict (toJSON defaultOptions ast)) === squash expected
+        CompilationFailure _ errs -> annotateShow errs >> failure
+
+mlFails :: Text -> [Text] -> Property
+mlFails source messages = withTests 1 . property $
+    case compile "closed.ouro" "out" source of
+        CompilationFailure _ errs -> do
+                                     annotateShow errs
+                                     assert (all (\m -> any (T.isInfixOf m . T.pack . show) errs) messages)
+        CompilationSuccess _ ast  -> annotateShow ast >> failure
+
+-- Fails, and no error mentions the text
+mlFailsWithout :: Text -> Text -> Property
+mlFailsWithout source message = withTests 1 . property $
+    case compile "closed.ouro" "out" source of
+        CompilationFailure _ errs -> do
+                                     annotateShow errs
+                                     assert (not (any (T.isInfixOf message . T.pack . show) errs))
+        CompilationSuccess _ ast  -> annotateShow ast >> failure
+
+mlWarns, mlWarnsWithout :: Text -> Text -> Property
+mlWarns source message = mlWarning source (any (T.isInfixOf message . T.pack . show))
+mlWarnsWithout source message = mlWarning source (not . any (T.isInfixOf message . T.pack . show))
+
+mlWarning :: Text -> ([OuroWarning] -> Bool) -> Property
+mlWarning source holds = withTests 1 . property $
+    case compile "closed.ouro" "out" source of
+        CompilationSuccess warnings _ -> annotateShow warnings >> assert (holds warnings)
+        CompilationFailure _ errs     -> annotateShow errs >> failure
+
+-- An ML program refused at a place, with a message saying what is wrong
+refusedWith :: Text -> Text -> Text -> Property
+refusedWith place message source = withTests 1 . property $
+    case readML "layout.ouro" source of
+        Left err -> do
+                    annotateShow err
+                    assert (place `T.isInfixOf` T.pack (show err) && message `T.isInfixOf` T.pack (show err))
+        Right _  -> annotate "parsed" >> failure
+
+-- Two ML programs, read and made canonical, the same tree without positions
+sameML :: Text -> Text -> Property
+sameML one other = withTests 1 . property $
+    case (canonicalModule <$> readML "one.ouro" one, canonicalModule <$> readML "other.ouro" other) of
+        (Right a, Right b) -> erased a === erased b
+        (Left err, _)      -> annotate ("first: " <> show err) >> failure
+        (_, Left err)      -> annotate ("second: " <> show err) >> failure
+
+-- An ML module read as the compiler reads one: parsed, then its operator chains grouped by the
+-- order in scope, here the built-ins', these programs importing no operator
+readML :: FilePath -> Text -> Either OuroError Module
+readML file source = do
+    parsed <- ML.parseModule file source
+    coherent builtinFixities parsed
+    groupModule builtinFixities parsed
+
+-- A module shown with its positions set aside
+erased :: Module -> Text
+erased = strip . T.pack . show
+    where
+    strip t = case T.breakOn "SourcePos {" t of
+        (before, rest) | T.null rest -> before
+                       | otherwise   -> before <> "@" <> strip (T.drop 1 (T.dropWhile (/= '}') rest))
+
+ml :: [Text] -> Text
+ml = T.unlines

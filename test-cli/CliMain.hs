@@ -2,6 +2,7 @@ module Main where
 
 import           Hedgehog
 import qualified Ouro.Cli.CommandTest as Command
+import qualified Ouro.Cli.GapsTest    as Gaps
 import qualified Ouro.Cli.MessageTest as Message
 import qualified Ouro.Cli.ProjectTest as Project
 import           System.Exit          (exitFailure, exitSuccess)
@@ -29,8 +30,9 @@ main = withUtf8Console $ do
         , Command.validates
         -- Messages: every code, as ouro prints it, against its golden file
         , messages
-        -- Known gaps of the project: pinned as they are today; a fixed gap keeps its pin, run negated
-        , Project.knownGaps
+        -- Known gaps: an open gap pinned as it is today, a fixed gap as it is now and its old pin negated
+        , Gaps.openGaps
+        , Gaps.fixedGaps
         ]
 
     case and results of

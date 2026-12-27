@@ -8,6 +8,7 @@ import qualified Ouro.BuildTest      as Build
 import qualified Ouro.EvaluationTest as Evaluation
 import qualified Ouro.FixtureTest    as Fixture
 import qualified Ouro.FunctionTest   as Function
+import qualified Ouro.GapsTest       as Gaps
 import qualified Ouro.ImportTest     as Import
 import qualified Ouro.LanguageTest   as Language
 import qualified Ouro.LetTest        as Let
@@ -121,7 +122,6 @@ main = withUtf8Console $ do
         , ML.noGuessing
         , ML.operators
         , ML.closedRecords
-        , ML.knownMLGaps
         , ML.keysAsData
         , ML.typeNames
         , ML.printerLayout
@@ -140,8 +140,9 @@ main = withUtf8Console $ do
         -- The compiler's modules: each imports its own subsystem or a lower one
         , Layering.layering
         ] <>
-        -- Known gaps: pinned as they are today; a fixed gap keeps its pin, run negated
-        [ Language.knownGaps
+        -- Known gaps: an open gap pinned as it is today, a fixed gap as it is now and its old pin negated
+        [ Gaps.openGaps
+        , Gaps.fixedGaps
         ]
 
     -- If all groups passed (True), exit gracefully. Otherwise, fail the CI.

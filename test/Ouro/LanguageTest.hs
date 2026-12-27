@@ -18,7 +18,6 @@ module Ouro.LanguageTest
 , conditions
 , contexts
 , specialFormsAreBindings
-, knownGaps
 ) where
 
 import qualified Data.ByteString                             as BS
@@ -28,14 +27,12 @@ import qualified Data.Text.Lazy                              as TL
 import           Hedgehog
 import qualified Hedgehog.Gen                                as Gen
 import qualified Hedgehog.Range                              as Range
-import           Language.Ouroboros                          (LinterWarning (..), SemanticWarning (..),
-                                                              VocabularyWarning (..), WarningContext (..), decodeSource,
-                                                              defaultOptions, smartWarningCode, validate)
+import           Language.Ouroboros                          (decodeSource, defaultOptions, validate)
 import qualified Language.Ouroboros.Internal.Base.Duration   as D
 import           Language.Ouroboros.Internal.Core.Signatures (Signature (..), builtinSignatures)
 import qualified Language.Ouroboros.Internal.Core.Type       as R
 import           Utils                                       (compilesToJSON, compilesWithoutWarnings, emitsExactly,
-                                                              failsWith, failsWithout, fixedGap, fixture, importsFailAt,
+                                                              failsWith, failsWithout, fixture, importsFailAt,
                                                               readSourceFile, shouldCompileTo, warnsWith)
 
 
@@ -1397,170 +1394,3 @@ specialFormsAreBindings = Group "Special forms are bindings, as in Scheme"
     , ("an inlay is shadowed too",                  compilesToJSON "let g : Document =\n  r = [ inlay 1 | 2 ]\n  where inlay = fn x => x\n"
                                                                    "{\"r\": [1, 2]}")
     ]
-
-
--- Known gaps, numbered as the changelog cites them. Each test pins the current,
--- incorrect behaviour; the change that fixes a gap adds a test of the correct behaviour and
--- keeps the pin, run negated (fixedGap), so the old behaviour coming back fails the suite.
-knownGaps :: Group
-knownGaps = Group "Known gaps: current and fixed"
-    [ ("gap 9 (was): no suggestion for a local name", fixedGap $ failsWithout "Perhaps you meant"
-                                                                 "let g : Document =\n  r = artst\n  where artist = 1\n")
-    , ("gap 10 (was): get's missing-key hint mentions define", fixedGap $ failsWith "'define'"
-                                                              "let g : Document =\n  r = get p b\n  where p = (a = 1)\n")
-    , ("gap 10 (was): subtraction's hint names L.Duration", fixedGap $ failsWith "L.Duration"
-                                                              "let g : Document =\n  r = \"a\" - 1\n")
-    , ("gap 10 (was): a reserved $ name is called an attribute key", fixedGap $ failsWith "for your attribute"
-                                                              "let g : Document =\n  r = get\n  where get = 1\n")
-    , ("gap 17 (was): a URI's empty root path is dropped", fixedGap $ compilesToJSON "let g : Document =\n  u = \"https://a.org/\" :: Uri\n"
-                                                                   "{\"u\": \"https://a.org\"}")
-    , ("gap 21 (was): validate rejects a \\u escape", fixedGap . withTests 1 . property $
-                                                    assert (either (const True) (const False)
-                                                                   (validate "t.json" "{\"k\": \"\\u00e9\"}" defaultOptions)))
-    , ("gap 21 (was): and an escaped slash",    fixedGap . withTests 1 . property $
-                                                    assert (either (const True) (const False)
-                                                                   (validate "t.json" "{\"k\": \"\\/\"}" defaultOptions)))
-    , ("gap 21 (was): but accepts a Haskell escape", fixedGap . withTests 1 . property $
-                                                    fmap (T.isInfixOf "\"k\": \"A\"" . TL.toStrict)
-                                                         (validate "t.json" "{\"k\": \"\\x41\"}" defaultOptions)
-                                                    === Right True)
-    , ("gap 22 (was): a URI's empty path segment is dropped", fixedGap $ compilesToJSON "let g : Document =\n  u = \"https://a.org/x//y\" :: Uri\n"
-                                                                      "{\"u\": \"https://a.org/x/y\"}")
-    , ("gap 22 (was): so is a leading one",      fixedGap $ compilesToJSON "let g : Document =\n  u = \"https://a.org//x\" :: Uri\n"
-                                                                   "{\"u\": \"https://a.org/x\"}")
-    , ("gap 24 (was): #date accepts a year of fewer than four digits", fixedGap $ compilesToJSON "let g : Document =\n  d = \"81-01-01T00:00:00Z\" :: Date\n"
-                                                                                "{\"d\": \"81-01-01T00:00:00Z\"}")
-    , ("gap 25: warning codes collide across categories", withTests 1 . property $
-                                                    map smartWarningCode [ Lint (UnanchoredLiteral "a" "b")
-                                                                         , Semantic (ElidedPropertyAssign "k" "define")
-                                                                         , Vocab (UnboundTypeReference "T" "r") ]
-                                                    === ["WRN0000", "WRN0000", "WRN0000"])
-    , ("gap 26: an unknown export is a lexical error", importsFailAt "SYN0000" ("inline-test", 1, 8) ["The module exports 'f', but defines no function by that name"] []
-                                                                    "export f\nlet g : Document =\n  r = 1\n")
-    , ("gap 31: a key cannot hold a '.'",            importsFailAt "SYN0000" ("inline-test", 2, 5) ["unexpected ':'"] []
-                                                                     "let g : Document =\n  ex:a.b = 1\n  y = 2\n")
-    , ("gap 31: nor a '/'",                          importsFailAt "SYN0000" ("inline-test", 2, 5) ["unexpected ':'"] []
-                                                                     "let g : Document =\n  ex:a/b = 1\n  y = 2\n")
-    , ("gap 31: a '#' ends a key",                   compilesToJSON
-                                                                     "let g : Document =\n  ex:a = 1 :: B\n  y    = 2\n"
-                                                                     "{\"ex:a\": 1, \"y\": 2}")
-    , ("gap 39 (was): insert floors a fractional index", fixedGap $ compilesToJSON "let g : Document =\n  r = insert [ 1 | 2 ] 1.5 \"x\"\n"
-                                                                   "{\"r\": [1, \"x\", 2]}")
-    , ("gap 41 (was): WRN0000 says a value is erased", fixedGap $ warnsWith "will be completely erased"
-                                                               "let g : Document =\n  r = [ (empty :: Record) | \"x\" ]\n")
-    , ("a string after (make record) is kept, without a warning", compilesWithoutWarnings "let g : Document =\n  r = [ empty :: Record | \"x\" ]\n")
-    , ("and is the array's second value",            compilesToJSON "let g : Document =\n  r = [ empty :: Record | \"x\" ]\n"
-                                                                   "{\"r\": [{}, \"x\"]}")
-    , ("gap 42 (was): a removed form's name is reserved as a key", fixedGap $ failsWith "ShadowedVariableError"
-                                                                   "let g : Document =\n  a =\n    attr = 1\n")
-    , ("gap 42 (was): and as a binding",           fixedGap $ failsWith "ShadowedVariableError"
-                                                              "let g : Document =\n  r = defun\n  where defun = 1\n")
-    , ("a binding may be named map",                 compilesToJSON "let g : Document =\n  r = map\n  where map = 1\n"
-                                                                   "{\"r\": 1}")
-    , ("and a key named map",                        compilesToJSON "let g : Document =\n  map = 1\n"
-                                                                   "{\"map\": 1}")
-    , ("gap 43 (was): but not list",               fixedGap $ failsWith "ShadowedVariableError"
-                                                              "let g : Document =\n  r = list\n  where list = 1\n")
-    , ("gap 43 (was): and a bound map is not called", fixedGap $ failsWith "LexicalError"
-                                                              "let g : Document =\n  r = map 1\n  where map = fn x => x\n")
-    , ("gap 44 (fixed for names): an uncalled function's unbound name", fixedGap $ compilesToJSON "let f = nope\nlet g : Document =\n  r = 1\n"
-                                                                   "{\"r\": 1}")
-    , ("gap 44 (fixed for arity): and its wrong arity", fixedGap $ compilesToJSON "let f x = x\nlet h = f 1 2\nlet g : Document =\n  r = 1\n"
-                                                                   "{\"r\": 1}")
-    , ("gap 44 (fixed for names): an untaken branch's unbound name", fixedGap $ compilesToJSON "let g : Document =\n  r = 1\n        | Eq 1 = \"a\"\n        | otherwise = nope\n"
-                                                                   "{\"r\": \"a\"}")
-    , ("gap 44 (was): an uncalled function's recursion", fixedGap $ compilesToJSON "let f = f\nlet g : Document =\n  r = 1\n"
-                                                                   "{\"r\": 1}")
-    , ("gap 46 (was): an unknown top-level form is named by its Haskell constructor", fixedGap $ importsFailAt "SYN0000" ("inline-test", 1, 2) ["Invalid top-level keyword: Symbol"] []
-                                                                   "(foo f () 1)\n(document g (:r 1))")
-    , ("gap 47 (was): a name that begins with null is read as null and a name", fixedGap $ failsWith "Expected a function name"
-                                                                   "let null_result x = x\nlet g : Document =\n  r = null_result 1\n")
-    , ("gap 47 (was): and one that begins with true", fixedGap $ failsWith "Expected a function name"
-                                                                   "let truer x = x\nlet g : Document =\n  r = truer 1\n")
-    , ("gap 47 (was): and a graph named so",      fixedGap $ failsWith "Expected graph name"
-                                                                   "let null_results : Document =\n  r = 1\n")
-    , ("gap 47 (was): and an attribute named so, read where it is used", fixedGap $ failsWith "a value without a key"
-                                                                   "let g : Document =\n  null-ish = 1\n  r        = null_ish\n")
-    , ("gap 48 (was): a whole number of ten million or more is written in scientific notation", fixedGap $ compilesToJSON "let g : Document =\n  a = 9999999\n  b = 10000000\n  c = 123456789\n"
-                                                                   "{\"a\": 9999999, \"b\": 1.0e7, \"c\": 1.23456789e8}")
-    , ("gap 48 (was): and so is a small fraction", fixedGap $ compilesToJSON "let g : Document =\n  r = 0.00001\n"
-                                                                   "{\"r\": 1.0e-5}")
-    , ("gap 50 (was): satisfies is false when an assertion inside the refinement fails", fixedGap $ compilesToJSON "refinement Labelled =\n  <r ∈ Record : (get r label :: Text) == \"x\">\nlet g : Document =\n  r = satisfies (label = 1) (?%subject :: Labelled)\n"
-                                                                   "{\"r\": false}")
-    , ("gap 51: decimal arithmetic is binary floating point", compilesToJSON "let g : Document =\n  a = 0.1 + 0.2\n  b = 3 * 1.1\n  c = fold [ 3.72 | 3.36 | 3.4 ] 0 (+)\n"
-                                                                   "{\"a\": 0.30000000000000004, \"b\": 3.3000000000000003, \"c\": 10.48}")
-    , ("gap 53 (was): a #date before the year 1000 loses its leading zeros", fixedGap $ compilesToJSON "let g : Document =\n  d = \"0079-08-24T12:00:00Z\" :: Date\n"
-                                                                   "{\"d\": \"79-08-24T12:00:00Z\"}")
-    , ("gap 54 (was): validate keeps a timespan's date that is not one", fixedGap . withTests 1 . property $
-                                                    fmap (T.isInfixOf "\"begin_of_the_begin\": \"hello\"" . TL.toStrict)
-                                                         (validate "t.json" "{\"timespan\": {\"begin_of_the_begin\": \"hello\"}}" defaultOptions)
-                                                    === Right True)
-    , ("gap 55 (was): array is unbound",          fixedGap $ importsFailAt "SCP0000" ("inline-test", 1, 15) ["array"] []
-                                                                   "let g : Document =\n  r = [ 1 | 2 ]\n")
-    , ("gap 57 (was): a misplaced (∈ p) is an unbound %in", fixedGap $ importsFailAt "SCP0000" ("inline-test", 1, 17) ["%in"] []
-                                                                   "let g : Document =\n  a = in number\n")
-    , ("gap 59 (was): an array that fails a refinement is 'a array'", fixedGap $ failsWith "a array that is not non-empty"
-                                                                   "refinement Non-Empty =\n  doc \"d\"\n  <xs ∈ Array : len xs > 0>\nlet g : Document =\n  a = [ ] :: Non-Empty\n")
-    , ("gap 60 (was): a type mismatch lists eight built-in refinements", fixedGap $ failsWith "built-in refinements are string, number, boolean, uri, date, record, array and function."
-                                                                   "let g : Document =\n  r = [ (fn n => n) | \"x\" ]\n")
-    , ("gap 62 (was): an error inside an array is a second error at its check", fixedGap $ failsWith "given = \"an array whose element 1 is an error\""
-                                                                   "let total (xs : Array Number) : Number = fold xs 0 (+)\nlet g : Document =\n  xs = [ \"a\" :: Number ]\n  r  = total xs\n")
-    , ("gap 61 (was): a function at a key is reported at its document", fixedGap $ importsFailAt "TYP0000" ("inline-test", 1, 1) ["is a function, not data"] []
-                                                                   "let g : Document =\n  f = (+)\n")
-    , ("gap 60 (was): and a function in the output is 'not a value'", fixedGap $ failsWith "is a function, not a value"
-                                                                   "let g : Document =\n  f = (+)\n")
-    , ("gap 63 (was): a unit of an infinite amount is a duration of 309 digits", fixedGap $ compilesToJSON "let g : Document =\n  r = days (100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0 * 10)\n"
-                                                                   ("{\"r\": \"P17976931348623160" <> T.replicate 292 "0" <> "D\"}"))
-    , ("gap 64 (was): a unit of a negative amount is no duration", fixedGap $ compilesToJSON "let g : Document =\n  r = days (0 - 2)\n"
-                                                                   "{\"r\": \"-P2D\"}")
-    , ("gap 65 (was): arrays holding a function are never equal", fixedGap $ compilesToJSON "let g : Document =\n  r = xs == xs\n  where xs = map [ 1 ] (fn x => not)\n"
-                                                                   "{\"r\": false}")
-    , ("gap 65 (fixed): eq takes data, so an array holding a function is outside its domain", failsWith "expectedRefinement = \"Data\""
-                                                                   "let g : Document =\n  r = xs == xs\n  where xs = map [ 1 ] (fn x => not)\n")
-    , ("gap 66 (was): a date shifted before the year 0 is no date", fixedGap $ compilesToJSON "let g : Document =\n  r = shift/backward \"0001-01-01T00:00:00Z\" (years 2)\n"
-                                                                   "{\"r\": \"-0001-01-01T00:00:00Z\"}")
-    , ("gap 68 (was): a name heading a case branch is an inexhaustive case", fixedGap $ failsWith "Guard condition operator missing from internal builtin registry"
-                                                                   "let g : Document =\n  r = 20\n        | Number = \"a number\"\n        | otherwise = \"other\"\n")
-    , ("gap 67 (was): a refinement recursive through its subject's type is refused", fixedGap $ failsWith "'name-tree' calls itself"
-                                                                   "refinement Name-Tree =\n  doc \"A Name, whose parts are Names.\"\n  <n ∈ Record type -> \"Name\" content -> Text .. ∪ Record type -> \"Name\" part -> (Array Name-Tree) .. : true>\nlet g : Document =\n  r = (type = \"Name\" part = [ (type = \"Name\"; content = \"Manet\") ]) :: Name-Tree\n")
-    , ("gap 70 (was): and so does an assertion's",               fixedGap $ failsWith "x string), or"
-                                                                   "let g : Document =\n  r = 1 :: (union 1)\n")
-    , ("gap 69 (was): a body asking its subject of itself is offered as a type naming the subject", fixedGap $ warnsWith "Refinement ∖ R"
-                                                                   "refinement Russell =\n  doc \"The refinements not in themselves.\"\n  <r ∈ Refinement : not (r ∈ R)>\nlet g : Document =\n  r = 1\n")
-    , ("gap 72 (was): a record holding a function is asked as a record and as data", fixedGap $ compilesToJSON "let ops (n : Number) =\n  inc = fn x => x + n\nlet g : Document =\n  a = ops 2 ∈ Record\n  b = ops 2 ∈ Data\n"
-                                                                   "{\"a\": true, \"b\": true}")
-    , ("gap 72 (fixed): asked as data, it is not, data being checked through", compilesToJSON "let ops (n : Number) =\n  inc = fn x => x + n\nlet g : Document =\n  a = ops 2 ∈ Record\n  b = ops 2 ∈ Data\n"
-                                                                   "{\"a\": true, \"b\": false}")
-    , ("gap 72 (was): though asserted a record, it is refused",   fixedGap $ failsWith "a procedure"
-                                                                   "let ops (n : Number) =\n  inc = fn x => x + n\nlet f (r : Record) = 1\nlet g : Document =\n  a = f (ops 2)\n")
-    , ("gap 73 (was): a parameter's type, named nothing by its caller, finds no parameter before it", fixedGap $ failsWith "is a value written"
-                                                                   (later <> "let g : Document =\n  a = later 1 5\n"))
-    , ("gap 73 (was): it reads the caller's name in its place, refusing what holds", fixedGap $ failsWith "expectedRefinement = \"Gt "
-                                                                   (later <> "let g : Document =\n  a = later 1 5\n  where n = 100\n"))
-    , ("gap 73 (was): and taking what does not",                  fixedGap $ compilesToJSON
-                                                                   (later <> "let g : Document =\n  a = later 9 5\n  where n = 0\n") "{\"a\": 5}")
-    , ("gap 74 (fixed): an earlier argument refused is refused",    failsWith "expectedRefinement = \"Number\""
-                                                                   (later <> "let g : Document =\n  a = later \"x\" 5\n"))
-    , ("gap 76 (was): a constant in a signature's type reads the caller's name in its place", fixedGap $ failsWith "expectedRefinement = \"Gt 100\""
-                                                                   (cutoff <> "let g : Document =\n  a = f 50\n  where cutoff = 100\n"))
-    , ("gap 76 (was): and a type variable the caller's value of its name", fixedGap $ failsWith "expectedRefinement = \"1\""
-                                                                   "let f (x : A) : A =\n  doc \"d\"\n  x\nlet g : Document =\n  a = f 1\n  b = f \"s\"\n")
-    , ("gap 76 (fixed): a signature's constant is its own",         compilesToJSON (cutoff <> "let g : Document =\n  a = f 50\n  where cutoff = 100\n")
-                                                                   "{\"a\": 50}")
-    , ("gap 76 (fixed): and its variable a variable, beside any key", compilesToJSON "let f (x : A) : A =\n  doc \"d\"\n  x\nlet g : Document =\n  a = f 1\n  b = f \"s\"\n"
-                                                                   "{\"a\": 1, \"b\": \"s\"}")
-    , ("gap 75 (fixed): a function named where a relation takes a value is no value written", failsWith "is a value written"
-                                                                   (half <> "let f (n : Gt Half) =\n  doc \"d\"\n  n\nlet g : Document =\n  a = 1\n"))
-    , ("gap 75 (was): and again, as no refinement",               fixedGap $ failsWith "'Half' is a function, not a refinement"
-                                                                   (half <> "let f (n : Gt Half) =\n  doc \"d\"\n  n\nlet g : Document =\n  a = 1\n"))
-    , ("gap 74 (was): and again, as no value, in the type that names it", fixedGap $ failsWith "is a value written"
-                                                                   (later <> "let g : Document =\n  a = later \"x\" 5\n"))
-    , ("gap 78: a value named in a relation's argument is written as a type's name", failsWith "emptyWritten = \"Gt Limit \\8745 Text\""
-                                                                   "let limit = 3\nlet f (x : Gt Limit ∩ Text) =\n  doc \"d\"\n  x\nlet g : Document =\n  a = 1\n")
-    , ("gap 77 (was): a case given as an argument is judged against the function's result", fixedGap $ warnsWith "This branch gives 2, outside Text"
-                                                                   "let label (x : Number) : Text =\n  to_string (x | 1 = 2 | otherwise = 3)\nlet g : Document =\n  a = label 1\n")
-    ]
-    where
-    later = "let later (n : Number) (m : Gt N) : Number =\n  doc \"d\"\n  m\n"
-    half  = "let half (x : Number) =\n  doc \"d\"\n  x\n"
-    cutoff = "let cutoff = 10\nlet f (x : Gt Cutoff) =\n  doc \"d\"\n  x\n"

@@ -1,7 +1,7 @@
 {-# LANGUAGE GADTs #-}
 
 -- The command line's project code, tested from inside: package.ouro, projects, vendored
--- libraries and modules on disk, source files read from disk, and the gaps that live there
+-- libraries and modules on disk, and source files read from disk
 module Ouro.Cli.ProjectTest
 ( packageFiles
 , projectsOnDisk
@@ -11,12 +11,16 @@ module Ouro.Cli.ProjectTest
 , sourceFiles
 , projectPreludes
 , releaseRemovals
-, knownGaps
+  -- * Projects written and built, for the command line's gaps
+, filesTo
+, projectBuildsTo
+, projectFailsTimes
+, projectFailsWith
+, writeProject
 ) where
 
 import           CLI.Project                                 (Package (..), Project (..), buildProject, compileFile,
-                                                              defaultPackage, discoverModules, ouroVersion, outputFile,
-                                                              readPackage)
+                                                              discoverModules, ouroVersion, outputFile, readPackage)
 import           CLI.Source                                  (readSource)
 import           Control.Monad                               (forM_, when)
 import qualified Data.ByteString                             as BS
@@ -39,8 +43,8 @@ import           System.Directory                            (createDirectoryIfM
 import           System.FilePath                             (normalise, takeDirectory, (</>))
 import           System.Info                                 (os)
 import           Text.Megaparsec                             (initialPos, sourceColumn, sourceLine, sourceName, unPos)
-import           Utils                                       (compileG, describe, errorText, fixedGap, fixture,
-                                                              outputsAre, squash, warningText)
+import           Utils                                       (compileG, describe, errorText, fixture, outputsAre,
+                                                              squash, warningText)
 
 
 -- A package.ouro holds one document, let package : Document = …, whose value is checked against
@@ -355,35 +359,6 @@ releaseRemovals = Group "Releases: what a version removes"
         [ "len", "contains", "join"
         , "split", "upper-case", "lower-case", "trim", "starts-with", "ends-with", "slice", "pad-start", "replace-all"
         , "zip", "distinct", "union", "intersect", "setminus", "subset", "unions", "intersections" ]
-
-
--- The project's gaps: pinned as they are today, and fixed gaps' old pins, run negated
-knownGaps :: Group
-knownGaps = Group "Known gaps: the project, current and fixed"
-    [ ("gap 32 (was): overlapping source roots build a module twice", fixedGap $ projectBuildsTo "gap-32-overlap" [ ("package.ouro", "let package : Document = (sources = [ \".\" | \"src\" ])"), ("src/main.ouro", "let g : Document =\n  r = 1") ]
-                                                                  [("out" </> "main" </> "g.json", "{\"r\":1}"), ("out" </> "src" </> "main" </> "g.json", "{\"r\":1}")])
-    , ("gap 32 (was): a root with a trailing slash is a second root", fixedGap $ projectFailsWith "gap-32-slash" [ ("package.ouro", "let package : Document = (sources = [ \"src\" | \"src/\" ])"), ("src/main.ouro", "let g : Document =\n  r = 1") ]
-                                                                   "SCP0011" ["ambiguousPath = \"main\""])
-    , ("gap 32 (was): a root through .. builds the project's file", fixedGap . withTests 1 . property $ do
-                                                    dir   <- evalIO (writeProject "gap-32-dotdot" [ ("package.ouro", "let package : Document = (sources = \"src/..\")"), ("main.ouro", "let g : Document =\n  r = 1"), ("src/keep.txt", "a folder to go through") ])
-                                                    found <- evalIO (discoverModules (Project dir (Package "src/.." "out" Nothing Nothing (initialPos "package.ouro"))))
-                                                    map fst found === ["main", "package"])
-    , ("gap 33 (was): a nested project's files are modules", fixedGap . withTests 1 . property $ do
-                                                    dir   <- evalIO (writeProject "gap-33" [ ("main.ouro", "let g : Document =\n  r = 1"), ("sub/package.ouro", "let package : Document = (sources = \"src\")"), ("sub/src/x.ouro", "let g : Document =\n  r = 2") ])
-                                                    found <- evalIO (discoverModules (Project dir (defaultPackage dir)))
-                                                    assert (any (`elem` map fst found) ["sub/package", "sub/src/x"]))
-    , ("gap 34 (was): a graph's name is not checked as a file name", fixedGap $ filesTo [("main", "let a? : Document =\n  r = 1\nlet con : Document =\n  r = 2\nlet ex:g : Document =\n  r = 3")]
-                                                                  [("out" </> "main" </> "a?.json", "{\"r\":1}"), ("out" </> "main" </> "con.json", "{\"r\":2}"), ("out" </> "main" </> "ex:g.json", "{\"r\":3}")])
-    , ("gap 34 (was): nor are names apart only by case", fixedGap $ filesTo [("main", "let G : Document =\n  r = 1\nlet g : Document =\n  r = 2")]
-                                                             [("out" </> "main" </> "G.json", "{\"r\":1}"), ("out" </> "main" </> "g.json", "{\"r\":2}")])
-    , ("gap 36 (was): a folder that does not exist builds the project above it", fixedGap . withTests 1 . property $ do
-                                                    dir <- evalIO (writeProject "gap-36" [ ("package.ouro", "let package : Document = empty :: Record"), ("main.ouro", "let g : Document =\n  r = 1") ])
-                                                    evalIO (buildProject (dir </> "typo") []) >>= \case
-                                                        Right _ -> success
-                                                        Left _  -> failure)
-    , ("gap 40 (was): one import cycle is reported three times", fixedGap $ projectFailsTimes "gap-40-cycle" 3 [ ("main.ouro", "import a\nlet g : Document =\n  r = a/f"), ("a.ouro", "import b\nexport f\nlet f = 1"), ("b.ouro", "import a\nexport f\nlet f = 2") ])
-    , ("gap 40 (was): an unreadable module is reported twice", fixedGap $ projectFailsTimes "gap-40-unreadable" 2 [ ("main.ouro", "import latin\nlet g : Document =\n  r = latin/f"), ("latin.ouro", "export f\nlet f = \"café\"") ])
-    ]
 
 
 -- package.ouro reads as the given source folder and outputs folder

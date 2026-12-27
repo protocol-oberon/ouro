@@ -244,6 +244,7 @@ test-suite ouro-test
         Ouro.EvaluationTest
         Ouro.FixtureTest
         Ouro.FunctionTest
+        Ouro.GapsTest
         Ouro.Generators
         Ouro.ImportTest
         Ouro.LanguageTest
@@ -306,6 +307,7 @@ test-suite ouro-cli-test
     other-modules:
         Utils
         Ouro.Cli.CommandTest
+        Ouro.Cli.GapsTest
         Ouro.Cli.MessageTest
         Ouro.Cli.ProjectTest
 
