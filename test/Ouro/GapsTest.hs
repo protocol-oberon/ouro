@@ -25,7 +25,18 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 154: with of an array is refused in the Lisp's word, inlay", mlFails (ml
+    [ ("gap 155: a where inside a where's binding is read", mlCompiles (ml
+          [ "let out : Document ="
+          , "  r = a"
+          , "  where a = b"
+          , "          where b = 1" ]) "{\"r\": 1}")
+    , ("gap 155: and its binding may shadow a name of the group around it", mlCompiles (ml
+          [ "let out : Document ="
+          , "  r = a + b"
+          , "  where a = b"
+          , "          where b = 1"
+          , "        b = 2" ]) "{\"r\": 3}")
+    , ("gap 154: with of an array is refused in the Lisp's word, inlay", mlFails (ml
           [ "let out : Document ="
           , "  r = [ 1 | 2 ] with k = 3" ]) ["a valid Record to inlay into the current Record scope"])
     , ("gap 154: and so is an include of one",     mlFails (ml
