@@ -22,7 +22,12 @@ import           Utils                (fixedGap)
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: the command line, open, as they behave today"
-    [ ("gap 164: ouro validate reports an error outside the diagnostic form, with no code", withTests 1 . property $ do
+    [ ("gap 166: a detail the printer wraps continues outside the diagnostic's frame", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-166" [ ("main.ouro", "refinement Between (low : Number) (high : Geq low) =\n  doc \"A number from low to high.\"\n  <n in Number : n >= low and n <= high>\nlet catalogue : Document =\n  dated   = 1863 in Between 1900 1850") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert (any ("1900." `T.isPrefixOf`) (T.lines (plain (err run)))))
+    , ("gap 164: ouro validate reports an error outside the diagnostic form, with no code", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-164" [ ("bad.json", "{bad") ])
                                                         run <- evalIO (ouro dir ["validate", "bad.json"])
                                                         exitCode run === ExitFailure 1
