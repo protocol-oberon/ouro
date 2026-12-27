@@ -26,7 +26,20 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 165: the library's public modules take a LoadEnv they do not export", withTests 1 . property $ do
+    [ ("gap 167: a text built-in's hint names its operand a String, and the call unqualified", mlFails (ml
+          [ "import std/text"
+          , "let out : Document ="
+          , "  r = text/split \"a, b\"" ]) ["split takes a String, then the separator: split"])
+    , ("gap 167: a built-in out of bounds is named in the Lisp's spelling, replace-at", mlFails (ml
+          [ "let out : Document ="
+          , "  r = replace_at [ 1 | 2 ] 5 9" ]) ["replace-at"])
+    , ("gap 167: all given a function is told it is written (all array)", mlFails (ml
+          [ "let out : Document ="
+          , "  r = all [ 1 | 2 ] (fn x => x > 0)" ]) ["all is written (all array)"])
+    , ("gap 167: a type mismatch gives a text as a String", mlFails (ml
+          [ "let out : Document ="
+          , "  r = omits (a = 1) \"b\"" ]) ["a String"])
+    , ("gap 165: the library's public modules take a LoadEnv they do not export", withTests 1 . property $ do
           let exports = T.takeWhile (/= ')') . snd . T.breakOn "\n( "
           library <- evalIO (TIO.readFile "src/Language/Ouroboros.hs")
           build   <- evalIO (TIO.readFile "src/Language/Ouroboros/Build.hs")
