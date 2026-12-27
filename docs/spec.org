@@ -1,6 +1,7 @@
 #+title:      Ouro Language Specification
 #+startup:    overview
 #+TODO: OPEN PENDING | FIXED WONTFIX
+#+PRIORITIES: A E C
 
 * Preface
 
@@ -1730,7 +1731,17 @@ The change that fixes a gap adds a test of the correct behaviour, "gap N (fixed)
 
 Each gap is a heading with a state:
 
-- =OPEN=: to be fixed, with its priority, =[#A]= high, =[#B]= medium or =[#C]= low.
+- =OPEN=: to be fixed, with its priority, decided by what a user meets:
+
+  - =[#A]=: silently wrong, a wrong result or a wrong program accepted, with no error.
+
+  - =[#B]=: wrong advice, a message contradicting itself, or a valid program refused.
+
+  - =[#C]=: a right refusal whose message misleads or says too little.
+
+  - =[#D]=: a refusal with a way round it, or a missing piece.
+
+  - =[#E]=: internal or cosmetic, met by no program.
 
 - =PENDING=: its fix waits on a design, named in its body.
 
@@ -1756,11 +1767,13 @@ Its body is a list of what applies, in this order:
 
 - /Reason/: for a gap kept as it is, why.
 
+An open gap's heading holds its priority. [#A] is silently wrong, gives wrong advice or refuses valid ML. [#B] misleads or reads badly. [#C] is a missing piece or an internal one. A pending gap is [#D], its fix waiting on a design.
+
 *** Open
 
 Not yet fixed.
 
-**** OPEN The library's public modules take a LoadEnv they do not export
+**** OPEN [#D] The library's public modules take a LoadEnv they do not export
 :PROPERTIES:
 :ID:       165
 :FOUND:    2026-12-27
@@ -1774,7 +1787,7 @@ Not yet fixed.
 
 - *Waits on*: the library's interface, designed as a whole.
 
-**** OPEN ouro validate reports an error outside the diagnostic form
+**** OPEN [#C] ouro validate reports an error outside the diagnostic form
 :PROPERTIES:
 :ID:       164
 :FOUND:    2026-12-27
@@ -1790,7 +1803,7 @@ Not yet fixed.
 
 - *Proposed fix*: the error is a diagnostic, with a code, its place in the file and the line shown, as a program's parse error is.
 
-**** OPEN ouro validate reads Linked Art's four time-span keys as dates
+**** OPEN [#D] ouro validate reads Linked Art's four time-span keys as dates
 :PROPERTIES:
 :ID:       163
 :FOUND:    2026-12-27
@@ -1806,7 +1819,7 @@ Not yet fixed.
 
 - *Proposed fix*: =ouro validate= reads every text as a text, as a document renders it. A check of a vocabulary's keys is a refinement, in the vocabulary's library.
 
-**** OPEN ouro validate reads a null and writes it back
+**** OPEN [#D] ouro validate reads a null and writes it back
 :PROPERTIES:
 :ID:       153
 :FOUND:    2026-12-27
@@ -1859,7 +1872,7 @@ Not yet fixed.
 
 - *Waits on*: =Data= written as a refinement, with gap 152.
 
-**** OPEN A key an include holds, written again after it, moves to the end
+**** OPEN [#D] A key an include holds, written again after it, moves to the end
 :PROPERTIES:
 :ID:       150
 :FOUND:    2026-12-27
@@ -1880,7 +1893,7 @@ Not yet fixed.
 
 - *Proposed fix*: =include= joins and never replaces: a key it shares with the record's lines, or with another =include=, is refused, and =with= is how a value is replaced. Every record operation keeps one order, /first place, last word/: a key keeps the place it first stands in and takes the value written last, and a new key goes after the others, so =with= no longer moves the key it sets to the end. Records that compile today are refused or reordered by this, so each part is warned of first and made at the next breaking release.
 
-**** OPEN A refinement naming itself with no key between is refused as a function's recursion
+**** OPEN [#C] A refinement naming itself with no key between is refused as a function's recursion
 :PROPERTIES:
 :ID:       148
 :FOUND:    2026-12-25
@@ -1903,7 +1916,7 @@ Not yet fixed.
 
 - *Proposed fix*: the refusal names the refinement as written, =Loop=, and says what it lacks. A refinement may name itself only below a key, as =part -> Array Loop= does. A guarded refinement, =Record part -> (Value ∖ Odd) ..=, is accepted and decided rightly today.
 
-**** OPEN A record type inside a union is rendered without its parentheses
+**** OPEN [#B] A record type inside a union is rendered without its parentheses
 :PROPERTIES:
 :ID:       144
 :FOUND:    2026-12-24
@@ -1922,7 +1935,7 @@ Not yet fixed.
 
 - *Proposed fix*: a record type beside any operator of the type grammar is rendered in parentheses. =renderType=, in =Core.Type=, gives a record type a precedence that sets it beside =∪= with none, though a record type's maplets run to the end of what is written.
 
-**** OPEN A conserving call's result outside is blamed on the assertion, its conservation blaming the body
+**** OPEN [#B] A conserving call's result outside is blamed on the assertion, its conservation blaming the body
 :PROPERTIES:
 :ID:       143
 :FOUND:    2026-12-23
@@ -1945,7 +1958,7 @@ Not yet fixed.
 
 - *Proposed fix*: where the conservation finds the body at fault, the blame is =later='s body. Where it finds an argument outside, as in =min [ 2210 ]=, the blame is the argument's, the caller.
 
-**** OPEN A fraction where a natural is required is told what an integer is
+**** OPEN [#C] A fraction where a natural is required is told what an integer is
 :PROPERTIES:
 :ID:       140
 :FOUND:    2026-12-21
@@ -1962,7 +1975,7 @@ Not yet fixed.
 
 - *Proposed fix*: the blurb is the required refinement's. =Eval.Check= gives a fraction, and a number not finite, the integer's blurb whichever of the two was required. A negative integer is given the natural's blurb, rightly.
 
-**** OPEN A keyword written as a name is refused without being named a keyword
+**** OPEN [#C] A keyword written as a name is refused without being named a keyword
 :PROPERTIES:
 :ID:       137
 :FOUND:    2026-12-21
@@ -2002,7 +2015,7 @@ Not yet fixed.
 
 - *Waits on*: the abstract analysis, a body evaluated on its parameters' types.
 
-**** OPEN A refinement and a procedure differing only in case are one name defined twice
+**** OPEN [#B] A refinement and a procedure differing only in case are one name defined twice
 :PROPERTIES:
 :ID:       135
 :FOUND:    2026-12-21
@@ -2025,7 +2038,7 @@ Not yet fixed.
 
 - *Proposed fix*: both are defined. A name's case is its result's, so =Produced= and =produced= are two names, a type and a value.
 
-**** OPEN A refusal writes a type variable a as A
+**** OPEN [#C] A refusal writes a type variable a as A
 :PROPERTIES:
 :ID:       134
 :FOUND:    2026-12-21
@@ -2065,7 +2078,7 @@ Not yet fixed.
 
 - *Waits on*: the abstract analysis, a body evaluated on its parameters' types.
 
-**** OPEN In ML, a closed record type's last key takes a ∪ after it
+**** OPEN [#A] In ML, a closed record type's last key takes a ∪ after it
 :PROPERTIES:
 :ID:       128
 :FOUND:    2026-12-17
@@ -2088,7 +2101,7 @@ Not yet fixed.
 
 - *Proposed fix*: the maplet's =->= takes a place in the precedence table, so how far a key's type reaches is decided. Until then a closed record in a union needs =( )= around it.
 
-**** OPEN In ML, a module path's empty part is refused as an unexpected '/'
+**** OPEN [#C] In ML, a module path's empty part is refused as an unexpected '/'
 :PROPERTIES:
 :ID:       127
 :FOUND:    2026-12-17
@@ -2107,7 +2120,7 @@ Not yet fixed.
 
 - *Proposed fix*: the refusal names the path and its empty part, as the Lisp's did: "The module path 'a//b' has an empty part".
 
-**** OPEN In ML, an import with no module, or with as and no name, is refused as a line out of its column
+**** OPEN [#C] In ML, an import with no module, or with as and no name, is refused as a line out of its column
 :PROPERTIES:
 :ID:       126
 :FOUND:    2026-12-17
@@ -2126,7 +2139,7 @@ Not yet fixed.
 
 - *Proposed fix*: the refusal is the import's, saying how one is written, as the Lisp's did: "An import is written (import path) or (import path as name)".
 
-**** OPEN In ML, a declaration left without its body is an unknown parse error
+**** OPEN [#C] In ML, a declaration left without its body is an unknown parse error
 :PROPERTIES:
 :ID:       125
 :FOUND:    2026-12-17
@@ -2145,7 +2158,7 @@ Not yet fixed.
 
 - *Proposed fix*: the refusal names what is missing, at the declaration, as the Lisp's did: "An export names at least one function".
 
-**** OPEN In ML, an import's name may hold a '/'
+**** OPEN [#D] In ML, an import's name may hold a '/'
 :PROPERTIES:
 :ID:       124
 :FOUND:    2026-12-17
@@ -2164,7 +2177,7 @@ Not yet fixed.
 
 - *Proposed fix*: a name with a =/= is refused, as the Lisp refused it.
 
-**** OPEN In ML, a guard takes a number bare but not a truth value
+**** OPEN [#D] In ML, a guard takes a number bare but not a truth value
 :PROPERTIES:
 :ID:       123
 :FOUND:    2026-12-17
@@ -2183,7 +2196,7 @@ Not yet fixed.
 
 - *Proposed fix*: a truth value is read bare in a guard, as a number is.
 
-**** OPEN In ML, a range in steps has no spelling
+**** OPEN [#D] In ML, a range in steps has no spelling
 :PROPERTIES:
 :ID:       122
 :FOUND:    2026-12-17
@@ -2200,7 +2213,7 @@ Not yet fixed.
 
 - *Proposed fix*: a spelling for a range in steps, with a step of 0 refused.
 
-**** OPEN In ML, a text never closed runs to the input's end, reported there
+**** OPEN [#C] In ML, a text never closed runs to the input's end, reported there
 :PROPERTIES:
 :ID:       121
 :FOUND:    2026-12-17
@@ -2218,7 +2231,7 @@ Not yet fixed.
 
 - *Proposed fix*: the refusal is at the opening quote, as the Lisp's was: "This string is never closed". Several lines are written as =prose=, so a text might end at its line.
 
-**** OPEN In ML, a record of includes alone is read as an array
+**** OPEN [#A] In ML, a record of includes alone is read as an array
 :PROPERTIES:
 :ID:       120
 :FOUND:    2026-12-17
@@ -2235,7 +2248,7 @@ Not yet fixed.
 
 - *Proposed fix*: a record of includes alone is a record. The Lisp wrote one as =(make record (inlay …) …)=, which ML has no spelling of.
 
-**** OPEN In ML, a chained ∖ is refused as an unexpected sign, its rule unsaid
+**** OPEN [#C] In ML, a chained ∖ is refused as an unexpected sign, its rule unsaid
 :PROPERTIES:
 :ID:       119
 :FOUND:    2026-12-17
@@ -2256,7 +2269,7 @@ Not yet fixed.
 
 - *Proposed fix*: the refusal says that =∖= does not chain, and to group one side with =( )=, as the Lisp's did.
 
-**** OPEN In ML, a record type naming a key twice is refused as no type, the key unnamed
+**** OPEN [#C] In ML, a record type naming a key twice is refused as no type, the key unnamed
 :PROPERTIES:
 :ID:       118
 :FOUND:    2026-12-17
@@ -2277,7 +2290,7 @@ Not yet fixed.
 
 - *Proposed fix*: the refusal names the key, at its second pair, as the Lisp's did.
 
-**** OPEN A refinement asking itself on parts read by a case's value is refused as recursion
+**** OPEN [#D] A refinement asking itself on parts read by a case's value is refused as recursion
 :PROPERTIES:
 :ID:       116
 :FOUND:    2026-12-15
@@ -2298,7 +2311,7 @@ Not yet fixed.
 
 - *Proposed fix*: the analysis sees a part through a case's value. The same refinement written within the branch, =(r | Record part -> ?ps .. = forall ps (fn p => p ∈ Labelled) | otherwise = true)=, is read today.
 
-**** OPEN A type given as a value, naming the caller's refinement, is not found in another module
+**** OPEN [#D] A type given as a value, naming the caller's refinement, is not found in another module
 :PROPERTIES:
 :ID:       104
 :FOUND:    2026-12-14
@@ -2319,7 +2332,7 @@ Not yet fixed.
 
 - *Proposed fix*: a type given as a value has its names read where it is written. =Big= alone is passed as its closure, asked where it is defined, and holds today.
 
-**** OPEN In ML, a number has no minus
+**** OPEN [#D] In ML, a number has no minus
 :PROPERTIES:
 :ID:       93
 :FOUND:    2026-12-14
@@ -2336,7 +2349,7 @@ Not yet fixed.
 
 - *Proposed fix*: =~= negates, SML's sign, =~1= a negative number and =~x= any operand negated, its word =negate=. =-= stays subtraction only, and =-1= is refused with a hint naming =~1=.
 
-**** OPEN In ML, a parameter typed by its own name's type is refused
+**** OPEN [#B] In ML, a parameter typed by its own name's type is refused
 :PROPERTIES:
 :ID:       88
 :FOUND:    2026-12-14
@@ -2359,7 +2372,7 @@ Not yet fixed.
 
 - *Proposed fix*: a refinement's name is kept as written, so a type and a value that differ only in case stay two names. The same cause lies behind gap 135, and behind the capitals in gap 78's message.
 
-**** OPEN An import's case hint writes an import ML cannot spell
+**** OPEN [#B] An import's case hint writes an import ML cannot spell
 :PROPERTIES:
 :ID:       86
 :FOUND:    2026-12-14
@@ -2379,7 +2392,7 @@ Not yet fixed.
 
 - *Proposed fix*: the hint says to rename the file.
 
-**** OPEN In ML, a key named where a value's name stands is translated, and names no key
+**** OPEN [#A] In ML, a key named where a value's name stands is translated, and names no key
 :PROPERTIES:
 :ID:       79
 :FOUND:    2026-12-13
@@ -2403,7 +2416,7 @@ Not yet fixed.
 
 - *Left*: =image='s path, until names are kept as ML writes them.
 
-**** OPEN A value named in a relation's argument is written as a type's name
+**** OPEN [#C] A value named in a relation's argument is written as a type's name
 :PROPERTIES:
 :ID:       78
 :FOUND:    2026-12-13
@@ -2489,7 +2502,7 @@ Not yet fixed.
 
 - *Waits on*: the error codes' redesign, which replaces the scheme.
 
-**** OPEN Code health
+**** OPEN [#E] Code health
 :PROPERTIES:
 :ID:       13
 :FOUND:    2026-10-12
@@ -2526,7 +2539,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the refusal points to what the warning does, a case on the condition, =c | true = … | otherwise = …=.
 
-- *Fix*: the refusal says "when is no form of its own: a condition is a case on it, cond | true = result | otherwise = …", as =WRN0001= does, and its blurb offers a type as the head, =x | Has key = …=, or the case on the condition. (jj =wvxpqmry=)
+- *Fix*: the refusal says "when is no form of its own: a condition is a case on it, cond | true = result | otherwise = …", as =WRN0001= does, and its blurb offers a type as the head, =x | Has key = …=, or the case on the condition. (jj =xptqmvry=)
 
 **** FIXED ouro validate offers merge, which is not implemented
 :PROPERTIES:
@@ -4174,7 +4187,7 @@ Fixed in 0.8.0.1.
 
 - *Fix*: every type mismatch of a value that is not data expects =data=, and draws the tree, data required and the value's kind given. A function is "a function, not data". The tree opens only the branches that lead to a mark. ([[https://github.com/protocol-oberon/ouro/commit/3d462cd][3d462cd]])
 
-**** FIXED [#C] An attribute pair among array values has no hint
+**** FIXED An attribute pair among array values has no hint
 :PROPERTIES:
 :ID:       18
 :FOUND:    2026-10-12
@@ -5341,6 +5354,8 @@ Times in ms.
 :END:
 
 Against =bench/results/0.9.0.0.csv=, with =--fail-if-slower 20=: of the 215 it holds, none is slower beyond the gate, 74 are faster, by 6% to 27%, one 7% slower and 140 the same. The switch to ML was meant to change no time, and this is the gate's verdict. These figures are kept as measured, in =bench/results/0.10.0.0.csv=.
+
+The release's own gate, on 2026-12-27 with the stack as tagged, ran against =bench/results/0.10.0.0.csv= with =--fail-if-slower 20=. Of 223, 199 passed and 24 fixtures near a millisecond did not, by 5% to 148%, most of them among the run's first thirty. Every =hoard= and =arrays= benchmark passed. Run again on their own, 23 of the 24 were the same as the baseline or within 10% of it. The last, =concept-painting-1=, was 27% over once and the same as the baseline in three runs after, with =--stdev 5=. No benchmark is slower, and the baseline stands.
 
 0.9.0.0 has no heading here, and its baseline no =arrays= group: it was recorded from a run of =fixtures= and =hoard= alone. So the gate could not see =len in map= become 4.8 times 0.8.0.0's (/2026-12-24: len in map/, above), found only by comparing with 0.8.0.0 and fixed before this run. 0.10.0.0's is the first baseline since 0.8.0.0 to hold every group.
 
