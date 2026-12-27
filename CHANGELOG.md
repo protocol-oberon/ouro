@@ -116,7 +116,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   addition: `the` and its plural `members` (the value a type determines, 0.10.x), `absurd`
   (the branch no value reaches, 0.10.x), `establish` and `admitted` (goals for the model),
   `doctest` (a function's example, run at every build), `subset` (`⊆`'s word, arrays keeping
-  `array/subset`) and `negate` (`~`'s word). No function, parameter, `where` binding, `fn` parameter or binder may be named one, each
+  `array/subset`), `negate` (`~`'s word) and `rec` (`let rec` and `refinement rec`, a procedure or
+  a refinement on a cycle of calls) <!-- ulnnqyls -->. No function, parameter, `where` binding, `fn` parameter or binder may be named one, each
   refused where it is written with the form it is kept for and a name to use instead; a key
   may be one, keys being data, `members = […]`, `Record members -> ?m ..`, and so may a longer
   name, `the_one`. A key after `has` in an expression is still read as a name (gap 79), so

@@ -508,7 +508,8 @@ reserved =
     , ("admitted",  ("admitted, a goal's state, taken as given", "was_admitted"))
     , ("doctest",   ("doctest, a function's example, run at every build", "an_example"))
     , ("subset",    ("subset, ⊆'s word, a type within another; for arrays, array/subset", "is_subset"))
-    , ("negate",    ("negate, ~'s word, a number negated", "negated")) ]
+    , ("negate",    ("negate, ~'s word, a number negated", "negated"))
+    , ("rec",       ("let rec and refinement rec, a procedure or a refinement on a cycle of calls", "recursive")) ]
 
 -- A name that is a reserved word, refused where it is written, at the start of the name
 reservedName :: Int -> Text -> Parsec Layout Text Text

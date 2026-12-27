@@ -367,6 +367,7 @@ reservedWords = Group "ML parser: the words reserved for the forms to come"
     , ("a function named doctest",                refused "line 1, col 5" "'doctest' is reserved" "let doctest = 1")
     , ("or subset, pointing arrays to theirs",    refused "line 1, col 5" "for arrays, array/subset" "let subset = 1")
     , ("or negate",                               refused "line 1, col 5" "'negate' is reserved" "let negate = 1")
+    , ("or rec, for let rec and refinement rec",  refused "line 1, col 5" "'rec' is reserved for the form to come, let rec" "let rec = 1")
     , ("a name suggested in its place",           refused "line 1, col 5" "name it otherwise, group_members" "let members g = g")
     , ("a key may be one",                        writes (ml [ "let f (r : Record members -> ?m ..) = m", "let out : Document =", "  the = 1", "  r = f (members = 2)", "  s = (members = 1) ∈ Has members" ])
                                                          "{\"the\": 1, \"r\": 2, \"s\": true}")
