@@ -3,7 +3,7 @@ Error [BLD0000]: Unknown Build Setting
   │
 1 │ let package : Document = (sorces = "src")
   │ ^
-  │ Setting: :sorces
+  │ Setting: sorces
   │ 
 
 package.ouro's settings are sources, outputs, documents, ouro, prelude. Perhaps you meant 'sources'.

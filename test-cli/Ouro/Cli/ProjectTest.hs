@@ -59,7 +59,7 @@ packageFiles = Group "Builds: package.ouro"
     , ("an unknown setting suggests the nearest",   packageFails "let package : Document = (sorces = \"src\")" "BLD0000" ["unknownSetting = \"sorces\"", "Perhaps you meant 'sources'"])
     , (":prelude names the project's prelude",      readsPrelude "let package : Document = (prelude = \"rijks/prelude\")" (Just "rijks/prelude"))
     , ("without it, ouro/prelude",                  readsPrelude "let package : Document = (sources = \"src\")" Nothing)
-    , (":prelude is a text",                        packageFails "let package : Document = (prelude = 1)" "TYP0000" ["The package setting :prelude is a String."])
+    , (":prelude is a text",                        packageFails "let package : Document = (prelude = 1)" "TYP0000" ["The package setting prelude is a text."])
     , ("and is suggested",                          packageFails "let package : Document = (prelud = \"house\")" "BLD0000" ["Perhaps you meant 'prelude'"])
     , (":name is not a setting",                    packageFails "let package : Document = (name = \"p\")" "BLD0000" ["unknownSetting = \"name\""])
     , (":documents chooses the graphs built",          readsGraphs "let package : Document = (documents = [ \"people/person\" | \"places/tate\" ])" (Just ["people/person", "places/tate"]))
@@ -79,8 +79,8 @@ packageFiles = Group "Builds: package.ouro"
     , ("the package takes no parameters",           packageFails "let package (x : Text) : Document = (sources = x)" "BLD0008" ["parameterCount = 1"])
     , ("inputs is reserved",                        packageFails "let inputs = 1\nlet package : Document = (sources = \"src\")" "BLD0010" ["reservedName = \"inputs\""])
     , ("so are build and exports",                  packageFailsTimes 2 "let build = 1\nlet exports = 1\nlet package : Document = (sources = \"src\")")
-    , ("a setting of the wrong type",               packageFails "let package : Document = (sources = 1)" "TYP0000" ["The package setting :sources is a String", "a Number"])
-    , (":sources is one folder, not an Array",      packageFails "let package : Document = (sources = [ \"src\" | \"lib\" ])" "TYP0000" ["The package setting :sources is a String", "Array"])
+    , ("a setting of the wrong type",               packageFails "let package : Document = (sources = 1)" "TYP0000" ["The package setting sources is a text", "a Number"])
+    , (":sources is one folder, not an Array",      packageFails "let package : Document = (sources = [ \"src\" | \"lib\" ])" "TYP0000" ["The package setting sources is a text", "Array"])
     , ("the value is a record of settings",         packageFails "let package : Document = \"src\"" "TYP0000" ["a record of settings"])
     , ("every wrong setting is reported",           packageFailsTimes 3 "let package : Document = (sorces = \"src\"; outputs = 1; ouro = \"1.0\")")
     , ("every wrong declaration is reported",       packageFailsTimes 3 "let f = 1\nlet g : Document = (a = 1)\nlet build = 1\nlet package : Document = (sources = \"src\")")
@@ -183,7 +183,7 @@ vendoredLibraries = Group "Builds: vendored libraries"
     , ("or of another library",                     projectFailsWith "vendor-overlap-library" [ person "vendor/a/b/people.ouro", person "vendor/b/people.ouro", ("main.ouro", "let g : Document =\n  r = 1") ]
                                                                      "BLD0013" ["overlapName = \"b\""])
     , ("a library's package.ouro is checked",       projectFailsWith "vendor-package" [ ("vendor/tate/package.ouro", "let package : Document = (sources = 1)"), ("main.ouro", "let g : Document =\n  r = 1") ]
-                                                                     "TYP0000" ["The package setting :sources is a String"])
+                                                                     "TYP0000" ["The package setting sources is a text"])
     , ("and its source folder must exist",          projectFailsWith "vendor-no-sources" [ ("vendor/tate/package.ouro", "let package : Document = (sources = \"src\")"), ("main.ouro", "let g : Document =\n  r = 1") ]
                                                                      "BLD0005" ["sourceFolder = \"src\""])
     , ("an import spelt in another case",           importCase "vendor-case" [ person "People.ouro", ("main.ouro", "import people\nlet g : Document =\n  r = people/person \"A\"") ]

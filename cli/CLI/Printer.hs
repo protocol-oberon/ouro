@@ -437,7 +437,7 @@ splitErrorContext = \case
 
     Build (UnknownBuildSetting setting)
         -> ("Unknown Build Setting"
-           , [ labeled "Setting: " (pretty (":" <> setting)) ]
+           , [ labeled "Setting: " (pretty setting) ]
            , Nothing
            )
 

@@ -309,6 +309,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
+- A package setting of the wrong type is told as ML writes it, `The package setting sources is a
+  text.`, expecting `a text`, and an unknown setting is labelled as written, `Setting: sorces`,
+  where they wrote the Lisp's `:sources`, `String` and `:sorces` (gap 149). <!-- lnklmmvv -->
 - A function written in place and followed by arguments, `(fn x => x + 1) 2`, is refused where it
   is written, with the hint to name it or give it its argument with `|>`, where it was the
   function itself, its arguments dropped without a word (gap 168). <!-- rtqkxtnu -->

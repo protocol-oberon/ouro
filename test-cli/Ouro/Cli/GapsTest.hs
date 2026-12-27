@@ -48,14 +48,6 @@ openGaps = Group "Known gaps: the command line, open, as they behave today"
                                                         run <- evalIO (ouro dir ["build"])
                                                         exitCode run === ExitFailure 1
                                                         assert ("in the folders aat, linked-art, ouro and std" `T.isInfixOf` T.unwords (T.words (plain (err run)))))
-    , ("gap 149: a package setting of the wrong type is named as the Lisp wrote it, :sources, a String",
-          projectFailsWith "gap-149" [ ("package.ouro", "let package : Document = (sources = 1)"), ("main.ouro", "let g : Document =\n  r = 1") ]
-                           "TYP0000" ["The package setting :sources is a String", "string"])
-    , ("gap 149: and an unknown setting is labelled with the Lisp's colon, :sorces", withTests 1 . property $ do
-                                                        dir <- evalIO (writeFolder "gap-149-unknown" [ ("package.ouro", "let package : Document = (sorces = \"src\")"), ("main.ouro", "let g : Document =\n  r = 1") ])
-                                                        run <- evalIO (ouro dir ["build"])
-                                                        exitCode run === ExitFailure 1
-                                                        assert ("Setting: :sorces" `T.isInfixOf` plain (err run)))
     , ("gap 27: a renamed graph's old output is left", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "build-stale" [ ("main.ouro", "let g : Document =\n  r = 1") ])
                                                         _   <- evalIO (ouro dir ["build"])
@@ -75,7 +67,23 @@ openGaps = Group "Known gaps: the command line, open, as they behave today"
 -- Fixed gaps, newest first: the behaviour each is now, and the pin of what it was, negated
 fixedGaps :: Group
 fixedGaps = Group "Known gaps: the command line, fixed, as they behave now and no longer"
-    [ ("gap 170 (fixed): a refinement given the wrong number of arguments is named as a type, counted without its subject", withTests 1 . property $ do
+    [ ("gap 149 (fixed): a package setting of the wrong type is named as ML writes it, sources, a text",
+          projectFailsWith "gap-149" [ ("package.ouro", "let package : Document = (sources = 1)"), ("main.ouro", "let g : Document =\n  r = 1") ]
+                           "TYP0000" ["The package setting sources is a text.", "a text"])
+    , ("gap 149 (fixed): and an unknown setting is labelled as it is written, sorces", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-149-unknown" [ ("package.ouro", "let package : Document = (sorces = \"src\")"), ("main.ouro", "let g : Document =\n  r = 1") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert ("Setting: sorces" `T.isInfixOf` plain (err run)))
+    , ("gap 149 (was): a package setting of the wrong type is named as the Lisp wrote it, :sources, a String", fixedGap $
+          projectFailsWith "gap-149-was" [ ("package.ouro", "let package : Document = (sources = 1)"), ("main.ouro", "let g : Document =\n  r = 1") ]
+                           "TYP0000" ["The package setting :sources is a String", "string"])
+    , ("gap 149 (was): and an unknown setting is labelled with the Lisp's colon, :sorces", fixedGap . withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-149-unknown-was" [ ("package.ouro", "let package : Document = (sorces = \"src\")"), ("main.ouro", "let g : Document =\n  r = 1") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert ("Setting: :sorces" `T.isInfixOf` plain (err run)))
+    , ("gap 170 (fixed): a refinement given the wrong number of arguments is named as a type, counted without its subject", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-170" [ ("main.ouro", "refinement Aat-Term (n : Natural) =\n  doc \"A term.\"\n  Size n\nlet catalogue : Document =\n  r = [ 1 ] in Aat-Term") ])
                                                         run <- evalIO (ouro dir ["build"])
                                                         exitCode run === ExitFailure 1
