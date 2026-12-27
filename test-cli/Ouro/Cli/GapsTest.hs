@@ -38,11 +38,6 @@ openGaps = Group "Known gaps: the command line, open, as they behave today"
                                                         let said = T.unwords (T.words (plain (err run)))
                                                         assert ("is not named in kebab-case" `T.isInfixOf` said)
                                                         assert ("Perhaps rename it 'bad-name'" `T.isInfixOf` said))
-    , ("gap 158: a parse error's expecting line is printed outside the diagnostic's frame", withTests 1 . property $ do
-                                                        dir <- evalIO (writeFolder "gap-158" [ ("main.ouro", "let Dated = 1\nlet g : Document =\n  r = 1") ])
-                                                        run <- evalIO (ouro dir ["build"])
-                                                        exitCode run === ExitFailure 1
-                                                        assert (any ("expecting" `T.isPrefixOf`) (T.lines (plain (err run)))))
     , ("gap 149: a package setting of the wrong type is named as the Lisp wrote it, :sources, a String",
           projectFailsWith "gap-149" [ ("package.ouro", "let package : Document = (sources = 1)"), ("main.ouro", "let g : Document =\n  r = 1") ]
                            "TYP0000" ["The package setting :sources is a String", "string"])
@@ -65,7 +60,17 @@ openGaps = Group "Known gaps: the command line, open, as they behave today"
 -- Fixed gaps, newest first: the behaviour each is now, and the pin of what it was, negated
 fixedGaps :: Group
 fixedGaps = Group "Known gaps: the command line, fixed, as they behave now and no longer"
-    [ ("gap 157 (fixed): WRN0010 and WRN0020 name the type Value as ML writes it", withTests 1 . property $ do
+    [ ("gap 158 (fixed): a parse error's expecting line is printed in the frame, under the caret", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-158" [ ("main.ouro", "let Dated = 1\nlet g : Document =\n  r = 1") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert (any ("  │     expecting" `T.isPrefixOf`) (T.lines (plain (err run)))))
+    , ("gap 158 (was): a parse error's expecting line is printed outside the diagnostic's frame", fixedGap . withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-158-was" [ ("main.ouro", "let Dated = 1\nlet g : Document =\n  r = 1") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert (any ("expecting" `T.isPrefixOf`) (T.lines (plain (err run)))))
+    , ("gap 157 (fixed): WRN0010 and WRN0020 name the type Value as ML writes it", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-157" [ ("main.ouro", "let f (x : a) : Number = 1\nrefinement Any =\n  doc \"Anything.\"\n  Value\nlet g : Document =\n  r = f 2") ])
                                                         run <- evalIO (ouro dir ["build"])
                                                         exitCode run === ExitSuccess

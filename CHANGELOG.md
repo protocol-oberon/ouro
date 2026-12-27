@@ -309,6 +309,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
+- A parse error's every line is printed in the diagnostic's frame, under its caret, where its
+  `expecting …` line was printed at the left margin (gap 158). <!-- mlzxzxko -->
 - WRN0010 and WRN0020 name the type `Value` as ML writes it, where they wrote the Lisp's `value`:
   "declared over Value", "Perhaps write Value" (gap 157). <!-- tvrtvvxk -->
 - A relation's argument computed in `( )` may hold an assertion, `date/Before ("1900-01-01T00:00:00Z"

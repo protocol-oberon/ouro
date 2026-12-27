@@ -240,10 +240,10 @@ splitErrorContext = \case
            , Nothing
            )
 
+    -- One detail a line, so that each is aligned under the caret: a parse error's "expecting" among them
     Syntax (LexicalError lexeme)
         -> ( "Lexical Error"
-           , [ highlightDiagnostic lexeme
-             ]
+           , map highlightDiagnostic (T.lines lexeme)
            , Nothing
            )
     Syntax (UnbalancedDelimiter expected actual)
