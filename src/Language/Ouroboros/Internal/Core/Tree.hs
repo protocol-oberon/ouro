@@ -100,6 +100,11 @@ readType = \case
         | otherwise
         -> Left (Hole pos hole)
 
+    -- A value asserted where a type takes one, Gt (3 :: Number): its singleton met with the type
+    -- asserted, the one value if it is in that type, and nothing if not
+    Form _ [Symbol _ "assert", value, written]
+        -> Inter <$> readType value <*> readType written
+
     -- ∪ and ∩ of two types or more, associative, so one set however many are written, folded
     -- right so the first is asked first; ∖ of two, which no chain of means without a convention.
     -- By their names as the infix pass writes them.

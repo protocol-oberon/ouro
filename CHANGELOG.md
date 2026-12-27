@@ -309,6 +309,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
+- A relation's argument computed in `( )` may hold an assertion, `date/Before ("1900-01-01T00:00:00Z"
+  :: Date)` and `Gt (3 :: Number)`, where it was refused as no value written. The value is
+  required to be in the type asserted of it, and one outside it is a type error inside the type,
+  asked or asserted, never the answer that the value is outside (gap 156). <!-- zvzskvkq -->
 - The package settings are named as ML writes them, in BLD0005 (`package.ouro's sources is a
   folder beside it`), BLD0015 (`or lower ouro, the setting`), BLD0016 (`The package setting
   ouro`), the error for `documents` not an array (now `as in [ "people/person" ]`) and `ouro build

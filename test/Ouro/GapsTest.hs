@@ -25,14 +25,7 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 156: a relation's argument computed in ( ) holding an assertion is refused", mlFailsToParse (ml
-          [ "let out : Document ="
-          , "  a = (\"1863-01-01T00:00:00Z\" :: Date) ∈ date/Before (\"1900-01-01T00:00:00Z\" :: Date)" ]))
-    , ("gap 156: named, the same argument is read", mlCompiles (ml
-          [ "let limit = \"1900-01-01T00:00:00Z\" :: Date"
-          , "let out : Document ="
-          , "  a = (\"1863-01-01T00:00:00Z\" :: Date) ∈ date/Before limit" ]) "{\"a\": true}")
-    , ("gap 154: with of an array is refused in the Lisp's word, inlay", mlFails (ml
+    [ ("gap 154: with of an array is refused in the Lisp's word, inlay", mlFails (ml
           [ "let out : Document ="
           , "  r = [ 1 | 2 ] with k = 3" ]) ["a valid Record to inlay into the current Record scope"])
     , ("gap 154: and so is an include of one",     mlFails (ml
@@ -198,7 +191,21 @@ openGaps = Group "Known gaps: open, as they behave today"
 -- Fixed gaps, newest first: the behaviour each is now, and the pin of what it was, negated
 fixedGaps :: Group
 fixedGaps = Group "Known gaps: fixed, as they behave now and no longer"
-    [ ("gap 155 (fixed): a where's binding may not shadow a name of the where around it", mlFails (ml
+    [ ("gap 156 (fixed): a relation's argument computed in ( ) may hold an assertion", mlCompiles (ml
+          [ "let out : Document ="
+          , "  a = (\"1863-01-01T00:00:00Z\" :: Date) ∈ date/Before (\"1900-01-01T00:00:00Z\" :: Date)"
+          , "  b = 5 ∈ Gt (3 :: Number)" ]) "{\"a\": true, \"b\": true}")
+    , ("gap 156 (fixed): and so may a parameter's type", mlCompiles (ml
+          [ "let f (x : Gt (3 :: Number)) = x"
+          , "let out : Document ="
+          , "  a = f 5" ]) "{\"a\": 5}")
+    , ("gap 156 (fixed): an assertion that fails there is a type error, asked or asserted", mlFails (ml
+          [ "let out : Document ="
+          , "  a = 5 ∈ Gt (\"x\" :: Number)" ]) ["expectedRefinement = \"Number\""])
+    , ("gap 156 (was): a relation's argument computed in ( ) holding an assertion is refused", fixedGap $ mlFailsToParse (ml
+          [ "let out : Document ="
+          , "  a = (\"1863-01-01T00:00:00Z\" :: Date) ∈ date/Before (\"1900-01-01T00:00:00Z\" :: Date)" ]))
+    , ("gap 155 (fixed): a where's binding may not shadow a name of the where around it", mlFails (ml
           [ "let out : Document ="
           , "  r = a + b"
           , "  where a = b"

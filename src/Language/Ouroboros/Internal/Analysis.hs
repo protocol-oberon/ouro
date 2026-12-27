@@ -717,6 +717,10 @@ relationIn pos name args sizes scope =
         R.Applied f fargs
             | Just (Signature _ _ _ _ Nothing) <- Map.lookup f builtinSignatures
                    -> all written fargs
+        -- A value asserted, Gt (3 :: Number), its singleton met with the type asserted
+        R.Inter one other
+            | written one || written other
+                   -> True
         arg        -> namedValue scope arg
 
     relations   = [ n | (n, Signature _ _ _ _ (Just _)) <- Map.toList builtinSignatures ]

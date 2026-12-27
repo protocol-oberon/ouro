@@ -375,9 +375,11 @@ checkApplied ev role _ typePos pos name written v = do
 
         _valuesGiven
             -> fmap sequence (traverse valueGiven args) >>= \case
+                   -- An argument refused, an assertion in it among them: an error inside the type,
+                   -- given to the relation at its place, never the answer that the value is outside
                    Just values
-                       | err : _ <- [ err | err@(EvalError _) <- values ]
-                       -> pure err
+                       | (place, err) : _ <- [ (place, err) | (place, err@(EvalError _)) <- zip [2 ..] values ]
+                       -> pure (throughStep (Q.Step typePos (Q.Given name place) (R.Applied name args)) err)
                        | otherwise
                        -> runRelation ev typePos name (v : values) <&> \case
                               Primitive (I.Boolean True)  -> v
@@ -396,7 +398,26 @@ checkApplied ev role _ typePos pos name written v = do
         R.Applied f fargs -> fmap sequence (traverse valueGiven fargs) >>= \case
                                  Just values -> Just <$> runRelation ev typePos f values
                                  Nothing     -> pure Nothing
+
+        -- A value asserted, Gt (3 :: Number): the value, required to be in the type asserted, a
+        -- type error at the argument if it is not
+        R.Inter one other
+            | givesValue one   -> asserted one other
+            | givesValue other -> asserted other one
+
         _notAValue        -> pure Nothing
+
+    -- The value given, required in the type asserted of it; the meet's two sides in either order,
+    -- as a type's normal form may write them
+    asserted given ty = valueGiven given >>= \case
+        Just value -> Just <$> checkValue ev Q.Assertion ty typePos typePos value
+        Nothing    -> pure Nothing
+
+    -- A value written, or a built-in computing one, Gt (limit + 1); never a relation, a type
+    givesValue = \case
+        R.Is _         -> True
+        R.Applied f _  -> maybe True (isNothing . signatureRelation) (Map.lookup f builtinSignatures)
+        _notOne        -> False
 
     -- Outside, the relation as it was given its values, (gt 9) for (gt n): the type checked
     outside args rule =
