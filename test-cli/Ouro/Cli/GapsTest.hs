@@ -22,7 +22,12 @@ import           Utils                (fixedGap)
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: the command line, open, as they behave today"
-    [ ("gap 157: WRN0010 and WRN0020 name the type Value as the Lisp wrote it, value", withTests 1 . property $ do
+    [ ("gap 158: a parse error's expecting line is printed outside the diagnostic's frame", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-158" [ ("main.ouro", "let Dated = 1\nlet g : Document =\n  r = 1") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert (any ("expecting" `T.isPrefixOf`) (T.lines (plain (err run)))))
+    , ("gap 157: WRN0010 and WRN0020 name the type Value as the Lisp wrote it, value", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-157" [ ("main.ouro", "let f (x : a) : Number = 1\nrefinement Any =\n  doc \"Anything.\"\n  Value\nlet g : Document =\n  r = f 2") ])
                                                         run <- evalIO (ouro dir ["build"])
                                                         exitCode run === ExitSuccess
