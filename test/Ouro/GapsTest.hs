@@ -25,7 +25,13 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 150: a key an include holds, written again after it, moves to the end", mlCompiles (ml
+    [ ("gap 151: an infinite number is in Data when asked", mlCompiles (ml
+          [ "let out : Document ="
+          , "  r = (1e308 * 10) ∈ Data" ]) "{\"r\": true}")
+    , ("gap 151: but refused as no finite number in a document", mlFails (ml
+          [ "let out : Document ="
+          , "  r = 1e308 * 10" ]) ["a finite Number"])
+    , ("gap 150: a key an include holds, written again after it, moves to the end", mlCompiles (ml
           [ "let base = (a = 1; b = 2; c = 3)"
           , "let out : Document ="
           , "  r ="
