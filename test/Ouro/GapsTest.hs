@@ -18,7 +18,8 @@ import           Language.Ouroboros                (LinterWarning (..), Semantic
                                                     WarningContext (..), defaultOptions, smartWarningCode, validate)
 import qualified Language.Ouroboros.Internal.Types as R
 import           Utils                             (compilesToJSON, compilesWithoutWarnings, emitsExactly, failsWith,
-                                                    failsWithout, fixedGap, importsFailAt, importsFailTimes, ml, mlCompiles,
+                                                    failsWithout, fixedGap, importsFailAt, importsFailTimes, importsFailWith,
+                                                    importsToJSON, ml, mlCompiles,
                                                     mlFails, mlFailsToParse, mlFailsWithout, mlWarns, printsWith, refusedWith,
                                                     warnsWith)
 
@@ -26,7 +27,11 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 168: a function written in place and given an argument is the function, the argument dropped", mlFails (ml
+    [ ("gap 169: an imported refinement given arguments is refused as unknown", importsFailWith ["Unknown refinement: vector/Vector"] [vectors]
+          "import vector\nlet rgb (c : vector/Vector Number 3) = c\nlet g : Document =\n  r = rgb [ 1 2 3 ]\n")
+    , ("gap 169: one with no parameters is read", importsToJSON [vectors]
+          "import vector\nlet g : Document =\n  r = 1863 ∈ vector/Year\n" "{\"r\": true}")
+    , ("gap 168: a function written in place and given an argument is the function, the argument dropped", mlFails (ml
           [ "let out : Document ="
           , "  r = (fn x => x + 1) 2" ]) ["TypeMismatch", "a procedure"])
     , ("gap 168: named, the same function is called", mlCompiles (ml
@@ -889,6 +894,18 @@ labelledAsked = ml
     , "  <r ∈ Record label -> ?l .. : (l :: Text) == \"x\">"
     , "let g : Document ="
     , "  r = (label = 1) ∈ Labelled" ]
+
+-- A module exporting a refinement with parameters, Vector, and one without, Year
+vectors :: (T.Text, T.Text)
+vectors = ("vector", ml
+    [ "export Vector"
+    , "       Year"
+    , "refinement Vector (P : Refinement) (n : Natural) ="
+    , "  doc \"An array of exactly n elements, each in P.\""
+    , "  Array P ∩ Size n"
+    , "refinement Year ="
+    , "  doc \"A year.\""
+    , "  Integer" ])
 
 -- A module exporting a refinement as a type
 exportsTitled :: T.Text
