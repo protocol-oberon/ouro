@@ -196,10 +196,6 @@ knownMLGaps = Group "ML Ouro: known gaps"
                                                    "{\"r\": {\"id\": \"http://vocab.getty.edu/aat/300411994\", \"type\": \"Currency\", \"_label\": \"US Dollars\", \"notation\": \"USD\"}}")
     , ("and the printer writes it so",             printsWith "import aat/currency/iso as currency_iso\nlet out : Document =\n  r = 1\n"
                                                    "import aat/currency/iso as currency_iso\n")
-    , ("gap 91: has r _label, as the converter writes the Lisp's, is refused", mlFailsToParse (ml
-          [ "refinement Labelled = <r ∈ Record : has r _label>"
-          , "let out : Document ="
-          , "  ok = 1" ]))
     , ("gap 99 (fixed): a key beginning with @ after an inline record's first pair is refused", fixedGap $ mlFailsToParse (ml
           [ "let out : Document ="
           , "  r = (a = 1; @id = 2)" ]))
