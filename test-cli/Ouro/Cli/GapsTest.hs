@@ -22,7 +22,12 @@ import           Utils                (fixedGap)
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: the command line, open, as they behave today"
-    [ ("gap 149: a package setting of the wrong type is named as the Lisp wrote it, :sources, a String",
+    [ ("gap 161: SCP0006 names the bundled folder linked_art in the compiler's spelling, linked-art", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-161" [ ("main.ouro", "import std/txt\nlet g : Document =\n  r = 1") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert ("in the folders aat, linked-art, ouro and std" `T.isInfixOf` T.unwords (T.words (plain (err run)))))
+    , ("gap 149: a package setting of the wrong type is named as the Lisp wrote it, :sources, a String",
           projectFailsWith "gap-149" [ ("package.ouro", "let package : Document = (sources = 1)"), ("main.ouro", "let g : Document =\n  r = 1") ]
                            "TYP0000" ["The package setting :sources is a String", "string"])
     , ("gap 149: and an unknown setting is labelled with the Lisp's colon, :sorces", withTests 1 . property $ do
