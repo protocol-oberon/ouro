@@ -342,12 +342,22 @@ checkDefined ev role typePos pos name arguments v = outsideSlot ev typePos name 
 -- constant, (size n), (gt cutoff), so a value a refinement is given is passed on as its singleton.
 checkApplied :: Evaluator -> Q.Role -> R.Type -> SourcePos -> SourcePos -> Text -> [R.Type] -> L.Expr -> EvalM L.Expr
 checkApplied ev role _ typePos pos name written v = do
-    bound   <- traverse (boundHere ev typePos) written
-    defined <- definedAt ev name
+    bound    <- traverse (boundHere ev typePos) written
+    defined  <- definedAt ev name
+    imported <- case M.splitQualified name of
+                    Just _  -> boundValue ev typePos name
+                    Nothing -> pure Nothing
     case (sequence bound, defined, Map.lookup name builtinSignatures) of
         -- A name bound to an error, an earlier argument refused: that refusal, the one error
         (Left err, _, _)
             -> pure err
+
+        -- A refinement another module gives, vector/Vector Number 3: asked where it is defined,
+        -- its name that module's, its arguments as they are bound here, the calls being made kept
+        (Right args, _, _)
+            | Just (FunctionClosure definedIn M.Refinement (given, _) _ _ _) <- imported
+            -> local (\here -> definedIn & L.callStack .~ (here ^. L.callStack))
+                     (checkDefined ev role typePos pos given args v)
 
         (Right args, True, _)
             -> checkDefined ev role typePos pos name args v

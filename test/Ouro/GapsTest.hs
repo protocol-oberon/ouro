@@ -27,11 +27,7 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 169: an imported refinement given arguments is refused as unknown", importsFailWith ["Unknown refinement: vector/Vector"] [vectors]
-          "import vector\nlet rgb (c : vector/Vector Number 3) = c\nlet g : Document =\n  r = rgb [ 1 2 3 ]\n")
-    , ("gap 169: one with no parameters is read", importsToJSON [vectors]
-          "import vector\nlet g : Document =\n  r = 1863 ∈ vector/Year\n" "{\"r\": true}")
-    , ("gap 168: a function written in place and given an argument is the function, the argument dropped", mlFails (ml
+    [ ("gap 168: a function written in place and given an argument is the function, the argument dropped", mlFails (ml
           [ "let out : Document ="
           , "  r = (fn x => x + 1) 2" ]) ["TypeMismatch", "a procedure"])
     , ("gap 168: named, the same function is called", mlCompiles (ml
@@ -224,7 +220,14 @@ openGaps = Group "Known gaps: open, as they behave today"
 -- Fixed gaps, newest first: the behaviour each is now, and the pin of what it was, negated
 fixedGaps :: Group
 fixedGaps = Group "Known gaps: fixed, as they behave now and no longer"
-    [ ("gap 156 (fixed): a relation's argument computed in ( ) may hold an assertion", mlCompiles (ml
+    [ ("gap 169 (fixed): an imported refinement may be given arguments", importsToJSON [vectors]
+          "import vector\nlet rgb (c : vector/Vector Number 3) = c\nlet g : Document =\n  r = rgb [ 1 2 3 ]\n  s = [ 1 2 ] ∈ vector/Vector Number 3\n  y = 1863 ∈ vector/Year\n"
+          "{\"r\": [1, 2, 3], \"s\": false, \"y\": true}")
+    , ("gap 169 (fixed): outside it, the refinement's doc is the rule", importsFailWith ["An array of exactly n elements, each in P."] [vectors]
+          "import vector\nlet rgb (c : vector/Vector Number 3) = c\nlet g : Document =\n  r = rgb [ 1 2 ]\n")
+    , ("gap 169 (was): an imported refinement given arguments is refused as unknown", fixedGap $ importsFailWith ["Unknown refinement: vector/Vector"] [vectors]
+          "import vector\nlet rgb (c : vector/Vector Number 3) = c\nlet g : Document =\n  r = rgb [ 1 2 3 ]\n")
+    , ("gap 156 (fixed): a relation's argument computed in ( ) may hold an assertion", mlCompiles (ml
           [ "let out : Document ="
           , "  a = (\"1863-01-01T00:00:00Z\" :: Date) ∈ date/Before (\"1900-01-01T00:00:00Z\" :: Date)"
           , "  b = 5 ∈ Gt (3 :: Number)" ]) "{\"a\": true, \"b\": true}")

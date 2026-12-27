@@ -309,6 +309,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
+- An imported refinement may be given arguments, `vector/Vector Number 3`, where it was refused as
+  an unknown refinement. It is asked where it is defined, as one without parameters is, its
+  arguments checked against its parameters (gap 169). <!-- vwnqzrvr -->
 - A diagnostic's detail too long for its line continues in the frame, after the gutter and under
   the caret, where the part wrapped was printed at the left margin (gap 166). <!-- vywypnup -->
 - WRN0003 and SCP0000 explain themselves in ML's terms. WRN0003 says a function named after a
