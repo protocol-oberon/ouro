@@ -22,7 +22,14 @@ import           Utils                (fixedGap)
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: the command line, open, as they behave today"
-    [ ("gap 149: a package setting of the wrong type is named as the Lisp wrote it, :sources, a String",
+    [ ("gap 157: WRN0010 and WRN0020 name the type Value as the Lisp wrote it, value", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-157" [ ("main.ouro", "let f (x : a) : Number = 1\nrefinement Any =\n  doc \"Anything.\"\n  Value\nlet g : Document =\n  r = f 2") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitSuccess
+                                                        let said = T.unwords (T.words (plain (err run)))
+                                                        assert ("Perhaps write value, or the type meant" `T.isInfixOf` said)
+                                                        assert ("is declared over value, which says nothing" `T.isInfixOf` said))
+    , ("gap 149: a package setting of the wrong type is named as the Lisp wrote it, :sources, a String",
           projectFailsWith "gap-149" [ ("package.ouro", "let package : Document = (sources = 1)"), ("main.ouro", "let g : Document =\n  r = 1") ]
                            "TYP0000" ["The package setting :sources is a String", "string"])
     , ("gap 27: a renamed graph's old output is left", withTests 1 . property $ do
