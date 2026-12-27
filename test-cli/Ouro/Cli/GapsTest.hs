@@ -25,6 +25,11 @@ openGaps = Group "Known gaps: the command line, open, as they behave today"
     [ ("gap 149: a package setting of the wrong type is named as the Lisp wrote it, :sources, a String",
           projectFailsWith "gap-149" [ ("package.ouro", "let package : Document = (sources = 1)"), ("main.ouro", "let g : Document =\n  r = 1") ]
                            "TYP0000" ["The package setting :sources is a String", "string"])
+    , ("gap 149: and an unknown setting is labelled with the Lisp's colon, :sorces", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-149-unknown" [ ("package.ouro", "let package : Document = (sorces = \"src\")"), ("main.ouro", "let g : Document =\n  r = 1") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert ("Setting: :sorces" `T.isInfixOf` plain (err run)))
     , ("gap 27: a renamed graph's old output is left", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "build-stale" [ ("main.ouro", "let g : Document =\n  r = 1") ])
                                                         _   <- evalIO (ouro dir ["build"])
