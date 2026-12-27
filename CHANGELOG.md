@@ -309,6 +309,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
+- `when` written as a call is refused pointing to a case on the condition, `cond | true = result |
+  otherwise = …`, as WRN0001 does, where it pointed to `x | When (cond) = result`, the form WRN0001
+  retires (gap 171). <!-- xptqmvry -->
 - `ouro validate` no longer offers `merge`, which its help listed and which only printed that it
   was not implemented (gap 162). <!-- vqsoolwv -->
 - SCP0006 names the bundled folders as an import writes them, `aat, linked_art, ouro and std`,

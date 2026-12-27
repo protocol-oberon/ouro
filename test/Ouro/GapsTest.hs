@@ -27,15 +27,7 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 171: when refused points to When heading a branch, itself deprecated", mlFails (ml
-          [ "let out : Document ="
-          , "  r = when true 1" ]) ["x | When (cond) = result"])
-    , ("gap 171: and that form compiles, warned of as deprecated", mlWarns (ml
-          [ "let out : Document ="
-          , "  r = 3"
-          , "    | When (true) = 1"
-          , "    | otherwise = 0" ]) "When c heading a branch")
-    , ("gap 165: the library's public modules take a LoadEnv they do not export", withTests 1 . property $ do
+    [ ("gap 165: the library's public modules take a LoadEnv they do not export", withTests 1 . property $ do
           let exports = T.takeWhile (/= ')') . snd . T.breakOn "\n( "
           library <- evalIO (TIO.readFile "src/Language/Ouroboros.hs")
           build   <- evalIO (TIO.readFile "src/Language/Ouroboros/Build.hs")
@@ -199,7 +191,18 @@ openGaps = Group "Known gaps: open, as they behave today"
 -- Fixed gaps, newest first: the behaviour each is now, and the pin of what it was, negated
 fixedGaps :: Group
 fixedGaps = Group "Known gaps: fixed, as they behave now and no longer"
-    [ ("gap 154 (fixed): with of an array is refused naming the forms that take a record", mlFails (ml
+    [ ("gap 171 (fixed): when refused points to a case on the condition, as its warning does", mlFails (ml
+          [ "let out : Document ="
+          , "  r = when true 1" ]) ["cond | true = result | otherwise"])
+    , ("gap 171 (fixed): and the case it points to compiles", mlCompiles (ml
+          [ "let out : Document ="
+          , "  r = true"
+          , "    | true = 1"
+          , "    | otherwise = 0" ]) "{\"r\": 1}")
+    , ("gap 171 (was): when refused points to When heading a branch, itself deprecated", fixedGap $ mlFails (ml
+          [ "let out : Document ="
+          , "  r = when true 1" ]) ["x | When (cond) = result"])
+    , ("gap 154 (fixed): with of an array is refused naming the forms that take a record", mlFails (ml
           [ "let out : Document ="
           , "  r = [ 1 | 2 ] with k = 3" ]) ["a record, which with and include take"])
     , ("gap 154 (fixed): and so is an include of one", mlFails (ml

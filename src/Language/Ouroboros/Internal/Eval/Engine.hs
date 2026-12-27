@@ -457,10 +457,10 @@ evalExpr expr = do
                           & EvalError
                           & pure
 
-        -- (when cond) is the head of a case branch; anywhere else it is misplaced
+        -- when is no form of its own: a condition is asked with a case on it, a value with a type
         S.Form pos (S.Symbol _ "when" : _)
-            -> lexicalError "when is written as the head of a case branch, with one condition: x | When (cond) = result."
-               & withBlurb "Perhaps write x | Has key = \"yes\" | otherwise = \"no\", the head a type."
+            -> lexicalError "when is no form of its own: a condition is a case on it, cond | true = result | otherwise = …."
+               & withBlurb "Perhaps write x | Has key = \"yes\" | otherwise = \"no\", the head a type, or cond | true = \"yes\" | otherwise = \"no\"."
                & OuroError pos
                & EvalError
                & pure

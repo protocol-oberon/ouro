@@ -1296,7 +1296,7 @@ conditions = Group "Case: conditions"
                                                                 "{\"r\": 1}")
     , ("a condition must be a Boolean",          failsWith "expectedRefinement = \"Boolean\""
                                                            "let g : Document =\n  r = 5\n        | When 1 = \"a\"\n        | otherwise = \"b\"\n")
-    , ("when outside a case is an error",        failsWith "when is written as the head of a case branch"
+    , ("when outside a case is an error",        failsWith "when is no form of its own: a condition is a case on it"
                                                            "let g : Document =\n  r = when true\n")
     , ("when can name a function",               compilesToJSON "let when x = x\nlet g : Document =\n  r = when 1\n"
                                                            "{\"r\": 1}")
