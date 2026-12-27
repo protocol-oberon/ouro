@@ -309,6 +309,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
+- `ouro validate` no longer offers `merge`, which its help listed and which only printed that it
+  was not implemented (gap 162). <!-- vqsoolwv -->
 - SCP0006 names the bundled folders as an import writes them, `aat, linked_art, ouro and std`,
   where it wrote `linked-art`, which ML reads as a subtraction (gap 161). <!-- xtxlrxsp -->
 - `with` or `include` of a value that is no record is refused expecting `a record, which with and

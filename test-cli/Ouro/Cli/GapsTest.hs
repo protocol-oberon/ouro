@@ -36,13 +36,6 @@ openGaps = Group "Known gaps: the command line, open, as they behave today"
                                                         assert ("Invalid ISO 8601 Timestamp format for \"begin_of_the_begin\"" `T.isInfixOf` err span')
                                                         other <- evalIO (ouro dir ["validate", "other.json"])
                                                         exitCode other === ExitSuccess)
-    , ("gap 162: ouro validate offers merge, which is not implemented", withTests 1 . property $ do
-                                                        dir <- evalIO (writeFolder "gap-162" [ json, ("more.json", "{\"c\": 3}") ])
-                                                        helped <- evalIO (ouro dir ["validate", "--help"])
-                                                        assert ("merge" `T.isInfixOf` out helped)
-                                                        run <- evalIO (ouro dir ["validate", "in.json", "merge", "more.json"])
-                                                        exitCode run === ExitFailure 1
-                                                        assert ("'validate merge' is not implemented yet" `T.isInfixOf` err run))
     , ("gap 27: a renamed graph's old output is left", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "build-stale" [ ("main.ouro", "let g : Document =\n  r = 1") ])
                                                         _   <- evalIO (ouro dir ["build"])
@@ -62,7 +55,22 @@ openGaps = Group "Known gaps: the command line, open, as they behave today"
 -- Fixed gaps, newest first: the behaviour each is now, and the pin of what it was, negated
 fixedGaps :: Group
 fixedGaps = Group "Known gaps: the command line, fixed, as they behave now and no longer"
-    [ ("gap 161 (fixed): SCP0006 names the bundled folders as an import writes them, linked_art", withTests 1 . property $ do
+    [ ("gap 162 (fixed): ouro validate offers only what it does, indent", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-162" [ json, ("more.json", "{\"c\": 3}") ])
+                                                        helped <- evalIO (ouro dir ["validate", "--help"])
+                                                        assert (not ("merge" `T.isInfixOf` (out helped <> err helped)))
+                                                        assert ("indent" `T.isInfixOf` (out helped <> err helped))
+                                                        run <- evalIO (ouro dir ["validate", "in.json", "merge", "more.json"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert (not ("not implemented" `T.isInfixOf` err run)))
+    , ("gap 162 (was): ouro validate offers merge, which is not implemented", fixedGap . withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-162-was" [ json, ("more.json", "{\"c\": 3}") ])
+                                                        helped <- evalIO (ouro dir ["validate", "--help"])
+                                                        assert ("merge" `T.isInfixOf` out helped)
+                                                        run <- evalIO (ouro dir ["validate", "in.json", "merge", "more.json"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert ("'validate merge' is not implemented yet" `T.isInfixOf` err run))
+    , ("gap 161 (fixed): SCP0006 names the bundled folders as an import writes them, linked_art", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-161" [ ("main.ouro", "import std/txt\nlet g : Document =\n  r = 1") ])
                                                         run <- evalIO (ouro dir ["build"])
                                                         exitCode run === ExitFailure 1
@@ -200,23 +208,17 @@ fixedGaps = Group "Known gaps: the command line, fixed, as they behave now and n
                                                         exitCode run === ExitFailure 1
                                                         assert ("Compilation Error:" `T.isInfixOf` plain (err run))
                                                         out run === "")
-    , ("gap 38 (fixed): and so is merge, not implemented", withTests 1 . property $ do
+    , ("gap 38 (fixed): and so is an argument it does not take", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-38-merge" [ json ])
                                                         run <- evalIO (ouro dir ["validate", "in.json", "merge", "in.json"])
                                                         exitCode run === ExitFailure 1
-                                                        assert ("Error: 'validate merge' is not implemented yet." `T.isInfixOf` plain (err run))
+                                                        assert ("Invalid argument" `T.isInfixOf` plain (err run))
                                                         out run === "")
     , ("gap 38 (was): invalid JSON is reported on stdout", fixedGap . withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "validate-invalid" [ ("bad.json", "{\"a\":") ])
                                                         run <- evalIO (ouro dir ["validate", "bad.json"])
                                                         exitCode run === ExitFailure 1
                                                         assert ("Compilation Error:" `T.isInfixOf` plain (out run))
-                                                        err run === "")
-    , ("gap 38 (was): merge is not implemented, on stdout", fixedGap . withTests 1 . property $ do
-                                                        dir <- evalIO (writeFolder "validate-merge" [ json ])
-                                                        run <- evalIO (ouro dir ["validate", "in.json", "merge", "in.json"])
-                                                        exitCode run === ExitFailure 1
-                                                        assert ("Error: 'validate merge' is not implemented yet." `T.isInfixOf` plain (out run))
                                                         err run === "")
     , ("gap 37 (fixed): a diagnostic written to a file is plain text", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-37" [ ("main.ouro", "let g : Document =\n  r = 1 / 0") ])

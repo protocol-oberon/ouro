@@ -90,12 +90,6 @@ runValidate (ValidateCommand fp op sp sc) =
     content <- readSourceOrExit fp
     case sc of
         Just (Indent i) -> validated content (PrinterOptions { indentSpacing = i })
-
-        Just (Merge _)  -> do
-                           -- TODO! Fail loudly until merge is implemented
-                           hPutStrLn stderr "Error: 'validate merge' is not implemented yet."
-                           exitFailure
-
         Nothing         -> validated content defaultOptions
     where
     -- With -o the JSON is written to that file; without it, to stdout and nothing else, so it

@@ -25,7 +25,6 @@ import           System.FilePath    (takeDirectory, (</>))
 import           System.IO          (IOMode (..), withFile)
 import           System.Process     (CreateProcess (..), StdStream (..), proc,
                                      waitForProcess, withCreateProcess)
-import           Utils              (fixedGap)
 
 
 -- ouro build, run as a user runs it, in a project of its own
@@ -169,12 +168,6 @@ validates = Group "CLI: ouro validate"
                                                         run <- evalIO (ouro dir ["validate", "bad.json"])
                                                         exitCode run === ExitFailure 1
                                                         assert ("Compilation Error:" `T.isInfixOf` plain (err run))
-                                                        out run === "")
-    , ("and so is merge, not implemented",          withTests 1 . property $ do
-                                                        dir <- evalIO (writeFolder "validate-merge-err" [ json ])
-                                                        run <- evalIO (ouro dir ["validate", "in.json", "merge", "in.json"])
-                                                        exitCode run === ExitFailure 1
-                                                        assert ("Error: 'validate merge' is not implemented yet." `T.isInfixOf` plain (err run))
                                                         out run === "")
     ]
     where

@@ -62,9 +62,7 @@ pValidate = Validate <$> pValidateCommand
 
     pTargetTransform :: Parser TargetTransform
     pTargetTransform = subparser
-                     ( command "indent" (info pIndent (progDesc "Format the JSON with specific indentation"))
-                    <> command "merge"  (info pMerge  (progDesc "Merge another JSON file into the validation path"))
-                     )
+                     ( command "indent" (info pIndent (progDesc "Format the JSON with specific indentation")) )
 
     pIndent :: Parser TargetTransform
     pIndent =  Indent
@@ -74,12 +72,6 @@ pValidate = Validate <$> pValidateCommand
                            <> help "Indentation spaces"
                            <> value 2
                             )
-
-    pMerge :: Parser TargetTransform
-    pMerge =  Merge
-          <$> argument str ( metavar "MERGE_FILE"
-                          <> help "The second JSON file to merge"
-                           )
 
 pVersion :: Parser (a -> a)
 pVersion = infoOption ("Ouro v" <> showVersion version)

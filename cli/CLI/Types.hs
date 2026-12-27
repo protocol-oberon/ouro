@@ -23,5 +23,4 @@ data ValidateCommand = ValidateCommand
 
 data TargetTransform
     = Indent Int
-    | Merge  FilePath  -- Second input fp
     deriving (Show)
