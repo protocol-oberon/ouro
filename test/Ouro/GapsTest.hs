@@ -25,7 +25,11 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 152: a document's value may be a number", mlCompiles "let out : Document = 1" "1")
+    [ ("gap 153: validate reads a null and writes it back", withTests 1 . property $
+                                                    fmap (T.isInfixOf "\"a\": null" . TL.toStrict)
+                                                         (validate "t.json" "{\"a\": null}" defaultOptions)
+                                                    === Right True)
+    , ("gap 152: a document's value may be a number", mlCompiles "let out : Document = 1" "1")
     , ("gap 152: or a text",                       mlCompiles "let out : Document = \"Olympia\"" "\"Olympia\"")
     , ("gap 152: and Document is no refinement to ask", mlFails (ml
           [ "let out : Document ="
