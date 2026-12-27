@@ -157,7 +157,7 @@ notInPrelude name prelude =
 -- A name that is a key of a record around it says so: a record's pairs are data, and name nothing.
 unboundName :: Text -> Bool -> [Text] -> ErrorContext
 unboundName name aKey inScope =
-    withBlurb ( "'" <> valueName name <> "' is not bound here: no binding of a where or a let, parameter around it, "
+    withBlurb ( "'" <> valueName name <> "' is not bound here: no parameter, let or where around it, "
              <> "function of this module or built-in has that name." <> suggestion
               )
               (unboundIdentifier name)
@@ -857,14 +857,13 @@ warningBlurb = \case
         <> "Perhaps remove the parentheses: " <> val <> ", if a single value is intended."
 
     Lint (ShadowedBuiltin kind name Nothing)
-        -> "A function named after a built-in or a special form replaces it throughout the file, as a definition does in Scheme: "
-        <> "a built-in in calls, in case guards and under any symbol it is also written with (= is eq, ∪ is union), "
-        <> "a special form wherever it is called.\n\n"
+        -> "A function named after a built-in replaces it throughout the module: in calls, in case heads and under "
+        <> "any operator it is also written as.\n\n"
         <> "Perhaps choose another name for the " <> kind <> ", unless replacing '" <> name <> "' is intended."
 
     Lint (ShadowedBuiltin kind name (Just prelude))
-        -> "A function named after a name the module's prelude, " <> prelude <> ", puts in scope replaces it throughout the file, "
-        <> "as a definition does in Scheme: in calls, in case guards and under any symbol it is also written with (= is eq, ∪ is union).\n\n"
+        -> "A function named after a name the module's prelude, " <> prelude <> ", puts in scope replaces it throughout "
+        <> "the module: in calls, in case heads and under any operator it is also written as.\n\n"
         <> "Perhaps choose another name for the " <> kind <> ", unless replacing '" <> name <> "' is intended."
 
     Lint (NotSnakeCase _ _ suggested)

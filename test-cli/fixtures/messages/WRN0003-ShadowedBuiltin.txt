@@ -8,7 +8,6 @@ Warning [WRN0003]: The procedure 'max' replaces ouro/prelude's 'max'
   │ 
 
 A function named after a name the module's prelude, ouro/prelude, puts in scope replaces it
-throughout the file, as a definition does in Scheme: in calls, in case guards and under any symbol it
-is also written with (= is eq, ∪ is union).
+throughout the module: in calls, in case heads and under any operator it is also written as.
 
 Perhaps choose another name for the procedure, unless replacing 'max' is intended.

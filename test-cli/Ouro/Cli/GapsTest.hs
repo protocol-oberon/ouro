@@ -22,16 +22,7 @@ import           Utils                (fixedGap)
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: the command line, open, as they behave today"
-    [ ("gap 160: WRN0003 and SCP0000 explain themselves in the Lisp's terms, Scheme, = as eq, a symbol", withTests 1 . property $ do
-                                                        shadow <- evalIO (writeFolder "gap-160-shadow" [ ("main.ouro", "let max x = x\nlet g : Document =\n  r = max 1") ])
-                                                        warned <- evalIO (ouro shadow ["build"])
-                                                        let said = T.unwords (T.words (plain (err warned)))
-                                                        assert ("as a definition does in Scheme" `T.isInfixOf` said)
-                                                        assert ("(= is eq, ∪ is union)" `T.isInfixOf` said)
-                                                        unbound <- evalIO (writeFolder "gap-160-unbound" [ ("main.ouro", "let g : Document =\n  r = nope") ])
-                                                        refused <- evalIO (ouro unbound ["build"])
-                                                        assert ("Expected: a defined symbol" `T.isInfixOf` plain (err refused)))
-    , ("gap 149: a package setting of the wrong type is named as the Lisp wrote it, :sources, a String",
+    [ ("gap 149: a package setting of the wrong type is named as the Lisp wrote it, :sources, a String",
           projectFailsWith "gap-149" [ ("package.ouro", "let package : Document = (sources = 1)"), ("main.ouro", "let g : Document =\n  r = 1") ]
                            "TYP0000" ["The package setting :sources is a String", "string"])
     , ("gap 27: a renamed graph's old output is left", withTests 1 . property $ do
@@ -53,7 +44,24 @@ openGaps = Group "Known gaps: the command line, open, as they behave today"
 -- Fixed gaps, newest first: the behaviour each is now, and the pin of what it was, negated
 fixedGaps :: Group
 fixedGaps = Group "Known gaps: the command line, fixed, as they behave now and no longer"
-    [ ("gap 159 (fixed): WRN0004 asks a value for snake_case, bad_name", withTests 1 . property $ do
+    [ ("gap 160 (fixed): WRN0003 and SCP0000 explain themselves in ML's terms, a module, an operator, a name", withTests 1 . property $ do
+                                                        shadow <- evalIO (writeFolder "gap-160-shadow" [ ("main.ouro", "let max x = x\nlet g : Document =\n  r = max 1") ])
+                                                        warned <- evalIO (ouro shadow ["build"])
+                                                        let said = T.unwords (T.words (plain (err warned)))
+                                                        assert ("replaces it throughout the module: in calls, in case heads and under any operator" `T.isInfixOf` said)
+                                                        unbound <- evalIO (writeFolder "gap-160-unbound" [ ("main.ouro", "let g : Document =\n  r = nope") ])
+                                                        refused <- evalIO (ouro unbound ["build"])
+                                                        assert ("Expected: a name bound here" `T.isInfixOf` plain (err refused)))
+    , ("gap 160 (was): WRN0003 and SCP0000 explain themselves in the Lisp's terms, Scheme, = as eq, a symbol", fixedGap . withTests 1 . property $ do
+                                                        shadow <- evalIO (writeFolder "gap-160-shadow-was" [ ("main.ouro", "let max x = x\nlet g : Document =\n  r = max 1") ])
+                                                        warned <- evalIO (ouro shadow ["build"])
+                                                        let said = T.unwords (T.words (plain (err warned)))
+                                                        assert ("as a definition does in Scheme" `T.isInfixOf` said)
+                                                        assert ("(= is eq, ∪ is union)" `T.isInfixOf` said)
+                                                        unbound <- evalIO (writeFolder "gap-160-unbound-was" [ ("main.ouro", "let g : Document =\n  r = nope") ])
+                                                        refused <- evalIO (ouro unbound ["build"])
+                                                        assert ("Expected: a defined symbol" `T.isInfixOf` plain (err refused)))
+    , ("gap 159 (fixed): WRN0004 asks a value for snake_case, bad_name", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-159" [ ("main.ouro", "let badName = 1\nlet g : Document =\n  r = badName") ])
                                                         run <- evalIO (ouro dir ["build"])
                                                         exitCode run === ExitSuccess

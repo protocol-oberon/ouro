@@ -3,9 +3,9 @@ Error [SCP0000]: Unbound Identifier
   │
 3 │   r = nope
   │       ^
-  │       Expected: a defined symbol
+  │       Expected: a name bound here
   │       Got:      nope
   │ 
 
-'nope' is not bound here: no binding of a where or a let, parameter around it, function of this module or
-built-in has that name.
+'nope' is not bound here: no parameter, let or where around it, function of this module or built-in has
+that name.

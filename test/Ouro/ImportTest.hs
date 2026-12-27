@@ -242,7 +242,7 @@ housePreludes = Group "Modules: a project's own prelude"
     , ("a name it does not pass on is unbound",    housedFails ["ScopeError", "variableName = \"( * )\""] "let g : Document =\n  a = 2 * 3\n")
     , ("and named as ouro/prelude's",              housedFails ["it is ouro/prelude's, and this project's prelude, house, does not pass it on", "Perhaps add prelude/( * ) to house's exports"]
                                                                "let g : Document =\n  a = 2 * 3\n")
-    , ("a name of neither is unbound as ever",     housedFails ["'nope' is not bound here: no binding of a where or a let"] "let g : Document =\n  a = nope 1\n")
+    , ("a name of neither is unbound as ever",     housedFails ["'nope' is not bound here: no parameter, let or where around it"] "let g : Document =\n  a = nope 1\n")
     , ("a function named after its name warns",    housedWarns "The procedure 'greet' replaces house's 'greet'" "let greet x = x\nlet g : Document =\n  a = greet 1\n")
     , ("but not after one it leaves out",          housedQuiet "let max x = x\nlet g : Document =\n  a = max 1\n")
     , ("nor in a module it imports, for its own",  housedQuiet "let g : Document =\n  a = double 1\n")

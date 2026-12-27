@@ -1383,7 +1383,7 @@ specialFormsAreBindings = Group "Special forms are bindings, as in Scheme"
                                                                    "{\"r\": 1}")
     , ("a let, throughout its module",           compilesToJSON "let array x = x + 1\nlet g : Document =\n  r = array 1\n"
                                                                    "{\"r\": 2}")
-    , ("with a warning, as for a built-in",         warnsWith "or a special form replaces it throughout the file"
+    , ("with a warning, as for a built-in",         warnsWith "named after a built-in replaces it throughout the module"
                                                               "let array x = x + 1\nlet g : Document =\n  r = [ 1 ]\n")
     , ("and its calls have its arity",           failsWith "IncorrectArity"
                                                               "let array x = x\nlet h = array 1 2\nlet g : Document =\n  r = 1\n")

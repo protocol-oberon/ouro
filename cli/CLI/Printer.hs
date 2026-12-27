@@ -334,7 +334,7 @@ splitErrorContext = \case
 
     Scope (ScopeError var)
         -> ( "Unbound Identifier"
-           , [ labeled "Expected: " "a defined symbol"
+           , [ labeled "Expected: " "a name bound here"
              , labeled "Got:      " (pretty var)
              ]
            , Nothing

@@ -309,6 +309,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
+- WRN0003 and SCP0000 explain themselves in ML's terms. WRN0003 says a function named after a
+  built-in or the prelude's name replaces it "throughout the module: in calls, in case heads and
+  under any operator it is also written as", where it compared it to Scheme and said `=` is `eq`.
+  SCP0000 expects "a name bound here", not "a defined symbol" (gap 160). <!-- youvkpoq -->
 - WRN0004 asks a value named with capitals for snake_case, "not named in snake_case", "Perhaps
   rename it 'bad_name'", where it asked for the Lisp's kebab-case, `bad-name`, which ML reads as a
   subtraction (gap 159). <!-- totzlvom -->
