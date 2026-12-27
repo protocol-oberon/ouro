@@ -31,13 +31,6 @@ openGaps = Group "Known gaps: the command line, open, as they behave today"
                                                         unbound <- evalIO (writeFolder "gap-160-unbound" [ ("main.ouro", "let g : Document =\n  r = nope") ])
                                                         refused <- evalIO (ouro unbound ["build"])
                                                         assert ("Expected: a defined symbol" `T.isInfixOf` plain (err refused)))
-    , ("gap 159: WRN0004 asks ML for kebab-case, bad-name, which reads as subtraction", withTests 1 . property $ do
-                                                        dir <- evalIO (writeFolder "gap-159" [ ("main.ouro", "let badName = 1\nlet g : Document =\n  r = badName") ])
-                                                        run <- evalIO (ouro dir ["build"])
-                                                        exitCode run === ExitSuccess
-                                                        let said = T.unwords (T.words (plain (err run)))
-                                                        assert ("is not named in kebab-case" `T.isInfixOf` said)
-                                                        assert ("Perhaps rename it 'bad-name'" `T.isInfixOf` said))
     , ("gap 149: a package setting of the wrong type is named as the Lisp wrote it, :sources, a String",
           projectFailsWith "gap-149" [ ("package.ouro", "let package : Document = (sources = 1)"), ("main.ouro", "let g : Document =\n  r = 1") ]
                            "TYP0000" ["The package setting :sources is a String", "string"])
@@ -60,7 +53,21 @@ openGaps = Group "Known gaps: the command line, open, as they behave today"
 -- Fixed gaps, newest first: the behaviour each is now, and the pin of what it was, negated
 fixedGaps :: Group
 fixedGaps = Group "Known gaps: the command line, fixed, as they behave now and no longer"
-    [ ("gap 158 (fixed): a parse error's expecting line is printed in the frame, under the caret", withTests 1 . property $ do
+    [ ("gap 159 (fixed): WRN0004 asks a value for snake_case, bad_name", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-159" [ ("main.ouro", "let badName = 1\nlet g : Document =\n  r = badName") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitSuccess
+                                                        let said = T.unwords (T.words (plain (err run)))
+                                                        assert ("is not named in snake_case" `T.isInfixOf` said)
+                                                        assert ("Perhaps rename it 'bad_name'" `T.isInfixOf` said))
+    , ("gap 159 (was): WRN0004 asks ML for kebab-case, bad-name, which reads as subtraction", fixedGap . withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-159-was" [ ("main.ouro", "let badName = 1\nlet g : Document =\n  r = badName") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitSuccess
+                                                        let said = T.unwords (T.words (plain (err run)))
+                                                        assert ("is not named in kebab-case" `T.isInfixOf` said)
+                                                        assert ("Perhaps rename it 'bad-name'" `T.isInfixOf` said))
+    , ("gap 158 (fixed): a parse error's expecting line is printed in the frame, under the caret", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-158" [ ("main.ouro", "let Dated = 1\nlet g : Document =\n  r = 1") ])
                                                         run <- evalIO (ouro dir ["build"])
                                                         exitCode run === ExitFailure 1

@@ -480,7 +480,7 @@ importedModules = Group "Modules: imported modules, in memory"
                                                                        "import needy\nlet g : Document =\n  r = 1\n")
     , ("a missing module and a broken one",        importsFailWithEach ["missingModule = \"nope\"", "unexpected '+'"] [unparsed]
                                                                        "import nope\nimport unparsed\nlet g : Document =\n  r = 1\n")
-    , ("a module's warnings reach the importer",   importsWarnTimes 1 "The procedure 'badName' is not named in kebab-case" [badlyNamed]
+    , ("a module's warnings reach the importer",   importsWarnTimes 1 "The procedure 'badName' is not named in snake_case" [badlyNamed]
                                                                     "import badly_named\nlet g : Document =\n  r = badly_named/badName\n")
 
       -- Names
@@ -696,7 +696,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
     , ("as is a broken module",                    importsFailTimes 1 [unparsed] "import unparsed\nlet g : Document =\n  a = unparsed/f\n  b = 1 / 0\n")
 
       -- Warnings inside a module are reported in its file
-    , ("a warning inside a module",                importsWarnIn "badly-named.ouro" "The procedure 'badName' is not named in kebab-case" [("badly-named", "export badName\nlet badName = 1\n")]
+    , ("a warning inside a module",                importsWarnIn "badly-named.ouro" "The procedure 'badName' is not named in snake_case" [("badly-named", "export badName\nlet badName = 1\n")]
                                                                  "import badly_named\nlet g : Document =\n  r = badly_named/badName\n")
 
       -- A module says where it was looked for, and std/… is always the bundled module

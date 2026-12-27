@@ -309,6 +309,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
+- WRN0004 asks a value named with capitals for snake_case, "not named in snake_case", "Perhaps
+  rename it 'bad_name'", where it asked for the Lisp's kebab-case, `bad-name`, which ML reads as a
+  subtraction (gap 159). <!-- totzlvom -->
 - A parse error's every line is printed in the diagnostic's frame, under its caret, where its
   `expecting …` line was printed at the left margin (gap 158). <!-- mlzxzxko -->
 - WRN0010 and WRN0020 name the type `Value` as ML writes it, where they wrote the Lisp's `value`:

@@ -1,0 +1,11 @@
+Warning [WRN0004]: The procedure 'badName' is not named in snake_case
+  ┌── │WRN0004-NotSnakeCase.ouro:4:1│
+  │
+4 │ let badName = 1
+  │ ^
+  │ Snake_case: bad_name
+  │ 
+
+Values are named in snake_case: lowercase words joined by '_'. Keys may be named as their data needs.
+
+Perhaps rename it 'bad_name'.

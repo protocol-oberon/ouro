@@ -28,7 +28,7 @@ import qualified Language.Ouroboros.Internal.Core.Value         as L
 import           Language.Ouroboros.Internal.Diagnostic.Message (bodyIsAType, bodyOfTrue, booleanInSignature,
                                                                  branchOutside, conservesNothing, crossingHeads,
                                                                  deprecatedSyntax, emptyRecordType, emptyType,
-                                                                 emptyTypeRequired, notKebabCase, unreachableBranch,
+                                                                 emptyTypeRequired, notSnakeCase, unreachableBranch,
                                                                  unstatedResult, parenthesisedResult,
                                                                  refinementNamedAsVariable, refinementOverValue,
                                                                  shadowedBuiltin, shadowedByWhere,
@@ -81,7 +81,7 @@ data Declared = Declared
 
 
 -- A function: named after a built-in or a special form, it replaces it, which is allowed, as
--- in Scheme, but worth saying; named in kebab-case; a record pattern among its parameters; each
+-- in Scheme, but worth saying; named in snake_case; a record pattern among its parameters; each
 -- expression of its body. Its result is one expression, and parentheses around a single plain
 -- value make it an array, (fn () ("hello")) returning ["hello"], which is rarely what was
 -- meant, unless a return type says what is meant. A refinement has a doc, the rule a value that
@@ -143,7 +143,7 @@ lintVariables functions (M.SomeFunction (M.Function _ pos name _ params resultTy
                          , v `notElem` map S.paramName params, v `Set.notMember` functions ]
 
 
--- A document: named in kebab-case, and its expression
+-- A document: named in snake_case, and its expression
 lintGraph :: Lat.Known -> Set.Set Text -> Map.Map Text R.Type -> M.HigherExpression 'M.GraphExpr -> [Finding]
 lintGraph known refinements results (M.Graph pos name expr) =
     map Right (named "document" pos name) <> lintExpression known (Declared Map.empty results Nothing refinements) expr
@@ -197,10 +197,10 @@ lintWheres = walk Set.empty
         _notBindings -> Nothing
 
 
--- A function's or a document's name, not in kebab-case
+-- A function's or a document's name, not in snake_case
 named :: Text -> SourcePos -> Text -> [OuroWarning]
 named kind pos name = case kebabCase name of
-    Just kebab -> [OuroWarning pos (notKebabCase kind name kebab)]
+    Just kebab -> [OuroWarning pos (notSnakeCase kind name kebab)]
     Nothing    -> []
 
 
@@ -692,9 +692,9 @@ emptyRecords pos = \case
     R.Named    _     -> []
 
 
--- The kebab-case spelling of a name with capitals or underscores, or Nothing when it has
--- neither. A capital after a lowercase letter or a digit starts a new word, so makePlace
--- and make_place are both make-place.
+-- The compiler's own spelling of a name with capitals or underscores, kebab-case, or Nothing
+-- when it has neither. A capital after a lowercase letter or a digit starts a new word, so
+-- makePlace is make-place, which a message writes as ML does, make_place.
 kebabCase :: Text -> Maybe Text
 kebabCase name
     | T.any (\c -> isUpper c || c == '_') name = Just (T.pack (go ' ' (T.unpack name)))

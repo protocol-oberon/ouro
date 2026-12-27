@@ -526,16 +526,16 @@ data LinterWarning
       , shadowedFrom  :: Maybe Text -- The prelude that puts the name in scope, if it is a prelude's
       }
 
-    -- LINT WARNING: NOT KEBAB CASE
-    -- Occurs when a function or a graph is named in another case, such as makePlace or
-    -- make_place. Ouro names functions and graphs in kebab-case, as Lisps do: make-place.
-    -- Attribute keys and local bindings are exempt: keys follow the data's vocabulary.
+    -- LINT WARNING: NOT SNAKE CASE
+    -- Occurs when a function or a document is named with capitals, such as makePlace. ML names
+    -- values in snake_case: make_place. Keys and local bindings are exempt: keys follow the
+    -- data's vocabulary.
     --
-    -- * Remediation: Issue warning. Suggest the kebab-case name.
-    | NotKebabCase
-      { declarationKind :: Text -- "function", "refinement" or "document"
+    -- * Remediation: Issue warning. Suggest the snake_case name.
+    | NotSnakeCase
+      { declarationKind :: Text -- "procedure", "refinement" or "document"
       , declarationName :: Text -- The name as written
-      , kebabName       :: Text -- The suggested kebab-case name
+      , suggestedName   :: Text -- The suggested name, in the compiler's spelling, make-place
       }
 
     -- LINT WARNING: SHADOWED BUNDLED MODULE (RETIRED, never raised)

@@ -85,10 +85,10 @@ plainNames = Group "Functions: names are plain symbols, in one namespace"
                                                               "let eq a b = true\nlet g : Document =\n  s = 1\n        | Eq 2 = \"guard\"\n        | otherwise = \"no\"\n")
     , ("other names do not warn",                  compilesWithoutWarnings "let mine a b = true\nlet g : Document =\n  r = mine 1 2\n")
 
-      -- Functions and graphs are named in kebab-case, with a warning otherwise
-    , ("a camelCase defn warns",                   warnsWith "Perhaps rename it 'make-place'"
+      -- Functions and documents are named in snake_case, with a warning otherwise
+    , ("a camelCase defn warns",                   warnsWith "Perhaps rename it 'make_place'"
                                                              "let makePlace = 1\nlet g : Document =\n  r = makePlace\n")
-    , ("and a document",                              warnsWith "The document 'myGraph' is not named in kebab-case"
+    , ("and a document",                              warnsWith "The document 'myGraph' is not named in snake_case"
                                                              "let g : Document =\n  r = 1\nlet myGraph : Document =\n  r = 2\n")
     , ("keys and local bindings are exempt",       compilesWithoutWarnings "let g : Document =\n  _label = \"x\"\n  myKey  = myValue\n  where myValue = 1\n")
     ]

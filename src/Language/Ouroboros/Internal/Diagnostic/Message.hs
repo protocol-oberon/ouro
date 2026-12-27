@@ -721,12 +721,12 @@ shadowedBuiltin kind name prelude = Lint $ ShadowedBuiltin
     , shadowedFrom  = valueName <$> prelude
     }
 
--- Create a warning for a function or graph name that is not kebab-case
-notKebabCase :: Text -> Text -> Text -> WarningContext
-notKebabCase kind name kebab = Lint $ NotKebabCase
+-- Create a warning for a function or document name that is not snake_case
+notSnakeCase :: Text -> Text -> Text -> WarningContext
+notSnakeCase kind name suggested = Lint $ NotSnakeCase
     { declarationKind = kind
     , declarationName = name
-    , kebabName       = kebab
+    , suggestedName   = suggested
     }
 
 -- Create a warning for a define/procedure of no parameters, which is a constant
@@ -867,10 +867,10 @@ warningBlurb = \case
         <> "as a definition does in Scheme: in calls, in case guards and under any symbol it is also written with (= is eq, ∪ is union).\n\n"
         <> "Perhaps choose another name for the " <> kind <> ", unless replacing '" <> name <> "' is intended."
 
-    Lint (NotKebabCase _ _ kebab)
-        -> "Functions and documents are named in kebab-case, as in other Lisps: lowercase words joined by '-'. "
-        <> "Attribute keys and local bindings may be named as their data needs.\n\n"
-        <> "Perhaps rename it '" <> kebab <> "'."
+    Lint (NotSnakeCase _ _ suggested)
+        -> "Values are named in snake_case: lowercase words joined by '_'. "
+        <> "Keys may be named as their data needs.\n\n"
+        <> "Perhaps rename it '" <> valueName suggested <> "'."
 
     Lint (ShadowedBundledModule name file)
         -> "A module of the project with the name of a bundled module is imported in its place: " <> file <> " replaces the bundled '" <> valueName name <> "'.\n\n"
@@ -981,7 +981,7 @@ warningSummary = \case
     Lint (ParenthesisedResult owner _)  -> "The result of '" <> owner <> "' is an array of one value"
     Lint (ShadowedBuiltin kind name Nothing)  -> "The " <> kind <> " '" <> name <> "' replaces the built-in '" <> name <> "'"
     Lint (ShadowedBuiltin kind name (Just p)) -> "The " <> kind <> " '" <> name <> "' replaces " <> p <> "'s '" <> name <> "'"
-    Lint (NotKebabCase kind name _)     -> "The " <> kind <> " '" <> name <> "' is not named in kebab-case"
+    Lint (NotSnakeCase kind name _)     -> "The " <> kind <> " '" <> name <> "' is not named in snake_case"
     Lint (ShadowedBundledModule name _) -> "The project's module '" <> valueName name <> "' replaces the bundled '" <> valueName name <> "'"
     Lint (ProcedureOfNoParameters name) -> "The procedure '" <> name <> "' takes no parameters, so it is a constant"
     Lint (UndocumentedRefinement name)  -> "The refinement '" <> name <> "' has no doc"

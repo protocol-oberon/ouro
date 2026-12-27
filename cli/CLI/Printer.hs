@@ -744,9 +744,9 @@ splitWarningContext ctx =
                , [ labeled "Replaced: " (highlightDiagnostic name), labeled "From:     " (highlightDiagnostic prelude) ]
                , Just blurb
                )
-        Lint (NotKebabCase _ _ kebab)
+        Lint (NotSnakeCase _ _ suggested)
             -> ( title
-               , [ labeled "Kebab-case: " (highlightDiagnostic kebab) ]
+               , [ labeled "Snake_case: " (highlightDiagnostic (valueName suggested)) ]
                , Just blurb
                )
         Lint (ShadowedBundledModule _ file)
