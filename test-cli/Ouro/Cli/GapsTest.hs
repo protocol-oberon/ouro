@@ -22,7 +22,13 @@ import           Utils                (fixedGap)
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: the command line, open, as they behave today"
-    [ ("gap 164: ouro validate reports an error outside the diagnostic form, with no code", withTests 1 . property $ do
+    [ ("gap 170: a refinement given the wrong number of arguments is named as a value, and counted with its subject", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-170" [ ("main.ouro", "refinement Aat-Term (n : Natural) =\n  doc \"A term.\"\n  Size n\nlet catalogue : Document =\n  r = [ 1 ] in Aat-Term") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert ("Expected: 'aat_term' takes 2 arguments" `T.isInfixOf` plain (err run))
+                                                        assert ("Got:      1 argument" `T.isInfixOf` plain (err run)))
+    , ("gap 164: ouro validate reports an error outside the diagnostic form, with no code", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-164" [ ("bad.json", "{bad") ])
                                                         run <- evalIO (ouro dir ["validate", "bad.json"])
                                                         exitCode run === ExitFailure 1
