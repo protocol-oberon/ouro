@@ -22,7 +22,14 @@ import           Utils                (fixedGap)
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: the command line, open, as they behave today"
-    [ ("gap 162: ouro validate offers merge, which is not implemented", withTests 1 . property $ do
+    [ ("gap 163: ouro validate reads Linked Art's four time-span keys as dates, and only those", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-163" [ ("span.json", "{\"begin_of_the_begin\": \"hello\"}"), ("other.json", "{\"began\": \"hello\"}") ])
+                                                        span' <- evalIO (ouro dir ["validate", "span.json"])
+                                                        exitCode span' === ExitFailure 1
+                                                        assert ("Invalid ISO 8601 Timestamp format for \"begin_of_the_begin\"" `T.isInfixOf` err span')
+                                                        other <- evalIO (ouro dir ["validate", "other.json"])
+                                                        exitCode other === ExitSuccess)
+    , ("gap 162: ouro validate offers merge, which is not implemented", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-162" [ json, ("more.json", "{\"c\": 3}") ])
                                                         helped <- evalIO (ouro dir ["validate", "--help"])
                                                         assert ("merge" `T.isInfixOf` out helped)
