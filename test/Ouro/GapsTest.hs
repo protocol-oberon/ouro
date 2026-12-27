@@ -34,15 +34,6 @@ openGaps = Group "Known gaps: open, as they behave today"
           assert ("compileUsing :: forall m. Monad m => LoadEnv m" `T.isInfixOf` library)
           assert ("buildModules :: Monad m => LoadEnv m" `T.isInfixOf` build)
           assert (not (any ("LoadEnv" `T.isInfixOf`) (map exports [library, build]))))
-    , ("gap 154: with of an array is refused in the Lisp's word, inlay", mlFails (ml
-          [ "let out : Document ="
-          , "  r = [ 1 | 2 ] with k = 3" ]) ["a valid Record to inlay into the current Record scope"])
-    , ("gap 154: and so is an include of one",     mlFails (ml
-          [ "let xs = [ 1 | 2 ]"
-          , "let out : Document ="
-          , "  r ="
-          , "    include xs"
-          , "    k = 3" ]) ["inlay"])
     , ("gap 153: validate reads a null and writes it back", withTests 1 . property $
                                                     fmap (T.isInfixOf "\"a\": null" . TL.toStrict)
                                                          (validate "t.json" "{\"a\": null}" defaultOptions)
@@ -200,7 +191,25 @@ openGaps = Group "Known gaps: open, as they behave today"
 -- Fixed gaps, newest first: the behaviour each is now, and the pin of what it was, negated
 fixedGaps :: Group
 fixedGaps = Group "Known gaps: fixed, as they behave now and no longer"
-    [ ("gap 168 (fixed): a function written in place and given arguments is refused where it is written", mlFails (ml
+    [ ("gap 154 (fixed): with of an array is refused naming the forms that take a record", mlFails (ml
+          [ "let out : Document ="
+          , "  r = [ 1 | 2 ] with k = 3" ]) ["a record, which with and include take"])
+    , ("gap 154 (fixed): and so is an include of one", mlFails (ml
+          [ "let xs = [ 1 | 2 ]"
+          , "let out : Document ="
+          , "  r ="
+          , "    include xs"
+          , "    k = 3" ]) ["a record, which with and include take"])
+    , ("gap 154 (was): with of an array is refused in the Lisp's word, inlay", fixedGap $ mlFails (ml
+          [ "let out : Document ="
+          , "  r = [ 1 | 2 ] with k = 3" ]) ["a valid Record to inlay into the current Record scope"])
+    , ("gap 154 (was): and so is an include of one", fixedGap $ mlFails (ml
+          [ "let xs = [ 1 | 2 ]"
+          , "let out : Document ="
+          , "  r ="
+          , "    include xs"
+          , "    k = 3" ]) ["inlay"])
+    , ("gap 168 (fixed): a function written in place and given arguments is refused where it is written", mlFails (ml
           [ "let out : Document ="
           , "  r = (fn x => x + 1) 2" ]) ["A function written in place is never applied"])
     , ("gap 168 (fixed): named, or given its argument with |>, it is called", mlCompiles (ml

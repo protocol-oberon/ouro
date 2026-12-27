@@ -119,8 +119,10 @@ emitProps evaluator env expressions = go expressions
 
                                                     -- 3. If it evaluated to something other than a record, throw a type mismatch
                                                     otherVal      -> let err = typeMismatch
-                                                                                   "a valid Record to inlay into the current Record scope"
+                                                                                   "a record, which with and include take"
                                                                                    (humanReadableType otherVal)
+                                                                               & withBlurb ( "with and include give a record the maplets of another: "
+                                                                                          <> "r with year = 1863, or include r as a line of a record." )
                                                                                & OuroError (S.exprPos iExpr)
                                                                      in Record (("*err*", EvalError err) : nextPairs)
 

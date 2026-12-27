@@ -309,6 +309,9 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
+- `with` or `include` of a value that is no record is refused expecting `a record, which with and
+  include take`, where it was told the Lisp's `a valid Record to inlay into the current Record
+  scope` (gap 154). <!-- uylmqkos -->
 - A package setting of the wrong type is told as ML writes it, `The package setting sources is a
   text.`, expecting `a text`, and an unknown setting is labelled as written, `Setting: sorces`,
   where they wrote the Lisp's `:sources`, `String` and `:sorces` (gap 149). <!-- lnklmmvv -->
