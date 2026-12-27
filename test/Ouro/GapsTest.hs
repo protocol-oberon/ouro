@@ -25,18 +25,7 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 155: a where inside a where's binding is read", mlCompiles (ml
-          [ "let out : Document ="
-          , "  r = a"
-          , "  where a = b"
-          , "          where b = 1" ]) "{\"r\": 1}")
-    , ("gap 155: and its binding may shadow a name of the group around it", mlCompiles (ml
-          [ "let out : Document ="
-          , "  r = a + b"
-          , "  where a = b"
-          , "          where b = 1"
-          , "        b = 2" ]) "{\"r\": 3}")
-    , ("gap 154: with of an array is refused in the Lisp's word, inlay", mlFails (ml
+    [ ("gap 154: with of an array is refused in the Lisp's word, inlay", mlFails (ml
           [ "let out : Document ="
           , "  r = [ 1 | 2 ] with k = 3" ]) ["a valid Record to inlay into the current Record scope"])
     , ("gap 154: and so is an include of one",     mlFails (ml
@@ -202,7 +191,24 @@ openGaps = Group "Known gaps: open, as they behave today"
 -- Fixed gaps, newest first: the behaviour each is now, and the pin of what it was, negated
 fixedGaps :: Group
 fixedGaps = Group "Known gaps: fixed, as they behave now and no longer"
-    [ ("gap 146 (was): null is an ordinary name, defined and read as any other", fixedGap $ mlCompiles (ml
+    [ ("gap 155 (fixed): a where's binding may not shadow a name of the where around it", mlFails (ml
+          [ "let out : Document ="
+          , "  r = a + b"
+          , "  where a = b"
+          , "          where b = 1"
+          , "        b = 2" ]) ["'b' is bound by the where around it too."])
+    , ("a where inside a where's binding is read, scoping over that binding", mlCompiles (ml
+          [ "let out : Document ="
+          , "  r = a"
+          , "  where a = b"
+          , "          where b = 1" ]) "{\"r\": 1}")
+    , ("gap 155 (was): a where's binding shadows a name of the where around it", fixedGap $ mlCompiles (ml
+          [ "let out : Document ="
+          , "  r = a + b"
+          , "  where a = b"
+          , "          where b = 1"
+          , "        b = 2" ]) "{\"r\": 3}")
+    , ("gap 146 (was): null is an ordinary name, defined and read as any other", fixedGap $ mlCompiles (ml
           [ "let null = 1"
           , "let out : Document ="
           , "  a = null" ]) "{\"a\": 1}")
@@ -514,8 +520,8 @@ fixedGaps = Group "Known gaps: fixed, as they behave now and no longer"
           [ "let out : Document ="
           , "  y     = x"
           , "  inner ="
-          , "    z = x"
-          , "    where x = \"inner\""
+          , "    z = w"
+          , "    where w = \"inner\""
           , "  where x = \"outer\"" ]) "{\"y\": \"outer\", \"inner\": {\"z\": \"inner\"}}")
     , ("gap 94 (fixed): alone, a nested record's where scopes over its lines only", importsFailAt "SCP0000" ("inline-test", 2, 11) [] [] (ml
           [ "let out : Document ="
@@ -527,8 +533,8 @@ fixedGaps = Group "Known gaps: fixed, as they behave now and no longer"
           [ "let out : Document ="
           , "  y     = x"
           , "  inner ="
-          , "    z = x"
-          , "    where x = \"inner\""
+          , "    z = w"
+          , "    where w = \"inner\""
           , "  where x = \"outer\"" ]))
     , ("gap 94 (was): alone, a nested record's where scopes over the whole document, silently", fixedGap $ mlCompiles (ml
           [ "let out : Document ="

@@ -31,7 +31,8 @@ import           Language.Ouroboros.Internal.Diagnostic.Message (bodyIsAType, bo
                                                                  emptyTypeRequired, notKebabCase, unreachableBranch,
                                                                  unstatedResult, parenthesisedResult,
                                                                  refinementNamedAsVariable, refinementOverValue,
-                                                                 shadowedBuiltin, undocumentedRefinement)
+                                                                 shadowedBuiltin, shadowedByWhere,
+                                                                 undocumentedRefinement)
 import           Language.Ouroboros.Internal.Eval.Builtins      (primitiveRegistry)
 import           Language.Ouroboros.Internal.Eval.Check         (singletonInBuiltIn, singletonValue)
 import           Language.Ouroboros.Internal.Eval.Prelude       (kernelNames)
@@ -153,6 +154,47 @@ lintGraph known refinements results (M.Graph pos name expr) =
 lintExpression :: Lat.Known -> Declared -> S.Expr -> [Finding]
 lintExpression known declared expr =
     map Right (concatMap ($ expr) [ lintFns, lintPatterns, lintHeads ]) <> lintCases known declared expr
+    <> lintWheres expr
+
+
+-- A where's bindings and the wheres inside them, read as written, a where being the form
+-- (let (%binder name value …) e) before Canon. A name a where binds that a where around it binds
+-- is refused at the inner binding, so no binding shadows another.
+lintWheres :: S.Expr -> [Finding]
+lintWheres = walk Set.empty
+    where
+    walk :: Set.Set Text -> S.Expr -> [Finding]
+    walk around = \case
+        S.Form _ [S.Symbol _ "let", S.Form _ items, body]
+            | Just bindings <- whereBindings items
+            -> inWhere around bindings body
+
+        S.Form _ exprs          -> concatMap (walk around) exprs
+        S.Chain _ first rest    -> walk around first <> concatMap (walk around . snd) rest
+        S.Asserted _ _ e        -> walk around e
+        S.Required _ _ _ e      -> walk around e
+        _leaf                   -> []
+
+    -- A where: each of its names a where around it binds is refused, and its values and its body
+    -- are read with its names added to those around them
+    inWhere :: Set.Set Text -> [(Text, SourcePos, S.Expr)] -> S.Expr -> [Finding]
+    inWhere around bindings body =
+           [ Left (OuroError at (shadowedByWhere name)) | (name, at, _) <- bindings, name `Set.member` around ]
+        <> concat [ walk within value | (_, _, value) <- bindings ]
+        <> walk within body
+        where
+        within = around <> Set.fromList [ name | (name, _, _) <- bindings ]
+
+    -- A where's bindings, each a %binder and its value, in turn
+    whereBindings :: [S.Expr] -> Maybe [(Text, SourcePos, S.Expr)]
+    whereBindings = \case
+        [] -> Just []
+
+        -- A binding: its name, where it is written, and its value
+        S.Form at [S.Symbol _ "%binder", S.Literal _ (S.Str name)] : value : rest
+            -> ((name, at, value) :) <$> whereBindings rest
+
+        _notBindings -> Nothing
 
 
 -- A function's or a document's name, not in kebab-case

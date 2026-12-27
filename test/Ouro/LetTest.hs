@@ -85,8 +85,10 @@ letAndFn = Group "Bindings: let, fn and defn"
                                                                   "{\"r\": {\"id\": \"1\", \"type\": \"Type\"}}")
     , ("a nested attribute pair never sees the outer one", failsWith "is a key of a record around it"
                                                              "let g : Document =\n  label = \"outer\"\n  inner =\n    label = label\n")
-    , ("a let binding sees the outer one",         compilesToJSON "let g : Document =\n  r = x\n      where x = x + 1\n  where x = 1\n"
+    , ("a let binding sees the outer one",         compilesToJSON "let g : Document =\n  r = y\n      where y = x + 1\n  where x = 1\n"
                                                                   "{\"r\": 2}")
+    , ("but may not rebind its name",              failsWith "is bound by the where around it too"
+                                                             "let g : Document =\n  r = x\n      where x = x + 1\n  where x = 1\n")
     , ("with nothing outside, the name is unbound", failsWith "ScopeError"
                                                              "let g : Document =\n  a = a\n")
     , ("siblings never see each other",            failsWith "is a key of a record around it"

@@ -225,6 +225,15 @@ notARefinement name =
               (lexicalError ("'" <> typeName name <> "' is a function, not a refinement, so it cannot be asserted."))
 
 
+-- A where's binding named as a binding of a where around it: no binding shadows another, so a
+-- name means one thing wherever it is read
+shadowedByWhere :: Text -> ErrorContext
+shadowedByWhere name =
+    withBlurb ( "A where's bindings and the wheres inside them bind each name once, so a name means one thing "
+             <> "wherever it is read. Perhaps name it otherwise, or use the binding around it." )
+              (lexicalError ("'" <> valueName name <> "' is bound by the where around it too."))
+
+
 cyclicDependency :: Text -> ErrorContext
 cyclicDependency var = Scope $ CyclicDependencyError { variableName = valueName var }
 

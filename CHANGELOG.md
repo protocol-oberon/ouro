@@ -301,6 +301,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `linked_art/document`, which every fixture's document now calls, and the Lisp's `(context …)`
   form is no longer met with its own message. Checking a vocabulary's context and shape is for
   the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
+- A `where` inside another `where`'s scope may not bind a name the `where` around it binds: the
+  name is refused at the inner binding, "'b' is bound by the where around it too", where it
+  silently shadowed the outer one. A name means one thing wherever it is read, so
+  `where x = x + 1` under `where x = 1` is now written with a new name, `where y = x + 1`
+  (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
 - The package settings are named as ML writes them, in BLD0005 (`package.ouro's sources is a

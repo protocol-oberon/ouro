@@ -61,10 +61,16 @@ baseline = Group "Scoping: baseline (must keep passing)"
 
 lexicalRecords :: Group
 lexicalRecords = Group "Scoping: records are data, bindings shared"
-    [ ("bindings evaluate in their own scope",    compilesToJSON "let g : Document =\n  y     = x\n  inner =\n    x = x\n    z = x\n    where x = \"inner\"\n  where x = \"outer\"\n"
+    [ ("bindings evaluate in their own scope",    compilesToJSON "let g : Document =\n  y     = x\n  inner =\n    x = w\n    z = w\n    where w = \"inner\"\n  where x = \"outer\"\n"
                                                                "{\"y\": \"outer\", \"inner\": {\"x\": \"inner\", \"z\": \"inner\"}}")
-    , ("and written on the pair's line",          compilesToJSON "let g : Document =\n  y     = x\n  inner = (x = x; z = x) where x = \"inner\"\n  where x = \"outer\"\n"
+    , ("and written on the pair's line",          compilesToJSON "let g : Document =\n  y     = x\n  inner = (x = w; z = w) where w = \"inner\"\n  where x = \"outer\"\n"
                                                                "{\"y\": \"outer\", \"inner\": {\"x\": \"inner\", \"z\": \"inner\"}}")
+      -- A name is bound once in a where and the wheres inside it, so a nested record's where may not
+      -- bind a name of the where around it
+    , ("a nested record's where may not rebind the where's around it", failsWith "is bound by the where around it too"
+                                                               "let g : Document =\n  y     = x\n  inner =\n    x = x\n    z = x\n    where x = \"inner\"\n  where x = \"outer\"\n")
+    , ("nor written on the pair's line",          failsWith "is bound by the where around it too"
+                                                               "let g : Document =\n  y     = x\n  inner = (x = x; z = x) where x = \"inner\"\n  where x = \"outer\"\n")
       -- A nested record's where is its own, so the enclosing record sees none of it (gap 94)
     , ("a nested record's where is its own alone", failsWith "variableName = \"x\""
                                                                "let g : Document =\n  y     = x\n  inner =\n    z = x\n    where x = \"inner\"\n")
