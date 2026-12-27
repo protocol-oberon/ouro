@@ -11,6 +11,7 @@ module Ouro.GapsTest
 ) where
 
 import qualified Data.Text                         as T
+import qualified Data.Text.IO                      as TIO
 import qualified Data.Text.Lazy                    as TL
 import           Hedgehog
 import           Language.Ouroboros                (LinterWarning (..), SemanticWarning (..), VocabularyWarning (..),
@@ -25,7 +26,14 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 154: with of an array is refused in the Lisp's word, inlay", mlFails (ml
+    [ ("gap 165: the library's public modules take a LoadEnv they do not export", withTests 1 . property $ do
+          let exports = T.takeWhile (/= ')') . snd . T.breakOn "\n( "
+          library <- evalIO (TIO.readFile "src/Language/Ouroboros.hs")
+          build   <- evalIO (TIO.readFile "src/Language/Ouroboros/Build.hs")
+          assert ("compileUsing :: forall m. Monad m => LoadEnv m" `T.isInfixOf` library)
+          assert ("buildModules :: Monad m => LoadEnv m" `T.isInfixOf` build)
+          assert (not (any ("LoadEnv" `T.isInfixOf`) (map exports [library, build]))))
+    , ("gap 154: with of an array is refused in the Lisp's word, inlay", mlFails (ml
           [ "let out : Document ="
           , "  r = [ 1 | 2 ] with k = 3" ]) ["a valid Record to inlay into the current Record scope"])
     , ("gap 154: and so is an include of one",     mlFails (ml
