@@ -25,7 +25,14 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 154: with of an array is refused in the Lisp's word, inlay", mlFails (ml
+    [ ("gap 156: a relation's argument computed in ( ) holding an assertion is refused", mlFailsToParse (ml
+          [ "let out : Document ="
+          , "  a = (\"1863-01-01T00:00:00Z\" :: Date) ∈ date/Before (\"1900-01-01T00:00:00Z\" :: Date)" ]))
+    , ("gap 156: named, the same argument is read", mlCompiles (ml
+          [ "let limit = \"1900-01-01T00:00:00Z\" :: Date"
+          , "let out : Document ="
+          , "  a = (\"1863-01-01T00:00:00Z\" :: Date) ∈ date/Before limit" ]) "{\"a\": true}")
+    , ("gap 154: with of an array is refused in the Lisp's word, inlay", mlFails (ml
           [ "let out : Document ="
           , "  r = [ 1 | 2 ] with k = 3" ]) ["a valid Record to inlay into the current Record scope"])
     , ("gap 154: and so is an include of one",     mlFails (ml
