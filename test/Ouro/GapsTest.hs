@@ -27,7 +27,15 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 165: the library's public modules take a LoadEnv they do not export", withTests 1 . property $ do
+    [ ("gap 171: when refused points to When heading a branch, itself deprecated", mlFails (ml
+          [ "let out : Document ="
+          , "  r = when true 1" ]) ["x | When (cond) = result"])
+    , ("gap 171: and that form compiles, warned of as deprecated", mlWarns (ml
+          [ "let out : Document ="
+          , "  r = 3"
+          , "    | When (true) = 1"
+          , "    | otherwise = 0" ]) "When c heading a branch")
+    , ("gap 165: the library's public modules take a LoadEnv they do not export", withTests 1 . property $ do
           let exports = T.takeWhile (/= ')') . snd . T.breakOn "\n( "
           library <- evalIO (TIO.readFile "src/Language/Ouroboros.hs")
           build   <- evalIO (TIO.readFile "src/Language/Ouroboros/Build.hs")
