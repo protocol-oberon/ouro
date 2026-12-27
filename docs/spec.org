@@ -2539,7 +2539,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the refusal points to what the warning does, a case on the condition, =c | true = … | otherwise = …=.
 
-- *Fix*: the refusal says "when is no form of its own: a condition is a case on it, cond | true = result | otherwise = …", as =WRN0001= does, and its blurb offers a type as the head, =x | Has key = …=, or the case on the condition. (jj =xptqmvry=)
+- *Fix*: the refusal says "when is no form of its own: a condition is a case on it, cond | true = result | otherwise = …", as =WRN0001= does, and its blurb offers a type as the head, =x | Has key = …=, or the case on the condition. ([[https://github.com/protocol-oberon/ouro/commit/411e61f][411e61f]])
 
 **** FIXED ouro validate offers merge, which is not implemented
 :PROPERTIES:
@@ -2555,7 +2555,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: =merge= is removed from the command line until it is designed.
 
-- *Fix*: =merge= is removed from the command line, its help and its parser, until it is designed. =ouro validate FILE merge OTHER= is refused as an argument it does not take, on standard error. (jj =vqsoolwv=)
+- *Fix*: =merge= is removed from the command line, its help and its parser, until it is designed. =ouro validate FILE merge OTHER= is refused as an argument it does not take, on standard error. ([[https://github.com/protocol-oberon/ouro/commit/329ae2b][329ae2b]])
 
 **** FIXED SCP0006 names the bundled folder linked_art as linked-art
 :PROPERTIES:
@@ -2575,7 +2575,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the folders are named as an import writes them, =linked_art=.
 
-- *Fix*: the folders are named as an import writes them, "The bundled modules are in the folders aat, linked_art, ouro and std". (jj =xtxlrxsp=)
+- *Fix*: the folders are named as an import writes them, "The bundled modules are in the folders aat, linked_art, ouro and std". ([[https://github.com/protocol-oberon/ouro/commit/a5adde1][a5adde1]])
 
 **** FIXED A with or an include of no record is refused in the Lisp's word, inlay
 :PROPERTIES:
@@ -2596,7 +2596,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the refusal names the form as written, =with= or =include=, and says it takes a record.
 
-- *Fix*: the refusal expects "a record, which with and include take", with a blurb giving both forms, =r with year = 1863= and =include r= as a line of a record. The two forms are one when it is raised, so the message names both. (jj =uylmqkos=)
+- *Fix*: the refusal expects "a record, which with and include take", with a blurb giving both forms, =r with year = 1863= and =include r= as a line of a record. The two forms are one when it is raised, so the message names both. ([[https://github.com/protocol-oberon/ouro/commit/2bb6328][2bb6328]])
 
 **** FIXED A package setting of the wrong type, or unknown, is named as the Lisp wrote it
 :PROPERTIES:
@@ -2616,7 +2616,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the messages written as ML writes them. =Text= is expected, the setting is named =sources=, and the value is given as other type errors give it.
 
-- *Fix*: a setting of the wrong type is told "The package setting sources is a text.", expecting "a text", and =documents= "an array of texts". An unknown setting is labelled as it is written, =Setting: sorces=. (jj =lnklmmvv=)
+- *Fix*: a setting of the wrong type is told "The package setting sources is a text.", expecting "a text", and =documents= "an array of texts". An unknown setting is labelled as it is written, =Setting: sorces=. ([[https://github.com/protocol-oberon/ouro/commit/bb03bf1][bb03bf1]])
 
 **** FIXED A function written in place and given an argument is the function, the argument dropped
 :PROPERTIES:
@@ -2637,7 +2637,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: an expression in =( )= followed by arguments is a call of the function it gives, or is refused where it is written as no call. Either way no argument is dropped.
 
-- *Fix*: a function written in place and followed by arguments is refused where it is written, "A function written in place is never applied", with the hint to name it, =add_one 2 where add_one = fn x => x + 1=, or give it its argument with =|>=. No argument is dropped. =(+) 1 2= and =(add) 1 2=, a name in parentheses, are calls as before. (jj =rtqkxtnu=)
+- *Fix*: a function written in place and followed by arguments is refused where it is written, "A function written in place is never applied", with the hint to name it, =add_one 2 where add_one = fn x => x + 1=, or give it its argument with =|>=. No argument is dropped. =(+) 1 2= and =(add) 1 2=, a name in parentheses, are calls as before. ([[https://github.com/protocol-oberon/ouro/commit/029ebc8][029ebc8]])
 
 - *Left*: =(fn x => x + 1) 2= as a call, any expression giving a function applied to its arguments, is an addition, part of the partial application to come.
 
@@ -2664,7 +2664,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the refinement is named as a type, =Aat-Term=, and counted as a type gives it its arguments, its subject not among them.
 
-- *Fix*: a refinement written in a type with too few or too many arguments is named as a type, ='Aat-Term'=, and counted as a type gives it its arguments, its subject never among them: =Aat-Term= alone is told "takes 1 argument", "Got: no arguments", with a blurb saying a refinement in a type is given all but its subject. A procedure's call is shown as ML writes it, "It is called price_of a b.", where it was =(price-of a b)=, and so is the call a function's value is told to be, "Perhaps call it: inc x.". A relation's argument not a value is told =Gt 1600=, not =(gt 1600)=. (jj =zvkusxqw=)
+- *Fix*: a refinement written in a type with too few or too many arguments is named as a type, ='Aat-Term'=, and counted as a type gives it its arguments, its subject never among them: =Aat-Term= alone is told "takes 1 argument", "Got: no arguments", with a blurb saying a refinement in a type is given all but its subject. A procedure's call is shown as ML writes it, "It is called price_of a b.", where it was =(price-of a b)=, and so is the call a function's value is told to be, "Perhaps call it: inc x.". A relation's argument not a value is told =Gt 1600=, not =(gt 1600)=. ([[https://github.com/protocol-oberon/ouro/commit/3506faa][3506faa]])
 
 **** FIXED The built-ins' messages name types and names as the Lisp wrote them
 :PROPERTIES:
@@ -2680,7 +2680,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the messages write =Text=, the names as ML writes them, qualified as they are reached, and calls in ML's form.
 
-- *Fix*: the built-ins' messages write =Text= for a text's kind and =Uri= for a URI's, name each operation as ML reaches it, =text/split=, =array/union=, =replace_at=, and write calls as ML does, =text/split "Manet, Monet" ", "=, =all bs=. (jj =klzxkomp=)
+- *Fix*: the built-ins' messages write =Text= for a text's kind and =Uri= for a URI's, name each operation as ML reaches it, =text/split=, =array/union=, =replace_at=, and write calls as ML does, =text/split "Manet, Monet" ", "=, =all bs=. ([[https://github.com/protocol-oberon/ouro/commit/fcae0e7][fcae0e7]])
 
 **** FIXED An imported refinement given arguments is refused as unknown
 :PROPERTIES:
@@ -2702,7 +2702,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: an imported refinement given arguments is read as one of the module's own is, its arguments checked against its parameters.
 
-- *Fix*: an imported refinement given arguments is asked where it is defined, as one without parameters is, its name that module's and its arguments as they are bound where the type is written. Its arguments are checked against its parameters, and a value outside it is reported with its doc as the rule. (jj =vwnqzrvr=)
+- *Fix*: an imported refinement given arguments is asked where it is defined, as one without parameters is, its name that module's and its arguments as they are bound where the type is written. Its arguments are checked against its parameters, and a value outside it is reported with its doc as the rule. ([[https://github.com/protocol-oberon/ouro/commit/c69f1e2][c69f1e2]])
 
 - *Left*: an argument naming a refinement of the importing module, =vector/Vector Titled 3=, is looked for in the module that defines =Vector=, as a type given across modules is.
 
@@ -2727,7 +2727,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a wrapped detail continues under the caret, after the gutter, as its first line is.
 
-- *Fix*: each detail is laid out on its own, 100 columns past the caret, and every line it wraps onto begins with the gutter and the indent under the caret. Its colours are kept. (jj =vywypnup=)
+- *Fix*: each detail is laid out on its own, 100 columns past the caret, and every line it wraps onto begins with the gutter and the indent under the caret. Its colours are kept. ([[https://github.com/protocol-oberon/ouro/commit/83c3b7d][83c3b7d]])
 
 **** FIXED WRN0003 and SCP0000 explain themselves in the Lisp's terms
 :PROPERTIES:
@@ -2743,7 +2743,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: both say what ML has: a name, and the operators a function is also called by.
 
-- *Fix*: =WRN0003= says a function named after a built-in or a prelude's name replaces it "throughout the module: in calls, in case heads and under any operator it is also written as". =SCP0000= expects "a name bound here", and its blurb reads "no parameter, let or where around it". (jj =youvkpoq=)
+- *Fix*: =WRN0003= says a function named after a built-in or a prelude's name replaces it "throughout the module: in calls, in case heads and under any operator it is also written as". =SCP0000= expects "a name bound here", and its blurb reads "no parameter, let or where around it". ([[https://github.com/protocol-oberon/ouro/commit/6945158][6945158]])
 
 **** FIXED WRN0004 asks ML for kebab-case, which reads as subtraction
 :PROPERTIES:
@@ -2763,7 +2763,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the warning asks for snake_case, =bad_name=, as /Lexical structure/ states.
 
-- *Fix*: the warning asks for snake_case, "not named in snake_case", "Perhaps rename it 'bad_name'". Its constructor is =NotSnakeCase=, its code still =WRN0004=. (jj =totzlvom=)
+- *Fix*: the warning asks for snake_case, "not named in snake_case", "Perhaps rename it 'bad_name'". Its constructor is =NotSnakeCase=, its code still =WRN0004=. ([[https://github.com/protocol-oberon/ouro/commit/9ec680a][9ec680a]])
 
 **** FIXED A parse error's expecting line is printed outside the diagnostic's frame
 :PROPERTIES:
@@ -2790,7 +2790,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: each line of a message is aligned under the caret, as its first is.
 
-- *Fix*: each line of a parse error is a detail of its own, aligned under the caret. (jj =mlzxzxko=)
+- *Fix*: each line of a parse error is a detail of its own, aligned under the caret. ([[https://github.com/protocol-oberon/ouro/commit/cdc58ae][cdc58ae]])
 
 **** FIXED WRN0010 and WRN0020 name the type Value as the Lisp wrote it, value
 :PROPERTIES:
@@ -2806,7 +2806,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: both write =Value=.
 
-- *Fix*: both write =Value=: "declared over Value", "Perhaps write Value". (jj =tvrtvvxk=)
+- *Fix*: both write =Value=: "declared over Value", "Perhaps write Value". ([[https://github.com/protocol-oberon/ouro/commit/cb16d7d][cb16d7d]])
 
 **** FIXED A relation's argument computed in ( ) holding an assertion is refused
 :PROPERTIES:
@@ -2827,7 +2827,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: an argument in =( )= is any expression, an assertion among them, read as =Gt (limit + 1)= is.
 
-- *Fix*: a value asserted in a type is its singleton intersected with the type asserted, read by the parser, the analysis and the check alike. The value is required to be in the type, and one outside it is a type error inside the type, asked or asserted, never the answer that the value is outside. (jj =zvzskvkq=)
+- *Fix*: a value asserted in a type is its singleton intersected with the type asserted, read by the parser, the analysis and the check alike. The value is required to be in the type, and one outside it is a type error inside the type, asked or asserted, never the answer that the value is outside. ([[https://github.com/protocol-oberon/ouro/commit/9a73436][9a73436]])
 
 **** FIXED A where inside a where's binding may shadow the where around it
 :PROPERTIES:
@@ -2851,7 +2851,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a name bound by a =where= and by a =where= around it is refused, so no binding shadows another.
 
-- *Fix*: a name a =where= binds that a =where= around it binds is refused at the inner binding, "'b' is bound by the where around it too". A =where= inside a =where='s binding is still read, scoping over that binding alone. (jj =xzquzwoo=)
+- *Fix*: a name a =where= binds that a =where= around it binds is refused at the inner binding, "'b' is bound by the where around it too". A =where= inside a =where='s binding is still read, scoping over that binding alone. ([[https://github.com/protocol-oberon/ouro/commit/80795a2][80795a2]])
 
 - *Left*: a =where= inside a =where='s binding is not warned of. =where= is to be retired, =let= its one replacement, so no warning is made for it.
 
@@ -2875,7 +2875,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: each names the setting as a key is written, =sources=.
 
-- *Fix*: each names the setting as a key, =sources=, =ouro= and =documents=. The error for =documents= not an array writes its example as ML does, =[ "people/person" ]=. The three golden files were accepted, the setting's name their only change. (jj =xrlmklry=)
+- *Fix*: each names the setting as a key, =sources=, =ouro= and =documents=. The error for =documents= not an array writes its example as ML does, =[ "people/person" ]=. The three golden files were accepted, the setting's name their only change. ([[https://github.com/protocol-oberon/ouro/commit/3b04aaa][3b04aaa]])
 
 - *Left*: the code's comments still say =:sources= and the rest. So does the type error of a setting given the wrong type: gap 149.
 
@@ -2900,7 +2900,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: =null= is refused wherever a name is read.
 
-- *Fix*: =Syntax.Parser='s =reservedName= refuses =null= as a value's name wherever one is read: a definition's, a binding's, a parameter's or a use. Its message: "null is no value in Ouro: absence is structure. Leave the key out, or state the absence as data, with its reason". A name only beginning with it, =null_result=, is a name, and a key may be =null=, keys being data. (jj =kumvonnt=)
+- *Fix*: =Syntax.Parser='s =reservedName= refuses =null= as a value's name wherever one is read: a definition's, a binding's, a parameter's or a use. Its message: "null is no value in Ouro: absence is structure. Leave the key out, or state the absence as data, with its reason". A name only beginning with it, =null_result=, is a name, and a key may be =null=, keys being data. ([[https://github.com/protocol-oberon/ouro/commit/910f32b][910f32b]])
 
 **** FIXED A refinement's doc is told only for the outermost refinement failed
 :PROPERTIES:
@@ -2929,7 +2929,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the rule told is the innermost defined refinement's, the one whose doc names what the value broke.
 
-- *Fix*: a failure carries the rules it crossed, outermost first, as data the error renders. Each defined refinement it comes out through puts its own in front, when it has a doc. A record's key, an array's element, =∩= and =∖= pass the rules below them up. A union outside both operands states none. A built-in relation's rule is stated only when it is the refinement failed, so =Lt 2101= under =Year= adds nothing. A refinement with no doc states nothing, and with no rule stated at all, the outermost's "has no doc" is told, as before. (jj =yprzllxm=)
+- *Fix*: a failure carries the rules it crossed, outermost first, as data the error renders. Each defined refinement it comes out through puts its own in front, when it has a doc. A record's key, an array's element, =∩= and =∖= pass the rules below them up. A union outside both operands states none. A built-in relation's rule is stated only when it is the refinement failed, so =Lt 2101= under =Year= adds nothing. A refinement with no doc states nothing, and with no rule stated at all, the outermost's "has no doc" is told, as before. ([[https://github.com/protocol-oberon/ouro/commit/c76e6eb][c76e6eb]])
 
 **** FIXED An error inside a parenthesised type is reported at its parenthesis
 :PROPERTIES:
@@ -2954,7 +2954,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the error is reported inside the parentheses, where the type went wrong.
 
-- *Fix*: a =(= with no binder after it commits to a type, so an error inside is the inner type's, at =<0=. The =( )= of a type's argument, a value computed as in =Gt (limit + 1)=, keeps its own way back. (jj =pnrsxnpn=)
+- *Fix*: a =(= with no binder after it commits to a type, so an error inside is the inner type's, at =<0=. The =( )= of a type's argument, a value computed as in =Gt (limit + 1)=, keeps its own way back. ([[https://github.com/protocol-oberon/ouro/commit/dc4fff1][dc4fff1]])
 
 **** FIXED A parameter named inside a compound type is shown by name, not the caller's value
 :PROPERTIES:
@@ -2977,7 +2977,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a compound type is shown with the caller's values in place, as a relation alone is.
 
-- *Fix*: when a requirement is refused, the values its type's names are bound to are put in place, and the value is checked again against that type. So =required:= and the trail both show =Gt 1863=. This is done only on the failure path, so a build that passes does no more work. (jj =qwwqylqr=)
+- *Fix*: when a requirement is refused, the values its type's names are bound to are put in place, and the value is checked again against that type. So =required:= and the trail both show =Gt 1863=. This is done only on the failure path, so a build that passes does no more work. ([[https://github.com/protocol-oberon/ouro/commit/a1719d9][a1719d9]])
 
 **** FIXED adjoin's hint writes adjoin r (k = v), which adjoin refuses
 :PROPERTIES:
@@ -2998,7 +2998,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the hint gives =record/adjoin r (k = v)=, which takes a record.
 
-- *Fix*: with gap 45, the bare =adjoin= is gone, so neither the form nor its hint remains. =adjoin=, unbound, is answered with =record/adjoin r (k = v)=, =array/union= and =include=. (jj =klntzspw=)
+- *Fix*: with gap 45, the bare =adjoin= is gone, so neither the form nor its hint remains. =adjoin=, unbound, is answered with =record/adjoin r (k = v)=, =array/union= and =include=. ([[https://github.com/protocol-oberon/ouro/commit/d7d7b07][d7d7b07]])
 
 **** FIXED A refinement named as a built-in is silently ignored
 :PROPERTIES:
@@ -3023,7 +3023,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a refinement named as a built-in is refused at its name.
 
-- *Fix*: a refinement named as a built-in refinement or relation, =Text=, =Date=, =Document=, =Gt=, =Size=, is refused at its name, one name being one set. The built-ins the design adds, =Union=, =Some=, =Wkt= and the rest, are reserved with it, so each arrives as an addition. (jj =yrsnqzoq=)
+- *Fix*: a refinement named as a built-in refinement or relation, =Text=, =Date=, =Document=, =Gt=, =Size=, is refused at its name, one name being one set. The built-ins the design adds, =Union=, =Some=, =Wkt= and the rest, are reserved with it, so each arrives as an addition. ([[https://github.com/protocol-oberon/ouro/commit/0f16c6d][0f16c6d]])
 
 **** FIXED An operator refused for its operands' kind names no operation that takes them
 :PROPERTIES:
@@ -3044,7 +3044,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a hint for each argument refused, by the kind given.
 
-- *Fix*: a built-in's argument refused is given a hint by the operator and the value given, after its type's blurb. =+= of a text names =++= and =to_string=, =+= of an array =array/join=, and =+= or =-= of a date the two shifts. Other operators and kinds name nothing more. (jj =ttpmwluo=)
+- *Fix*: a built-in's argument refused is given a hint by the operator and the value given, after its type's blurb. =+= of a text names =++= and =to_string=, =+= of an array =array/join=, and =+= or =-= of a date the two shifts. Other operators and kinds name nothing more. ([[https://github.com/protocol-oberon/ouro/commit/2102c49][2102c49]])
 
 **** FIXED An import qualified define or defn is refused, for keywords ML has none of
 :PROPERTIES:
@@ -3067,7 +3067,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the refusal goes.
 
-- *Fix*: the refusal is gone. =import linked_art/base as define= reads =define/aat=, as any qualifier does. (jj =xzlywxrm=)
+- *Fix*: the refusal is gone. =import linked_art/base as define= reads =define/aat=, as any qualifier does. ([[https://github.com/protocol-oberon/ouro/commit/93955b4][93955b4]])
 
 **** FIXED In ML, λ is not read as fn
 :PROPERTIES:
@@ -3090,9 +3090,9 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: =λ= standing alone is read as =fn=.
 
-- *Fix*: =λ= standing alone was read as =fn='s sign, a keyword as =fn= is, so it named no value. (jj =yvtnsnzm=)
+- *Fix*: =λ= standing alone was read as =fn='s sign, a keyword as =fn= is, so it named no value. ([[https://github.com/protocol-oberon/ouro/commit/7f60776][7f60776]])
 
-- *Left*: a later break reserved =λ= for the function a binder will close, =λx. e=. So =λ= alone is refused today, neither =fn= nor a name, until that form arrives. (jj =nmvsxrlt=)
+- *Left*: a later break reserved =λ= for the function a binder will close, =λx. e=. So =λ= alone is refused today, neither =fn= nor a name, until that form arrives. ([[https://github.com/protocol-oberon/ouro/commit/6ee4bc4][6ee4bc4]])
 
 **** FIXED In ML, an array pattern holds binders only
 :PROPERTIES:
@@ -3115,7 +3115,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: an array pattern's element may be a literal, matched by value.
 
-- *Fix*: an element of an array pattern is a binder, a literal, matched by value, or an array pattern, =[ 6 | ?x ]=, =[ [ 1 | ?y ] | ?..rest ]=. A pattern of literals alone, =[ "a" | true ]= or =[ ]=, is a pattern too, matching an array equal to it. The lint's warning of such a pattern as the Lisp's alternatives is gone. (jj =oqktwuzv=)
+- *Fix*: an element of an array pattern is a binder, a literal, matched by value, or an array pattern, =[ 6 | ?x ]=, =[ [ 1 | ?y ] | ?..rest ]=. A pattern of literals alone, =[ "a" | true ]= or =[ ]=, is a pattern too, matching an array equal to it. The lint's warning of such a pattern as the Lisp's alternatives is gone. ([[https://github.com/protocol-oberon/ouro/commit/32484e6][32484e6]])
 
 **** FIXED In ML, a where alone on its line after an expression is an unknown parse error
 :PROPERTIES:
@@ -3141,7 +3141,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a =where='s bindings stand at its column after an expression, as after a record.
 
-- *Fix*: a =where='s bindings stand at its column or right of it, whatever the block around it. (jj =zqsrzqxo=)
+- *Fix*: a =where='s bindings stand at its column or right of it, whatever the block around it. ([[https://github.com/protocol-oberon/ouro/commit/685faed][685faed]])
 
 **** FIXED A built-in given a record holding an error reports a type failure, not the error
 :PROPERTIES:
@@ -3162,7 +3162,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a built-in's argument holding an error is that error, as a function's is.
 
-- *Fix*: a built-in's argument holding an error is that error, read once where the check begins, as a function's argument is. (jj =snsuuwly=)
+- *Fix*: a built-in's argument holding an error is that error, read once where the check begins, as a function's argument is. ([[https://github.com/protocol-oberon/ouro/commit/91c701b][91c701b]])
 
 **** FIXED In ML, a ) before an operator's character is refused
 :PROPERTIES:
@@ -3187,7 +3187,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a bracket closes whatever follows it.
 
-- *Fix*: only a sign of an operator's characters is held from running into another. A bracket closes whatever follows it. Gap 85 was this. (jj =lmsuxwkw=)
+- *Fix*: only a sign of an operator's characters is held from running into another. A bracket closes whatever follows it. Gap 85 was this. ([[https://github.com/protocol-oberon/ouro/commit/df2ff04][df2ff04]])
 
 **** FIXED In ML, a let bound to a fn is a constant, and a call of it refused
 :PROPERTIES:
@@ -3210,7 +3210,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a constant given arguments is its value called with them.
 
-- *Fix*: a constant given arguments is its value called with them, so =let add_one = fn n => n + 1= is the function =let add_one n = n + 1= is, and =let plus = (+)= is =+=. Its value is checked when called. A constant whose value is plainly no function, a literal, a record or an array, is still refused by the analysis where it is called. (jj =rpvzllso=)
+- *Fix*: a constant given arguments is its value called with them, so =let add_one = fn n => n + 1= is the function =let add_one n = n + 1= is, and =let plus = (+)= is =+=. Its value is checked when called. A constant whose value is plainly no function, a literal, a record or an array, is still refused by the analysis where it is called. ([[https://github.com/protocol-oberon/ouro/commit/b6ee289][b6ee289]])
 
 **** FIXED A module whose file name has a hyphen cannot be targeted
 :PROPERTIES:
@@ -3232,7 +3232,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: such a name is refused when the project is read, a module's name being snake_case, or found.
 
-- *Fix*: a module is named as ML spells it, a hyphen in its file's name read as =_=. So =test-ml.ouro= is the module =test_ml=, chosen by =-t test_ml/g= and imported as =import test_ml=. Two files naming one module, =test-ml.ouro= and =test_ml.ouro=, are refused, neither built. (jj =okpvlnvk=)
+- *Fix*: a module is named as ML spells it, a hyphen in its file's name read as =_=. So =test-ml.ouro= is the module =test_ml=, chosen by =-t test_ml/g= and imported as =import test_ml=. Two files naming one module, =test-ml.ouro= and =test_ml.ouro=, are refused, neither built. ([[https://github.com/protocol-oberon/ouro/commit/b11ea66][b11ea66]])
 
 **** FIXED In ML, pairs between bars in an array are read as a case on the first's value
 :PROPERTIES:
@@ -3253,7 +3253,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: two records, or a refusal saying to group each in =( )=.
 
-- *Fix*: inside brackets a =|= outside =( )= separates elements, so a value there takes no branches, and =[key = 1 | key2 = 2]= is two records. A case in an array is written in =( )=, as one inside an expression is. (jj =wlxvwoxw=)
+- *Fix*: inside brackets a =|= outside =( )= separates elements, so a value there takes no branches, and =[key = 1 | key2 = 2]= is two records. A case in an array is written in =( )=, as one inside an expression is. ([[https://github.com/protocol-oberon/ouro/commit/8bb5951][8bb5951]])
 
 **** FIXED In ML, an export's name left of the first is refused as a definition right of column 1
 :PROPERTIES:
@@ -3278,7 +3278,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the line is refused as the export's, out of its names' block.
 
-- *Fix*: a line after an export's names, right of column 1 and not at theirs, is refused as a line out of their block, naming their column. (jj =nrtlyvvq=)
+- *Fix*: a line after an export's names, right of column 1 and not at theirs, is refused as a line out of their block, naming their column. ([[https://github.com/protocol-oberon/ouro/commit/2ce42e1][2ce42e1]])
 
 **** FIXED In ML, a refinement named in lower case is refused naming nothing expected
 :PROPERTIES:
@@ -3303,7 +3303,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: what is expected is named.
 
-- *Fix*: what is expected is named: the refinement's name, a type's, in Big-Kebab-Case. (jj =nrtlyvvq=)
+- *Fix*: what is expected is named: the refinement's name, a type's, in Big-Kebab-Case. ([[https://github.com/protocol-oberon/ouro/commit/2ce42e1][2ce42e1]])
 
 **** FIXED In ML, a pair with no value at the input's end is an unknown parse error
 :PROPERTIES:
@@ -3324,7 +3324,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the refusal is at the ===, saying a value is missing.
 
-- *Fix*: a key's === with nothing on its line and nothing deeper below it is refused at the ===, saying a value is written on its line or as a record's lines below it. (jj =orptopwm=)
+- *Fix*: a key's === with nothing on its line and nothing deeper below it is refused at the ===, saying a value is written on its line or as a record's lines below it. ([[https://github.com/protocol-oberon/ouro/commit/26da17c][26da17c]])
 
 **** FIXED In ML, a token left over mid-line is refused as a definition right of column 1
 :PROPERTIES:
@@ -3347,7 +3347,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: only a token beginning its line is a definition out of place.
 
-- *Fix*: only a token beginning its line is refused as a definition right of column 1. One left mid-line is refused as unexpected there, with what was expected. (jj =vlpuuxus=)
+- *Fix*: only a token beginning its line is refused as a definition right of column 1. One left mid-line is refused as unexpected there, with what was expected. ([[https://github.com/protocol-oberon/ouro/commit/ab4bab5][ab4bab5]])
 
 **** FIXED In ML, input ending inside a form is refused as a line offside
 :PROPERTIES:
@@ -3367,7 +3367,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the refusal says the input ended, and what was expected.
 
-- *Fix*: at the input's end no token is offside, so the token's own failure says the input ended and what was expected, the =)= among it. A group, once its =(= is read, keeps an error inside it as its own. (jj =puunsvus=)
+- *Fix*: at the input's end no token is offside, so the token's own failure says the input ended and what was expected, the =)= among it. A group, once its =(= is read, keeps an error inside it as its own. ([[https://github.com/protocol-oberon/ouro/commit/3493b0e][3493b0e]])
 
 **** FIXED Messages written in the Lisp's syntax reach ML programs
 :PROPERTIES:
@@ -3389,7 +3389,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: every message and hint is written in ML.
 
-- *Fix*: every message and hint writes ML: a document's pairs as a record's lines, =[ 1 | 2 ]=, =date + duration=, =x | Gt 3 = …=, =(r : Record k -> ?v ..)=, and a deprecation's replacement in ML's spelling. The Lisp's own refusals, which no ML program can reach, are worded so too. (jj =punwkwun=)
+- *Fix*: every message and hint writes ML: a document's pairs as a record's lines, =[ 1 | 2 ]=, =date + duration=, =x | Gt 3 = …=, =(r : Record k -> ?v ..)=, and a deprecation's replacement in ML's spelling. The Lisp's own refusals, which no ML program can reach, are worded so too. ([[https://github.com/protocol-oberon/ouro/commit/a50e9d7][a50e9d7]])
 
 **** FIXED In ML, a line at its block's column, offside, is refused in Megaparsec's words
 :PROPERTIES:
@@ -3410,7 +3410,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a token offside is refused in layout's words.
 
-- *Fix*: a token offside is a layout error of its own, naming the column of the item the line goes on and that it stands right of it. (jj =nronzqpq=)
+- *Fix*: a token offside is a layout error of its own, naming the column of the item the line goes on and that it stands right of it. ([[https://github.com/protocol-oberon/ouro/commit/f576862][f576862]])
 
 **** FIXED In ML, pairs on one line outside ( ) are refused as a line out of its block
 :PROPERTIES:
@@ -3430,7 +3430,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the refusal says a record's pairs on one line are written in =( )=.
 
-- *Fix*: a block knows the line its last item began on, and a pair beginning on that line is refused, saying a record's pairs on one line are written in =( )=. (jj =yvmpznsl=)
+- *Fix*: a block knows the line its last item began on, and a pair beginning on that line is refused, saying a record's pairs on one line are written in =( )=. ([[https://github.com/protocol-oberon/ouro/commit/1c9acdb][1c9acdb]])
 
 **** FIXED In ML, a refinement is no argument in an expression
 :PROPERTIES:
@@ -3451,7 +3451,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a type's name in an expression is the refinement.
 
-- *Fix*: a type's name in an expression is the refinement, =asks Big=, and so is a type in =( )= beginning with one. A value's name is never capitalised, so none is read two ways. A refinement of the program's own, by its name alone, is its closure. Any other type, =Number=, =Gt n=, =Number ∪ Text=, is a type value in the tree, its names read where it is written. It is no data, and no value of any other kind. (jj =lwswppqs=)
+- *Fix*: a type's name in an expression is the refinement, =asks Big=, and so is a type in =( )= beginning with one. A value's name is never capitalised, so none is read two ways. A refinement of the program's own, by its name alone, is its closure. Any other type, =Number=, =Gt n=, =Number ∪ Text=, is a type value in the tree, its names read where it is written. It is no data, and no value of any other kind. ([[https://github.com/protocol-oberon/ouro/commit/953012f][953012f]])
 
 **** FIXED In ML, a let right of column 1 is a definition of its own
 :PROPERTIES:
@@ -3472,7 +3472,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: each declaration begins at column 1.
 
-- *Fix*: each declaration begins at column 1. A line right of it that no declaration above goes on is refused where it is, in layout's words, pointing a local definition to =where=. (jj =mxuyrsnu=)
+- *Fix*: each declaration begins at column 1. A line right of it that no declaration above goes on is refused where it is, in layout's words, pointing a local definition to =where=. ([[https://github.com/protocol-oberon/ouro/commit/df227d4][df227d4]])
 
 **** FIXED In ML, a key beginning with @ after an inline record's first pair is refused
 :PROPERTIES:
@@ -3493,7 +3493,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a key ends the value before it, whatever its first character.
 
-- *Fix*: =@= is an operator's character, so =1 @id= was read as the operator =@= given =id=. An operator is never read where =key == begins, as an argument never is, so the item ends the value before it. (jj =smzktouy=)
+- *Fix*: =@= is an operator's character, so =1 @id= was read as the operator =@= given =id=. An operator is never read where =key == begins, as an argument never is, so the item ends the value before it. ([[https://github.com/protocol-oberon/ouro/commit/fcd8cac][fcd8cac]])
 
 **** FIXED In ML, a text has escapes for a line feed and a tab only
 :PROPERTIES:
@@ -3514,7 +3514,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the escapes a text needs, and an escape for a code point.
 
-- *Fix*: a text's escapes are =\n=, =\t=, =\r=, =\"= and =\\=, and a code point by its hex digits, =\u{2028}=, at most =10FFFF=. Any other escape is refused where it is written, never read as the character after it. (jj =wzsxqwqq=)
+- *Fix*: a text's escapes are =\n=, =\t=, =\r=, =\"= and =\\=, and a code point by its hex digits, =\u{2028}=, at most =10FFFF=. Any other escape is refused where it is written, never read as the character after it. ([[https://github.com/protocol-oberon/ouro/commit/e05a07c][e05a07c]])
 
 **** FIXED In ML, x == "print" in a body is read as Eq "print"
 :PROPERTIES:
@@ -3539,7 +3539,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: the infix comparison is read as the singleton, as the prefix one was.
 
-- *Fix*: a body's =x == "a"=, infix, is read as the singleton, as the Lisp's prefix =(eq x "a")= is. (jj =rnsswxvt=)
+- *Fix*: a body's =x == "a"=, infix, is read as the singleton, as the Lisp's prefix =(eq x "a")= is. ([[https://github.com/protocol-oberon/ouro/commit/a80af68][a80af68]])
 
 **** FIXED In ML, a qualified type after ∈ is refused
 :PROPERTIES:
@@ -3562,7 +3562,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a value's name followed by =/= is read as a qualifier.
 
-- *Fix*: a value's name followed by =/= is a qualifier, and the qualified type is read. (jj =szswvzkk=)
+- *Fix*: a value's name followed by =/= is a qualifier, and the qualified type is read. ([[https://github.com/protocol-oberon/ouro/commit/fbf7a49][fbf7a49]])
 
 **** FIXED In ML, .. right before a set-builder's > is refused
 :PROPERTIES:
@@ -3587,7 +3587,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: =..= is read before a =>=.
 
-- *Fix*: =..= is read before a =>= too. (jj =szswvzkk=)
+- *Fix*: =..= is read before a =>= too. ([[https://github.com/protocol-oberon/ouro/commit/fbf7a49][fbf7a49]])
 
 **** FIXED In ML, a where after a nested record's own is refused
 :PROPERTIES:
@@ -3611,7 +3611,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a nested record takes a =where= of its own.
 
-- *Fix*: a record on the lines below its key takes a =where= at its own column, or right of it, as its own, scoping over its lines alone. One left of it, at the enclosing record's column, is the enclosing record's. A name bound only in the nested one is unbound outside it. (jj =rrkysnxw=)
+- *Fix*: a record on the lines below its key takes a =where= at its own column, or right of it, as its own, scoping over its lines alone. One left of it, at the enclosing record's column, is the enclosing record's. A name bound only in the nested one is unbound outside it. ([[https://github.com/protocol-oberon/ouro/commit/ebbaea9][ebbaea9]])
 
 **** FIXED In ML, an import has no other name
 :PROPERTIES:
@@ -3632,7 +3632,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: an import under another name, with =as=.
 
-- *Fix*: =import aat/currency/iso as currency_iso= imports a module under another name, its functions then =currency_iso/us_dollars=. (jj =plolokol=)
+- *Fix*: =import aat/currency/iso as currency_iso= imports a module under another name, its functions then =currency_iso/us_dollars=. ([[https://github.com/protocol-oberon/ouro/commit/4ac400f][4ac400f]])
 
 **** FIXED In ML, a number has no exponent
 :PROPERTIES:
@@ -3653,7 +3653,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a number may have an exponent.
 
-- *Fix*: a number is digits, an optional fraction and an optional exponent, =e= or =E= and an optional sign, =1e308=, =2.5e-3=, =1E+2=. An exponent with no digits is refused. (jj =vkvpslqm=)
+- *Fix*: a number is digits, an optional fraction and an optional exponent, =e= or =E= and an optional sign, =1e308=, =2.5e-3=, =1E+2=. An exponent with no digits is refused. ([[https://github.com/protocol-oberon/ouro/commit/0b41beb][0b41beb]])
 
 **** FIXED In ML, an export cannot name a refinement
 :PROPERTIES:
@@ -3677,7 +3677,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: an export reads a type's name too.
 
-- *Fix*: an export reads a type's name as well, =export Root=. (jj =lxrrxmpt=)
+- *Fix*: an export reads a type's name as well, =export Root=. ([[https://github.com/protocol-oberon/ouro/commit/a6c2284][a6c2284]])
 
 **** FIXED In ML, a set-builder's x ∈ Has k and x ∈ ( … ) is refused
 :PROPERTIES:
@@ -3700,7 +3700,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Context*: found writing =WRN0012='s fixture in ML.
 
-- *Fix*: by gap 114's fix, the =)= before the set-builder's =>= having been refused, an operator's character following it. (jj =lmsuxwkw=)
+- *Fix*: by gap 114's fix, the =)= before the set-builder's =>= having been refused, an operator's character following it. ([[https://github.com/protocol-oberon/ouro/commit/df2ff04][df2ff04]])
 
 **** FIXED In ML, a boolean has no spelling in a type
 :PROPERTIES:
@@ -3784,7 +3784,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a key holds hyphenated parts.
 
-- *Fix*: a key holds hyphenated parts, =sitter-null=, a key being data and never an expression, so its =-= never subtracts. In an expression =x-1= still subtracts, values' names being snake_case. (jj =morrnlwm=)
+- *Fix*: a key holds hyphenated parts, =sitter-null=, a key being data and never an expression, so its =-= never subtracts. In an expression =x-1= still subtracts, values' names being snake_case. ([[https://github.com/protocol-oberon/ouro/commit/d343e8f][d343e8f]])
 
 **** FIXED A case given as an argument is judged against the function's result
 :PROPERTIES:
@@ -3805,7 +3805,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a stated type reaches only the values it states.
 
-- *Fix*: a stated type reaches only the values it states, a body, a =let='s body and a branch's result. An argument, an operand, an element or a binding is stated by nothing. An assertion states the type of what it asserts, so a case in parentheses is stated by one around it, =(x | … ) :: Line=. (jj =yxlntoon=)
+- *Fix*: a stated type reaches only the values it states, a body, a =let='s body and a branch's result. An argument, an operand, an element or a binding is stated by nothing. An assertion states the type of what it asserts, so a case in parentheses is stated by one around it, =(x | … ) :: Line=. ([[https://github.com/protocol-oberon/ouro/commit/a3a1d43][a3a1d43]])
 
 **** FIXED A unit of a negative amount is no duration
 :PROPERTIES:
@@ -3825,7 +3825,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a unit refuses a negative amount once the old spelling of a shift back is gone.
 
-- *Fix*: years, months, days, hours and minutes take a natural number, and seconds refuse an amount below 0, naming =shift/backward= as the way back. The property's exemption is gone. (jj =xzzplxun=)
+- *Fix*: years, months, days, hours and minutes take a natural number, and seconds refuse an amount below 0, naming =shift/backward= as the way back. The property's exemption is gone. ([[https://github.com/protocol-oberon/ouro/commit/cc6b8b0][cc6b8b0]])
 
 **** FIXED A binding of a form Canon rewrites is ignored at a call
 :PROPERTIES:
@@ -3845,7 +3845,7 @@ Fixed in the release being made, not yet tagged.
 
 - *Proposed fix*: a scope-aware Canon, as Scheme's expander knows the scope at each point.
 
-- *Fix*: the Lisp's variadic =adjoin= and its =inlay= are gone, Canon's =adjoin= pass with them, so =adjoin= is a name like any other. The name, unbound, is answered with =record/adjoin=, =array/union= and =include=. No form Canon rewrites is left that a program can name. (jj =klntzspw=)
+- *Fix*: the Lisp's variadic =adjoin= and its =inlay= are gone, Canon's =adjoin= pass with them, so =adjoin= is a name like any other. The name, unbound, is answered with =record/adjoin=, =array/union= and =include=. No form Canon rewrites is left that a program can name. ([[https://github.com/protocol-oberon/ouro/commit/d7d7b07][d7d7b07]])
 
 - *Left*: its tests went with the Lisp. =adjoin= is an ordinary name since this fix, so no test is kept.
 

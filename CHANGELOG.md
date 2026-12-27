@@ -17,25 +17,25 @@ version is 0.x, a new minor version may break programs, and each change that doe
   where the type is written, its result the argument's singleton. Ouro being pure, the type always
   holds the same values; an argument that errs, `Gt (1 / 0)`, is the check's error. A function of
   the program's own is not yet run there. The conversion writes the Lisp's `(gt (+ limit 1))` so,
-  which no Lisp type read. <!-- ulptpukv -->
+  which no Lisp type read. ([6a5b375])
 - In ML, a `fn`'s parameters may be typed as a definition's are, `fn (n : Number) => n + 1`, beside
   untyped ones, `fn sum (n : Number) => sum + n`: the type asserted of the argument, one outside it
   refused and blamed on the `fn`, as the Lisp's `(fn (<n ⊢ number>) …)` did; the conversion writes
-  the Lisp's so. <!-- tyvumuoz -->
+  the Lisp's so. ([0c12d5c])
 - `linked_art`, the bundled module of a Linked Art document: `linked_art/document`, which writes
   Linked Art's context, `@context`, before its root entity's pairs, the root asked to be `Root`,
   a record with an `id` that is a `Uri` and a `type` that is a `Line`, refused at the call
   otherwise; `linked_art/context`, the context itself; and `Root`. A function may be named
-  `document`, which the Lisp read by its syntax. <!-- ulnqkkxt -->
+  `document`, which the Lisp read by its syntax. ([1ac359e])
 - `std/record`, the operations on records, and `ouro/prim/record` beneath it. Its first is
   `record/eq-unordered`: two records holding the same attribute pairs in any order, as `eq`
   compared them before, the records inside them compared the same way and an array's values in
-  order. It takes records only. <!-- orvlnqpz -->
+  order. It takes records only. ([e85c452])
 - `record/distinct` and `record/union`, in `std/record`: the set operations over arrays of
   records, comparing records as `record/eq-unordered` does, so two records whose attribute pairs
   differ only in order count once. The first of each is kept, in order, and `record/union` puts
   its first array's first. `array/distinct` and `array/union` compare as `eq` does, keeping
-  both. <!-- oqumzoux -->
+  both. ([cbfdfdf])
 - The parser of ML Ouro, the syntax 0.10.0.0 moves to, reading it into the same tree as the
   Lisp, names into the compiler's spelling (`to_string` as `to-string`). It is not yet reachable
   from `ouro`: the library's `compileML` compiles a file written in it, importing the bundled
@@ -43,17 +43,17 @@ version is 0.x, a new minor version may break programs, and each change that doe
   to the JSON-LD linked.art publishes. It reads definitions, documents (a constant of type
   `Document`), refinements as a set-builder or a type alone, record types by their maplets, and
   binders in types; a line that lines up with no block is an error naming both columns.
-  <!-- uwxzrmvt -->
+  ([86ae375])
 - In ML Ouro a space is always application, and the parser never guesses: a run made only of
   literals is elements, `[ 1 2 3 4 ]`, a literal applied to anything is an error saying where
   `|` or `( )` goes, and operators are grouped by a partial order, so two with no order between
   them, `a ++ b + c` or `1 < x < 3`, ask for parentheses where a table would have chosen. The
   printer writes Lisp Ouro as ML Ouro, the conversion of a file keeping its order and the
-  comments above its definitions. <!-- oomonykt -->
+  comments above its definitions. ([c03ff57])
 - In ML Ouro a key may be any word, a keyword among them, `where = "Amsterdam"`, keys being
   data; a value's name never one. The empty values are written `empty` with their kind beside
   them, `let r : Record = empty` or `empty :: Array`, the empty array also `[ ]`; an `empty` with
-  no type written is an error saying where one goes. <!-- ktzylttx -->
+  no type written is an error saying where one goes. ([6473993])
 - ML Ouro's operators are ordered by declaration, as Fortress orders them: a module defines an
   operator as any other value, `let (<+>) (a : Number) (b : Number) : Number = …`, and declares
   its order with an infix line, `infix left (<+>) above (+) below ( * )`. The order is not
@@ -62,19 +62,19 @@ version is 0.x, a new minor version may break programs, and each change that doe
   An operator is declared once in a program and by the module defining it, and no pair is
   ordered both ways; an importer groups by its imports' lines. An operator is a value written
   in parentheses, `fold xs 0 (+)`, `number/(-)`, spaced where it begins with `*`, `( * )`, as
-  `(*` opens a comment. <!-- kntoxntm -->
+  `(*` opens a comment. ([ab41544])
 - `record/adjoin r additions`, in `ouro/prim/record` and `std/record`: `adjoin` as an ordinary
   function, its additions one record, `(record/adjoin r (:k v))`, each value added to its key's
   values as `adjoin` adds them. ML Ouro writes `adjoin` so, `record/adjoin r (k = v)`.
-  <!-- nprpmtly -->
+  ([75f0b32])
 - In ML Ouro a case may stand in parentheses, `(x | 1 = "one" | otherwise = "other") :: Line`,
   so an assertion around it states what it gives. A case states no type of its own: the written
-  type around it does, the function's result, a constant's type or an assertion. <!-- pnzppplm -->
+  type around it does, the function's result, a constant's type or an assertion. ([6268f63])
 - In ML Ouro a record type is closed, the records with exactly its keys, unless it ends in `..`,
   those with at least them: `Record a -> Number` refuses `(a = 1 b = 2)`, its trail naming the
   key, `key b, not in the type`, and `Record a -> Number ..` takes it. A closed type met with
   one asking a key it does not list holds nothing, and is warned of. The Lisp's record types stay
-  open, written with `..` in messages and when converted. <!-- zxunupom -->
+  open, written with `..` in messages and when converted. ([36a39a2])
 - In ML Ouro a line may begin with the infix operator that continues the line above, at the
   column of what it continues, as F# allows: a pipeline's `|>` steps under its subject, a `++`
   under the text it joins. A `where` at a record's column, after its pairs, scopes over the whole
@@ -82,14 +82,14 @@ version is 0.x, a new minor version may break programs, and each change that doe
   type's argument. A definition may be laid out as F*'s: its parameters, its result's type on a
   line of its own, `: Record`, then `= ` and the body, its lines under its first; the printer
   writes a function's body of more than one line so, and indents by two. A range is Haskell's,
-  `[1 .. n]`, the Lisp's `(1..n)`. <!-- zkplzows -->
+  `[1 .. n]`, the Lisp's `(1..n)`. ([a2a36d0])
 - In ML Ouro a key may hold hyphens, `sitter-null = true`, a key being data and never an
   expression, so its `-` never subtracts; `x-1` in an expression still does. `Has` reads its
   argument as a key, so `Has classified_as` names `classified_as`. The conversion lists a value
-  pattern heading a case branch as a form ML cannot yet spell. <!-- morrnlwm -->
+  pattern heading a case branch as a form ML cannot yet spell. ([d343e8f])
 - A refinement an import exports is asked by its qualified name in a type,
   `<x ∈ people/titled>`, `(<r ⊢ people/titled>)`, checked where it is defined, as a module's own
-  is; a procedure an import exports is refused there as no refinement. <!-- pnorpwwt -->
+  is; a procedure an import exports is refused there as no refinement. ([4e6fa6e])
 
 ### Changed
 - A value's errors are found once: every check, a built-in's argument or a signature's, asked
@@ -97,12 +97,12 @@ version is 0.x, a new minor version may break programs, and each change that doe
   each of n calls was walked n times. A record or an array now keeps the errors it holds, found
   the first time they are asked, so mapping over 2000 coins a function that takes the whole
   array, the `len in map` benchmark, is about five times faster, back to 0.8.0.0's time and
-  growing linearly again. <!-- mvlslvtz -->
+  growing linearly again. ([8dbb3ac])
 - An array is read once: it was read whole as a range, `[1 .. n]`, and when no `..` followed,
   read again as elements, so an array within an array was read four times and one nested n
   deep 2^n times. Its first element is now read once and a range told by the `..` after it.
   Parsing linked.art's `object/nightwatch/70`, arrays nested four deep on one line, is about
-  five times faster, and every array about twice as fast. <!-- yowvyuxk -->
+  five times faster, and every array about twice as fast. ([df8c0ce])
 - **Breaking**: `ouro/prim/legacy` is deleted, its operations each kind's. `+` adds numbers
   only, `ouro/prim/number`'s: texts join with `++`, arrays with `array/join`, and a date moves
   by a duration with `shift/forward`. `len`, `contains` and `join` are gone, for
@@ -111,17 +111,17 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `min` and `max`; the text and array operations it re-exported are `std/text`'s and
   `std/array`'s, imported. A name it held is refused bare, naming its replacement and its
   import, `'upper_case' is now text/upper_case, from std/text: import std/text`, where it was
-  warned of. <!-- rznwxvsp -->
+  warned of. ([5a85c26])
 - **Breaking**: the words of the forms to come are reserved, so that each arrives as an
   addition: `the` and its plural `members` (the value a type determines, 0.10.x), `absurd`
   (the branch no value reaches, 0.10.x), `establish` and `admitted` (goals for the model),
   `doctest` (a function's example, run at every build), `subset` (`⊆`'s word, arrays keeping
   `array/subset`), `negate` (`~`'s word) and `rec` (`let rec` and `refinement rec`, a procedure or
-  a refinement on a cycle of calls) <!-- ulnnqyls -->. No function, parameter, `where` binding, `fn` parameter or binder may be named one, each
+  a refinement on a cycle of calls) ([e9a453c]). No function, parameter, `where` binding, `fn` parameter or binder may be named one, each
   refused where it is written with the form it is kept for and a name to use instead; a key
   may be one, keys being data, `members = […]`, `Record members -> ?m ..`, and so may a longer
   name, `the_one`. A key after `has` in an expression is still read as a name (gap 79), so
-  `has r the` is refused, where `r ∈ Has the` is not. <!-- skuvkomn wwprxrqs -->
+  `has r the` is refused, where `r ∈ Has the` is not. ([3772ae9], [033fa0c])
 - **Breaking**: the signs of the operators to come are reserved as the words are, so that each
   arrives as an addition: `⊕`, `⊔` and `⊎` (the record operators), `⊢` (`establish`), `⊆`
   (`subset`), `~` (negation), `⋃` and `⋂` (the union and intersection of an array of types),
@@ -132,24 +132,24 @@ version is 0.x, a new minor version may break programs, and each change that doe
   meet the built-in's; `let (⊕) r s = …` and `infix left (⊕) …` are refused at the sign, with the
   form it is kept for. A longer operator holding one, `<⊕>`, `~>` or `<.>`, is still a program's
   to define, and an `infix` line may still order its operators above or below one.
-  <!-- zzqltony kwsxvzto nmvsxrlt -->
+  ([d26c110], [0d84fe3], [6ee4bc4])
 - **Breaking**: `λ` is kept for a function written as the math writes it, its body after a dot,
   `λx. x + 1`, so that it arrives as an addition: `λ x => e`, read as `fn` until now, is refused
   at the `λ`, `write it fn x => x + 1, the word's form, meanwhile`; and no name begins with `λ`,
-  `λx` being `λ` and its parameter there. `fn x => e` is unchanged. <!-- nmvsxrlt -->
+  `λx` being `λ` and its parameter there. `fn x => e` is unchanged. ([6ee4bc4])
 - **Breaking**: the names of the built-in refinements to come are reserved, so that each arrives
   as an addition: `Union`, `Intersect`, `Setminus`, `Unions`, `Intersections`, `Some`, `Wkt`,
   `Grapheme`, `Code-Point`, `Nfc`, `Language`, `Shape` (the refinements that render as SHACL
   shapes), `Finite` (the numbers data holds, infinity not among them) and `Module` (a module, the
   record of what it exports); a module's refinement named one is refused at its name, with what
   the built-in will be. Those `std` will hold, `Vector` and `Pair` among them,
-  are imported and qualified, so a module may still name its own so. <!-- yrsnqzoq -->
+  are imported and qualified, so a module may still name its own so. ([0f16c6d])
 - **Breaking**: the Lisp's variadic `adjoin` and its `inlay`, which ML had kept as forms read by
   their syntax, are gone, so that `adjoin`, `⊔`'s word, arrives as an ordinary function. Each is
   now an unbound name answered with what replaces it: `record/adjoin r (k = v)` for a record,
   `array/union xs [ … ]` for an array, `include r` for an inlay. An array's union drops repeats
   its base held, where `adjoin [ 1 | 1 ] 2` kept them. `adjoin` may now name a function or a
-  binding, and a binding of it is called as any is. <!-- klntzspw -->
+  binding, and a binding of it is called as any is. ([d7d7b07])
 
 - **Breaking**: a type that holds no value, as far as the lattice decides from what is written,
   is an error where a value is required of it: a parameter's type, a result type, a
@@ -162,7 +162,7 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (`TYP0004`, Branch Outside), whether or not the branch is ever taken; `WRN0017` retires,
   its number kept. Both are decided in the linter's walks and reported with the analysis's
   errors, before anything is evaluated, an imported module's and `package.ouro`'s too.
-  <!-- zovzzwvn -->
+  ([68b90c3])
 - **Breaking**: `get` and `get_or`, warned of since 0.9.0.0, are gone: a binder in the type that
   asks the record for the key names its value, `f (r : Record k -> ?v ..) = v`, the call
   checking the key is there; where a key may be missing, a case's `otherwise` says what that
@@ -171,23 +171,23 @@ version is 0.x, a new minor version may break programs, and each change that doe
   key being asked with a nested type, and an index, `has xs 0`, an Array's elements being read
   with a case; a path in `image` reads keys only. `nth`'s error names a case, no longer `get`.
   PTH0000, a missing key, is raised only by the Lisp's parameter patterns, and has no fixture.
-  <!-- olkqwqqu -->
+  ([1376b40])
 - **Breaking**: the old spellings of a shift, warned of since 0.9.0.0, are errors. `shift d dur`
   is refused as unbound, naming `shift/forward` and `shift/backward`; `thru`, naming
   `shift/forward_through` and `shift/backward_through`; and `-` subtracts numbers only, a date
   moving back with `shift/backward`. The Canon pass that read `thru` is gone, and the warnings
-  with it. <!-- vqoukxtt -->
+  with it. ([5b4bc73])
 - **Breaking**: a unit refuses a negative amount (gap 64): `years`, `months`, `days`, `hours`
   and `minutes` take a natural number, and `seconds` an amount from 0, a duration being a
   length of time and the direction its shift's. `days (0 - 1)` was `"-P1D"`, outside `Duration`,
   kept for the old `shift d (days -1)`; `shift/backward d (days 1)` moves a date back.
-  <!-- xzzplxun -->
+  ([cc6b8b0])
 - **Breaking**: the old paths of Linked Art's modules, `std/base` and the rest, warned of since
-  0.9.0.0, are errors naming the path to import, `linked_art/base`. <!-- lpyvsyso -->
+  0.9.0.0, are errors naming the path to import, `linked_art/base`. ([e4995a5])
 - **Breaking**: `String`, `Text`'s old name, is no type, its message naming `Text`; it was read
-  as `Text`, warned of until the Lisp's lints went. <!-- nuklyyvk -->
+  as `Text`, warned of until the Lisp's lints went. ([f12d69b])
 - **Breaking**: a project's `graphs` setting, `documents`' old name, warned of since 0.7.0.0,
-  is an error naming `documents`. <!-- vxnwlqnx -->
+  is an error naming `documents`. ([4eec88d])
 - **Breaking**: the Lisp is deleted, and ML Ouro is the only surface. The library's `compile`,
   `compileWith` and `compileUsing` read ML, and `compileML` and `compileUsingML` are gone; the
   loader reads a module's source with `readModuleSource`, where `readMLSource` read ML and
@@ -197,21 +197,21 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `Data.Ouro.ML.Fmt`, writing what ML parses (gaps 83 and 92, the conversion's, go with it).
   The test suites share one set of helpers, the Lisp's and ML's having been two. Canon's passes
   for what only the Lisp wrote, placeholders, a branch of alternatives and a parameter's
-  pattern, are gone. <!-- nqunprqq pvmqsxss xknlmrwp lqmxynzk vkslvvlz -->
+  pattern, are gone. ([d4190f2], [bfef077], [9b76a6f], [baaf300], [b9a8a37])
 - **Breaking**: in ML, items written on one line are separated by `;`: a record's pairs,
   `(a = 1; b = 2)`, a record type's maplets, `Record a -> Number; b -> Text ..`, and a `where`'s
   bindings, `where a = 1; b = 2`, the offside rule's block written flat. A value ends at its `;`,
   where the parser found the next `key =`; a missing `;` is refused with the rule. A block on one
   line needs no `( )`, `let r = a = 1; b = 2`; a record nested in a value on its line does,
-  `x = (a = 1; b = 2)`. Messages and hints write record types so. <!-- qzwyzulr pqqmrxuz -->
+  `x = (a = 1; b = 2)`. Messages and hints write record types so. ([e6ef5a3], [7893c4d])
 - The bundled modules are written in ML Ouro, converted from the Lisp and read back as the same
   tree, and their files and folders named in snake_case, `lib/linked_art/base.ouro`,
   `lib/aat/activity_type.ouro`; a program imports them as before, the loader alone translating
-  a module's name to its file until names are kept as ML writes them. <!-- lpyptpqp wuusnxon -->
+  a module's name to its file until names are kept as ML writes them. ([f45fc37], [c0293b9])
 - **Breaking**: `package.ouro` is written in ML, its one document `let package : Document =
   (sources = "src")`, evaluated as any document is, its operator chains grouped as a module's
   are. A `package` not typed `Document` is refused, saying so, as is one with parameters; any
-  other definition, document or export is, as before. <!-- noxztkpm -->
+  other definition, document or export is, as before. ([573f6fc])
 - **Breaking**: `ouro` reads every file as ML Ouro, a project's modules, a file built alone,
   and what they import. A module's file is named in snake_case, `import people/person_list`
   reading `people/person_list.ouro`, and its documents are written to a folder named so,
@@ -219,78 +219,75 @@ version is 0.x, a new minor version may break programs, and each change that doe
   kept as ML writes them. `-t` and `documents` name a document as ML does, `people/object_0`.
   The fixtures, the CLI's tests and their message fixtures, and the benchmarks are ML,
   converted and every document's JSON the same; a message only the Lisp's syntax raises has no
-  fixture now. <!-- uxqwkmxv nxymozxz mywlzmyq -->
+  fixture now. ([5219830], [328feb0], [7b1b0f4])
 - The compiler's test suites write their programs in ML Ouro and compile them as ML, every
   file's converted and the conversion's faults written by hand; a test of the Lisp's own syntax,
   lints or forms ML has none of, and one the conversion could not write, stays the Lisp's until
-  it goes. <!-- kknmkntm vqmqrqyo rkwyouyy omomoopy zuvpwvxz qzuwokxt pwtsmsmp uswwtpsl tzoztptn
-  ssoulqot towttsnv znvorvoz rykztvms -->
+  it goes. ([2d494fe], [27c5b54], [d79577d], [2882e1b], [2cc8394], [79d27f6], [c4c96d2], [74c18c3], [2721a96], [dda144f], [7f9ac94], [0c751cf], [d006402])
 - The ML parser has a suite of its own, needing no Lisp: the offside rule, each declaration,
   expression, record and array, type and text form, and what is refused where, each read as two
   spellings to one tree, compiled to its JSON, or refused at its place. The ML programs tested
-  against their Lisp twins' trees are tested so too, and the twins retired. <!-- vtkopywv wumoqnus
-  umuqrykm -->
+  against their Lisp twins' trees are tested so too, and the twins retired. ([c35a641], [ab40cd2], [1812c68])
 - The tests the Lisp kept are written in ML where ML has the meaning, and deleted where only the
   Lisp's syntax had it: the functions' first, then the language's, the imports', the
   bindings', the analysis's, the refinements', the scoping's, the library's and the CLI's
   release removals, so that no test is written in the Lisp. What ML spells differently or
-  cannot yet write is pinned as a gap (118–127, 130). <!-- yrlqlvkl ykyplnml ktktumpu lqqknmoy
-  nynwtmqu -->
+  cannot yet write is pinned as a gap (118–127, 130). ([3a8a3a8], [28a302c], [16d5f6f], [67953f2], [42bbfbf])
 - **Breaking**: `linked_art`'s constructors take a `Line` where they took a `Text`, an id, a
   label, a name's or an identifier's content, a date: a text holding a line break is refused at
   the call, blamed there. A statement's content alone stays a `Text`, `base/description`,
   `base/statement`, `object/material_statement` and `object/dimension_statement`, since a prose
-  may hold paragraphs. The fixtures' own functions take lines too. <!-- stwvrqsu rwqzysqt -->
+  may hold paragraphs. The fixtures' own functions take lines too. ([3315444], [76191ff])
 - ML Ouro's layout, the printer's and the bundled modules' and fixtures': a function's
   signature stays on the `let`'s line when it fits, `let concept (slug : Line) (label : Line) :
   Record =`, its body below; a longer one keeps F*'s layout, its result type and `=` on lines of
   their own. Imports are grouped by root, `linked_art/`, `aat/`, `std/`, with no blank line
-  within a group and one between groups. <!-- yktwxtzk mzkqrvst -->
+  within a group and one between groups. ([f82e535], [3f3b360])
 - `scripts/aat/generate.pl` writes the `aat/` modules in ML Ouro, each term `let name =` with
   its doc, a doc too long for its line as a prose, as the printer writes one, at its snake_case
   path; the modules regenerated are the same but for each naming itself in snake_case,
-  `aat/statement_type`. It knows a file it wrote by its whole opening comment. <!-- rwpylwuw -->
+  `aat/statement_type`. It knows a file it wrote by its whole opening comment. ([231532f])
 - **Breaking**: a record is data, with no scope: its pairs' keys bind nothing, so a pair never
   names its sibling, `b = a + 1` beside `a = 1`, nor a pair of a record around it; each value
   is read in the scope around the record. Such a name is unbound (`SCP0000`), the message saying
   it is a key of a record around it and to bind the value once with `where`. A key may be any
   key, a `/` in it included, no longer checked as a name. A cycle is a `where`'s or a `let`'s
-  alone. <!-- nrlxymss -->
+  alone. ([ec7c99f])
 - **Breaking**: a code only the Lisp raises is never met building with `ouro`: `SYN0001`,
   `SYN0006`, `SYN0008`, `SYN0009`, `SYN0011`, `WRN0001`, `WRN0002`, `WRN0006`, `WRN0008`,
-  `WRN0009`, and `BLD0020`, a document's name in ML having one case. They go with the Lisp. <!-- mywlzmyq -->
+  `WRN0009`, and `BLD0020`, a document's name in ML having one case. They go with the Lisp. ([7b1b0f4])
 - **Breaking**: a refinement is never called. `(titled x)` is an error, asked instead,
   `x ∈ Titled` in ML and `<x ∈ titled>` in the Lisp, as is one given where a function is called,
   `(forall xs titled)`, given as `fn x => x ∈ Titled` or `(asks titled)`; the module's own, an
-  import's and a parameter typed refinement alike. It was a warning (`WRN0001`). <!-- pnorpwwt -->
+  import's and a parameter typed refinement alike. It was a warning (`WRN0001`). ([4e6fa6e])
 - ML Ouro writes a type's name in Big-Kebab-case, every part capitalised, `Aat-Term`,
   `Non-Empty`, in programs and messages alike, and a parameter holding a type as a type
-  variable, `(a : Refinement)`. <!-- pnorpwwt -->
+  variable, `(a : Refinement)`. ([4e6fa6e])
 - **Breaking**: a type's name has one spelling: a part not capitalised, `Aat-term`, is refused
-  as it is read, naming `Aat-Term`, never taken for it. <!-- qsuwnpuk -->
+  as it is read, naming `Aat-Term`, never taken for it. ([f3efb3d])
 - **Breaking**: type variables follow Lean's strict rule one to one: a letter, lowercase or
   Greek, alone or followed by digits, subscripts, `_` and `'`, `a`, `α`, `a1`, `α₂`, `b'`.
-  A word between tildes is no longer one, and names a refinement as any word does. <!-- qsuwnpuk -->
+  A word between tildes is no longer one, and names a refinement as any word does. ([f3efb3d])
 - Messages write types as ML Ouro writes them, the printer and the messages sharing one
   renderer: `Gt 3`, `Array Number`, `Data ∩ Record`, `Record label -> Text`, where they wrote
   `(gt 3)`, `(array number)`, `(∩ data record)` and `(record <label ↦ text>)`; a refinement's
   name in Kebab-case, `Year asks`, `Unknown refinement: Titled`, and a value's kind too, `given
   Text`. A refinement whose body only asks types is suggested as its type,
-  `refinement Painting = Record type -> "HumanMadeObject"`. <!-- rzpsnuyr -->
+  `refinement Painting = Record type -> "HumanMadeObject"`. ([2a9f50f])
 - Messages name values as ML Ouro writes them: a function, a parameter or an export in
   snake_case, `'same_kind'`, `the 1st argument of marker_note`; an operator as a value,
   `'( * )' is not bound`, `numbers/(-)`; a module as an import writes it, `linked_art/base`, its
-  folders and files on disk as they are. <!-- zpkvyuuo -->
+  folders and files on disk as they are. ([7f9203c])
 - Hints write ML Ouro: a call without parentheses, `array/length xs`, `fold [a | b | c] start
   (+)`, `map [1 2 3] (fn n => n + 1)`; `let c = value` and `refinement Titled = <r ∈ Record : …>`
   where they wrote `define/constant` and `define/refinement`; `import linked_art/base`;
   `package.ouro` as `let package = (sources = "src")`, its settings by their keys, `sources`; a
   refinement given to be called as `fn x => x ∈ Small`. Hints about forms only the Lisp has keep
-  the Lisp's spelling until it goes. <!-- pmnmmtkz -->
+  the Lisp's spelling until it goes. ([c61d5cb])
 - **Breaking**: two records are `eq` only when they hold the same attribute pairs in the same
   order, as two arrays are: `(eq (:a 1 :b 2) (:b 2 :a 1))` is `false`. A record is an ordered
   sequence of its pairs. `distinct` and the set operations over arrays compare as `eq` does, so
-  they keep records whose pairs differ only in order. <!-- ynuvmvnv -->
+  they keep records whose pairs differ only in order. ([105aafb])
 - **Breaking**: a record is its attribute pairs and nothing else, and a context is the ordinary
   key `@context`. It is no longer read as a JSON-LD context, so it is not checked: a term mapped
   to a number, or a remote context that is not a URL, is written as it is (`SYN0010` is no
@@ -301,190 +298,190 @@ version is 0.x, a new minor version may break programs, and each change that doe
   longer read as `@context` nor put first; a vocabulary's function puts its context first,
   `linked_art/document`, which every fixture's document now calls, and the Lisp's `(context …)`
   form is no longer met with its own message. Checking a vocabulary's context and shape is for
-  the vocabulary's own functions. <!-- ysukzsns lprmqtyt wtyqwtsx -->
+  the vocabulary's own functions. ([0741009], [e17b83a], [54465c0])
 - A `where` inside another `where`'s scope may not bind a name the `where` around it binds: the
   name is refused at the inner binding, "'b' is bound by the where around it too", where it
   silently shadowed the outer one. A name means one thing wherever it is read, so
   `where x = x + 1` under `where x = 1` is now written with a new name, `where y = x + 1`
-  (gap 155). <!-- xzquzwoo -->
+  (gap 155). ([80795a2])
 
 ### Fixed
 - `when` written as a call is refused pointing to a case on the condition, `cond | true = result |
   otherwise = …`, as WRN0001 does, where it pointed to `x | When (cond) = result`, the form WRN0001
-  retires (gap 171). <!-- xptqmvry -->
+  retires (gap 171). ([411e61f])
 - `ouro validate` no longer offers `merge`, which its help listed and which only printed that it
-  was not implemented (gap 162). <!-- vqsoolwv -->
+  was not implemented (gap 162). ([329ae2b])
 - SCP0006 names the bundled folders as an import writes them, `aat, linked_art, ouro and std`,
-  where it wrote `linked-art`, which ML reads as a subtraction (gap 161). <!-- xtxlrxsp -->
+  where it wrote `linked-art`, which ML reads as a subtraction (gap 161). ([a5adde1])
 - `with` or `include` of a value that is no record is refused expecting `a record, which with and
   include take`, where it was told the Lisp's `a valid Record to inlay into the current Record
-  scope` (gap 154). <!-- uylmqkos -->
+  scope` (gap 154). ([2bb6328])
 - A package setting of the wrong type is told as ML writes it, `The package setting sources is a
   text.`, expecting `a text`, and an unknown setting is labelled as written, `Setting: sorces`,
-  where they wrote the Lisp's `:sources`, `String` and `:sorces` (gap 149). <!-- lnklmmvv -->
+  where they wrote the Lisp's `:sources`, `String` and `:sorces` (gap 149). ([bb03bf1])
 - A function written in place and followed by arguments, `(fn x => x + 1) 2`, is refused where it
   is written, with the hint to name it or give it its argument with `|>`, where it was the
-  function itself, its arguments dropped without a word (gap 168). <!-- rtqkxtnu -->
+  function itself, its arguments dropped without a word (gap 168). ([029ebc8])
 - A refinement given the wrong number of arguments in a type is named as a type and counted as a
   type gives them, `'Aat-Term' takes 1 argument`, where it was named as a value and counted with
   its subject, `'aat_term' takes 2 arguments`. A call is shown as ML writes it, `It is called
   price_of a b.`, `Perhaps call it: inc x.`, where it was the Lisp's `(price-of a b)`, and a
-  relation's argument not a value is told `Gt 1600`, not `(gt 1600)` (gap 170). <!-- zvkusxqw -->
+  relation's argument not a value is told `Gt 1600`, not `(gt 1600)` (gap 170). ([3506faa])
 - The built-ins' messages name types and calls as ML writes them: a text's kind is `Text`, not
   `String`, and a URI's `Uri`. Each operation is named as ML reaches it, `text/split`,
   `array/union`, `replace_at`, and its hint is an ML call, `text/split "Manet, Monet" ", "`,
   `all bs`, where the hints were the Lisp's, `(split "Manet, Monet" ", ")`, `(all array)`
-  (gap 167). <!-- klzxkomp -->
+  (gap 167). ([fcae0e7])
 - An imported refinement may be given arguments, `vector/Vector Number 3`, where it was refused as
   an unknown refinement. It is asked where it is defined, as one without parameters is, its
-  arguments checked against its parameters (gap 169). <!-- vwnqzrvr -->
+  arguments checked against its parameters (gap 169). ([c69f1e2])
 - A diagnostic's detail too long for its line continues in the frame, after the gutter and under
-  the caret, where the part wrapped was printed at the left margin (gap 166). <!-- vywypnup -->
+  the caret, where the part wrapped was printed at the left margin (gap 166). ([83c3b7d])
 - WRN0003 and SCP0000 explain themselves in ML's terms. WRN0003 says a function named after a
   built-in or the prelude's name replaces it "throughout the module: in calls, in case heads and
   under any operator it is also written as", where it compared it to Scheme and said `=` is `eq`.
-  SCP0000 expects "a name bound here", not "a defined symbol" (gap 160). <!-- youvkpoq -->
+  SCP0000 expects "a name bound here", not "a defined symbol" (gap 160). ([6945158])
 - WRN0004 asks a value named with capitals for snake_case, "not named in snake_case", "Perhaps
   rename it 'bad_name'", where it asked for the Lisp's kebab-case, `bad-name`, which ML reads as a
-  subtraction (gap 159). <!-- totzlvom -->
+  subtraction (gap 159). ([9ec680a])
 - A parse error's every line is printed in the diagnostic's frame, under its caret, where its
-  `expecting …` line was printed at the left margin (gap 158). <!-- mlzxzxko -->
+  `expecting …` line was printed at the left margin (gap 158). ([cdc58ae])
 - WRN0010 and WRN0020 name the type `Value` as ML writes it, where they wrote the Lisp's `value`:
-  "declared over Value", "Perhaps write Value" (gap 157). <!-- tvrtvvxk -->
+  "declared over Value", "Perhaps write Value" (gap 157). ([cb16d7d])
 - A relation's argument computed in `( )` may hold an assertion, `date/Before ("1900-01-01T00:00:00Z"
   :: Date)` and `Gt (3 :: Number)`, where it was refused as no value written. The value is
   required to be in the type asserted of it, and one outside it is a type error inside the type,
-  asked or asserted, never the answer that the value is outside (gap 156). <!-- zvzskvkq -->
+  asked or asserted, never the answer that the value is outside (gap 156). ([9a73436])
 - The package settings are named as ML writes them, in BLD0005 (`package.ouro's sources is a
   folder beside it`), BLD0015 (`or lower ouro, the setting`), BLD0016 (`The package setting
   ouro`), the error for `documents` not an array (now `as in [ "people/person" ]`) and `ouro build
   -h` (`replaces the setting documents`), where they wrote the Lisp's `:sources`, `:ouro` and
-  `:documents` (gap 147). <!-- xrlmklry -->
+  `:documents` (gap 147). ([3b04aaa])
 - `null` is refused wherever it is written, as no value and no name, `null is no value in Ouro:
   absence is structure. Leave the key out, or state the absence as data, with its reason`, as it
   was in the Lisp; ML had read it as an ordinary name, `let null = 1` defining it and `null`
   unbound told only that no binding has the name (gap 146). A name beginning with it,
-  `null_result`, is a name, and a key may be `null`, keys being data. <!-- kumvonnt -->
+  `null_result`, is a name, and a key may be `null`, keys being data. ([910f32b])
 - A value outside a refinement nested in another states every documented rule it crossed,
   outermost first, one a line, where only the outermost refinement's was stated:
   `(year = 18930) :: Work` states `Work: A work, with its year.` and then `Year: A year between
   1000 and 2100.`, the rule the value broke; inside an array's type, `Array Year`, where none was
   stated, the element's. A refinement given arguments is named as applied, `Vector Number 3: …`
-  for `Vector: …` (gap 141). <!-- yprzllxm -->
+  for `Vector: …` (gap 141). ([c76e6eb])
 - An error inside a parenthesised type, `makers -> (Array Text ∩ <0 -> Text>)`, is reported where
   it is, `unexpected "<0 -> "`, where it was reported at the `(`, `unexpected "(Array"`, the type
-  inside never named (gap 145). <!-- pnrsxnpn -->
+  inside never named (gap 145). ([dc4fff1])
 - A value refused by a type naming an earlier parameter inside a compound type, `(ended : Year ∩
   Gt begun)`, is shown with the caller's value in place, `required: Year ∩ Gt 1863`, as it was
   for the relation alone, where it showed the parameter's name capitalised, `Gt Begun` (gap 142).
-  <!-- qwwqylqr -->
+  ([a1719d9])
 - A binding named `adjoin`, `where adjoin = …`, is called as any binding is, where the call was
   read as the Lisp's form by its syntax and the binding ignored (gap 45); and `adjoin`'s hint no
-  longer writes a form it refuses (gap 138), the form being gone. <!-- klntzspw -->
+  longer writes a form it refuses (gap 138), the form being gone. ([d7d7b07])
 - A refinement named as a built-in, `refinement Text = Number`, is refused at its name, `'Text'
   is a built-in refinement: name the refinement otherwise`, where it was silently ignored, the
-  built-in asked wherever the name stood (gap 139). <!-- yrsnqzoq -->
+  built-in asked wherever the name stood (gap 139). ([0f16c6d])
 - `+` or `-` refused for an operand not a number names the operation that takes it, after the
   type's own words: a text is joined with `++`, an array with `array/join`, and a date moves
-  with `shift/forward` or `shift/backward` (gap 133). <!-- ttpmwluo -->
+  with `shift/forward` or `shift/backward` (gap 133). ([2102c49])
 - In ML, an array pattern's element may be a literal, matched by value, or an array pattern,
   `[ 6 | ?x ]`, `[ [ 1 | ?y ] | ?..rest ]`, where only binders were read; and a pattern of
   literals alone, `[ "a" | true ]` or `[ ]`, matches an array equal to it, where it was the
-  Lisp's alternatives, warned of and then an error as it ran (gap 130). <!-- vynvpolx -->
-  <!-- oqktwuzv -->
+  Lisp's alternatives, warned of and then an error as it ran (gap 130). ([fa26158])
+  ([32484e6])
 - In ML, a number may have an exponent, `1e308`, `2.5e-3`, `1E+2`, where only digits and a
-  fraction were read (gap 89). <!-- vkvpslqm -->
+  fraction were read (gap 89). ([0b41beb])
 - An import may be qualified `define` or `defn`, `import linked_art/base as define`, refused
-  for the Lisp's `define/` keywords, which ML has none of (gap 132). <!-- xzlywxrm -->
+  for the Lisp's `define/` keywords, which ML has none of (gap 132). ([93955b4])
 - Messages and hints write ML, where many wrote the Lisp: a document's pairs as a record's
   lines, `[ 1 | 2 ]`, `date + duration`, `x | Gt 3 = …`, `(r : Record k -> ?v ..)`, and a
   deprecation's replacement in ML's spelling, `shift/forward_through` (gap 105).
-  <!-- punwkwun -->
+  ([a50e9d7])
 - In ML, `λ` is `fn`'s sign, `λ x => x + 1`, and like `fn` names no value; `λx`, joined to a
-  name, is a name (gap 131). <!-- yvtnsnzm -->
+  name, is a name (gap 131). ([7f60776])
 - In ML, a record on the lines below its key has a `where` of its own, at its column or right of
   it, scoping over that record alone. Such a `where` was the enclosing record's: alone it scoped
   over the whole document, silently, and with the enclosing record's own `where` after it, the
-  second was refused (gap 94). <!-- rrkysnxw -->
+  second was refused (gap 94). ([ebbaea9])
 - In ML, a `where` alone on its line has its bindings at its column after an expression as after
-  a record, where it was an unknown parse error (gap 117). <!-- zqsrzqxo -->
+  a record, where it was an unknown parse error (gap 117). ([685faed])
 - A built-in given a value holding an error, `record/adjoin (k = 1) (k = 2 k = 3)`, reports that
   error, the key written twice, as a function of the program does, where it reported only that
-  the value was not in the argument's type (gap 115). <!-- snsuuwly -->
+  the value was not in the argument's type (gap 115). ([91c701b])
 - In ML, a `)` before an operator's character is read, so a set-builder's condition may end in
   `( )`, `<r ∈ Refinement : not (r ∈ R)>`, where it was refused, the closing `>` an operator's
-  character (gaps 114, 85). <!-- lmsuxwkw -->
+  character (gaps 114, 85). ([df2ff04])
 - A constant given arguments is its value called with them, so `let add_one = fn n => n + 1` is
   the function `let add_one n = n + 1` is, and `let plus = (+)` is `+`, where the call was refused
   as one of a function of no parameters; a constant whose value is plainly no function, a literal,
-  a record or an array, is still refused where it is called (gap 113). <!-- rpvzllso -->
+  a record or an array, is still refused where it is called (gap 113). ([b6ee289])
 - A module whose file's name has a hyphen, `test-ml.ouro`, is the module `test_ml`, chosen by
   `-t test_ml/g` and imported as `import test_ml`, where a project holding one failed to build;
   two files naming one module, `test-ml.ouro` and `test_ml.ouro`, are refused (gap 112).
-  <!-- okpvlnvk -->
+  ([b11ea66])
 - In ML, a `|` inside brackets separates elements, so `[key = 1 | key2 = 2]` is two records,
   where the first pair's value was read as a case and refused for its missing `otherwise`; a
-  case in an array is written in `( )` (gap 111). <!-- wlxvwoxw -->
+  case in an array is written in `( )` (gap 111). ([8bb5951])
 - In ML, input ending inside a form, `(1 + 2` or `fn x x`, is refused saying the input ended and
   what was expected, `)` or `=>`, where it was a line offside that is not there (gap 106).
-  <!-- puunsvus -->
+  ([3493b0e])
 - In ML, a key's `=` with no value, nothing on its line and nothing deeper below, is refused at
   the `=` saying where a value is written, where it was an unknown parse error (gap 108).
-  <!-- orptopwm -->
+  ([26da17c])
 - In ML, a refinement named in lower case, `refinement big`, is refused naming what is expected,
   a type's name in Big-Kebab-Case (gap 109); an export's name out of its names' column is refused
   as a line out of their block, where it was refused as a definition right of column 1 (gap 110).
-  <!-- nrtlyvvq -->
+  ([2ce42e1])
 - In ML, a refinement is given as an argument by its type's name, `filter xs (asks Big)`, or as a
   type in `( )` beginning with one, where a type's name was read in a type's place only and the
   call refused. A built-in's, `asks Number`, and any type, `asks (Gt n)`, `(Number ∪ Text)`, is
   given so too, its names read where it is written, as a refinement's type argument is; it is no
-  data (gap 101). <!-- kvruormy lwswppqs -->
+  data (gap 101). ([ccab268], [953012f])
 - In ML, a key beginning with `@` ends the value before it on one line, `(a = 1 @id = 2)`, where
-  `@` was read as an operator given `id` and the record refused (gap 99). <!-- smzktouy -->
+  `@` was read as an operator given `id` and the record refused (gap 99). ([fcd8cac])
 - In ML, a definition begins at column 1: one right of it, under another, is refused in layout's
   words, a local definition pointed to `where`, where it was silently a definition of the
   module's own (gap 100); a token left mid-line, `import a//b`, is refused as unexpected there,
-  not as a definition (gap 107). <!-- mxuyrsnu vlpuuxus -->
+  not as a definition (gap 107). ([df227d4], [ab4bab5])
 - In ML, a second pair on one line outside `( )`, `let r = a = 1 b = 2`, is refused saying a
   record on one line is written in `( )`, where the message spoke of its line as out of the block
-  it began (gap 102). <!-- yvmpznsl -->
+  it began (gap 102). ([1c9acdb])
 - In ML, a line going on an item but not right of its column is refused in layout's words,
   naming the item's column, where it was `this line is at column 9, not right of 9` among
-  Megaparsec's expectations (gap 103). <!-- nronzqpq -->
+  Megaparsec's expectations (gap 103). ([f576862])
 - In ML, a text's escapes are `\n`, `\t`, `\r`, `\"` and `\\`, and a code point by its hex
   digits, `"a\u{2028}b"`; an escape ML does not know, `\q`, is refused where it was read as the
   character after it, so `"a\rb"` was `arb` (gap 98). The conversion writes the Lisp's escapes so.
-  <!-- wzsxqwqq -->
+  ([e05a07c])
 - In ML, a refinement's body comparing its subject, `<x ∈ Text : x == "print" or x == "painting">`,
   is offered as the type `Text ∩ ("print" ∪ "painting")`, the singletons, where it was offered
-  as `Eq "print" ∪ Eq "painting"` (gap 97). <!-- rnsswxvt -->
+  as `Eq "print" ∪ Eq "painting"` (gap 97). ([a80af68])
 - Two imports qualified alike, or one qualified by a reserved word, are hinted in ML: "Perhaps name
   one with as: import linked_art/base as another_name.", where the hint wrote the Lisp's import.
-  <!-- towttsnv -->
+  ([7f9ac94])
 - In ML, `..` is read right before a set-builder's `>`, `<r ∈ Record : r ∈ Record k -> Text ..>`
   (gap 95), and a qualified type wherever a type is, `x ∈ text/Contains "dam"`, `k ->
   (date/After "…")`, where a value's name was read first and stopped at the `/` (gap 96).
-  <!-- szswvzkk -->
+  ([fbf7a49])
 - The conversion writes the Lisp's `(make record :k v)` as the record, a case inside an
   expression as `(x | h = r | otherwise = e)`, and a case stating its type, `(case ⊢ T x …)`, as
   `(x | …) :: T`, each compiling to the Lisp's document; the last asserts the case's result, so a
-  branch outside the type is blamed as an assertion, not as the case's result. <!-- zppvmvpm -->
+  branch outside the type is blamed as an assertion, not as the case's result. ([76fbf31])
 - In ML, an import takes another name, `import aat/currency/iso as currency_iso`, its functions
   then `currency_iso/us_dollars`, as the Lisp's `as` did, so two modules whose paths end alike
-  can both be imported (gap 90). <!-- plolokol -->
+  can both be imported (gap 90). ([4ac400f])
 - In ML, an export names a refinement as a type is written, `export Root`, where it read only
   value names and operators; the conversion writes an exported refinement so, `export Titled`
-  (gap 87). <!-- lxrrxmpt -->
+  (gap 87). ([a6c2284])
 - In ML, a boolean is read in a type, its singleton, `(framed : true)`, as a text or a number
-  is (gap 84). <!-- mywlzmyq -->
+  is (gap 84). ([7b1b0f4])
 - In ML, a value's name is a type alone, a type variable or a value's singleton, `: α`,
   `(x : a)`, where it was read only as an argument, `Array a` (gap 81); and an error in a
-  parameter's type is reported in the type, not at the parameter's `(` (gap 82). <!-- qsuwnpuk -->
+  parameter's type is reported in the type, not at the parameter's `(` (gap 82). ([f3efb3d])
 - A case is judged only against the type that states its value: a function's result reaches its
   body, a `let`'s body and a branch's result, never a case given as an argument, which was warned
   of as outside it (`WRN0017`, gap 77); and an assertion states the type of a case it asserts,
-  `<(case …) ⊢ text>`. <!-- yxlntoon -->
+  `<(case …) ⊢ text>`. ([a3a1d43])
 
 ## [0.9.0.0] - 2026-12-09
 
@@ -1197,6 +1194,139 @@ work, each with a warning that names what replaces it, until 0.8.0.0.
 [0.6.0.0]: https://github.com/protocol-oberon/ouro/compare/v0.5.0.0...v0.6.0.0
 [0.5.0.0]: https://github.com/protocol-oberon/ouro/compare/v0.0.0.1...v0.5.0.0
 [0.0.0.1]: https://github.com/protocol-oberon/ouro/releases/tag/v0.0.0.1
+[6a5b375]: https://github.com/protocol-oberon/ouro/commit/6a5b375
+[0c12d5c]: https://github.com/protocol-oberon/ouro/commit/0c12d5c
+[1ac359e]: https://github.com/protocol-oberon/ouro/commit/1ac359e
+[e85c452]: https://github.com/protocol-oberon/ouro/commit/e85c452
+[cbfdfdf]: https://github.com/protocol-oberon/ouro/commit/cbfdfdf
+[86ae375]: https://github.com/protocol-oberon/ouro/commit/86ae375
+[c03ff57]: https://github.com/protocol-oberon/ouro/commit/c03ff57
+[6473993]: https://github.com/protocol-oberon/ouro/commit/6473993
+[ab41544]: https://github.com/protocol-oberon/ouro/commit/ab41544
+[75f0b32]: https://github.com/protocol-oberon/ouro/commit/75f0b32
+[6268f63]: https://github.com/protocol-oberon/ouro/commit/6268f63
+[36a39a2]: https://github.com/protocol-oberon/ouro/commit/36a39a2
+[a2a36d0]: https://github.com/protocol-oberon/ouro/commit/a2a36d0
+[d343e8f]: https://github.com/protocol-oberon/ouro/commit/d343e8f
+[4e6fa6e]: https://github.com/protocol-oberon/ouro/commit/4e6fa6e
+[8dbb3ac]: https://github.com/protocol-oberon/ouro/commit/8dbb3ac
+[df8c0ce]: https://github.com/protocol-oberon/ouro/commit/df8c0ce
+[5a85c26]: https://github.com/protocol-oberon/ouro/commit/5a85c26
+[e9a453c]: https://github.com/protocol-oberon/ouro/commit/e9a453c
+[3772ae9]: https://github.com/protocol-oberon/ouro/commit/3772ae9
+[033fa0c]: https://github.com/protocol-oberon/ouro/commit/033fa0c
+[d26c110]: https://github.com/protocol-oberon/ouro/commit/d26c110
+[0d84fe3]: https://github.com/protocol-oberon/ouro/commit/0d84fe3
+[6ee4bc4]: https://github.com/protocol-oberon/ouro/commit/6ee4bc4
+[0f16c6d]: https://github.com/protocol-oberon/ouro/commit/0f16c6d
+[d7d7b07]: https://github.com/protocol-oberon/ouro/commit/d7d7b07
+[68b90c3]: https://github.com/protocol-oberon/ouro/commit/68b90c3
+[1376b40]: https://github.com/protocol-oberon/ouro/commit/1376b40
+[5b4bc73]: https://github.com/protocol-oberon/ouro/commit/5b4bc73
+[cc6b8b0]: https://github.com/protocol-oberon/ouro/commit/cc6b8b0
+[e4995a5]: https://github.com/protocol-oberon/ouro/commit/e4995a5
+[f12d69b]: https://github.com/protocol-oberon/ouro/commit/f12d69b
+[4eec88d]: https://github.com/protocol-oberon/ouro/commit/4eec88d
+[d4190f2]: https://github.com/protocol-oberon/ouro/commit/d4190f2
+[bfef077]: https://github.com/protocol-oberon/ouro/commit/bfef077
+[9b76a6f]: https://github.com/protocol-oberon/ouro/commit/9b76a6f
+[baaf300]: https://github.com/protocol-oberon/ouro/commit/baaf300
+[b9a8a37]: https://github.com/protocol-oberon/ouro/commit/b9a8a37
+[e6ef5a3]: https://github.com/protocol-oberon/ouro/commit/e6ef5a3
+[7893c4d]: https://github.com/protocol-oberon/ouro/commit/7893c4d
+[f45fc37]: https://github.com/protocol-oberon/ouro/commit/f45fc37
+[c0293b9]: https://github.com/protocol-oberon/ouro/commit/c0293b9
+[573f6fc]: https://github.com/protocol-oberon/ouro/commit/573f6fc
+[5219830]: https://github.com/protocol-oberon/ouro/commit/5219830
+[328feb0]: https://github.com/protocol-oberon/ouro/commit/328feb0
+[7b1b0f4]: https://github.com/protocol-oberon/ouro/commit/7b1b0f4
+[2d494fe]: https://github.com/protocol-oberon/ouro/commit/2d494fe
+[27c5b54]: https://github.com/protocol-oberon/ouro/commit/27c5b54
+[d79577d]: https://github.com/protocol-oberon/ouro/commit/d79577d
+[2882e1b]: https://github.com/protocol-oberon/ouro/commit/2882e1b
+[2cc8394]: https://github.com/protocol-oberon/ouro/commit/2cc8394
+[79d27f6]: https://github.com/protocol-oberon/ouro/commit/79d27f6
+[c4c96d2]: https://github.com/protocol-oberon/ouro/commit/c4c96d2
+[74c18c3]: https://github.com/protocol-oberon/ouro/commit/74c18c3
+[2721a96]: https://github.com/protocol-oberon/ouro/commit/2721a96
+[dda144f]: https://github.com/protocol-oberon/ouro/commit/dda144f
+[7f9ac94]: https://github.com/protocol-oberon/ouro/commit/7f9ac94
+[0c751cf]: https://github.com/protocol-oberon/ouro/commit/0c751cf
+[d006402]: https://github.com/protocol-oberon/ouro/commit/d006402
+[c35a641]: https://github.com/protocol-oberon/ouro/commit/c35a641
+[ab40cd2]: https://github.com/protocol-oberon/ouro/commit/ab40cd2
+[1812c68]: https://github.com/protocol-oberon/ouro/commit/1812c68
+[3a8a3a8]: https://github.com/protocol-oberon/ouro/commit/3a8a3a8
+[28a302c]: https://github.com/protocol-oberon/ouro/commit/28a302c
+[16d5f6f]: https://github.com/protocol-oberon/ouro/commit/16d5f6f
+[67953f2]: https://github.com/protocol-oberon/ouro/commit/67953f2
+[42bbfbf]: https://github.com/protocol-oberon/ouro/commit/42bbfbf
+[3315444]: https://github.com/protocol-oberon/ouro/commit/3315444
+[76191ff]: https://github.com/protocol-oberon/ouro/commit/76191ff
+[f82e535]: https://github.com/protocol-oberon/ouro/commit/f82e535
+[3f3b360]: https://github.com/protocol-oberon/ouro/commit/3f3b360
+[231532f]: https://github.com/protocol-oberon/ouro/commit/231532f
+[ec7c99f]: https://github.com/protocol-oberon/ouro/commit/ec7c99f
+[f3efb3d]: https://github.com/protocol-oberon/ouro/commit/f3efb3d
+[2a9f50f]: https://github.com/protocol-oberon/ouro/commit/2a9f50f
+[7f9203c]: https://github.com/protocol-oberon/ouro/commit/7f9203c
+[c61d5cb]: https://github.com/protocol-oberon/ouro/commit/c61d5cb
+[105aafb]: https://github.com/protocol-oberon/ouro/commit/105aafb
+[0741009]: https://github.com/protocol-oberon/ouro/commit/0741009
+[e17b83a]: https://github.com/protocol-oberon/ouro/commit/e17b83a
+[54465c0]: https://github.com/protocol-oberon/ouro/commit/54465c0
+[80795a2]: https://github.com/protocol-oberon/ouro/commit/80795a2
+[411e61f]: https://github.com/protocol-oberon/ouro/commit/411e61f
+[329ae2b]: https://github.com/protocol-oberon/ouro/commit/329ae2b
+[a5adde1]: https://github.com/protocol-oberon/ouro/commit/a5adde1
+[2bb6328]: https://github.com/protocol-oberon/ouro/commit/2bb6328
+[bb03bf1]: https://github.com/protocol-oberon/ouro/commit/bb03bf1
+[029ebc8]: https://github.com/protocol-oberon/ouro/commit/029ebc8
+[3506faa]: https://github.com/protocol-oberon/ouro/commit/3506faa
+[fcae0e7]: https://github.com/protocol-oberon/ouro/commit/fcae0e7
+[c69f1e2]: https://github.com/protocol-oberon/ouro/commit/c69f1e2
+[83c3b7d]: https://github.com/protocol-oberon/ouro/commit/83c3b7d
+[6945158]: https://github.com/protocol-oberon/ouro/commit/6945158
+[9ec680a]: https://github.com/protocol-oberon/ouro/commit/9ec680a
+[cdc58ae]: https://github.com/protocol-oberon/ouro/commit/cdc58ae
+[cb16d7d]: https://github.com/protocol-oberon/ouro/commit/cb16d7d
+[9a73436]: https://github.com/protocol-oberon/ouro/commit/9a73436
+[3b04aaa]: https://github.com/protocol-oberon/ouro/commit/3b04aaa
+[910f32b]: https://github.com/protocol-oberon/ouro/commit/910f32b
+[c76e6eb]: https://github.com/protocol-oberon/ouro/commit/c76e6eb
+[dc4fff1]: https://github.com/protocol-oberon/ouro/commit/dc4fff1
+[a1719d9]: https://github.com/protocol-oberon/ouro/commit/a1719d9
+[2102c49]: https://github.com/protocol-oberon/ouro/commit/2102c49
+[fa26158]: https://github.com/protocol-oberon/ouro/commit/fa26158
+[32484e6]: https://github.com/protocol-oberon/ouro/commit/32484e6
+[0b41beb]: https://github.com/protocol-oberon/ouro/commit/0b41beb
+[93955b4]: https://github.com/protocol-oberon/ouro/commit/93955b4
+[a50e9d7]: https://github.com/protocol-oberon/ouro/commit/a50e9d7
+[7f60776]: https://github.com/protocol-oberon/ouro/commit/7f60776
+[ebbaea9]: https://github.com/protocol-oberon/ouro/commit/ebbaea9
+[685faed]: https://github.com/protocol-oberon/ouro/commit/685faed
+[91c701b]: https://github.com/protocol-oberon/ouro/commit/91c701b
+[df2ff04]: https://github.com/protocol-oberon/ouro/commit/df2ff04
+[b6ee289]: https://github.com/protocol-oberon/ouro/commit/b6ee289
+[b11ea66]: https://github.com/protocol-oberon/ouro/commit/b11ea66
+[8bb5951]: https://github.com/protocol-oberon/ouro/commit/8bb5951
+[3493b0e]: https://github.com/protocol-oberon/ouro/commit/3493b0e
+[26da17c]: https://github.com/protocol-oberon/ouro/commit/26da17c
+[2ce42e1]: https://github.com/protocol-oberon/ouro/commit/2ce42e1
+[ccab268]: https://github.com/protocol-oberon/ouro/commit/ccab268
+[953012f]: https://github.com/protocol-oberon/ouro/commit/953012f
+[fcd8cac]: https://github.com/protocol-oberon/ouro/commit/fcd8cac
+[df227d4]: https://github.com/protocol-oberon/ouro/commit/df227d4
+[ab4bab5]: https://github.com/protocol-oberon/ouro/commit/ab4bab5
+[1c9acdb]: https://github.com/protocol-oberon/ouro/commit/1c9acdb
+[f576862]: https://github.com/protocol-oberon/ouro/commit/f576862
+[e05a07c]: https://github.com/protocol-oberon/ouro/commit/e05a07c
+[a80af68]: https://github.com/protocol-oberon/ouro/commit/a80af68
+[fbf7a49]: https://github.com/protocol-oberon/ouro/commit/fbf7a49
+[76fbf31]: https://github.com/protocol-oberon/ouro/commit/76fbf31
+[4ac400f]: https://github.com/protocol-oberon/ouro/commit/4ac400f
+[a6c2284]: https://github.com/protocol-oberon/ouro/commit/a6c2284
+[a3a1d43]: https://github.com/protocol-oberon/ouro/commit/a3a1d43
 [9e311b4]: https://github.com/protocol-oberon/ouro/commit/9e311b4
 [a983fe8]: https://github.com/protocol-oberon/ouro/commit/a983fe8
 [a494160]: https://github.com/protocol-oberon/ouro/commit/a494160
