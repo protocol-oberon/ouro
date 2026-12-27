@@ -26,7 +26,14 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 167: a text built-in's hint names its operand a String, and the call unqualified", mlFails (ml
+    [ ("gap 168: a function written in place and given an argument is the function, the argument dropped", mlFails (ml
+          [ "let out : Document ="
+          , "  r = (fn x => x + 1) 2" ]) ["TypeMismatch", "a procedure"])
+    , ("gap 168: named, the same function is called", mlCompiles (ml
+          [ "let out : Document ="
+          , "  r = add_one 2"
+          , "  where add_one = fn x => x + 1" ]) "{\"r\": 3}")
+    , ("gap 167: a text built-in's hint names its operand a String, and the call unqualified", mlFails (ml
           [ "import std/text"
           , "let out : Document ="
           , "  r = text/split \"a, b\"" ]) ["split takes a String, then the separator: split"])
