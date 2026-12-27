@@ -131,14 +131,14 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "let r = (classified_as = 1)"
           , "let out : Document ="
           , "    asked = r ∈ Has classified_as" ]) "{\"asked\": false}")
-    , ("gap 80 (fixed): a key with a hyphen has no spelling, read as a subtraction", fixedGap $ mlFailsToParse (ml
+    , ("gap 80 (was): a key with a hyphen has no spelling, read as a subtraction", fixedGap $ mlFailsToParse (ml
           [ "let out : Document ="
           , "    sitter-null = true" ]))
-    , ("gap 81 (fixed): a value's name alone is no type, a or count", fixedGap $ mlFailsToParse
+    , ("gap 81 (was): a value's name alone is no type, a or count", fixedGap $ mlFailsToParse
           "let f (xs : Array (Number ∩ α)) : α = xs")
-    , ("gap 82 (fixed): an error in a parameter's type is reported at its (", fixedGap $ refusedWith "line 1, col 7" "unexpected '('"
+    , ("gap 82 (was): an error in a parameter's type is reported at its (", fixedGap $ refusedWith "line 1, col 7" "unexpected '('"
           "let f (x : Array ]) = x")
-    , ("gap 84 (fixed): a boolean has no spelling in a type", fixedGap $ mlFailsToParse "let f (x : true) = x")
+    , ("gap 84 (was): a boolean has no spelling in a type", fixedGap $ mlFailsToParse "let f (x : true) = x")
     , ("gap 85 (fixed, with gap 114): in a set-builder, x ∈ Has k and x ∈ ( … ) is refused", fixedGap $ mlFailsToParse (ml
           [ "refinement P = <w ∈ Record : w ∈ Has a and w ∈ (Record a -> Number ..)>" ]))
     , ("gap 88: a parameter typed by the type of its own name, (root : Root), is refused", mlFails (ml
@@ -146,18 +146,18 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "let f (root : Root) : Text = \"a root\""
           , "let out : Document ="
           , "  one = f (id = \"x\")" ]) ["names it"])
-    , ("gap 89 (fixed): a number has no exponent, 1e308", fixedGap $ mlFailsToParse "let g : Document =\n  big = 1e308\n")
+    , ("gap 89 (was): a number has no exponent, 1e308", fixedGap $ mlFailsToParse "let g : Document =\n  big = 1e308\n")
     , ("gap 93: a number has no minus, -1",        mlFailsToParse "let g : Document =\n  a = -1\n")
-    , ("gap 98 (fixed): a text has no \\r escape, read as r", fixedGap $ mlCompiles "let out : Document =\n  r = \"a\\rb\"\n" "{\"r\": \"arb\"}")
+    , ("gap 98 (was): a text has no \\r escape, read as r", fixedGap $ mlCompiles "let out : Document =\n  r = \"a\\rb\"\n" "{\"r\": \"arb\"}")
     , ("a text's escapes, \\r among them",         mlCompiles "let out : Document =\n  r = \"a\\rb\\tc\\\"d\\\\e\"\n" "{\"r\": \"a\\rb\\tc\\\"d\\\\e\"}")
     , ("and a code point, \\u{2028}",              mlCompiles "let out : Document =\n  r = \"a\\u{2028}b\\u{1}c\"\n" "{\"r\": \"a\x2028\&b\\u0001c\"}")
     , ("an escape it does not know is refused",    mlFailsToParse "let out : Document =\n  r = \"a\\qb\"\n")
     , ("and the printer writes them so",           printsWith "let out : Document =\n  r = \"a\\rb\\u{2028}c\"\n" "\"a\\rb\\u{2028}c\"")
-    , ("gap 95 (fixed): .. right before a set-builder's > is refused", fixedGap $ mlFailsToParse openBeforeClose)
+    , ("gap 95 (was): .. right before a set-builder's > is refused", fixedGap $ mlFailsToParse openBeforeClose)
     , ("an open record type ends a set-builder",   mlCompiles openBeforeClose "{\"r\": true}")
-    , ("gap 96 (fixed): a qualified type after ∈ is refused", fixedGap $ mlFailsToParse qualifiedAsked)
+    , ("gap 96 (was): a qualified type after ∈ is refused", fixedGap $ mlFailsToParse qualifiedAsked)
     , ("a qualified type is asked",                mlCompiles qualifiedAsked "{\"r\": true}")
-    , ("gap 97 (fixed): x == \"print\" in a body is read as Eq \"print\", not its singleton", fixedGap $ mlWarns (ml
+    , ("gap 97 (was): x == \"print\" in a body is read as Eq \"print\", not its singleton", fixedGap $ mlWarns (ml
           [ "refinement Kind ="
           , "  doc \"A kind.\""
           , "  <x ∈ Text : x == \"print\" or x == \"painting\">"
@@ -169,37 +169,37 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  <x ∈ Text : x == \"print\" or x == \"painting\">"
           , "let out : Document ="
           , "  ok = 1" ]) "\\\"print\\\" \\8746 \\\"painting\\\"")
-    , ("gap 94 (fixed): a where after a nested record's own is refused", fixedGap $ mlFailsToParse (ml
+    , ("gap 94 (was): a where after a nested record's own is refused", fixedGap $ mlFailsToParse (ml
           [ "let out : Document ="
           , "  y     = x"
           , "  inner ="
           , "    z = x"
           , "    where x = \"inner\""
           , "  where x = \"outer\"" ]))
-    , ("gap 94 (fixed): alone, a nested record's where scopes over the whole document, silently", fixedGap $ mlCompiles (ml
+    , ("gap 94 (was): alone, a nested record's where scopes over the whole document, silently", fixedGap $ mlCompiles (ml
           [ "let out : Document ="
           , "  y     = x"
           , "  inner ="
           , "    z = x"
           , "    where x = \"inner\"" ]) "{\"y\": \"inner\", \"inner\": {\"z\": \"inner\"}}")
-      -- Fixed by reading λ as fn; λ is now kept for λx. e, so it is refused, as itself, never a name
-    , ("gap 131 (fixed): λ is not read as fn, but as a name", refusedWith "line 3, col 15" "is kept for a function" (ml
+      -- Gap 131 was fixed by reading λ as fn. A later break kept λ for λx. e, so it is refused as itself
+    , ("λ standing alone is kept for the function a binder will close, so refused", refusedWith "line 3, col 15" "is kept for a function" (ml
           [ "let out : Document ="
           , "  r = inc 1"
           , "  where inc = λ x => x + 1" ]))
-    , ("gap 130 (fixed): an array pattern holds binders only, a literal element refused", fixedGap $ mlFailsToParse (ml
+    , ("gap 130 (was): an array pattern holds binders only, a literal element refused", fixedGap $ mlFailsToParse (ml
           [ "let out : Document ="
           , "  r = [ 2 + 4 | 3 ] | [ 6 | ?x ] = x"
           , "                    | otherwise = 0" ]))
-    , ("gap 90 (fixed): an import has no other name, as", fixedGap $ mlFailsToParse "import aat/currency/iso as currency_iso\nlet g : Document =\n  r = 1\n")
+    , ("gap 90 (was): an import has no other name, as", fixedGap $ mlFailsToParse "import aat/currency/iso as currency_iso\nlet g : Document =\n  r = 1\n")
     , ("an import under another name, as",         mlCompiles "import aat/currency/iso as currency_iso\nlet out : Document =\n  r = currency_iso/us_dollars\n"
                                                    "{\"r\": {\"id\": \"http://vocab.getty.edu/aat/300411994\", \"type\": \"Currency\", \"_label\": \"US Dollars\", \"notation\": \"USD\"}}")
     , ("and the printer writes it so",             printsWith "import aat/currency/iso as currency_iso\nlet out : Document =\n  r = 1\n"
                                                    "import aat/currency/iso as currency_iso\n")
-    , ("gap 99 (fixed): a key beginning with @ after an inline record's first pair is refused", fixedGap $ mlFailsToParse (ml
+    , ("gap 99 (was): a key beginning with @ after an inline record's first pair is refused", fixedGap $ mlFailsToParse (ml
           [ "let out : Document ="
           , "  r = (a = 1; @id = 2)" ]))
-    , ("gap 100 (fixed): a let right of column 1 is read as a definition of its own", fixedGap $ mlCompiles (ml
+    , ("gap 100 (was): a let right of column 1 is read as a definition of its own", fixedGap $ mlCompiles (ml
           [ "let a = 1"
           , "  let b = 2"
           , "let out : Document ="
@@ -208,34 +208,34 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "refinement Big = Gt 10"
           , "let out : Document ="
           , "  r = filter [ 5 | 50 ] (asks Big)" ]))
-    , ("gap 101 (fixed): a built-in refinement is no value, asks Number", fixedGap $ mlFails (ml
+    , ("gap 101 (was): a built-in refinement is no value, asks Number", fixedGap $ mlFails (ml
           [ "let out : Document ="
           , "  r = forall [ 1 ] (asks Number)" ]) ["'number' is not bound here"])
-    , ("gap 101 (fixed): a type applied, given as a value, is a call, asks (Gt 1)", fixedGap $ mlFails (ml
+    , ("gap 101 (was): a type applied, given as a value, is a call, asks (Gt 1)", fixedGap $ mlFails (ml
           [ "let out : Document ="
           , "  r = forall [ 2 ] (asks (Gt 1))" ]) ["gt takes two operands"])
-    , ("gap 106 (fixed): input ending inside a form is refused as a line offside",
+    , ("gap 106 (was): input ending inside a form is refused as a line offside",
           fixedGap $ refusedWith "line 2, col 1" "This line is at column 1, but it goes on the item above it" (ml [ "let n = (1 + 2" ]))
-    , ("gap 107 (fixed): a token left over mid-line is refused as a definition right of column 1",
+    , ("gap 107 (was): a token left over mid-line is refused as a definition right of column 1",
           fixedGap $ refusedWith "line 1, col 9" "a module's definitions begin at column 1" "import a//b")
-    , ("gap 108 (fixed): a pair with no value, at the input's end, is an unknown parse error",
+    , ("gap 108 (was): a pair with no value, at the input's end, is an unknown parse error",
           fixedGap $ refusedWith "line 3, col 1" "unknown parse error" (ml [ "let r =", "  a =" ]))
-    , ("gap 109 (fixed): a refinement named in lower case is refused naming nothing expected",
+    , ("gap 109 (was): a refinement named in lower case is refused naming nothing expected",
           fixedGap $ refusedWith "line 1, col 12" "unexpected 'b'\"" "refinement big = Gt 10")
-    , ("gap 110 (fixed): an export's name left of the first is refused as a definition right of column 1",
+    , ("gap 110 (was): an export's name left of the first is refused as a definition right of column 1",
           fixedGap $ refusedWith "line 2, col 3" "a module's definitions begin at column 1" (ml [ "export a", "  b", "let a = 1", "let b = 2" ]))
-    , ("gap 111 (fixed): pairs between bars in an array are read as a case on the first's value", fixedGap $ mlFails (ml
+    , ("gap 111 (was): pairs between bars in an array are read as a case on the first's value", fixedGap $ mlFails (ml
           [ "let out : Document ="
           , "  r = [key = 1 | key2 = 2]" ]) ["terminal 'otherwise'"])
-    , ("gap 113 (fixed): a let bound to a fn is a constant, and a call of it refused", fixedGap $ mlFails (ml
+    , ("gap 113 (was): a let bound to a fn is a constant, and a call of it refused", fixedGap $ mlFails (ml
           [ "let add_one = fn n => n + 1"
           , "let out : Document ="
           , "  r = add_one 2" ]) ["IncorrectArity"])
-    , ("gap 114 (fixed): a ) before an operator's character is refused, closing a set-builder", fixedGap $ mlFailsToParse (ml
+    , ("gap 114 (was): a ) before an operator's character is refused, closing a set-builder", fixedGap $ mlFailsToParse (ml
           [ "refinement R = <r ∈ Number : (r == 2)>"
           , "let out : Document ="
           , "  r = 1" ]))
-    , ("gap 115 (fixed): a built-in given a record holding an error reports a type failure, not the error", fixedGap $ mlFails (ml
+    , ("gap 115 (was): a built-in given a record holding an error reports a type failure, not the error", fixedGap $ mlFails (ml
           [ "import std/record"
           , "let out : Document ="
           , "  r = record/adjoin (k = 1) (k = 2; k = 3)" ]) ["expectedRefinement = \"Data \\8745 Record\", actualRefinement = \"Record\""])
@@ -245,7 +245,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  <r ∈ Record : forall (r | Record part -> ?ps .. = ps | otherwise = [ ]) (fn p => p ∈ Labelled)>"
           , "let out : Document ="
           , "  a = (part = [ ]) ∈ Labelled" ]) ["might never finish"])
-    , ("gap 117 (fixed): a where alone on its line, its bindings at its column, after an expression is refused", fixedGap $ mlFailsToParse (ml
+    , ("gap 117 (was): a where alone on its line, its bindings at its column, after an expression is refused", fixedGap $ mlFailsToParse (ml
           [ "let f x ="
           , "  y + 1"
           , "  where"
@@ -284,7 +284,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "let out : Document ="
           , "  a = (other = \"x\") ∈ Two"
           , "  b = (leaf = (other = \"x\")) ∈ Two" ]) "{\"a\": false, \"b\": true}")
-    , ("gap 132 (fixed): an import qualified define is refused, for the Lisp's define/ keywords ML has none of", fixedGap $ mlFails (ml
+    , ("gap 132 (was): an import qualified define is refused, for the Lisp's define/ keywords ML has none of", fixedGap $ mlFails (ml
           [ "import lib/define"
           , "let out : Document ="
           , "  r = 1" ]) ["which begins the keywords define/procedure"])
@@ -307,7 +307,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  (Record leaf -> Number) ∪ (Record other -> Text)"
           , "let out : Document ="
           , "  a = (other = \"x\") ∈ Two" ]) "{\"a\": true}")
-    , ("gap 105 (fixed): a document of several lines is refused with a hint in the Lisp's syntax", fixedGap $ mlFails (ml
+    , ("gap 105 (was): a document of several lines is refused with a hint in the Lisp's syntax", fixedGap $ mlFails (ml
           [ "let f r = r"
           , "let out : Document ="
           , "  f"
@@ -317,10 +317,10 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "let out : Document ="
           , "  f"
           , "  a = 1" ]) ["Perhaps write its pairs as the record's lines below the =, each key = value"])
-    , ("gap 105 (fixed): and date + duration is warned of as the Lisp's (+ date duration)", fixedGap $ mlWarns (ml
+    , ("gap 105 (was): and date + duration is warned of as the Lisp's (+ date duration)", fixedGap $ mlWarns (ml
           [ "let out : Document ="
           , "  r = (\"2019-07-19T00:00:00Z\" :: Date) + days 2" ]) "(+ date duration)")
-    , ("gap 105 (fixed): and a body of two results is hinted to return the Lisp's array (1 2)", fixedGap $ mlFails (ml
+    , ("gap 105 (was): and a body of two results is hinted to return the Lisp's array (1 2)", fixedGap $ mlFails (ml
           [ "let f x ="
           , "  1"
           , "  2"
@@ -336,10 +336,10 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "refinement Big = Gt 10"
           , "let out : Document ="
           , "  r = filter [ 50 | \"a\" ] (asks (Big ∪ Text))" ]) ["No refinement of this module, and no built-in refinement, is named 'Big'"])
-    , ("gap 133 (fixed): + of a text is refused as no number, naming no ++", fixedGap $ mlFailsWithout (ml
+    , ("gap 133 (was): + of a text is refused as no number, naming no ++", fixedGap $ mlFailsWithout (ml
           [ "let out : Document ="
           , "  r = \"Type \" + 1" ]) "++")
-    , ("gap 133 (fixed): nor does - of a date name shift/backward", fixedGap $ mlFailsWithout (ml
+    , ("gap 133 (was): nor does - of a date name shift/backward", fixedGap $ mlFailsWithout (ml
           [ "let out : Document ="
           , "  r = (\"2019-07-19T00:00:00Z\" :: Date) - days 2" ]) "shift/backward")
     , ("gap 134: a refusal writes a type variable a as A", mlFails (ml
@@ -355,7 +355,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           refusedWith "line 3, col 12" "expecting '/'" (ml [ "let out : Document =", "  r = x", "  where and = 1; x = 2" ]))
     , ("gap 137: and a keyword as a parameter as an unexpected 'f'",
           refusedWith "line 1, col 8" "unexpected 'f'" (ml [ "let f (fn : Number) : Number = fn", "let out : Document =", "  r = f 1" ]))
-    , ("gap 45 (fixed): a binding of adjoin is ignored at a call", fixedGap $ mlCompiles (ml
+    , ("gap 45 (was): a binding of adjoin is ignored at a call", fixedGap $ mlCompiles (ml
           [ "let out : Document ="
           , "  r = adjoin [ 1 ] 2"
           , "  where adjoin = fn x => 1" ]) "{\"r\": [1, 2]}")
@@ -363,10 +363,10 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "let out : Document ="
           , "  r = adjoin 2"
           , "  where adjoin = fn x => x + 1" ]) "{\"r\": 3}")
-    , ("gap 138 (fixed): adjoin's hint writes adjoin r (k = v), which adjoin refuses", fixedGap $ mlFails (ml
+    , ("gap 138 (was): adjoin's hint writes adjoin r (k = v), which adjoin refuses", fixedGap $ mlFails (ml
           [ "let out : Document ="
           , "  r = adjoin (a = 1) (b = 2)" ]) ["elements, which adjoin adds to an Array", "adjoin r (classified_as = t)"])
-    , ("gap 139 (fixed): a refinement named as a built-in is silently ignored, the built-in asked",
+    , ("gap 139 (was): a refinement named as a built-in is silently ignored, the built-in asked",
           fixedGap $ mlCompiles (ml
           [ "refinement Text ="
           , "  doc \"Numbers, by this module's own name.\""
@@ -382,7 +382,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
     , ("gap 140: a fraction where a natural is required is told what an integer is, -1 among them", mlFails (ml
           [ "let out : Document ="
           , "  a = 1.5 :: Natural" ]) ["a number with a fraction", "An integer is a whole number, finite: -1, 0, 42"])
-    , ("gap 146 (fixed): null is an ordinary name, defined and read as any other", fixedGap $ mlCompiles (ml
+    , ("gap 146 (was): null is an ordinary name, defined and read as any other", fixedGap $ mlCompiles (ml
           [ "let null = 1"
           , "let out : Document ="
           , "  a = null" ]) "{\"a\": 1}")
@@ -395,7 +395,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "let null_result = 1"
           , "let out : Document ="
           , "  null = null_result" ]) "{\"null\": 1}")
-    , ("gap 145 (fixed): an error inside a parenthesised type is reported at its parenthesis",
+    , ("gap 145 (was): an error inside a parenthesised type is reported at its parenthesis",
           fixedGap $ refusedWith "line 1, col 29" "(Array" "let f (p : Record makers -> (Array Text ∩ <0 -> Text>) ..) = 1")
     , ("an error inside a parenthesised type is reported where it is",
           refusedWith "line 1, col 43" "<0 -> " "let f (p : Record makers -> (Array Text ∩ <0 -> Text>) ..) = 1")
@@ -423,11 +423,11 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "let out : Document ="
           , "  a = later 2063 :: Year" ])
           ["role = Assertion", "they are Year, so its result should be too"])
-    , ("gap 142: a parameter named alone in a later one's type is shown as the caller's value", mlFails (ml
+    , ("a parameter named alone in a later one's type is shown as the caller's value", mlFails (ml
           [ "let span (begun : Number) (ended : Gt begun) : Number = ended"
           , "let out : Document ="
           , "  a = span 1863 1862" ]) ["expectedRefinement = \"Gt 1863\""])
-    , ("gap 142 (fixed): but inside a compound type, by its name", fixedGap $ mlFails (ml
+    , ("gap 142 (was): but inside a compound type, by its name", fixedGap $ mlFails (ml
           [ "let span (begun : Number) (ended : Number ∩ Gt begun) : Number = ended"
           , "let out : Document ="
           , "  a = span 1863 1862" ]) ["expectedRefinement = \"Gt Begun\""])
@@ -436,13 +436,13 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "let out : Document ="
           , "  a = span 1863 1862" ])
           ["expectedRefinement = \"Gt 1863\"", "stepType = Applied \"gt\" [Is (IsNumber 1863.0)]"])
-    , ("gap 141: a refinement failed directly is told its doc as the rule it broke", mlFails (ml
+    , ("a refinement failed directly is told its doc as the rule it broke", mlFails (ml
           [ "refinement Year ="
           , "  doc \"A year between 1000 and 2100.\""
           , "  Integer ∩ Gt 999 ∩ Lt 2101"
           , "let out : Document ="
           , "  a = 18930 :: Year" ]) ["A year between 1000 and 2100."])
-    , ("gap 141 (fixed): but failed inside another refinement, its doc is not told", fixedGap $ mlFailsWithout (ml
+    , ("gap 141 (was): but failed inside another refinement, its doc is not told", fixedGap $ mlFailsWithout (ml
           [ "refinement Year ="
           , "  doc \"A year between 1000 and 2100.\""
           , "  Integer ∩ Gt 999 ∩ Lt 2101"
@@ -451,13 +451,13 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "  Record year -> Year"
           , "let out : Document ="
           , "  a = (year = 18930) :: Work" ]) "A year between 1000 and 2100.")
-    , ("gap 141 (fixed): nor inside an array's type", fixedGap $ mlFailsWithout (ml
+    , ("gap 141 (was): nor inside an array's type", fixedGap $ mlFailsWithout (ml
           [ "refinement Year ="
           , "  doc \"A year between 1000 and 2100.\""
           , "  Integer ∩ Gt 999 ∩ Lt 2101"
           , "let out : Document ="
           , "  a = [ 1863 | 18930 ] :: Array Year" ]) "A year between 1000 and 2100.")
-    , ("every rule a failure crosses is stated, outermost first", mlFails (ml
+    , ("gap 141 (fixed): every rule a failure crosses is stated, outermost first", mlFails (ml
           [ "refinement Year ="
           , "  doc \"A year between 1000 and 2100.\""
           , "  Integer ∩ Gt 999 ∩ Lt 2101"
@@ -467,7 +467,7 @@ knownMLGaps = Group "ML Ouro: known gaps"
           , "let out : Document ="
           , "  a = (year = 18930) :: Work" ])
           ["Work: A work, with its year.\\nYear: A year between 1000 and 2100."])
-    , ("inside an array's type, the element's", mlFails (ml
+    , ("gap 141 (fixed): inside an array's type, the element's", mlFails (ml
           [ "refinement Year ="
           , "  doc \"A year between 1000 and 2100.\""
           , "  Integer ∩ Gt 999 ∩ Lt 2101"
@@ -501,12 +501,12 @@ knownMLGaps = Group "ML Ouro: known gaps"
           [ "let f (x : Number) : Text = x"
           , "let out : Document ="
           , "  r = 1" ]) "{\"r\": 1}")
-    , ("gap 102 (fixed): pairs on one line outside ( ) are refused as a line out of its block",
+    , ("gap 102 (was): pairs on one line outside ( ) are refused as a line out of its block",
           fixedGap $ refusedWith "line 1, col 15" "This line is at column 15, but the lines of the block above it are at column 9"
                       "let r = a = 1 b = 2")
-    , ("gap 103 (fixed): a line at its block's column, offside, is refused in Megaparsec's words",
+    , ("gap 103 (was): a line at its block's column, offside, is refused in Megaparsec's words",
           fixedGap $ refusedWith "line 2, col 9" "this line is at column 9, not right of 9" (ml [ "let r = [ 1", "        | 2 ]" ]))
-    , ("gap 87 (fixed): an export cannot name a refinement as a type", fixedGap $ mlFailsToParse exportsTitled)
+    , ("gap 87 (was): an export cannot name a refinement as a type", fixedGap $ mlFailsToParse exportsTitled)
     , ("an export names a refinement as a type",  mlCompiles exportsTitled "{\"titled\": true}")
     , ("and the printer writes it so",            printsWith exportsTitled "export Titled\n")
     ]

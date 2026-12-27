@@ -99,7 +99,7 @@ builds = Group "CLI: ouro build"
                                                         exitCode run === ExitFailure 1
                                                         written <- evalIO (doesFileExist (dir </> "g.json"))
                                                         written === False)
-    , ("gap 112 (fixed): a module whose file name has a hyphen cannot be targeted", fixedGap . withTests 1 . property $ do
+    , ("gap 112 (was): a module whose file name has a hyphen cannot be targeted", fixedGap . withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "build-hyphen-module" [ ("test-ml.ouro", "let g : Document =\n  r = 1") ])
                                                         run <- evalIO (ouro dir ["build", "-t", "test_ml/g"])
                                                         exitCode run === ExitFailure 1
@@ -129,7 +129,7 @@ builds = Group "CLI: ouro build"
                                                         exitCode run === ExitSuccess
                                                         both <- evalIO (traverse (doesFileExist . (\graph -> dir </> "out" </> "main" </> graph)) ["g.json", "h.json"])
                                                         both === [True, True])
-    , ("gap 35 (fixed): a build writes until a write fails", fixedGap . withTests 1 . property $ do
+    , ("gap 35 (was): a build writes until a write fails", fixedGap . withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "build-partial" [ ("a.ouro", "let g : Document =\n  r = 1"), ("b.ouro", "let g : Document =\n  r = 2"), ("out/b", "a file where a folder goes") ])
                                                         run <- evalIO (ouro dir ["build"])
                                                         exitCode run === ExitFailure 1
@@ -153,7 +153,7 @@ builds = Group "CLI: ouro build"
                                                         written <- evalIO (doesFileExist (dir </> "out" </> "a" </> "g.json"))
                                                         staged  <- evalIO (doesFileExist (dir </> "out" </> "a" </> "g.json.partial"))
                                                         (written, staged) === (True, False))
-    , ("gap 37 (fixed): colours are written when the output is not a terminal", fixedGap . withTests 1 . property $ do
+    , ("gap 37 (was): colours are written when the output is not a terminal", fixedGap . withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "build-colours" [ ("main.ouro", "let g : Document =\n  r = 1 / 0") ])
                                                         run <- evalIO (ouro dir ["build"])
                                                         assert ("\ESC[" `T.isInfixOf` err run))
@@ -183,19 +183,19 @@ validates = Group "CLI: ouro validate"
                                                         out run === formatted
                                                         input <- evalIO (readText (dir </> "in.json"))
                                                         input === TE.decodeUtf8 (snd json))
-    , ("gap 13 (fixed): without -o it rewrites its input", fixedGap . withTests 1 . property $ do
+    , ("gap 13 (was): without -o it rewrites its input", fixedGap . withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "validate-in-place" [ json ])
                                                         run <- evalIO (ouro dir ["validate", "in.json"])
                                                         exitCode run === ExitSuccess
                                                         written <- evalIO (readText (dir </> "in.json"))
                                                         written === formatted)
-    , ("gap 38 (fixed): invalid JSON is reported on stdout", fixedGap . withTests 1 . property $ do
+    , ("gap 38 (was): invalid JSON is reported on stdout", fixedGap . withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "validate-invalid" [ ("bad.json", "{\"a\":") ])
                                                         run <- evalIO (ouro dir ["validate", "bad.json"])
                                                         exitCode run === ExitFailure 1
                                                         assert ("Compilation Error:" `T.isInfixOf` plain (out run))
                                                         err run === "")
-    , ("gap 38 (fixed): merge is not implemented, on stdout", fixedGap . withTests 1 . property $ do
+    , ("gap 38 (was): merge is not implemented, on stdout", fixedGap . withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "validate-merge" [ json ])
                                                         run <- evalIO (ouro dir ["validate", "in.json", "merge", "in.json"])
                                                         exitCode run === ExitFailure 1
