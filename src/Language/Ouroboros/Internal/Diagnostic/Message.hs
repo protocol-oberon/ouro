@@ -263,7 +263,7 @@ recursiveCall written =
                   _longer -> ", through " <> T.intercalate " → " circle
 
 indexOutOfBounds :: Text -> Text -> Int -> Int -> ErrorContext
-indexOutOfBounds = \cb tOft att act -> Scope $ IndexOutOfBoundsError cb tOft att act
+indexOutOfBounds = \cb tOft att act -> Scope $ IndexOutOfBoundsError (valueName cb) tOft att act
 
 
 nonExistentGraph :: Text -> Text -> ErrorContext

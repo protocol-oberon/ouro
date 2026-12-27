@@ -34,19 +34,6 @@ openGaps = Group "Known gaps: open, as they behave today"
           [ "let out : Document ="
           , "  r = add_one 2"
           , "  where add_one = fn x => x + 1" ]) "{\"r\": 3}")
-    , ("gap 167: a text built-in's hint names its operand a String, and the call unqualified", mlFails (ml
-          [ "import std/text"
-          , "let out : Document ="
-          , "  r = text/split \"a, b\"" ]) ["split takes a String, then the separator: split"])
-    , ("gap 167: a built-in out of bounds is named in the Lisp's spelling, replace-at", mlFails (ml
-          [ "let out : Document ="
-          , "  r = replace_at [ 1 | 2 ] 5 9" ]) ["replace-at"])
-    , ("gap 167: all given a function is told it is written (all array)", mlFails (ml
-          [ "let out : Document ="
-          , "  r = all [ 1 | 2 ] (fn x => x > 0)" ]) ["all is written (all array)"])
-    , ("gap 167: a type mismatch gives a text as a String", mlFails (ml
-          [ "let out : Document ="
-          , "  r = omits (a = 1) \"b\"" ]) ["a String"])
     , ("gap 165: the library's public modules take a LoadEnv they do not export", withTests 1 . property $ do
           let exports = T.takeWhile (/= ')') . snd . T.breakOn "\n( "
           library <- evalIO (TIO.readFile "src/Language/Ouroboros.hs")
@@ -220,7 +207,33 @@ openGaps = Group "Known gaps: open, as they behave today"
 -- Fixed gaps, newest first: the behaviour each is now, and the pin of what it was, negated
 fixedGaps :: Group
 fixedGaps = Group "Known gaps: fixed, as they behave now and no longer"
-    [ ("gap 169 (fixed): an imported refinement may be given arguments", importsToJSON [vectors]
+    [ ("gap 167 (fixed): a text built-in's hint names its operand a text, and the call as it is reached", mlFails (ml
+          [ "import std/text"
+          , "let out : Document ="
+          , "  r = text/split \"a, b\"" ]) ["text/split takes a text, then the separator: text/split"])
+    , ("gap 167 (fixed): a built-in out of bounds is named as ML writes it, replace_at", mlFails (ml
+          [ "let out : Document ="
+          , "  r = replace_at [ 1 | 2 ] 5 9" ]) ["replace_at"])
+    , ("gap 167 (fixed): all given a function is told it is written all bs", mlFails (ml
+          [ "let out : Document ="
+          , "  r = all [ 1 | 2 ] (fn x => x > 0)" ]) ["all is written all bs"])
+    , ("gap 167 (fixed): a type mismatch gives a text as a Text", mlFails (ml
+          [ "let out : Document ="
+          , "  r = omits (a = 1) \"b\"" ]) ["a Text"])
+    , ("gap 167 (was): a text built-in's hint names its operand a String, and the call unqualified", fixedGap $ mlFails (ml
+          [ "import std/text"
+          , "let out : Document ="
+          , "  r = text/split \"a, b\"" ]) ["split takes a String, then the separator: split"])
+    , ("gap 167 (was): a built-in out of bounds is named in the Lisp's spelling, replace-at", fixedGap $ mlFails (ml
+          [ "let out : Document ="
+          , "  r = replace_at [ 1 | 2 ] 5 9" ]) ["replace-at"])
+    , ("gap 167 (was): all given a function is told it is written (all array)", fixedGap $ mlFails (ml
+          [ "let out : Document ="
+          , "  r = all [ 1 | 2 ] (fn x => x > 0)" ]) ["all is written (all array)"])
+    , ("gap 167 (was): a type mismatch gives a text as a String", fixedGap $ mlFails (ml
+          [ "let out : Document ="
+          , "  r = omits (a = 1) \"b\"" ]) ["a String"])
+    , ("gap 169 (fixed): an imported refinement may be given arguments", importsToJSON [vectors]
           "import vector\nlet rgb (c : vector/Vector Number 3) = c\nlet g : Document =\n  r = rgb [ 1 2 3 ]\n  s = [ 1 2 ] ∈ vector/Vector Number 3\n  y = 1863 ∈ vector/Year\n"
           "{\"r\": [1, 2, 3], \"s\": false, \"y\": true}")
     , ("gap 169 (fixed): outside it, the refinement's doc is the rule", importsFailWith ["An array of exactly n elements, each in P."] [vectors]

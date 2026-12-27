@@ -309,6 +309,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
+- The built-ins' messages name types and calls as ML writes them: a text's kind is `Text`, not
+  `String`, and a URI's `Uri`. Each operation is named as ML reaches it, `text/split`,
+  `array/union`, `replace_at`, and its hint is an ML call, `text/split "Manet, Monet" ", "`,
+  `all bs`, where the hints were the Lisp's, `(split "Manet, Monet" ", ")`, `(all array)`
+  (gap 167). <!-- klzxkomp -->
 - An imported refinement may be given arguments, `vector/Vector Number 3`, where it was refused as
   an unknown refinement. It is asked where it is defined, as one without parameters is, its
   arguments checked against its parameters (gap 169). <!-- vwnqzrvr -->

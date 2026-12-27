@@ -79,7 +79,7 @@ calls = Group "Static analysis: a call of a known function has its arity"
                                                                 "let h = (+) 1 2 3\nlet g : Document =\n  r = 1\n")
     , ("in a branch not taken",                   importsFailAt "SCP0002" ("inline-test", 5, 23) ["nameOfFunc = \"array/length\""] []
                                                                 "import std/array\nlet g : Document =\n  r = 1\n        | Eq 1 = 1\n        | otherwise = array/length [ 1 ] [ 2 ]\n")
-    , ("with the hint for many sets",             importsFailAt "SCP0002" ("inline-test", 2, 9) ["For more, unions takes one Array of them: unions [a | b | c]."] []
+    , ("with the hint for many sets",             importsFailAt "SCP0002" ("inline-test", 2, 9) ["For more, array/unions takes one array of them: array/unions [ a | b | c ]."] []
                                                                 "import std/array\nlet h = array/union [ 1 ] [ 2 ] [ 3 ]\nlet g : Document =\n  r = 1\n")
     , ("and in a guard, with the target",         importsFailAt "SCP0002" ("inline-test", 3, 11) ["nameOfFunc = \"lt\""] []
                                                                 "let g : Document =\n  r = 5\n        | Lt 1 9 = \"a\"\n        | otherwise = \"b\"\n")

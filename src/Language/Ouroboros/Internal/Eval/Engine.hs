@@ -308,7 +308,7 @@ evalExpr expr = do
 
         S.Form pos (S.Symbol _ form : _)
             | form `elem` ["exists", "forall", "omits", "filter"]
-            -> lexicalError (form <> " is written (" <> form <> " array f): the Array, then a function that answers true or false for each element.")
+            -> lexicalError (form <> " is written " <> form <> " xs f: the array, then a function that answers true or false for each element.")
                & withBlurb (predicateUsage form)
                & OuroError pos
                & EvalError
@@ -342,7 +342,7 @@ evalExpr expr = do
 
         S.Form pos (S.Symbol _ form : _)
             | form `elem` ["all", "any"]
-            -> lexicalError (form <> " is written (" <> form <> " array): one Array of Booleans.")
+            -> lexicalError (form <> " is written " <> form <> " bs: one array of booleans.")
                & withBlurb (connectiveUsage form)
                & OuroError pos
                & EvalError

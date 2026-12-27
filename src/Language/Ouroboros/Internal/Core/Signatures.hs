@@ -114,22 +114,22 @@ builtinSignatures = Map.fromList $
     -- function anywhere in them outside its domain. Those that give elements they were given
     -- conserve them: whatever refinements the elements share, the result's share, a
     <> [ ("union", sig [("xs", ArrayOf (data' ∩ a)), ("ys", ArrayOf (data' ∩ a))] (ArrayOf a)
-             (setHint "union" "is every value of either" "unions"))
+             (setHint "array/union" "is every value of either" "array/unions"))
        , ("intersect", sig [("xs", ArrayOf (data' ∩ a)), ("ys", ArrayOf (data' ∩ a))] (ArrayOf a)
-             (setHint "intersect" "is every value of both" "intersections"))
+             (setHint "array/intersect" "is every value of both" "array/intersections"))
        , ("setminus", sig [("xs", ArrayOf (data' ∩ a)), ("ys", ArrayOf (data' ∩ a))] (ArrayOf a)
-             (setHint "setminus" "is every value of the first that is not in the second" "setminus"))
+             (setHint "array/setminus" "is every value of the first that is not in the second" "array/setminus"))
        , ("subset", sig [("xs", ArrayOf data'), ("ys", ArrayOf data')] boolean
-             (setHint "subset" "is true when every value of the first is in the second" "subset"))
+             (setHint "array/subset" "is true when every value of the first is in the second" "array/subset"))
        , ("distinct", sig [("xs", ArrayOf (data' ∩ a))] (ArrayOf a)
-             "distinct takes one Array: distinct [1 2 1].")
+             "array/distinct takes one array: array/distinct [ 1 2 1 ].")
        , ("unions", sig [("sets", ArrayOf (ArrayOf data'))] (ArrayOf data')
-             "unions takes one Array of Arrays: unions [[1] | [2 3]].")
+             "array/unions takes one array of arrays: array/unions [ [ 1 ] | [ 2 3 ] ].")
        , ("intersections", sig [("sets", ArrayOf (ArrayOf data'))] (ArrayOf data')
-             "intersections takes one Array of Arrays: intersections [[1 2] | [2 3]]."
+             "array/intersections takes one array of arrays: array/intersections [ [ 1 2 ] | [ 2 3 ] ]."
              `refusing` [NoElements])
        , ("zip", sig [("xs", array), ("ys", array)] (ArrayOf array)
-             "zip takes two Arrays of one length: zip [1 2] [\"a\" \"b\"]."
+             "array/zip takes two arrays of one length: array/zip [ 1 2 ] [ \"a\" \"b\" ]."
              `refusing` [UnequalLengths])
        , ("min", sig [("xs", ArrayOf (number ∩ a))] a (extremeHint "min") `refusing` [NoElements])
        , ("max", sig [("xs", ArrayOf (number ∩ a))] a (extremeHint "max") `refusing` [NoElements])
@@ -159,33 +159,33 @@ builtinSignatures = Map.fromList $
        ]
     <> [ (unit, sig [("n", natural)] duration (unit <> " takes one natural number: " <> unit <> " 2."))
        | unit <- ["years", "months", "days", "hours", "minutes"] ]
-    <> [ ("seconds", sig [("n", number)] duration "seconds takes one Number: seconds 2." `refusing` [NotFinite, Negative]) ]
+    <> [ ("seconds", sig [("n", number)] duration "seconds takes one number: seconds 2." `refusing` [NotFinite, Negative]) ]
 
     -- Texts
     <> [ ("to-string", sig [("x", text ∪ number ∪ boolean)] text
              "to_string takes one value: to_string 42."
              `refusing` [NotFinite])
        , ("split", sig [("s", text), ("separator", text)] (ArrayOf text)
-             "split takes a String, then the separator: split \"a, b\" \", \"."
+             "text/split takes a text, then the separator: text/split \"a, b\" \", \"."
              `refusing` [EmptyPart])
        , ("upper-case", sig [("s", text)] text
-             "upper_case takes one String: upper_case s.")
+             "text/upper_case takes one text: text/upper_case s.")
        , ("lower-case", sig [("s", text)] text
-             "lower_case takes one String: lower_case s.")
+             "text/lower_case takes one text: text/lower_case s.")
        , ("trim", sig [("s", text)] text
-             "trim takes one String: trim s.")
+             "text/trim takes one text: text/trim s.")
        , ("starts-with", sig [("s", text), ("prefix", text)] boolean
-             "starts_with takes a String, then the prefix: starts_with s \"lob:\".")
+             "text/starts_with takes a text, then the prefix: text/starts_with s \"lob:\".")
        , ("ends-with", sig [("s", text), ("suffix", text)] boolean
-             "ends_with takes a String, then the suffix: ends_with s \".jpg\".")
+             "text/ends_with takes a text, then the suffix: text/ends_with s \".jpg\".")
        , ("slice", sig [("s", text), ("start", integer), ("end", integer)] text
-             "slice takes a String, a start and an end: slice \"C-0042\" 2 6."
+             "text/slice takes a text, a start and an end: text/slice \"C-0042\" 2 6."
              `refusing` [OutsideText])
        , ("pad-start", sig [("s", text), ("width", natural), ("fill", text)] text
-             "pad_start takes a String, a width and one character: pad_start \"42\" 4 \"0\"."
+             "text/pad_start takes a text, a width and one character: text/pad_start \"42\" 4 \"0\"."
              `refusing` [NotOneCharacter])
        , ("replace-all", sig [("s", text), ("old", text), ("new", text)] text
-             "replace_all takes a String, what to replace and what with: replace_all s \"-\" \" \"."
+             "text/replace_all takes a text, what to replace and what with: text/replace_all s \"-\" \" \"."
              `refusing` [EmptyPart])
        ]
 
@@ -210,18 +210,18 @@ operandHint op =
 -- The hint for min or max given any number of arguments but one
 extremeHint :: Text -> Text
 extremeHint name =
-    name <> " xs takes one Array of Numbers, " <> name <> " [3.72 3.36]; "
-    <> "several Numbers are written as one, " <> name <> " [a | b | c]."
+    name <> " xs takes one array of numbers, " <> name <> " [ 3.72 3.36 ]. "
+    <> "Several numbers are written as one array, " <> name <> " [ a | b | c ]."
 
 -- The hint for a set operation given any number of Arrays but two, pointing to the operation
 -- over an Array of sets, where there is one
 setHint :: Text -> Text -> Text -> Text
 setHint name meaning many =
-    name <> " takes two Arrays: " <> name <> " [1 2] [2 3] " <> meaning <> "." <> manySets
+    name <> " takes two arrays: " <> name <> " [ 1 2 ] [ 2 3 ] " <> meaning <> "." <> manySets
     where
     manySets = case many == name of
                    True  -> ""
-                   False -> " For more, " <> many <> " takes one Array of them: " <> many <> " [a | b | c]."
+                   False -> " For more, " <> many <> " takes one array of them: " <> many <> " [ a | b | c ]."
 
 
 -- A signature with no refusals, and one with these

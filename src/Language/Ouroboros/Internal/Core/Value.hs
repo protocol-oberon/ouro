@@ -343,10 +343,10 @@ describeInnerArray =
 describePrimitive :: I.Expr 'JLD.Primitive -> Text
 describePrimitive =
     \case
-     I.String    _    -> "String"
+     I.String    _    -> "Text"
      I.Number    _    -> "Number"
      I.Boolean   _    -> "Boolean"
-     I.URI       _    -> "URI"
+     I.URI       _    -> "Uri"
      I.Date      _    -> "Date"
      I.Null           -> "Null value"
      I.BlankNode _    -> "BlankNode"

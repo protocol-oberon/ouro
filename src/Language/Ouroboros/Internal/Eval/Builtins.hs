@@ -29,6 +29,7 @@ import           Language.Ouroboros.Internal.Base.Uri           (uriText)
 import           Language.Ouroboros.Internal.Core.Error         (ErrorContext (..), OuroError (..), SyntaxError (..))
 import qualified Language.Ouroboros.Internal.Core.Json          as I
 import qualified Language.Ouroboros.Internal.Core.Kinds         as JLD
+import           Language.Ouroboros.Internal.Core.Names         (valueName)
 import           Language.Ouroboros.Internal.Core.Signatures    (builtinArity)
 import           Language.Ouroboros.Internal.Core.Value         (Env, humanReadableType)
 import qualified Language.Ouroboros.Internal.Core.Value         as L
@@ -672,14 +673,14 @@ handleTextLength pos = withArity "text/length" 1 counted pos
     where
     counted = \case
         [L.Primitive (I.String s)] -> number (T.length s)
-        other : _                  -> wrongArgument pos "a text" "text/length counts a text's code points: (text/length \"Manet\")." other
+        other : _                  -> wrongArgument pos "a text" "text/length counts a text's code points: text/length \"Manet\"." other
         []                         -> wrongArgument pos "a text" "" (L.Array [])
 
 handleArrayLength pos = withArity "array/length" 1 counted pos
     where
     counted = \case
         [arr] | Just elements <- L.asArray arr -> number (length elements)
-        other : _                              -> wrongArgument pos "an array" "array/length counts an array's elements: (array/length xs)." other
+        other : _                              -> wrongArgument pos "an array" "array/length counts an array's elements: array/length xs." other
         []                                     -> wrongArgument pos "an array" "" (L.Array [])
 
 
@@ -696,7 +697,7 @@ handleSize pos = withArity "size" 2 sized pos
         other : _                                                       -> wrongArgument pos "an array" sizeBlurb other
         []                                                              -> wrongArgument pos "an array" sizeBlurb (L.Array [])
 
-    sizeBlurb = "size takes the array first, then its length: (size xs 3)."
+    sizeBlurb = "size takes the array first, then its length: size xs 3."
 
 
 -- handleTextContains and handleArrayContains.
@@ -712,7 +713,7 @@ handleTextContains pos = withArity "text/contains" 2 found pos
         other : _                                               -> wrongArgument pos "a text to look in" containsBlurb other
         []                                                      -> wrongArgument pos "a text to look in" containsBlurb (L.Array [])
 
-    containsBlurb = "text/contains takes the text first, then the part to look for: (text/contains \"Amsterdam\" \"dam\")."
+    containsBlurb = "text/contains takes the text first, then the part to look for: text/contains \"Amsterdam\" \"dam\"."
 
 handleArrayContains pos = withArity "array/contains" 2 found pos
     where
@@ -723,7 +724,7 @@ handleArrayContains pos = withArity "array/contains" 2 found pos
                    (Just err, _) -> pure err
                    (_, Just f)   -> uncomparable pos "array/contains" f
                    _noProblem    -> boolean (x `elem` elements)
-        other : _ -> wrongArgument pos "an array to look in" "array/contains takes the array first, then the element to look for: (array/contains xs 2)." other
+        other : _ -> wrongArgument pos "an array to look in" "array/contains takes the array first, then the element to look for: array/contains xs 2." other
         []        -> wrongArgument pos "an array to look in" "" (L.Array [])
 
 
@@ -742,7 +743,7 @@ handleJoinArrays pos = withArity "array/join" 2 joined pos
         other : _                      -> wrongArgument pos "an array to join" joinBlurb other
         []                             -> wrongArgument pos "an array to join" joinBlurb (L.Array [])
 
-    joinBlurb = "array/join takes two arrays, and gives the elements of the first, then the second's: (array/join xs ys)."
+    joinBlurb = "array/join takes two arrays, and gives the elements of the first, then the second's: array/join xs ys."
 
 
 -- handleDistinct.
@@ -1188,10 +1189,10 @@ handleToString pos = withArity "to-string" 1 written pos
         [L.Primitive (I.Boolean b)]  -> string (case b of True -> "true"; False -> "false")
         [L.Primitive (I.URI uri)]    -> string (uriText uri)
         [L.Primitive (I.Date date)]  -> string (I.renderDate date)
-        other : _                    -> wrongArgument pos "a String, a finite Number, a Boolean, a URI or a Date" toStringBlurb other
-        []                           -> wrongArgument pos "a String, a finite Number, a Boolean, a URI or a Date" toStringBlurb (L.Array [])
+        other : _                    -> wrongArgument pos "a text, a finite number, a boolean, a URI or a date" toStringBlurb other
+        []                           -> wrongArgument pos "a text, a finite number, a boolean, a URI or a date" toStringBlurb (L.Array [])
 
-    toStringBlurb = "to_string writes one value as text: to_string 42 is \"42\". A Record or an Array has no single text; build one with join."
+    toStringBlurb = "to_string writes one value as text: to_string 42 is \"42\". A record or an array has no single text: build one with text/join_with."
 
 
 -- handleSplit.
@@ -1199,52 +1200,53 @@ handleToString pos = withArity "to-string" 1 written pos
 -- (split s separator): the pieces of s between each separator, as an Array of Strings, so
 -- (split "Manet, Monet" ", ") is ("Manet" "Monet"). A string without the separator is one piece.
 handleSplit :: SourcePos -> [L.Expr] -> Reader Env L.Expr
-handleSplit pos = withArity "split" 2 pieces pos
+handleSplit pos = withArity "text/split" 2 pieces pos
     where
     pieces = \case
         [L.Primitive (I.String s), L.Primitive (I.String sep)]
             | not (T.null sep) -> pure (L.Array (map (L.Primitive . I.String) (T.splitOn sep s)))
             | otherwise        -> wrongArgument pos "a separator of at least one character" splitBlurb (L.Primitive (I.String sep))
-        [L.Primitive (I.String _), other] -> wrongArgument pos "a String to split at" splitBlurb other
-        other : _                         -> wrongArgument pos "a String to split" splitBlurb other
-        []                                -> wrongArgument pos "a String to split" splitBlurb (L.Array [])
+        [L.Primitive (I.String _), other] -> wrongArgument pos "a text to split at" splitBlurb other
+        other : _                         -> wrongArgument pos "a text to split" splitBlurb other
+        []                                -> wrongArgument pos "a text to split" splitBlurb (L.Array [])
 
-    splitBlurb = "split takes the String first and the separator second: (split \"Manet, Monet\" \", \")."
+    splitBlurb = "text/split takes the text first and the separator second: text/split \"Manet, Monet\" \", \"."
 
 
 -- handleUpperCase, handleLowerCase and handleTrim.
 --
 -- One String changed: every letter upper or lower case, or the white space at both ends removed.
 handleUpperCase, handleLowerCase, handleTrim :: SourcePos -> [L.Expr] -> Reader Env L.Expr
-handleUpperCase = oneString "upper-case" T.toUpper
-handleLowerCase = oneString "lower-case" T.toLower
-handleTrim      = oneString "trim"       T.strip
+handleUpperCase = oneString "text/upper-case" T.toUpper
+handleLowerCase = oneString "text/lower-case" T.toLower
+handleTrim      = oneString "text/trim"       T.strip
 
 oneString :: Text -> (Text -> Text) -> SourcePos -> [L.Expr] -> Reader Env L.Expr
 oneString name change pos = withArity name 1 changed pos
     where
     changed = \case
         [L.Primitive (I.String s)] -> string (change s)
-        other : _                  -> wrongArgument pos "a String" ("(" <> name <> " s) takes one String.") other
-        []                         -> wrongArgument pos "a String" ("(" <> name <> " s) takes one String.") (L.Array [])
+        other : _                  -> wrongArgument pos "a text" blurb other
+        []                         -> wrongArgument pos "a text" blurb (L.Array [])
+    blurb = valueName name <> " takes one text: " <> valueName name <> " s."
 
 
 -- handleStartsWith and handleEndsWith.
 --
 -- (starts-with s prefix), (ends-with s suffix): whether s begins or ends with the other String.
 handleStartsWith, handleEndsWith :: SourcePos -> [L.Expr] -> Reader Env L.Expr
-handleStartsWith = twoStrings "starts-with" T.isPrefixOf
-handleEndsWith   = twoStrings "ends-with"   T.isSuffixOf
+handleStartsWith = twoStrings "text/starts-with" T.isPrefixOf
+handleEndsWith   = twoStrings "text/ends-with"   T.isSuffixOf
 
 twoStrings :: Text -> (Text -> Text -> Bool) -> SourcePos -> [L.Expr] -> Reader Env L.Expr
 twoStrings name test pos = withArity name 2 answer pos
     where
     answer = \case
         [L.Primitive (I.String s), L.Primitive (I.String part)] -> boolean (test part s)
-        [L.Primitive (I.String _), other]                        -> wrongArgument pos "a String to look for" blurb other
-        other : _                                                -> wrongArgument pos "a String to look in" blurb other
-        []                                                       -> wrongArgument pos "a String to look in" blurb (L.Array [])
-    blurb = "(" <> name <> " s part) takes the String to look in first: (" <> name <> " \"https://a.org\" \"https\")."
+        [L.Primitive (I.String _), other]                        -> wrongArgument pos "a text to look for" blurb other
+        other : _                                                -> wrongArgument pos "a text to look in" blurb other
+        []                                                       -> wrongArgument pos "a text to look in" blurb (L.Array [])
+    blurb = valueName name <> " takes the text to look in first: " <> valueName name <> " \"https://a.org\" \"https\"."
 
 
 -- handleSlice.
@@ -1254,7 +1256,7 @@ twoStrings name test pos = withArity name 2 answer pos
 -- are both "0042". Indexes outside the String are an error, as an index past the end of an
 -- Array is.
 handleSlice :: SourcePos -> [L.Expr] -> Reader Env L.Expr
-handleSlice pos = withArity "slice" 3 sliced pos
+handleSlice pos = withArity "text/slice" 3 sliced pos
     where
     sliced = \case
         [L.Primitive (I.String s), L.Primitive (I.Number a), L.Primitive (I.Number b)]
@@ -1267,17 +1269,17 @@ handleSlice pos = withArity "slice" 3 sliced pos
                in case 0 <= i' && i' <= j' && j' <= size of
                       True  -> string (T.take (j' - i') (T.drop i' s))
                       False -> Diagnostic.typeMismatch
-                                   ("a start and an end within the String's " <> T.pack (show size) <> " characters, the start first")
+                                   ("a start and an end within the text's " <> T.pack (show size) <> " characters, the start first")
                                    (T.pack (show i <> " to " <> show j))
                                & withBlurb sliceBlurb
                                & OuroError pos
                                & L.EvalError
                                & pure
         [L.Primitive (I.String _), a, b] -> wrongArgument pos "a whole number for each of start and end" sliceBlurb (notWhole a b)
-        other : _                        -> wrongArgument pos "a String to slice" sliceBlurb other
-        []                               -> wrongArgument pos "a String to slice" sliceBlurb (L.Array [])
+        other : _                        -> wrongArgument pos "a text to slice" sliceBlurb other
+        []                               -> wrongArgument pos "a text to slice" sliceBlurb (L.Array [])
 
-    sliceBlurb = "slice takes the characters from start up to, not including, end: (slice \"C-0042\" 2 6) is \"0042\". A negative index counts from the end."
+    sliceBlurb = "text/slice takes the characters from start up to, not including, end: text/slice \"C-0042\" 2 6 is \"0042\". A negative index counts from the end."
     notWhole a b = case a of
         L.Primitive (I.Number n) | Just _ <- wholeNumber n -> b
         _notWhole                                          -> a
@@ -1288,7 +1290,7 @@ handleSlice pos = withArity "slice" 3 sliced pos
 -- (pad-start s width fill): s with the fill character written before it until it is width
 -- characters long, so (pad-start "42" 4 "0") is "0042". A String already that long is unchanged.
 handlePadStart :: SourcePos -> [L.Expr] -> Reader Env L.Expr
-handlePadStart pos = withArity "pad-start" 3 padded pos
+handlePadStart pos = withArity "text/pad-start" 3 padded pos
     where
     padded = \case
         [L.Primitive (I.String s), L.Primitive (I.Number w), L.Primitive (I.String fill)]
@@ -1299,10 +1301,10 @@ handlePadStart pos = withArity "pad-start" 3 padded pos
         [L.Primitive (I.String _), w, _]
             | not (isWholeNumber w)       -> wrongArgument pos "a whole number of characters, at least 0" padBlurb w
         [L.Primitive (I.String _), _, other] -> wrongArgument pos "one character to pad with" padBlurb other
-        other : _                         -> wrongArgument pos "a String to pad" padBlurb other
-        []                                -> wrongArgument pos "a String to pad" padBlurb (L.Array [])
+        other : _                         -> wrongArgument pos "a text to pad" padBlurb other
+        []                                -> wrongArgument pos "a text to pad" padBlurb (L.Array [])
 
-    padBlurb = "pad-start takes the String, its width and one character: (pad-start \"42\" 4 \"0\") is \"0042\"."
+    padBlurb = "text/pad_start takes the text, its width and one character: text/pad_start \"42\" 4 \"0\" is \"0042\"."
     isWholeNumber = \case
         L.Primitive (I.Number n) | Just k <- wholeNumber n -> k >= 0
         _notWhole                                          -> False
@@ -1313,18 +1315,18 @@ handlePadStart pos = withArity "pad-start" 3 padded pos
 -- (replace-all s old new): s with every old replaced by new, so (replace-all "a b c" " " "-")
 -- is "a-b-c".
 handleReplaceAll :: SourcePos -> [L.Expr] -> Reader Env L.Expr
-handleReplaceAll pos = withArity "replace-all" 3 replaced pos
+handleReplaceAll pos = withArity "text/replace-all" 3 replaced pos
     where
     replaced = \case
         [L.Primitive (I.String s), L.Primitive (I.String old), L.Primitive (I.String new)]
             | not (T.null old) -> string (T.replace old new s)
-            | otherwise        -> wrongArgument pos "a String of at least one character to replace" replaceBlurb (L.Primitive (I.String old))
-        [L.Primitive (I.String _), L.Primitive (I.String _), other] -> wrongArgument pos "a String to replace it with" replaceBlurb other
-        [L.Primitive (I.String _), other, _]                         -> wrongArgument pos "a String to replace" replaceBlurb other
-        other : _                                                    -> wrongArgument pos "a String to replace in" replaceBlurb other
-        []                                                           -> wrongArgument pos "a String to replace in" replaceBlurb (L.Array [])
+            | otherwise        -> wrongArgument pos "a text of at least one character to replace" replaceBlurb (L.Primitive (I.String old))
+        [L.Primitive (I.String _), L.Primitive (I.String _), other] -> wrongArgument pos "a text to replace it with" replaceBlurb other
+        [L.Primitive (I.String _), other, _]                         -> wrongArgument pos "a text to replace" replaceBlurb other
+        other : _                                                    -> wrongArgument pos "a text to replace in" replaceBlurb other
+        []                                                           -> wrongArgument pos "a text to replace in" replaceBlurb (L.Array [])
 
-    replaceBlurb = "replace-all takes the String, what to replace and what to write instead: (replace-all \"a b\" \" \" \"-\") is \"a-b\"."
+    replaceBlurb = "text/replace_all takes the text, what to replace and what to write instead: text/replace_all \"a b\" \" \" \"-\" is \"a-b\"."
 
 
 -- handleRange.
@@ -1365,7 +1367,7 @@ handleRange pos args =
 -- zipping with an endless one; Ouro has none, so Arrays of different lengths are an error
 -- rather than the longer one's last elements being lost.
 handleZip :: SourcePos -> [L.Expr] -> Reader Env L.Expr
-handleZip pos = withArity "zip" 2 paired pos
+handleZip pos = withArity "array/zip" 2 paired pos
     where
     paired = \case
         [xs, ys]
@@ -1384,7 +1386,7 @@ handleZip pos = withArity "zip" 2 paired pos
                                                                       Just _  -> ys)
         other    -> wrongArgument pos "an Array to zip" zipBlurb (L.Array other)
 
-    zipBlurb = "zip pairs two Arrays of the same length, element by element: (zip (1..3) (\"a\" \"b\" \"c\")) is ((1 \"a\") (2 \"b\") (3 \"c\"))."
+    zipBlurb = "array/zip pairs two arrays of the same length, element by element: array/zip [ 1 .. 3 ] [ \"a\" \"b\" \"c\" ] is [ [ 1 \"a\" ] | [ 2 \"b\" ] | [ 3 \"c\" ] ]."
 
 
 -- handleMin and handleMax.
@@ -1421,4 +1423,4 @@ extreme name pick pos = \case
            & L.EvalError
            & pure
     where
-    blurb = "(" <> name <> " xs) takes one Array of Numbers, (" <> name <> " (3.72 3.36)); several Numbers are written as one, (" <> name <> " (a b c))."
+    blurb = name <> " xs takes one array of numbers, " <> name <> " [ 3.72 3.36 ]. Several numbers are written as one array, " <> name <> " [ a | b | c ]."

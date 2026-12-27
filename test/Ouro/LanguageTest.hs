@@ -166,7 +166,7 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                                    "{\"lower\": 3.12, \"upper\": 4.19}")
     , ("several Numbers are written as one Array",  compilesToJSON "let g : Document =\n  a = min [ 3 | 1 | 2 ]\n  b = max [ 3 | 1 | 2 ]\n  d = max [ 7 ]\n"
                                                                    "{\"a\": 1, \"b\": 3, \"d\": 7}")
-    , ("not as the Numbers themselves",             failsWith "min xs takes one Array of Numbers"
+    , ("not as the Numbers themselves",             failsWith "min xs takes one array of numbers"
                                                               "let g : Document =\n  r = min 3 1 2\n")
     , ("nor as one Number",                         failsWith "role = ArgumentOf (Primitive \"min\") 1"
                                                               "let g : Document =\n  r = min 5\n")
@@ -221,7 +221,7 @@ formsAndBuiltins = Group "Special forms and built-ins"
                                                               "let g : Document =\n  r = all conds\n  where conds = [ true | 1 ]\n")
     , ("and so must a written element",             failsWith "expectedRefinement = \"Boolean\", actualRefinement = \"Number\""
                                                               "let g : Document =\n  r = all [ 1 ]\n")
-    , ("all takes one Array",                       failsWith "all is written (all array): one Array of Booleans."
+    , ("all takes one Array",                       failsWith "all is written all bs: one array of booleans."
                                                               "let g : Document =\n  r = all true false\n")
     , ("\8896 and \8897 are all and any",           compilesToJSON "let g : Document =\n  a = all [ true | true ]\n  b = any [ false | true ]\n"
                                                                    "{\"a\": true, \"b\": true}")
@@ -1045,7 +1045,7 @@ stringBuiltins = Group "Strings: built-ins, each taking the string first"
       -- slice
     , ("slice takes characters from start up to end", compilesToJSON "import std/text\nlet g : Document =\n  a = text/slice \"C-0042\" 2 6\n  b = text/slice \"C-0042\" (0 - 4) 6\n  c = text/slice \"C-0042\" 2 (0 - 1)\n  d = text/slice \"C-0042\" 0 0\n"
                                                                    "{\"a\": \"0042\", \"b\": \"0042\", \"c\": \"004\", \"d\": \"\"}")
-    , ("an index outside the String is an error",   failsWith "a start and an end within the String's 6 characters"
+    , ("an index outside the text is an error",     failsWith "a start and an end within the text's 6 characters"
                                                               "import std/text\nlet g : Document =\n  r = text/slice \"C-0042\" 2 9\n")
     , ("as is an end before the start",             failsWith "the start first"
                                                               "import std/text\nlet g : Document =\n  r = text/slice \"C-0042\" 4 2\n")
@@ -1093,7 +1093,7 @@ stringBuiltins = Group "Strings: built-ins, each taking the string first"
       -- replace-all
     , ("replace-all replaces every one",            compilesToJSON "import std/text\nlet g : Document =\n  r = text/replace_all \"a b c\" \" \" \"-\"\n"
                                                                    "{\"r\": \"a-b-c\"}")
-    , ("of at least one character",                 failsWith "a String of at least one character to replace"
+    , ("of at least one character",                 failsWith "a text of at least one character to replace"
                                                               "import std/text\nlet g : Document =\n  r = text/replace_all \"abc\" \"\" \"-\"\n")
     ]
 
@@ -1240,7 +1240,7 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
                                                                 "{\"a\": [2, 3], \"b\": []}")
     , ("setminus removes the second",            compilesToJSON "import std/array\nlet g : Document =\n  a = array/setminus [ 1 | 2 | 3 ] [ 2 ]\n  c = array/setminus [ 1 | 1 | 2 ] [ ]\n"
                                                                 "{\"a\": [1, 3], \"c\": [1, 2]}")
-    , ("a set operation takes two sets",         failsWith "union takes two Arrays: union [1 2] [2 3] is every value of either. For more, unions takes one Array of them: unions [a | b | c]."
+    , ("a set operation takes two sets",         failsWith "array/union takes two arrays: array/union [ 1 2 ] [ 2 3 ] is every value of either. For more, array/unions takes one array of them: array/unions [ a | b | c ]."
                                                            "import std/array\nlet g : Document =\n  r = array/union [ 1 ] [ 2 ] [ 1 | 3 ]\n")
     , ("many sets are unions over an Array",     compilesToJSON "import std/array\nlet g : Document =\n  a = array/unions [ [ 1 ] | [ 2 ] | [ 1 | 3 ] ]\n  b = array/intersections [ [ 1 | 2 | 3 ] | [ 2 | 3 ] | [ 3 ] ]\n"
                                                                 "{\"a\": [1, 2, 3], \"b\": [3]}")
