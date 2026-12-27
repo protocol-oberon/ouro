@@ -643,7 +643,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "let g : Document =\n  r = [ (fn a/b => 1) | 1 ]\n")
 
       -- Finding a module
-    , ("a module that does not exist",             importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"nope\"", "The bundled modules are in the folders aat, linked-art, ouro and std, and importing a folder, as import aat, lists its modules."] []
+    , ("a module that does not exist",             importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"nope\"", "The bundled modules are in the folders aat, linked_art, ouro and std, and importing a folder, as import aat, lists its modules."] []
                                                                  "import nope\nlet g : Document =\n  r = 1\n")
     , ("a module near a bundled one",              importsFailAt "SCP0006" ("inline-test", 1, 1) ["missingModule = \"linked_art/bsae\"", "Perhaps you meant 'linked_art/base'"] []
                                                                  "import linked_art/bsae\nlet g : Document =\n  r = 1\n")
@@ -700,7 +700,7 @@ moduleErrors = Group "Modules: every error, with its code, place and hint"
                                                                  "import badly_named\nlet g : Document =\n  r = badly_named/badName\n")
 
       -- A module says where it was looked for, and std/… is always the bundled module
-    , ("a missing module says where it looked",    importsFailAt "SCP0006" ("inline-test", 1, 1) ["Looked for nope.ouro.", "The bundled modules are in the folders aat, linked-art, ouro and std, and importing a folder, as import aat, lists its modules."] []
+    , ("a missing module says where it looked",    importsFailAt "SCP0006" ("inline-test", 1, 1) ["Looked for nope.ouro.", "The bundled modules are in the folders aat, linked_art, ouro and std, and importing a folder, as import aat, lists its modules."] []
                                                                  "import nope\nlet g : Document =\n  r = 1\n")
     , ("a project's linked-art/base is not imported",     importsToJSON [mineStd] "import linked_art/base\nlet g : Document =\n  base/aat \"1\" \"A\"\n"
                                                                           "{\"id\": \"http://vocab.getty.edu/aat/1\", \"type\": \"Type\", \"_label\": \"A\"}")

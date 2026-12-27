@@ -309,6 +309,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
+- SCP0006 names the bundled folders as an import writes them, `aat, linked_art, ouro and std`,
+  where it wrote `linked-art`, which ML reads as a subtraction (gap 161). <!-- xtxlrxsp -->
 - `with` or `include` of a value that is no record is refused expecting `a record, which with and
   include take`, where it was told the Lisp's `a valid Record to inlay into the current Record
   scope` (gap 154). <!-- uylmqkos -->

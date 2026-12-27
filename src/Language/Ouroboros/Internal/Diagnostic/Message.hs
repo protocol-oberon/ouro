@@ -294,7 +294,7 @@ moduleNotFound path searched bundledNames =
                first : _ -> "'" <> valueName path <> "' is a folder of modules, not a module: perhaps import "
                          <> valueName (suggested first) <> ". " <> "Its modules are: "
                          <> T.intercalate ", " (map valueName folder) <> "."
-               []        -> "The bundled modules are in the folders " <> andList roots
+               []        -> "The bundled modules are in the folders " <> andList (map valueName roots)
                          <> ", and importing a folder, as import " <> T.concat (take 1 (map valueName roots))
                          <> ", lists its modules." <> closest path bundledNames
 
