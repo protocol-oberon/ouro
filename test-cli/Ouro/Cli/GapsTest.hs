@@ -22,12 +22,7 @@ import           Utils                (fixedGap)
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: the command line, open, as they behave today"
-    [ ("gap 166: a detail the printer wraps continues outside the diagnostic's frame", withTests 1 . property $ do
-                                                        dir <- evalIO (writeFolder "gap-166" [ ("main.ouro", "refinement Between (low : Number) (high : Geq low) =\n  doc \"A number from low to high.\"\n  <n in Number : n >= low and n <= high>\nlet catalogue : Document =\n  dated   = 1863 in Between 1900 1850") ])
-                                                        run <- evalIO (ouro dir ["build"])
-                                                        exitCode run === ExitFailure 1
-                                                        assert (any ("1900." `T.isPrefixOf`) (T.lines (plain (err run)))))
-    , ("gap 164: ouro validate reports an error outside the diagnostic form, with no code", withTests 1 . property $ do
+    [ ("gap 164: ouro validate reports an error outside the diagnostic form, with no code", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-164" [ ("bad.json", "{bad") ])
                                                         run <- evalIO (ouro dir ["validate", "bad.json"])
                                                         exitCode run === ExitFailure 1
@@ -80,7 +75,20 @@ openGaps = Group "Known gaps: the command line, open, as they behave today"
 -- Fixed gaps, newest first: the behaviour each is now, and the pin of what it was, negated
 fixedGaps :: Group
 fixedGaps = Group "Known gaps: the command line, fixed, as they behave now and no longer"
-    [ ("gap 160 (fixed): WRN0003 and SCP0000 explain themselves in ML's terms, a module, an operator, a name", withTests 1 . property $ do
+    [ ("gap 166 (fixed): a detail the printer wraps continues in the frame, under the caret", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-166" [ ("main.ouro", "refinement Between (lowest_year_allowed : Number) (highest_year_allowed : Geq lowest_year_allowed) =\n  doc \"A number from one to the other.\"\n  <n in Number : n >= lowest_year_allowed and n <= highest_year_allowed>\nlet catalogue : Document =\n  dated   = 1863 in Between 1900 1850") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitFailure 1
+                                                        let printed = T.lines (plain (err run))
+                                                        annotate (T.unpack (plain (err run)))
+                                                        assert (any ("  │                     type, Geq 1900." `T.isPrefixOf`) printed)
+                                                        assert (not (any ("type, Geq" `T.isPrefixOf`) printed)))
+    , ("gap 166 (was): a detail the printer wraps continues outside the diagnostic's frame", fixedGap . withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-166-was" [ ("main.ouro", "refinement Between (lowest_year_allowed : Number) (highest_year_allowed : Geq lowest_year_allowed) =\n  doc \"A number from one to the other.\"\n  <n in Number : n >= lowest_year_allowed and n <= highest_year_allowed>\nlet catalogue : Document =\n  dated   = 1863 in Between 1900 1850") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert (any ("type, Geq 1900." `T.isPrefixOf`) (T.lines (plain (err run)))))
+    , ("gap 160 (fixed): WRN0003 and SCP0000 explain themselves in ML's terms, a module, an operator, a name", withTests 1 . property $ do
                                                         shadow <- evalIO (writeFolder "gap-160-shadow" [ ("main.ouro", "let max x = x\nlet g : Document =\n  r = max 1") ])
                                                         warned <- evalIO (ouro shadow ["build"])
                                                         let said = T.unwords (T.words (plain (err warned)))

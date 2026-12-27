@@ -25,6 +25,7 @@ import           Prettyprinter                          (Doc, LayoutOptions (..)
                                                          defaultLayoutOptions, fillSep, flatAlt, group, hardline, hsep,
                                                          indent, layoutSmart, nest, reAnnotateS, sep, unAnnotateS, vsep)
 import           Prettyprinter.Render.Terminal          (AnsiStyle, Color (..), bold, color, colorDull, renderIO)
+import           Prettyprinter.Render.Util.SimpleDocTree (SimpleDocTree (..), treeForm)
 import           Prettyprinter.Render.Text              (renderStrict)
 import           System.Environment                     (lookupEnv)
 import           System.IO                              (hIsTerminalDevice, stderr)
@@ -132,7 +133,10 @@ diagnosticLayout sourceOf diagnostic = do
     -- Subsystem Error Detail Layout Formatting
     -- Prepends an invariant empty gutter tracking margin directly onto the left rail edge,
     -- then inserts a hardcoded column indentation sequence to match the caret pointer index.
-    let alignedDetails = map (\d -> mkEmptyGutter <> pretty (replicate (visualColNum - 1) ' ') <> d) details
+    -- A detail too long for its line is wrapped on its own, each line it continues on framed as its
+    -- first is, after the gutter and under the caret
+    let underCaret     = mkEmptyGutter <> pretty (replicate (visualColNum - 1) ' ')
+        alignedDetails = map (\d -> underCaret <> framed maxWidth underCaret d) details
 
     -- Educational Diagnostic Blurb Processing
     -- Routes the trailing paragraph metadata through the line tokenizer pipeline.
@@ -183,6 +187,19 @@ diagnosticLayout sourceOf diagnostic = do
     renderLabel Error   = "Error"
     renderLabel Warning = "Warning"
     renderLabel _       = "Diagnostic"
+
+-- A detail laid out at its own width, each line it wraps onto begun with the prefix: the gutter
+-- and the indent under the caret. Its colours are kept, and it is never wrapped again.
+framed :: Int -> Doc ann -> Doc ann -> Doc ann
+framed width prefix = rebuilt . treeForm . layoutSmart (LayoutOptions (AvailablePerLine width 1.0))
+    where
+    rebuilt = \case
+        STEmpty        -> mempty
+        STChar c       -> pretty c
+        STText _ t     -> pretty t
+        STLine i       -> hardline <> prefix <> pretty (T.replicate i " ")
+        STAnn ann tree -> annotate ann (rebuilt tree)
+        STConcat trees -> foldMap rebuilt trees
 
 -- Helper Interface matching the layout structure
 

@@ -309,6 +309,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
+- A diagnostic's detail too long for its line continues in the frame, after the gutter and under
+  the caret, where the part wrapped was printed at the left margin (gap 166). <!-- vywypnup -->
 - WRN0003 and SCP0000 explain themselves in ML's terms. WRN0003 says a function named after a
   built-in or the prelude's name replaces it "throughout the module: in calls, in case heads and
   under any operator it is also written as", where it compared it to Scheme and said `=` is `eq`.
