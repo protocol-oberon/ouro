@@ -776,7 +776,7 @@ splitWarningContext ctx =
                )
         Lint (RefinementOverValue name)
             -> ( title
-               , [ labeled "Over value: " (highlightDiagnostic name) ]
+               , [ labeled "Over Value: " (highlightDiagnostic name) ]
                , Just blurb
                )
         Lint (BodyOfTrue name)

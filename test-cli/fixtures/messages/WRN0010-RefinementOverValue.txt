@@ -1,12 +1,12 @@
-Warning [WRN0010]: The refinement 'Catalogued' is declared over value, which says nothing
+Warning [WRN0010]: The refinement 'Catalogued' is declared over Value, which says nothing
   ┌── │WRN0010-RefinementOverValue.ouro:4:3│
   │
 4 │   Value
   │   ^
-  │   Over value: Catalogued
+  │   Over Value: Catalogued
   │ 
 
-Every value is in value, so a refinement declared over it says nothing about its subject: its body
+Every value is in Value, so a refinement declared over it says nothing about its subject: its body
 decides everything, and nothing in its signature tells a reader what Catalogued is about. That is
 allowed, for a refinement that decides across kinds, but a narrower domain says more.
 

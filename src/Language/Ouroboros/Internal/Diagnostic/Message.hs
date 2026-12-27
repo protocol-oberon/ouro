@@ -897,7 +897,7 @@ warningBlurb = \case
         <> "Perhaps write long text with prose: (prose | …), each line beginning with a bar, its ')' on a line of its own."
 
     Lint (RefinementOverValue name)
-        -> "Every value is in value, so a refinement declared over it says nothing about its subject: its body decides "
+        -> "Every value is in Value, so a refinement declared over it says nothing about its subject: its body decides "
         <> "everything, and nothing in its signature tells a reader what " <> name <> " is about. That is allowed, "
         <> "for a refinement that decides across kinds, but a narrower domain says more.\n\n"
         <> "Perhaps write the kinds it is about: refinement " <> name <> " = <x ∈ Data : …>, or <r ∈ Record : …>."
@@ -952,9 +952,9 @@ warningBlurb = \case
 
     Lint (ConservesNothing variable function)
         -> "A type variable says a result keeps what the arguments share. '" <> variable <> "' is in no result of '"
-        <> function <> "', so it is conserved into nothing and reads as value where it is checked: it says no more "
-        <> "than value would. A refinement's result is never written, so a variable in its signature is always one.\n\n"
-        <> "Perhaps write value, or the type meant; or name '" <> variable <> "' in the result, if it keeps it."
+        <> function <> "', so it is conserved into nothing and reads as Value where it is checked: it says no more "
+        <> "than Value would. A refinement's result is never written, so a variable in its signature is always one.\n\n"
+        <> "Perhaps write Value, or the type meant; or name '" <> variable <> "' in the result, if it keeps it."
 
     Lint (BodyIsAType name written)
         -> "A body that only asks types of its subject, joined by and, or and not, is itself a type, which the "
@@ -987,7 +987,7 @@ warningSummary = \case
     Lint (UndocumentedRefinement name)  -> "The refinement '" <> name <> "' has no doc"
     Lint EmptyRecordType                -> "(record) is the type record"
     Lint TripleQuotedString             -> "Ouro has no triple-quoted strings"
-    Lint (RefinementOverValue name)     -> "The refinement '" <> name <> "' is declared over value, which says nothing"
+    Lint (RefinementOverValue name)     -> "The refinement '" <> name <> "' is declared over Value, which says nothing"
     Lint (BodyOfTrue name)              -> "The body of the refinement '" <> name <> "' adds nothing to its signature"
     Lint (BodyIsAType name _)           -> "The body of the refinement '" <> name <> "' is a type"
     Lint (EmptyType written)            -> "The type " <> written <> " holds no value"

@@ -309,6 +309,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   (gap 155). <!-- xzquzwoo -->
 
 ### Fixed
+- WRN0010 and WRN0020 name the type `Value` as ML writes it, where they wrote the Lisp's `value`:
+  "declared over Value", "Perhaps write Value" (gap 157). <!-- tvrtvvxk -->
 - A relation's argument computed in `( )` may hold an assertion, `date/Before ("1900-01-01T00:00:00Z"
   :: Date)` and `Gt (3 :: Number)`, where it was refused as no value written. The value is
   required to be in the type asserted of it, and one outside it is a type error inside the type,

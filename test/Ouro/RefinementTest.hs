@@ -437,10 +437,10 @@ kinds = Group "Refinements: every level of the tree is written"
     , ("but not when they are kinds of data side by side", withTests 1 . property $
                                                       tree R.RText number === Nothing)
 
-      -- A refinement over value says nothing about its subject
-    , ("a refinement over value is warned of",        warnsWith "The refinement 'Anything' is declared over value"
+      -- A refinement over Value says nothing about its subject
+    , ("a refinement over Value is warned of",        warnsWith "The refinement 'Anything' is declared over Value"
                                                               "refinement Anything =\n  doc \"a\"\n  <x ∈ Value : true>\nlet g : Document =\n  a = 1 ∈ Anything\n")
-    , ("but not one over data",                       warnsWithout "declared over value"
+    , ("but not one over data",                       warnsWithout "declared over Value"
                                                               "refinement Anything =\n  doc \"a\"\n  <x ∈ Data : true>\nlet g : Document =\n  a = 1 ∈ Anything\n")
     ]
 

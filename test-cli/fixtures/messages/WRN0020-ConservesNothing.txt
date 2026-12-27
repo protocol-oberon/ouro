@@ -7,7 +7,7 @@ Warning [WRN0020]: The type variable 'a' of 'same_kind' is in no result
   │ 
 
 A type variable says a result keeps what the arguments share. 'a' is in no result of 'same_kind', so
-it is conserved into nothing and reads as value where it is checked: it says no more than value
+it is conserved into nothing and reads as Value where it is checked: it says no more than Value
 would. A refinement's result is never written, so a variable in its signature is always one.
 
-Perhaps write value, or the type meant; or name 'a' in the result, if it keeps it.
+Perhaps write Value, or the type meant; or name 'a' in the result, if it keeps it.
