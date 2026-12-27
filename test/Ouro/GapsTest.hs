@@ -25,7 +25,13 @@ import           Utils                             (compilesToJSON, compilesWith
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: open, as they behave today"
-    [ ("gap 148: a refinement naming itself with no key between is refused as a function's recursion", mlFails (ml
+    [ ("gap 150: a key an include holds, written again after it, moves to the end", mlCompiles (ml
+          [ "let base = (a = 1; b = 2; c = 3)"
+          , "let out : Document ="
+          , "  r ="
+          , "    include base"
+          , "    b = 20" ]) "{\"r\": {\"a\": 1, \"c\": 3, \"b\": 20}}")
+    , ("gap 148: a refinement naming itself with no key between is refused as a function's recursion", mlFails (ml
           [ "refinement Loop ="
           , "  doc \"Names itself with no key between.\""
           , "  Loop ∩ Text"
