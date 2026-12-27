@@ -22,7 +22,14 @@ import           Utils                (fixedGap)
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: the command line, open, as they behave today"
-    [ ("gap 158: a parse error's expecting line is printed outside the diagnostic's frame", withTests 1 . property $ do
+    [ ("gap 159: WRN0004 asks ML for kebab-case, bad-name, which reads as subtraction", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-159" [ ("main.ouro", "let badName = 1\nlet g : Document =\n  r = badName") ])
+                                                        run <- evalIO (ouro dir ["build"])
+                                                        exitCode run === ExitSuccess
+                                                        let said = T.unwords (T.words (plain (err run)))
+                                                        assert ("is not named in kebab-case" `T.isInfixOf` said)
+                                                        assert ("Perhaps rename it 'bad-name'" `T.isInfixOf` said))
+    , ("gap 158: a parse error's expecting line is printed outside the diagnostic's frame", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-158" [ ("main.ouro", "let Dated = 1\nlet g : Document =\n  r = 1") ])
                                                         run <- evalIO (ouro dir ["build"])
                                                         exitCode run === ExitFailure 1
