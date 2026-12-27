@@ -22,7 +22,14 @@ import           Utils                (fixedGap)
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: the command line, open, as they behave today"
-    [ ("gap 161: SCP0006 names the bundled folder linked_art in the compiler's spelling, linked-art", withTests 1 . property $ do
+    [ ("gap 162: ouro validate offers merge, which is not implemented", withTests 1 . property $ do
+                                                        dir <- evalIO (writeFolder "gap-162" [ json, ("more.json", "{\"c\": 3}") ])
+                                                        helped <- evalIO (ouro dir ["validate", "--help"])
+                                                        assert ("merge" `T.isInfixOf` out helped)
+                                                        run <- evalIO (ouro dir ["validate", "in.json", "merge", "more.json"])
+                                                        exitCode run === ExitFailure 1
+                                                        assert ("'validate merge' is not implemented yet" `T.isInfixOf` err run))
+    , ("gap 161: SCP0006 names the bundled folder linked_art in the compiler's spelling, linked-art", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-161" [ ("main.ouro", "import std/txt\nlet g : Document =\n  r = 1") ])
                                                         run <- evalIO (ouro dir ["build"])
                                                         exitCode run === ExitFailure 1
