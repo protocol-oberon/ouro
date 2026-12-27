@@ -22,7 +22,16 @@ import           Utils                (fixedGap)
 -- Open gaps, and those kept as they are, each as it behaves today, newest first
 openGaps :: Group
 openGaps = Group "Known gaps: the command line, open, as they behave today"
-    [ ("gap 159: WRN0004 asks ML for kebab-case, bad-name, which reads as subtraction", withTests 1 . property $ do
+    [ ("gap 160: WRN0003 and SCP0000 explain themselves in the Lisp's terms, Scheme, = as eq, a symbol", withTests 1 . property $ do
+                                                        shadow <- evalIO (writeFolder "gap-160-shadow" [ ("main.ouro", "let max x = x\nlet g : Document =\n  r = max 1") ])
+                                                        warned <- evalIO (ouro shadow ["build"])
+                                                        let said = T.unwords (T.words (plain (err warned)))
+                                                        assert ("as a definition does in Scheme" `T.isInfixOf` said)
+                                                        assert ("(= is eq, ∪ is union)" `T.isInfixOf` said)
+                                                        unbound <- evalIO (writeFolder "gap-160-unbound" [ ("main.ouro", "let g : Document =\n  r = nope") ])
+                                                        refused <- evalIO (ouro unbound ["build"])
+                                                        assert ("Expected: a defined symbol" `T.isInfixOf` plain (err refused)))
+    , ("gap 159: WRN0004 asks ML for kebab-case, bad-name, which reads as subtraction", withTests 1 . property $ do
                                                         dir <- evalIO (writeFolder "gap-159" [ ("main.ouro", "let badName = 1\nlet g : Document =\n  r = badName") ])
                                                         run <- evalIO (ouro dir ["build"])
                                                         exitCode run === ExitSuccess
