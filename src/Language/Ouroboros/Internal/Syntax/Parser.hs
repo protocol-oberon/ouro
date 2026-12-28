@@ -1231,7 +1231,7 @@ emptyOf = \case
 piped :: Parser S.Expr
 piped = do
     pos <- here
-    first <- operation
+    first <- operation >>= lowered
     steps <- many step
     pure $ case (steps, first) of
         ([], _)            -> first
@@ -1240,13 +1240,13 @@ piped = do
         _mixed             -> S.Form pos (S.Symbol pos "->" : first : map stepForm steps)
     where
     step = choice
-        [ do infixSym "|>"; Left <$> application
+        [ do infixSym "|>"; Left <$> (application >>= lowered)
         -- with, then a key: a with followed by = is itself a key, the next pair's, so the step is
         -- taken back
         , do pos <- here
              (kPos, k) <- try (infixKeyword "with" *> key)
              sym "="
-             v <- operation
+             v <- operation >>= lowered
              pure (Right (pos, S.Form kPos [S.Symbol kPos "%attr", S.Literal kPos (S.Str k), v])) ]
 
     isWith = either (const False) (const True)
@@ -1260,25 +1260,25 @@ piped = do
 
 -- Operands joined by operators, grouped by the partial order (see 'order'): two operators side by
 -- side group as the order says, and with no order between them the parser stops. ∈ takes a type.
-operation :: Parser S.Expr
+operation :: Parser (Term.Term Span)
 operation = do
-    pos   <- here
-    first <- application
-    rest  <- many $ try $ do
-        -- 'key =' begins an item, as in 'application': @ is an operator's character, so @id = is
-        -- never the operator @ given id
-        notFollowedBy (try (key >> sym "="))
-        opPos <- here
-        name  <- operatorName
-        -- A '>' with nothing after it closes a set-builder, so the operator is taken back
-        operand <- case name of
-                       "in" -> typeExpr
-                       _    -> application
-        pure (S.Operator opPos name, operand)
+    (s, (first, rest)) <- spanned $ do
+        first <- application
+        rest  <- many $ try $ do
+            -- 'key =' begins an item, as in 'application': @ is an operator's character, so @id = is
+            -- never the operator @ given id
+            notFollowedBy (try (key >> sym "="))
+            (opSpan, name) <- spanned operatorName
+            -- A '>' with nothing after it closes a set-builder, so the operator is taken back
+            operand <- case name of
+                           "in" -> Term.Asked . Term.TUnconverted <$> typeExpr
+                           _    -> Term.Operand <$> application
+            pure (Term.Operator opSpan name, operand)
+        pure (first, rest)
     -- Read flat: the grouping pass, which knows every operator's declared order, groups it
     pure $ case rest of
-        [] -> first
-        _  -> S.Chain pos first rest
+        []        -> first
+        _operands -> Term.Chain s first rest
 
 -- An operator, in the compiler's spelling: the words and, or and in (∈ too), or a run of the
 -- operator characters that is no structural sign; the comparisons spelt eq, neq, lt, leq, gt, geq
@@ -1322,38 +1322,44 @@ refuseAt offset problem = parseError (FancyError offset (Set.singleton (ErrorCus
 
 -- Application by juxtaposition; a record's lines below, deeper, as the last argument of a
 -- function's name standing alone at its line's end
-application :: Parser S.Expr
+application :: Parser (Term.Term Span)
 application = do
-    pos <- here
-    headLine <- line
-    headOffset <- lift getOffset
-    f <- atom >>= lowered
-    -- 'key =' always begins an item, never an argument: = is an item marker
-    args <- many (notFollowedBy (try (key >> sym "=")) *> atom >>= lowered)
-    -- A literal is never applied: the parser stops rather than read it as elements or a call
-    when (isLiteral f && not (null args)) (lift (refuseAt headOffset LiteralApplied))
-    -- Nor is a function written in place, whose arguments would otherwise be dropped
-    when (isFn f && not (null args)) (lift (refuseAt headOffset FnApplied))
-    nextLine <- line
-    let alone = null args && nextLine > headLine && isName f
-    blockArgument <- case alone of
-                         True  -> optional recordBelowDeeper
-                         False -> pure Nothing
-    pure $ case args <> maybe [] pure blockArgument of
-        []  -> f
-        all' -> S.Form pos (f : all')
+    (s, (f, all')) <- spanned $ do
+        headLine <- line
+        headOffset <- lift getOffset
+        f <- atom
+        -- 'key =' always begins an item, never an argument: = is an item marker
+        args <- many (notFollowedBy (try (key >> sym "=")) *> atom)
+        -- A literal is never applied: the parser stops rather than read it as elements or a call
+        when (isLiteral f && not (null args)) (lift (refuseAt headOffset LiteralApplied))
+        -- Nor is a function written in place, whose arguments would otherwise be dropped
+        when (isFn f && not (null args)) (lift (refuseAt headOffset FnApplied))
+        nextLine <- line
+        let alone = null args && nextLine > headLine && isName f
+        blockArgument <- case alone of
+                             True  -> optional (Term.Unconverted <$> recordBelowDeeper)
+                             False -> pure Nothing
+        pure (f, args <> maybe [] pure blockArgument)
+    pure $ case all' of
+        []    -> f
+        _args -> Term.Apply s f all'
     where
+    -- A head read through the bridge answers as it did as S.Expr: ( f ) a name, ( 1 ) a literal
     isName = \case
-        S.Symbol _ _ -> True
-        _notAName    -> False
+        Term.Name        _ _            -> True
+        Term.EmptyMark   _              -> True
+        Term.Unconverted (S.Symbol _ _) -> True
+        _notAName                       -> False
 
     isLiteral = \case
-        S.Literal _ _ -> True
-        _notOne       -> False
+        Term.Lit         _ _             -> True
+        Term.Unconverted (S.Literal _ _) -> True
+        _notOne                          -> False
 
     isFn = \case
-        S.Form _ (S.Symbol _ "fn" : _) -> True
-        _notAFn                        -> False
+        Term.Fn          _ _ _                            -> True
+        Term.Unconverted (S.Form _ (S.Symbol _ "fn" : _)) -> True
+        _notAFn                                           -> False
 
     recordBelowDeeper = do
         ref <- asks refCol
