@@ -430,9 +430,9 @@ placement = Placement <$> asks sourceFile <*> asks declStart <*> asks sourceLine
 lowered :: Term.Term Span -> Parser S.Expr
 lowered term = (`lower` term) <$> placement
 
--- A node made of what a parser reads and its span, lowered
-leaf :: (Span -> a -> Term.Term Span) -> Parser a -> Parser S.Expr
-leaf make p = spanned p >>= lowered . uncurry make
+-- A node made of what a parser reads and its span
+leaf :: (Span -> a -> Term.Term Span) -> Parser a -> Parser (Term.Term Span)
+leaf make p = uncurry make <$> spanned p
 
 column, line :: Parser Pos
 column = sourceColumn <$> here
@@ -1327,9 +1327,9 @@ application = do
     pos <- here
     headLine <- line
     headOffset <- lift getOffset
-    f <- atom
+    f <- atom >>= lowered
     -- 'key =' always begins an item, never an argument: = is an item marker
-    args <- many (notFollowedBy (try (key >> sym "=")) *> atom)
+    args <- many (notFollowedBy (try (key >> sym "=")) *> atom >>= lowered)
     -- A literal is never applied: the parser stops rather than read it as elements or a call
     when (isLiteral f && not (null args)) (lift (refuseAt headOffset LiteralApplied))
     -- Nor is a function written in place, whose arguments would otherwise be dropped
@@ -1361,7 +1361,7 @@ application = do
         guard (c > ref)
         local (\o -> o { itemStart = -1 }) recordBelow
 
-atom :: Parser S.Expr
+atom :: Parser (Term.Term Span)
 atom = choice
     -- empty, its kind not yet given: a written type gives it (see 'emptyOf'), or it is refused
     [ leaf (\s () -> Term.EmptyMark s)               (keyword "empty")
@@ -1370,21 +1370,23 @@ atom = choice
     , leaf (\s () -> Term.Lit s (Term.Bool True))    (keyword "true")
     , leaf (\s () -> Term.Lit s (Term.Bool False))   (keyword "false")
     , leaf (\s t  -> Term.Lit s (Term.Str t))        prose
-    , array
-    , uncurry S.Symbol <$> operatorRef
-    , inlineRecord
+    , Term.Unconverted <$> array
+    , leaf (\s (_, name) -> Term.Name s name)        operatorRef
+    , Term.Unconverted <$> inlineRecord
     -- A refinement given as a value, an argument to a parameter of Refinement: a type's name,
     -- asks Number, or a type in ( ) beginning with one, asks (Gt 3), ok (Number ∪ Text) 1. A
     -- value's name is never capitalised, so none is read two ways; a type beginning with a
     -- value's name, a or "x", is given by a refinement's name.
-    , givenAsValue <$> (try (sym "(" *> lookAhead typeName) *> typeExpr <* sym ")")
+    , Term.Unconverted . givenAsValue <$> (try (sym "(" *> lookAhead typeName) *> typeExpr <* sym ")")
+    , Term.Unconverted <$> grouped
+    , leaf (\s (_, name) -> Term.Name s name)        valueName
+    , leaf givenNamed                                typeName ]
+    where
     -- ( e ), ( e where a = 1  b = 2 ): a where after any expression; or a case, ( x | 1 = "one" … ),
     -- which an assertion around it states the type of
     -- Once ( is read here it is a group: an error inside it is the group's, never taken back to
     -- the ( as no atom
-    , sym "(" *> local (\o -> o { inBrackets = False }) (caseOrExpression >>= whereClause) <* sym ")"
-    , uncurry S.Symbol <$> valueName
-    , givenAsValue . uncurry S.Symbol <$> typeName ]
+    grouped = sym "(" *> local (\o -> o { inBrackets = False }) (caseOrExpression >>= whereClause) <* sym ")"
 
 -- A type written as a value: a refinement of the program's by its name alone, Big, its closure,
 -- asked where it is defined; any other, Number or Gt 1, the type, read here
@@ -1393,6 +1395,13 @@ givenAsValue written = case S.readType written of
     Right (R.Named (R.RDefined _)) -> written
     Right ty                       -> S.TypeValue (S.exprPos written) ty
     Left _notAType                 -> written
+
+-- A type's name written as a value, as 'givenAsValue' reads it: the program's refinement by its
+-- name, any other the type
+givenNamed :: Span -> (SourcePos, Text) -> Term.Term Span
+givenNamed s (pos, name) = case givenAsValue (S.Symbol pos name) of
+    S.TypeValue _ ty -> Term.Given s ty
+    _itsName         -> Term.Name s name
 
 -- ( k = v  l = w ): a record on one line, its pairs ended where the next key = begins, an include
 -- first if it has one

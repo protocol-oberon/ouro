@@ -52,6 +52,7 @@ lower placement = go
         Pipe      s first    steps    -> form s (sym s "->" : go first : map step steps)
         Given     s ty                -> S.TypeValue (at s) ty
         UnreadType written -> typeOf written
+        Unconverted e      -> e
 
     typeOf = lowerType placement
 
@@ -127,6 +128,7 @@ lowerType placement = go
         TInter    s a        b         -> form s [sym s "intersect", go a, go b]
         TMinus    s a        b         -> form s [sym s "setminus", go a, go b]
         TComputed e                    -> lower placement e
+        TUnconverted e -> e
 
     maplet (Maplet s key t) = form s [sym s "at", sym s key, go t]
 
