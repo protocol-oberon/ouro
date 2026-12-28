@@ -429,6 +429,37 @@ A library is used by copying its folder into `vendor/`, beside `package.ouro`, a
 
 Ouro is pre-1.0: a release may still break what an earlier one accepted. Breaking changes are gathered into a release about every three months, and additions arrive between them as minor releases. Every release's changes are in [CHANGELOG.md](CHANGELOG.md), each breaking one marked so.
 
+## Contributing
+
+Every change is a pull request, squash-merged into `main`, so `main` is always releasable. A pull request holds one change. Its title is its kind, a moniker, then one short lower-case sentence: `fix: a key named twice in a record type is refused naming the key`. The kind decides the release it reaches:
+
+| Kind                     | What it is                                                     | Released as                   |
+|--------------------------|----------------------------------------------------------------|-------------------------------|
+| `break`                  | a program that compiled is refused, or means something else    | the next breaking release     |
+| `add`                    | something Ouro can do that it could not                        | a minor release               |
+| `warn`                   | a new warning                                                  | a minor release               |
+| `fix`                    | the compiler made right where it was wrong                     | a patch release               |
+| `msg`                    | a message's wording                                            | a patch release               |
+| `render`                 | an output's bytes or file names, its meaning the same          | a patch release               |
+| `revert`                 | a change undone, its title the one it undoes: `revert: fix: …` | as the change it undoes       |
+| `perf`                   | faster, with the same outputs                                  | with the next release         |
+| `inner`                  | the compiler's insides, with the same outputs                  | with the next release         |
+| `pin` `test` `bench`     | a known gap pinned, a test, a benchmark                        | with the next release         |
+| `doc` `ci` `deps`        | documentation, the workflows and tools, a dependency           | with the next release         |
+
+A `break` waits as an open pull request until the breaking release gathers it. `spike` and `wip` mark a draft, never merged.
+
+A pull request's description has two headings: `# Goal`, one sentence of what it does and why, and `# Changelog`, its entries for [CHANGELOG.md](CHANGELOG.md) as bullets. Every kind released on its own, and `perf`, needs its bullets.
+
+Before opening one, build everything without a warning and run both test suites, as CI does:
+
+```bash
+cabal build all --enable-tests --enable-benchmarks --ghc-options=-Werror
+cabal test ouro-test ouro-cli-test
+```
+
+A bug is pinned before it is fixed. A test in `test/Ouro/GapsTest.hs`, or `test-cli/Ouro/Cli/GapsTest.hs` for the command line, holds today's behaviour, and the gap is written at the top of *Known gaps › Open* in [the specification](docs/spec.org). The fix renames its pin `gap N (was)`, adds a test `gap N (fixed)`, and moves the gap to the current release. A change to what the compiler accepts, refuses, warns of or renders updates the specification in the same pull request.
+
 ## Licence
 
 Ouro is released under the BSD 3-Clause licence; see [LICENSE](LICENSE). The Linked Art examples in `test/fixtures/json` are © the Linked Art community, published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
