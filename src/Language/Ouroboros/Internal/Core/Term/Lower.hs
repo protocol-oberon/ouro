@@ -8,6 +8,7 @@ Stability   : internal
 -- @S.Expr@ once the last of them reads 'Term'.
 module Language.Ouroboros.Internal.Core.Term.Lower
 ( lower
+, lowerItem
 , lowerType
 , emptyMark
 ) where
@@ -52,9 +53,9 @@ lower placement = go
         Pipe      s first    steps    -> form s (sym s "->" : go first : map step steps)
         Given     s ty                -> S.TypeValue (at s) ty
         UnreadType written -> typeOf written
-        Unconverted e      -> e
 
     typeOf = lowerType placement
+    item   = lowerItem placement
 
     operator (Operator s name) = S.Operator (at s) name
 
@@ -83,10 +84,6 @@ lower placement = go
     -- A where's binding is its binder, then its value, the bindings side by side in one form
     binding (s, name, value) = [form s [sym s "%binder", S.Literal (at s) (S.Str name)], go value]
 
-    item = \case
-        Pair    s key value -> form s [sym s "%attr", S.Literal (at s) (S.Str key), go value]
-        Include s e         -> form s [sym s "%inlay", go e]
-
     -- A with's pair, at its key's place
     pairOf (WithPair _ keyAt key value) = form keyAt [sym keyAt "%attr", S.Literal (at keyAt) (S.Str key), go value]
 
@@ -104,6 +101,17 @@ lower placement = go
     kindName = \case
         EmptyRecord -> "record"
         EmptyArray  -> "array"
+
+
+-- A record's line as the parser writes it, a pair or an include, alone as in a record
+lowerItem :: Placement -> Item Span -> S.Expr
+lowerItem placement = \case
+    Pair    s key value -> form s [sym s "%attr", S.Literal (at s) (S.Str key), lower placement value]
+    Include s e         -> form s [sym s "%inlay", lower placement e]
+    where
+    at   = place placement
+    form = S.Form . at
+    sym  = S.Symbol . at
 
 
 -- A type as the parser writes it, for S.readType, in the declaration its spans are counted from

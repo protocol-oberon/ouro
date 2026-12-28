@@ -51,8 +51,6 @@ data Term a
     | Pipe      a (Term a)            [Step a]                   -- e |> f a with k = v, a with among the steps
     | Given     a R.Type                                         -- a type given as a value, asks Number
     | UnreadType (TypeTerm a)                                    -- a type in ( ) read as no type: kept as written
-    | Unconverted S.Expr                                         -- a part the parser does not yet write as Term,
-                                                                 -- while it moves: deleted when the move ends
     deriving (Show, Eq, Functor, Foldable, Traversable)
 
 -- A literal as written
@@ -138,8 +136,9 @@ data TypeTerm a
     | TMinus    a        (TypeTerm a) (TypeTerm a)                -- a ∖ b
     | TComputed (Term a)                                          -- Gt (limit + 1): a value computed, its operators
                                                                   -- grouped by the built-ins' order
-    | TUnconverted S.Expr                                         -- a type the parser does not yet write as a
-                                                                  -- TypeTerm, while it moves: deleted when it ends
+    | TUnconverted S.Expr                                         -- a value computed in a type, its operators
+                                                                  -- grouped as S.Expr: deleted when fixity is
+                                                                  -- read on Term
     deriving (Show, Eq, Functor, Foldable, Traversable)
 
 -- A record type's maplet

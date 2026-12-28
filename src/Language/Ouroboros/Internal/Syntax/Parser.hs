@@ -50,7 +50,7 @@ import           Language.Ouroboros.Internal.Core.Module        (Associativity (
                                                                  qualifierOf, splitQualified)
 import qualified Language.Ouroboros.Internal.Core.Names         as Spelling
 import           Language.Ouroboros.Internal.Core.Signatures    (Signature (..), builtinSignatures)
-import           Language.Ouroboros.Internal.Core.Term.Lower    (lower, lowerType)
+import           Language.Ouroboros.Internal.Core.Term.Lower    (lower, lowerItem, lowerType)
 import           Language.Ouroboros.Internal.Core.Term.Span     (LineIndex, Placement (..), Span (..), lineIndex)
 import qualified Language.Ouroboros.Internal.Core.Term.Types    as Term
 import qualified Language.Ouroboros.Internal.Core.Tree          as S
@@ -968,56 +968,64 @@ parameter = choice
 definitionBody :: Parser [S.Expr]
 definitionBody = sym "=" *> blockLines
 
+-- A line of a block, before the block says what its lines make: a doc, a record's line, or an
+-- expression
+data BlockLine
+    = DocLine  S.Expr                 -- doc "…", as the definition's checks read it
+    | ItemLine (Term.Item Span)       -- key = value, or include r
+    | LineOf   (Term.Term Span)       -- an expression, the result
+
 -- A block's lines: a doc, includes and pairs, which make a record, or an expression, the result
 blockLines :: Parser [S.Expr]
 blockLines = do
-    pos <- here
     -- A block's lines, each of items separated by ;, so a block may be written on one line
-    items <- concat <$> block (onOneLine blockLine)
-    let (docs, rest) = (filter isDoc items, filter (not . isDoc) items)
-    case all isRecordLine rest of
+    (s, lines') <- spanned (concat <$> block (onOneLine blockLine))
+    let docs  = [ doc | DocLine doc <- lines' ]
+        rest  = [ l | l <- lines', not (isDocLine l) ]
+        items = [ i | ItemLine i <- rest ]
+    case length items == length rest of
         -- A record's lines, and a where at their column after them, which scopes over them all
         True | not (null rest) -> do
-                                  record <- whereClause (S.Form pos rest)
-                                  pure (docs <> [record])
-        _otherwise             -> pure (docs <> rest)
+                                  record <- whereClause (Term.Record s items)
+                                  (docs <>) . pure <$> lowered record
+        _otherwise             -> (docs <>) <$> traverse lowerLine rest
+    where
+    isDocLine = \case
+        DocLine _  -> True
+        _otherLine -> False
 
-isRecordLine :: S.Expr -> Bool
-isRecordLine = \case
-    S.Form _ (S.Symbol _ "%attr" : _)  -> True
-    S.Form _ (S.Symbol _ "%inlay" : _) -> True
-    _other                             -> False
+    -- A line of a block that makes no record, each written as it stands, so the definition's
+    -- checks refuse it as they do
+    lowerLine = \case
+        DocLine  doc  -> pure doc
+        ItemLine item -> (`lowerItem` item) <$> placement
+        LineOf   e    -> lowered e
 
 -- include e: the Lisp's inlay in the spelling no binding shadows, include being a keyword
-included :: Parser S.Expr
-included = do
-    pos <- here
-    keyword "include"
-    e <- expression >>= lowered
-    pure (S.Form pos [S.Symbol pos "%inlay", e])
+inclusion :: Parser (Term.Item Span)
+inclusion = uncurry Term.Include <$> spanned (keyword "include" *> expression)
 
 -- A pair first: a key may be any word, a keyword among them, so doc = … and where = … are
 -- pairs, and doc "…" and include r, with no =, the keywords' forms
-blockLine :: Parser S.Expr
+blockLine :: Parser BlockLine
 blockLine = choice
-    [ pair
+    [ ItemLine <$> pair
     , do pos <- here
          keyword "doc"
          text <- stringLiteral <|> prose
-         pure (S.Form pos [S.Symbol pos "doc", S.Literal pos (S.Str text)])
-    , included
-    , lineExpression ]
+         pure (DocLine (S.Form pos [S.Symbol pos "doc", S.Literal pos (S.Str text)]))
+    , ItemLine <$> inclusion
+    , LineOf <$> lineExpression ]
 
 -- key = value, its value on the line or a block below it, a record
-pair :: Parser S.Expr
+pair :: Parser (Term.Item Span)
 pair = do
-    (pos, k) <- try (key <* lookAhead (sym "="))
-    value <- valueOf
-    pure (S.Form pos [S.Symbol pos "%attr", S.Literal pos (S.Str k), value])
+    (s, (_, k)) <- try (spanned key <* lookAhead (sym "="))
+    Term.Pair s k <$> valueOf
 
 -- After a key: '=' and an expression on its line, or a record's lines below it. A where at the
 -- pair's own column is the record's, so the value takes only one right of it.
-valueOf :: Parser S.Expr
+valueOf :: Parser (Term.Term Span)
 valueOf = do
     eqLine <- line
     eqOffset <- lift getOffset
@@ -1029,7 +1037,7 @@ valueOf = do
                  nestedAt <- lift getOffset
                  nested   <- lift ((True <$ lookAhead (try beginsPair)) <|> pure False)
                  when nested (lift (refuseAt nestedAt RecordNestedOnLine))
-                 caseOrExpression >>= lowered >>= whereRightOf
+                 caseOrExpression >>= whereRightOf
         False -> do
                  -- Nothing deeper below the key, the input's end or the next item: no value
                  ref <- asks refCol
@@ -1050,21 +1058,19 @@ valueOf = do
             True  -> whereClause e
             False -> pure e
 
-recordBelow :: Parser S.Expr
-recordBelow = do
-    pos <- here
-    S.Form pos . concat <$> block (onOneLine recordLine)
+recordBelow :: Parser (Term.Term Span)
+recordBelow = uncurry Term.Record <$> spanned (concat <$> block (onOneLine recordLine))
 
-recordLine :: Parser S.Expr
+recordLine :: Parser (Term.Item Span)
 recordLine = choice
     [ pair
-    , included ]
+    , inclusion ]
 
 
 -- An expression on a line of its own: it may go on as a case, its branches below it, or end
 -- in a where
-lineExpression :: Parser S.Expr
-lineExpression = caseOrExpression >>= lowered >>= whereClause
+lineExpression :: Parser (Term.Term Span)
+lineExpression = caseOrExpression >>= whereClause
 
 -- An expression, and if branches follow it, a case on it: x | 1 = "one" | otherwise = "other".
 -- A case states no type of its own; the written type around it does, a function's result or an
@@ -1084,25 +1090,23 @@ caseOrExpression = do
         _branches -> Term.Case s subject branches
 
 -- e where a = 1 …: the bindings, then e, as the Lisp's let
-whereClause :: S.Expr -> Parser S.Expr
+whereClause :: Term.Term Span -> Parser (Term.Term Span)
 whereClause e = do
-    clause <- optional $ do
-        pos <- here
-        at  <- column
+    clause <- optional . spanned $ do
+        at <- column
         whereKeyword
         -- One or more bindings a line, ; between them; the lines aligned at the where's column or
         -- right of it, whatever the block around it, so a where alone on its line has them below
         let whereCol = mkPos (max 1 (unPos at - 1))
-        bindings <- local (\o -> o { refCol = whereCol }) (block (onOneLine binding))
-        pure (pos, concat (concat bindings))
+        concat <$> local (\o -> o { refCol = whereCol }) (block (onOneLine binding))
     pure $ case clause of
         Nothing            -> e
-        Just (pos, pairs') -> S.Form pos [S.Symbol pos "let", S.Form pos pairs', e]
+        Just (s, bindings) -> Term.Where s bindings e
     where
     binding = do
-        (pos, name) <- valueName
+        (s, (_, name)) <- spanned valueName
         value <- valueOf
-        pure [S.Form pos [S.Symbol pos "%binder", S.Literal pos (S.Str name)], value]
+        pure (s, name, value)
 
     -- A where closes the expression at whose column it stands, so it alone may stand there,
     -- as well as right of it
@@ -1220,11 +1224,9 @@ asserted = do
         Term.TName   _ "array"     -> True
         _more                      -> False
 
-    -- empty, or ( empty ) read through the bridge, as it was read as S.Expr
     isEmptyMark = \case
-        Term.EmptyMark   _                               -> True
-        Term.Unconverted (S.Symbol _ m) | m == emptyMark -> True
-        _notEmpty                                        -> False
+        Term.EmptyMark _ -> True
+        _notEmpty        -> False
 
 -- The mark empty is read as until a written type gives its kind; it cannot be written
 emptyMark :: Text
@@ -1365,29 +1367,26 @@ application = do
         nextLine <- line
         let alone = null args && nextLine > headLine && isName f
         blockArgument <- case alone of
-                             True  -> optional (Term.Unconverted <$> recordBelowDeeper)
+                             True  -> optional recordBelowDeeper
                              False -> pure Nothing
         pure (f, args <> maybe [] pure blockArgument)
     pure $ case all' of
         []    -> f
         _args -> Term.Apply s f all'
     where
-    -- A head read through the bridge answers as it did as S.Expr: ( f ) a name, ( 1 ) a literal
+    -- empty is a name to these checks, as the mark it was read as
     isName = \case
-        Term.Name        _ _            -> True
-        Term.EmptyMark   _              -> True
-        Term.Unconverted (S.Symbol _ _) -> True
-        _notAName                       -> False
+        Term.Name      _ _ -> True
+        Term.EmptyMark _   -> True
+        _notAName          -> False
 
     isLiteral = \case
-        Term.Lit         _ _             -> True
-        Term.Unconverted (S.Literal _ _) -> True
-        _notOne                          -> False
+        Term.Lit _ _ -> True
+        _notOne      -> False
 
     isFn = \case
-        Term.Fn          _ _ _                            -> True
-        Term.Unconverted (S.Form _ (S.Symbol _ "fn" : _)) -> True
-        _notAFn                                           -> False
+        Term.Fn _ _ _ -> True
+        _notAFn       -> False
 
     recordBelowDeeper = do
         ref <- asks refCol
@@ -1412,7 +1411,7 @@ atom = choice
     -- value's name is never capitalised, so none is read two ways; a type beginning with a
     -- value's name, a or "x", is given by a refinement's name.
     , try (sym "(" *> lookAhead typeName) *> spanned typeExpr <* sym ")" >>= uncurry givenType
-    , Term.Unconverted <$> grouped
+    , grouped
     , leaf (\s (_, name) -> Term.Name s name)        valueName
     , leaf givenNamed                                typeName ]
     where
@@ -1420,8 +1419,7 @@ atom = choice
     -- which an assertion around it states the type of
     -- Once ( is read here it is a group: an error inside it is the group's, never taken back to
     -- the ( as no atom
-    grouped = sym "(" *> local (\o -> o { inBrackets = False }) (caseOrExpression >>= lowered >>= whereClause)
-              <* sym ")"
+    grouped = sym "(" *> local (\o -> o { inBrackets = False }) (caseOrExpression >>= whereClause) <* sym ")"
 
 -- A type written as a value: a refinement of the program's by its name alone, Big, its closure,
 -- asked where it is defined; any other, Number or Gt 1, the type, read here
@@ -1464,9 +1462,6 @@ inlineRecord = do
         sym "="
         Term.Pair s k <$> expression
 
--- include e, a record's line, as 'included' reads it
-inclusion :: Parser (Term.Item Span)
-inclusion = uncurry Term.Include <$> spanned (keyword "include" *> expression)
 
 -- prose | text, each later line's bar in the first's column, folded as the Lisp's prose is
 prose :: Parser Text
@@ -1529,9 +1524,8 @@ array = do
         , leaf (\s () -> Term.Lit s (Term.Bool False)) (keyword "false") ]
     -- A record's lines, begun by a pair or an include
     recordElement = do
-        pos <- here
         _ <- try (lookAhead (try (key >> sym "=") <|> keyword "include"))
-        Term.Unconverted . S.Form pos . concat <$> block (onOneLine recordLine)
+        recordBelow
 
 
 -- Types, written as the Lisp writes them, for S.readType
