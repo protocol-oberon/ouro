@@ -1160,7 +1160,7 @@ binderHole = do
 -- Expressions, loosest first
 
 expression :: Parser S.Expr
-expression = lambda <|> asserted
+expression = lambda <|> (asserted >>= lowered)
 
 -- fn x y => e. λ, its sign, is kept for the form to come, its body after a dot as every binder's
 -- is, λx. e, so λ x => e is refused at the λ, pointing to fn
@@ -1189,26 +1189,36 @@ lambda = do
         , uncurry S.Symbol <$> valueName ]
 
 -- e :: T
-asserted :: Parser S.Expr
+asserted :: Parser (Term.Term Span)
 asserted = do
-    pos <- here
-    e <- piped
-    offset <- lift getOffset
-    written <- optional (sym "::" *> typeExpr)
-    case (written, e) of
-        (Nothing, _) -> pure e
-        -- empty :: T: the empty value of T's kind, made so, and T asserted of it where T says more
-        -- than its kind, Record k ↦ P failing for the key it lacks
-        (Just t, S.Symbol _ mark) | mark == emptyMark
-            -> case emptyOf t of
-                   Nothing                       -> lift (refuseAt offset EmptyTagUnread)
-                   Just made | plainKind t       -> pure made
-                             | otherwise         -> pure (S.Form pos [S.Symbol pos "%infix", made, S.Symbol pos "assert", t])
-        (Just t, _)  -> pure (S.Form pos [S.Symbol pos "%infix", e, S.Symbol pos "assert", t])
+    (s, (e, offset, written)) <- spanned $ do
+        e       <- piped
+        offset  <- lift getOffset
+        written <- optional (sym "::" *> spanned typeExpr)
+        pure (e, offset, written)
+    case written of
+        Nothing -> pure e
+
+        -- empty :: T: the empty value of T's kind, made so at T's place, and T asserted of it where
+        -- T says more than its kind, Record k ↦ P failing for the key it lacks
+        Just (at, t) | isEmptyMark e
+            -> case emptyKind t of
+                   Nothing                -> lift (refuseAt offset EmptyTagUnread)
+                   Just kind | plainKind t -> pure (Term.Empty at kind)
+                             | otherwise   -> pure (Term.Assert s (Term.Empty at kind) (Term.TUnconverted t))
+
+        Just (_, t)
+            -> pure (Term.Assert s e (Term.TUnconverted t))
     where
     plainKind = \case
         S.Symbol _ kind -> kind `elem` ["record", "array"]
         _more           -> False
+
+    -- empty, or ( empty ) read through the bridge, as it was read as S.Expr
+    isEmptyMark = \case
+        Term.EmptyMark   _                               -> True
+        Term.Unconverted (S.Symbol _ m) | m == emptyMark -> True
+        _notEmpty                                        -> False
 
 -- The mark empty is read as until a written type gives its kind; it cannot be written
 emptyMark :: Text
@@ -1218,45 +1228,46 @@ emptyMark = "%empty"
 -- an array type, as the Lisp's (make record) and (make array); a type that is plainly neither,
 -- or a refinement, whose kind is the lattice's to say, is not read yet
 emptyOf :: S.Expr -> Maybe S.Expr
-emptyOf = \case
-    S.Symbol pos "record"                    -> Just (made pos "record")
-    S.Form pos (S.Symbol _ "record" : _ : _) -> Just (made pos "record")
-    S.Symbol pos "array"                     -> Just (made pos "array")
-    S.Form pos [S.Symbol _ "array", _]       -> Just (made pos "array")
-    _notPlainly                              -> Nothing
+emptyOf t = made <$> emptyKind t
     where
-    made pos kind = S.Form pos [S.Symbol pos "make", S.Symbol pos kind]
+    pos  = S.exprPos t
+    made = \case
+        Term.EmptyRecord -> S.Form pos [S.Symbol pos "make", S.Symbol pos "record"]
+        Term.EmptyArray  -> S.Form pos [S.Symbol pos "make", S.Symbol pos "array"]
 
--- e |> f a |> g, and e with k = v with l = w: each a step of one threading, as the Lisp's ->
-piped :: Parser S.Expr
+-- The kind of the empty value a written type makes, as 'emptyOf' reads it
+emptyKind :: S.Expr -> Maybe Term.EmptyKind
+emptyKind = \case
+    S.Symbol _ "record"                    -> Just Term.EmptyRecord
+    S.Form _ (S.Symbol _ "record" : _ : _) -> Just Term.EmptyRecord
+    S.Symbol _ "array"                     -> Just Term.EmptyArray
+    S.Form _ [S.Symbol _ "array", _]       -> Just Term.EmptyArray
+    _notPlainly                            -> Nothing
+
+-- e |> f a |> g, and e with k = v with l = w: each a step of one threading, as the Lisp's ->. A
+-- threading of withs alone is one with of their pairs.
+piped :: Parser (Term.Term Span)
 piped = do
-    pos <- here
-    first <- operation >>= lowered
-    steps <- many step
-    pure $ case (steps, first) of
-        ([], _)            -> first
-        (withs, _) | all isWith withs
-                           -> S.Form pos (S.Symbol pos "with" : first : concatMap withPairs withs)
-        _mixed             -> S.Form pos (S.Symbol pos "->" : first : map stepForm steps)
+    (s, (first, steps)) <- spanned ((,) <$> operation <*> many step)
+    pure $ case steps of
+        []                   -> first
+        _ | all isWith steps -> Term.With s first [ set | Term.StepWith set <- steps ]
+          | otherwise        -> Term.Pipe s first steps
     where
     step = choice
-        [ do infixSym "|>"; Left <$> (application >>= lowered)
+        [ do infixSym "|>"; Term.StepCall <$> application
         -- with, then a key: a with followed by = is itself a key, the next pair's, so the step is
         -- taken back
-        , do pos <- here
-             (kPos, k) <- try (infixKeyword "with" *> key)
-             sym "="
-             v <- operation >>= lowered
-             pure (Right (pos, S.Form kPos [S.Symbol kPos "%attr", S.Literal kPos (S.Str k), v])) ]
+        , do (at, (keyAt, k, v)) <- spanned $ do
+                 (keyAt, (_, k)) <- try (infixKeyword "with" *> spanned key)
+                 sym "="
+                 v <- operation
+                 pure (keyAt, k, v)
+             pure (Term.StepWith (Term.WithPair at keyAt k v)) ]
 
-    isWith = either (const False) (const True)
-    withPairs = either (const []) (pure . snd)
-
-    -- A step of a threading: a call written without its first argument, or a with
-    stepForm = \case
-        Left (S.Form p xs)       -> S.Form p xs
-        Left f                   -> S.Form (S.exprPos f) [f]
-        Right (p, attr)          -> S.Form p [S.Symbol p "with", attr]
+    isWith = \case
+        Term.StepWith _ -> True
+        Term.StepCall _ -> False
 
 -- Operands joined by operators, grouped by the partial order (see 'order'): two operators side by
 -- side group as the order says, and with no order between them the parser stops. ∈ takes a type.
