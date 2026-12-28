@@ -1,0 +1,121 @@
+# A tag's release on GitHub: the compiler built on each system Ouro is used on, one archive each,
+# and the tag's section of the changelog as its notes. The bundled modules are embedded in the
+# compiler, so the archive holds the one binary. A tag pushed starts it. An older tag is released
+# by hand, from the Actions tab, naming the tag: the workflow runs from main, and builds the tag.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The tag to release, such as v0.10.0.0'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x86_64
+          - os: windows-latest
+            target: windows-x86_64
+          - os: macos-latest
+            target: macos-arm64
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Set up GHC and cabal
+        id: setup
+        uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '9.10.3'
+          cabal-version: 'latest'
+          cabal-update: true
+
+      - name: Plan
+        run: cabal build exe:ouro --dry-run
+
+      # CI's cache, read only: CI saves it
+      - name: Restore dependencies
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: ${{ runner.os }}-ghc-9.10.3-${{ hashFiles('dist-newstyle/cache/plan.json') }}
+          restore-keys: ${{ runner.os }}-ghc-9.10.3-
+
+      - name: Build
+        run: cabal install exe:ouro --installdir=out --install-method=copy --overwrite-policy=always
+
+      - name: Archive
+        shell: bash
+        run: |
+          name="ouro-${TAG#v}-${{ matrix.target }}"
+          mkdir "$name"
+          cp LICENSE README.md CHANGELOG.md "$name"/
+          case "$RUNNER_OS" in
+              Windows)
+                  cp out/ouro.exe "$name"/
+                  7z a "$name.zip" "$name" ;;
+              *)
+                  cp out/ouro "$name"/
+                  strip "$name/ouro"
+                  tar -czf "$name.tar.gz" "$name" ;;
+          esac
+
+      # The archive alone: the folder it was made from has dots in its name as well
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: |
+            ouro-*.tar.gz
+            ouro-*.zip
+
+  release:
+    name: release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      # The changelog's section for the tag's version, from its heading to the next one's, and the
+      # link definitions at the changelog's foot, so its commit links still link
+      - name: Notes
+        run: |
+          awk -v v="${TAG#v}" '
+              /^## \[/ { inside = index($0, "## [" v "]") == 1; next }
+              inside' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "::error::CHANGELOG.md has no section for ${TAG#v}."; exit 1; }
+          grep '^\[[^]]*\]: ' CHANGELOG.md >> notes.md
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      # A release made already gets the archives again, its notes left as they are
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+              gh release upload "$TAG" dist/* --clobber
+          else
+              gh release create "$TAG" dist/* --verify-tag --title "${TAG#v}" --notes-file notes.md
+          fi
