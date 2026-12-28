@@ -79,24 +79,28 @@ lowering = Group "Lowering: a Term written back as the parser writes S.Expr"
     , ("Has a key",                     typedAs "Has year"                 (THas p p "year"))
     , ("a value in a type",             typedAs "\"oil\""                  (TLit p (Str "oil")))
     , ("a computed argument",           typedAs "Gt (limit + 1)"           (TApply p (TName p "gt") [TComputed (Apply p (Name p "+") [Name p "limit", Lit p (Num 1)])]))
-    , ("a span is made absolute by its declaration's first line", withTests 1 . property $
-          S.exprPos (lower (Origin (DeclKey "m" (Defined "f")) "m.ouro" 10) (Name (spanAt 3 5) "x"))
-              === SourcePos "m.ouro" (mkPos 13) (mkPos 5))
+    , ("an offset is made a line and a column from its declaration's start", withTests 1 . property $
+          S.exprPos (lower placed (Name (spanAt 10) "x")) === SourcePos "m.ouro" (mkPos 3) (mkPos 3))
+    , ("a tab before an offset moves its column to the next multiple of 8", withTests 1 . property $
+          S.exprPos (lower placed (Name (spanAt 17) "yy")) === SourcePos "m.ouro" (mkPos 4) (mkPos 9))
     , ("a fold reaches every node's annotation, a type's within a term", withTests 1 . property $
           length (Assert p (Apply p (Name p "f") [Name p "a"]) (TApply p (TName p "gt") [TLit p (Num 1)])) === 7)
     ]
     where
-    p = spanAt 0 1
+    p = spanAt 0
     op = Operator p
 
+    -- let f begins at offset 2, x at 12 on line 3, and yy at 19 on line 4, after a tab
+    placed = Origin (DeclKey "m" (Defined "f")) "m.ouro" 2 (lineIndex "a\nlet f =\n  x = 1\n\tyy")
 
--- A span of nothing, the given lines into its declaration at the given column
-spanAt :: Int -> Int -> Span
-spanAt line column = Span (SourceCoordinate line column) (SourceCoordinate line column)
+
+-- A span of nothing, the given characters into its declaration
+spanAt :: Int -> Span
+spanAt offset = Span offset 0
 
 -- The declaration the cases are counted from, the document out of the source they are read in
 origin :: Origin
-origin = Origin (DeclKey "lower" (Defined "out")) "lower.ouro" 1
+origin = Origin (DeclKey "lower" (Defined "out")) "lower.ouro" 0 (lineIndex "")
 
 
 -- The value written for r, read by the parser, is the term lowered, positions set aside
@@ -108,7 +112,7 @@ writtenAs source term = withTests 1 . property $
 
 -- A type asserted of 1, read by the parser, is the term lowered, positions set aside
 typedAs :: Text -> TypeTerm Span -> Property
-typedAs source written = writtenAs ("1 :: " <> source) (Assert (spanAt 0 1) (Lit (spanAt 0 1) (Num 1)) written)
+typedAs source written = writtenAs ("1 :: " <> source) (Assert (spanAt 0) (Lit (spanAt 0) (Num 1)) written)
 
 
 -- The tree the parser reads for r in a document out = r = source, before fixity groups it

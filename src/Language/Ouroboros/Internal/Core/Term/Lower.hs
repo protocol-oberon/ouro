@@ -133,7 +133,7 @@ lowerType origin = go
 
 -- A span's start in its file: the one place S.Expr holds
 place :: Origin -> Span -> SourcePos
-place origin = absolute origin . spanStart
+place origin = absolute origin . spanOffset
 
 lowerLiteral :: Literal -> S.LiteralValue
 lowerLiteral = \case
