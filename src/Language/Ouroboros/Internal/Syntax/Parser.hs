@@ -50,7 +50,7 @@ import           Language.Ouroboros.Internal.Core.Module        (Associativity (
                                                                  qualifierOf, splitQualified)
 import qualified Language.Ouroboros.Internal.Core.Names         as Spelling
 import           Language.Ouroboros.Internal.Core.Signatures    (Signature (..), builtinSignatures)
-import           Language.Ouroboros.Internal.Core.Term.Lower    (lower)
+import           Language.Ouroboros.Internal.Core.Term.Lower    (lower, lowerType)
 import           Language.Ouroboros.Internal.Core.Term.Span     (LineIndex, Placement (..), Span (..), lineIndex)
 import qualified Language.Ouroboros.Internal.Core.Term.Types    as Term
 import qualified Language.Ouroboros.Internal.Core.Tree          as S
@@ -899,7 +899,7 @@ letDecl = do
     (_, name) <- ownOperator <|> valueName
     params    <- many parameter
     -- The result's type runs to the body's =: Array a =, a its argument and never a pair's key
-    result    <- optional (sym ":" *> local (\o -> o { pairsAhead = False }) typeExpr)
+    result    <- optional (sym ":" *> local (\o -> o { pairsAhead = False }) typeExpr >>= loweredType)
     WrittenLet pos name params result <$> definitionBody
 
 -- refinement Name params = body: its doc, if it has one, then a set-builder or a type, on the
@@ -932,13 +932,13 @@ refinementDecl = do
 
 -- <x ∈ T : φ>, or a type alone
 refinementBody :: Parser RefinementBody
-refinementBody = setBuilder <|> (TypeAlone <$> typeExpr)
+refinementBody = setBuilder <|> (TypeAlone <$> (typeExpr >>= loweredType))
     where
     setBuilder = do
         _ <- try (sym "<" <* lookAhead valueName)
         (pos, subject) <- valueName
         sym "∈" <|> keyword "in"
-        domain <- typeExpr
+        domain <- typeExpr >>= loweredType
         sym ":"
         condition <- expression >>= lowered
         sym ">"
@@ -952,7 +952,7 @@ parameter = choice
           -- ( name : seen first, so a reserved name is refused as one, not read past
           try (sym "(" <* lookAhead ((key <|> typeName) *> sym ":"))
           (_, name) <- (valueName <|> typeName) <* sym ":"
-          written <- typeExpr
+          written <- typeExpr >>= loweredType
           sym ")"
           pure (WrittenParam name (Just written))
     , (\(_, name) -> WrittenParam name Nothing) <$> valueName ]
@@ -1128,7 +1128,7 @@ caseHead = choice
     [ Term.Otherwise . fst <$> spanned (keyword "otherwise")
     , arrayPattern
     , uncurry Term.BinderHead <$> binderHole
-    , Term.TypeHead . Term.TUnconverted <$> typeExpr ]
+    , Term.TypeHead <$> typeExpr ]
 
 -- An array pattern: each element a binder, ?x, ?..rest last; a literal, its element equal to it;
 -- or an array pattern, its element matched by it. [ 6 | ?x ], [ [ 1 | ?b ] | ?..rest ]
@@ -1186,7 +1186,7 @@ lambda = do
                   written <- typeExpr
                   sym ")"
                   pure (name, written)
-              pure (Term.Typed s name (Term.TUnconverted written))
+              pure (Term.Typed s name written)
         , leafParam <$> spanned valueName ]
 
     leafParam (s, (_, name)) = Term.Plain s name
@@ -1205,17 +1205,20 @@ asserted = do
         -- empty :: T: the empty value of T's kind, made so at T's place, and T asserted of it where
         -- T says more than its kind, Record k ↦ P failing for the key it lacks
         Just (at, t) | isEmptyMark e
-            -> case emptyKind t of
-                   Nothing                -> lift (refuseAt offset EmptyTagUnread)
+            -> case typeEmptyKind t of
+                   Nothing                 -> lift (refuseAt offset EmptyTagUnread)
                    Just kind | plainKind t -> pure (Term.Empty at kind)
-                             | otherwise   -> pure (Term.Assert s (Term.Empty at kind) (Term.TUnconverted t))
+                             | otherwise   -> pure (Term.Assert s (Term.Empty at kind) t)
 
         Just (_, t)
-            -> pure (Term.Assert s e (Term.TUnconverted t))
+            -> pure (Term.Assert s e t)
     where
+    -- A type that is its kind and no more, Record or Array alone
     plainKind = \case
-        S.Symbol _ kind -> kind `elem` ["record", "array"]
-        _more           -> False
+        Term.TRecord _ _        [] -> True
+        Term.TName   _ "record"    -> True
+        Term.TName   _ "array"     -> True
+        _more                      -> False
 
     -- empty, or ( empty ) read through the bridge, as it was read as S.Expr
     isEmptyMark = \case
@@ -1237,6 +1240,17 @@ emptyOf t = made <$> emptyKind t
     made = \case
         Term.EmptyRecord -> S.Form pos [S.Symbol pos "make", S.Symbol pos "record"]
         Term.EmptyArray  -> S.Form pos [S.Symbol pos "make", S.Symbol pos "array"]
+
+-- The kind of the empty value a written type makes, as 'emptyKind' reads it as S.Expr: a closed
+-- record type with maplets, written (%closed (record …)), makes none
+typeEmptyKind :: Term.TypeTerm Span -> Maybe Term.EmptyKind
+typeEmptyKind = \case
+    Term.TRecord _ _                      []  -> Just Term.EmptyRecord
+    Term.TRecord _ R.Open                 _   -> Just Term.EmptyRecord
+    Term.TName   _ "record"                   -> Just Term.EmptyRecord
+    Term.TName   _ "array"                    -> Just Term.EmptyArray
+    Term.TApply  _ (Term.TName _ "array") [_] -> Just Term.EmptyArray
+    _notPlainly                               -> Nothing
 
 -- The kind of the empty value a written type makes, as 'emptyOf' reads it
 emptyKind :: S.Expr -> Maybe Term.EmptyKind
@@ -1285,7 +1299,7 @@ operation = do
             (opSpan, name) <- spanned operatorName
             -- A '>' with nothing after it closes a set-builder, so the operator is taken back
             operand <- case name of
-                           "in" -> Term.Asked . Term.TUnconverted <$> typeExpr
+                           "in" -> Term.Asked <$> typeExpr
                            _    -> Term.Operand <$> application
             pure (Term.Operator opSpan name, operand)
         pure (first, rest)
@@ -1397,7 +1411,7 @@ atom = choice
     -- asks Number, or a type in ( ) beginning with one, asks (Gt 3), ok (Number ∪ Text) 1. A
     -- value's name is never capitalised, so none is read two ways; a type beginning with a
     -- value's name, a or "x", is given by a refinement's name.
-    , Term.Unconverted . givenAsValue <$> (try (sym "(" *> lookAhead typeName) *> typeExpr <* sym ")")
+    , try (sym "(" *> lookAhead typeName) *> spanned typeExpr <* sym ")" >>= uncurry givenType
     , Term.Unconverted <$> grouped
     , leaf (\s (_, name) -> Term.Name s name)        valueName
     , leaf givenNamed                                typeName ]
@@ -1416,6 +1430,15 @@ givenAsValue written = case S.readType written of
     Right (R.Named (R.RDefined _)) -> written
     Right ty                       -> S.TypeValue (S.exprPos written) ty
     Left _notAType                 -> written
+
+-- A type in ( ) written as a value, as 'givenAsValue' reads it: the program's refinement by its
+-- name, or what is no type, kept as written; any other type the type
+givenType :: Span -> Term.TypeTerm Span -> Parser (Term.Term Span)
+givenType s written = do
+    e <- loweredType written
+    pure $ case givenAsValue e of
+        S.TypeValue _ ty -> Term.Given s ty
+        _asWritten       -> Term.UnreadType written
 
 -- A type's name written as a value, as 'givenAsValue' reads it: the program's refinement by its
 -- name, any other the type
@@ -1513,38 +1536,47 @@ array = do
 
 -- Types, written as the Lisp writes them, for S.readType
 
-typeExpr :: Parser S.Expr
+typeExpr :: Parser (Term.TypeTerm Span)
 typeExpr = do
-    pos <- here
-    first <- meet
-    rest <- many (sym "∪" *> meet)
-    pure (foldl (\a b -> S.Form pos [S.Symbol pos "union", a, b]) first rest)
+    first <- spanned meet
+    rest  <- many (sym "∪" *> spanned meet)
+    pure (snd (foldl (joined Term.TUnion) first rest))
 
-meet :: Parser S.Expr
+meet :: Parser (Term.TypeTerm Span)
 meet = do
-    pos <- here
-    first <- appliedType
+    first <- spanned appliedType
     choice
-        [ do sym "∖"; b <- appliedType; pure (S.Form pos [S.Symbol pos "setminus", first, b])
-        , do rest <- many (sym "∩" *> appliedType)
-             pure (foldl (\a b -> S.Form pos [S.Symbol pos "intersect", a, b]) first rest) ]
+        [ do b <- sym "∖" *> spanned appliedType
+             pure (snd (joined Term.TMinus first b))
+        , do rest <- many (sym "∩" *> spanned appliedType)
+             pure (snd (foldl (joined Term.TInter) first rest)) ]
+
+-- Two types joined by a sign, spanning both
+joined :: (Span -> Term.TypeTerm Span -> Term.TypeTerm Span -> Term.TypeTerm Span)
+       -> (Span, Term.TypeTerm Span) -> (Span, Term.TypeTerm Span) -> (Span, Term.TypeTerm Span)
+joined make (Span start _, a) (Span at size, b) = (s, make s a b)
+    where
+    s = Span start (at + size - start)
 
 -- Array a, Gt 1600, Vector a n: a type applied to its arguments. Has takes a key, data, read as
 -- a record type's keys are, Has classified_as, never as a value's name. A value's name is a type
 -- alone, given nothing, a type variable or a value's singleton, a or count
-appliedType :: Parser S.Expr
-appliedType = do
-    pos <- here
-    choice
-        -- a value's name, but not a qualifier: text/Contains is a type of the module text
-        [ uncurry S.Symbol <$> try (valueName <* notFollowedBy (char '/'))
-        , do f <- typeAtom
-             args <- case f of
-                 S.Symbol _ "has" -> pure . uncurry S.Symbol <$> key
-                 _other           -> many typeArgument
-             pure $ case args of
-                 [] -> f
-                 _  -> S.Form pos (f : args) ]
+appliedType :: Parser (Term.TypeTerm Span)
+appliedType = choice
+    -- a value's name, but not a qualifier: text/Contains is a type of the module text
+    [ leafType (\s (_, name) -> Term.TName s name) (try (valueName <* notFollowedBy (char '/')))
+    , do (s, made) <- spanned $ do
+             f <- typeAtom
+             case f of
+                 Term.TName at "has" -> do
+                     (keyAt, (_, k)) <- spanned key
+                     pure (\_ -> Term.THas at keyAt k)
+                 _other -> do
+                     args <- many typeArgument
+                     pure $ \s -> case args of
+                         []     -> f
+                         _given -> Term.TApply s f args
+         pure (made s) ]
     where
     -- 'key ↦' begins a record type's next maplet, and 'key =' a record's next pair, never an
     -- argument; in a definition's header no pair follows, its = the body's
@@ -1552,36 +1584,39 @@ appliedType = do
       pairs <- asks pairsAhead
       notFollowedBy (try (key >> (mapletSign <|> sym "->" <|> (guard pairs *> sym "="))))
       choice
-        [ uncurry S.Symbol <$> typeName
-        , do p <- here; S.Literal p . S.Str <$> stringLiteral
-        , do p <- here; S.Literal p . S.Num <$> number
-        , typeBoolean
-        , uncurry S.Symbol <$> valueName
+        [ leafType (\s (_, name) -> Term.TName s name) typeName
+        , typeLiteral
+        , leafType (\s (_, name) -> Term.TName s name) valueName
         , try (sym "(" *> typeExpr <* sym ")")
           -- A value computed, Gt (limit + 1): a type's argument is a value, and an expression
           -- one, its singleton as any value's. A type is read as it is parsed, before a module's
           -- chains are grouped, so its operators are grouped here, by the built-ins' order; one
-          -- of another's is left for the grouping pass
+          -- of another's is left for the grouping pass. Grouped as S.Expr, so it crosses the
+          -- bridge until fixity is read on Term.
         , try (sym "(" *> local (\o -> o { pairsAhead = True }) computed <* sym ")") ]
 
     computed = do
         e <- expression >>= lowered
-        pure (either (const e) id (groupExpr builtinFixities e))
+        pure (Term.TUnconverted (either (const e) id (groupExpr builtinFixities e)))
 
--- A boolean, its singleton, as any value written in a type is
-typeBoolean :: Parser S.Expr
-typeBoolean = choice
-    [ do p <- here; S.Literal p (S.Bool True)  <$ keyword "true"
-    , do p <- here; S.Literal p (S.Bool False) <$ keyword "false" ]
+-- A node of a type made of what a parser reads and its span
+leafType :: (Span -> a -> Term.TypeTerm Span) -> Parser a -> Parser (Term.TypeTerm Span)
+leafType make p = uncurry make <$> spanned p
 
-typeAtom :: Parser S.Expr
+-- A literal, its singleton, as any value written in a type is
+typeLiteral :: Parser (Term.TypeTerm Span)
+typeLiteral = choice
+    [ leafType (\s t  -> Term.TLit s (Term.Str t))      stringLiteral
+    , leafType (\s n  -> Term.TLit s (Term.Num n))      number
+    , leafType (\s () -> Term.TLit s (Term.Bool True))  (keyword "true")
+    , leafType (\s () -> Term.TLit s (Term.Bool False)) (keyword "false") ]
+
+typeAtom :: Parser (Term.TypeTerm Span)
 typeAtom = choice
     [ recordType
-    , uncurry S.Symbol <$> typeName
-    , do p <- here; S.Literal p . S.Str <$> stringLiteral
-    , do p <- here; S.Literal p . S.Num <$> number
-    , typeBoolean
-    , binderHole >>= lowered . uncurry Term.Hole
+    , leafType (\s (_, name) -> Term.TName s name) typeName
+    , typeLiteral
+    , uncurry Term.TBinder <$> binderHole
     , typedBinder
       -- ( and no binder after it opens a type, so an error inside is the inner type's, where it is
     , sym "(" *> typeExpr <* sym ")" ]
@@ -1589,17 +1624,16 @@ typeAtom = choice
 -- Record, then its maplets, key ↦ Type, one a line and aligned, and .. last if it is open: the
 -- records with exactly these keys, or with .. at least them, the Lisp's (record <k ↦ p> …),
 -- which is always open. A closed one is marked (%closed (record …)). Record alone is every record.
-recordType :: Parser S.Expr
+recordType :: Parser (Term.TypeTerm Span)
 recordType = do
-    pos <- here
-    _ <- token' (try (string "Record" <* notFollowedBy (satisfy (\c -> isAlphaNum c || c == '-'))))
-    -- One or more maplets a line, ; between them, .. last if it is open; the lines aligned
-    maplets <- concat <$> option [] (block mapletLine)
-    let open = any isNothing maplets
-    pure $ case ([ m | Just m <- maplets ], open) of
-        ([], _)          -> S.Symbol pos "record"
-        (written, True)  -> S.Form pos (S.Symbol pos "record" : written)
-        (written, False) -> S.Form pos [S.Symbol pos "%closed", S.Form pos (S.Symbol pos "record" : written)]
+    (s, maplets) <- spanned $ do
+        _ <- token' (try (string "Record" <* notFollowedBy (satisfy (\c -> isAlphaNum c || c == '-'))))
+        -- One or more maplets a line, ; between them, .. last if it is open; the lines aligned
+        concat <$> option [] (block mapletLine)
+    let openness = case any isNothing maplets of
+                       True  -> R.Open
+                       False -> R.Closed
+    pure (Term.TRecord s openness [ m | Just m <- maplets ])
     where
     mapletLine = choice
         [ do written <- onOneLine maplet
@@ -1608,20 +1642,24 @@ recordType = do
         , pure <$> openEnd ]
 
     maplet = do
-        (pos, k) <- try (key <* lookAhead (mapletSign <|> sym "->" <|> sym "|>"))
+        (s, (_, k)) <- try (spanned key <* lookAhead (mapletSign <|> sym "->" <|> sym "|>"))
         mapletSign <|> mapletSlip
-        ty <- typeExpr
-        pure (Just (S.Form pos [S.Symbol pos "at", S.Symbol pos k, ty]))
+        Just . Term.Maplet s k <$> typeExpr
     -- .., right before a set-builder's > too, <r ∈ Record : r ∈ Record k ↦ Text ..>
     openEnd = Nothing <$ token' (try (string ".." <* notFollowedBy (oneOf (filter (/= '>') operatorChars))))
 
 -- (?n : T): a value of T, named n where the type is checked
-typedBinder :: Parser S.Expr
+typedBinder :: Parser (Term.TypeTerm Span)
 typedBinder = try $ do
-    pos <- here
-    sym "("
-    hole <- binderHole >>= lowered . uncurry Term.Hole
-    sym ":"
-    ty <- typeExpr
-    sym ")"
-    pure (S.Form pos [S.Symbol pos "assert", hole, ty])
+    (s, (holeAt, hole, ty)) <- spanned $ do
+        sym "("
+        (holeAt, hole) <- binderHole
+        sym ":"
+        ty <- typeExpr
+        sym ")"
+        pure (holeAt, hole, ty)
+    pure (Term.TTyped s holeAt hole ty)
+
+-- A written type as the tree the phases after the parser read, until each reads TypeTerm
+loweredType :: Term.TypeTerm Span -> Parser S.Expr
+loweredType written = (`lowerType` written) <$> placement
