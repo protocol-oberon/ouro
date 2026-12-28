@@ -77,10 +77,13 @@ jobs:
                   tar -czf "$name.tar.gz" "$name" ;;
           esac
 
+      # The archive alone: the folder it was made from has dots in its name as well
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
-          path: ouro-*.*
+          path: |
+            ouro-*.tar.gz
+            ouro-*.zip
 
   release:
     name: release
