@@ -14,6 +14,7 @@ import qualified Ouro.LanguageTest   as Language
 import qualified Ouro.LetTest        as Let
 import qualified Ouro.LatticeTest    as Lattice
 import qualified Ouro.LayeringTest   as Layering
+import qualified Ouro.LowerTest      as Lower
 import qualified Ouro.MLTest         as ML
 import qualified Ouro.ParserTest     as Parser
 import qualified Ouro.RefinementTest as Refinement
@@ -137,6 +138,8 @@ main = withUtf8Console $ do
         , Parser.reservedWords
         , Parser.reservedTypes
         , Parser.reservedSigns
+        -- The typed surface tree, written back as the parser writes S.Expr
+        , Lower.lowering
         -- The compiler's modules: each imports its own subsystem or a lower one
         , Layering.layering
         ] <>
