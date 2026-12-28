@@ -7,3 +7,5 @@ out/
 \#*#
 .#*
 *~
+# Emacs: a mode byte-compiled where it lies
+*.elc
