@@ -940,7 +940,7 @@ refinementBody = setBuilder <|> (TypeAlone <$> typeExpr)
         sym "∈" <|> keyword "in"
         domain <- typeExpr
         sym ":"
-        condition <- expression
+        condition <- expression >>= lowered
         sym ">"
         pure (SetBuilder pos subject domain condition)
 
@@ -993,7 +993,7 @@ included :: Parser S.Expr
 included = do
     pos <- here
     keyword "include"
-    e <- expression
+    e <- expression >>= lowered
     pure (S.Form pos [S.Symbol pos "%inlay", e])
 
 -- A pair first: a key may be any word, a keyword among them, so doc = … and where = … are
@@ -1029,7 +1029,7 @@ valueOf = do
                  nestedAt <- lift getOffset
                  nested   <- lift ((True <$ lookAhead (try beginsPair)) <|> pure False)
                  when nested (lift (refuseAt nestedAt RecordNestedOnLine))
-                 caseOrExpression >>= whereRightOf
+                 caseOrExpression >>= lowered >>= whereRightOf
         False -> do
                  -- Nothing deeper below the key, the input's end or the next item: no value
                  ref <- asks refCol
@@ -1064,23 +1064,24 @@ recordLine = choice
 -- An expression on a line of its own: it may go on as a case, its branches below it, or end
 -- in a where
 lineExpression :: Parser S.Expr
-lineExpression = caseOrExpression >>= whereClause
+lineExpression = caseOrExpression >>= lowered >>= whereClause
 
 -- An expression, and if branches follow it, a case on it: x | 1 = "one" | otherwise = "other".
 -- A case states no type of its own; the written type around it does, a function's result or an
 -- assertion, (x | … ) :: Line.
-caseOrExpression :: Parser S.Expr
+caseOrExpression :: Parser (Term.Term Span)
 caseOrExpression = do
-    pos <- here
-    subject  <- expression
-    -- In brackets a | is the next element's, never a branch: a case there is written in ( )
-    bracketed <- asks inBrackets
-    branches <- case bracketed of
-                    True  -> pure []
-                    False -> many branch
+    (s, (subject, branches)) <- spanned $ do
+        subject   <- expression
+        -- In brackets a | is the next element's, never a branch: a case there is written in ( )
+        bracketed <- asks inBrackets
+        branches  <- case bracketed of
+                         True  -> pure []
+                         False -> many branch
+        pure (subject, branches)
     pure $ case branches of
-        [] -> subject
-        bs -> S.Form pos (S.Symbol pos "case" : subject : bs)
+        []        -> subject
+        _branches -> Term.Case s subject branches
 
 -- e where a = 1 …: the bindings, then e, as the Lisp's let
 whereClause :: S.Expr -> Parser S.Expr
@@ -1112,81 +1113,83 @@ whereClause e = do
         void (lift (try (string "where" <* notFollowedBy (satisfy identChar)) <* sc))
 
 -- | head = result
-branch :: Parser S.Expr
+branch :: Parser (Term.Branch Span)
 branch = do
-    pos <- here
-    sym "|"
-    h <- caseHead
-    sym "="
-    result <- expression
-    pure (S.Form pos [h, result])
+    (s, (h, result)) <- spanned $ do
+        sym "|"
+        h <- caseHead
+        sym "="
+        result <- expression
+        pure (h, result)
+    pure (Term.Branch s h result)
 
-caseHead :: Parser S.Expr
+caseHead :: Parser (Term.CaseHead Span)
 caseHead = choice
-    [ do pos <- here; keyword "otherwise"; pure (S.Symbol pos "otherwise")
+    [ Term.Otherwise . fst <$> spanned (keyword "otherwise")
     , arrayPattern
-    , binderHole
-    , typeExpr ]
+    , uncurry Term.BinderHead <$> binderHole
+    , Term.TypeHead . Term.TUnconverted <$> typeExpr ]
 
 -- An array pattern: each element a binder, ?x, ?..rest last; a literal, its element equal to it;
 -- or an array pattern, its element matched by it. [ 6 | ?x ], [ [ 1 | ?b ] | ?..rest ]
-arrayPattern :: Parser S.Expr
-arrayPattern = do
-    pos <- here
-    sym "["
-    elements <- patternElement `sepBy` sym "|"
-    sym "]"
-    pure (S.Form pos elements)
+arrayPattern :: Parser (Term.CaseHead Span)
+arrayPattern = uncurry Term.ArrayPat <$> elements
     where
-    patternElement = choice
-        [ binderHole
-        , arrayPattern
-        , do p <- here; S.Literal p . S.Str <$> stringLiteral
-        , do p <- here; S.Literal p . S.Num <$> number
-        , do p <- here; S.Literal p (S.Bool True)  <$ keyword "true"
-        , do p <- here; S.Literal p (S.Bool False) <$ keyword "false" ]
+    elements = spanned (sym "[" *> (patternElement `sepBy` sym "|") <* sym "]")
 
-binderHole :: Parser S.Expr
-binderHole = do
-    pos <- here
-    hole <- token' $ do
-        start        <- getOffset
-        (dots, name) <- try ((,) <$> (char '?' *> optional (string "..")) <*> lowerPart)
-        written      <- reservedName start name
-        pure (maybe "?" (const "?..") dots <> internal written)
-    pure (S.Hole pos hole)
+    patternElement = choice
+        [ uncurry Term.PatBinder <$> binderHole
+        , uncurry Term.PatNested <$> elements
+        , literal (Term.Str <$> stringLiteral)
+        , literal (Term.Num <$> number)
+        , literal (Term.Bool True  <$ keyword "true")
+        , literal (Term.Bool False <$ keyword "false") ]
+
+    literal p = uncurry Term.PatLit <$> spanned p
+
+-- ?x or ?..rest, with its span: a binder where a pattern or a type is read
+binderHole :: Parser (Span, Text)
+binderHole = spanned . token' $ do
+    start        <- getOffset
+    (dots, name) <- try ((,) <$> (char '?' *> optional (string "..")) <*> lowerPart)
+    written      <- reservedName start name
+    pure (maybe "?" (const "?..") dots <> internal written)
 
 
 -- Expressions, loosest first
 
-expression :: Parser S.Expr
-expression = lambda <|> (asserted >>= lowered)
+expression :: Parser (Term.Term Span)
+expression = lambda <|> asserted
 
 -- fn x y => e. λ, its sign, is kept for the form to come, its body after a dot as every binder's
 -- is, λx. e, so λ x => e is refused at the λ, pointing to fn
-lambda :: Parser S.Expr
+lambda :: Parser (Term.Term Span)
 lambda = do
-    pos <- here
-    start <- lift getOffset
-    choice
-        [ keyword "fn"
-        , keyword "λ" *> lift (setOffset start *> fail (T.unpack lambdaKept)) ]
-    params <- some fnParameter
-    sym "=>"
-    body <- expression
-    pure (S.Form pos [S.Symbol pos "fn", S.Form pos params, body])
+    (s, (params, body)) <- spanned $ do
+        start <- lift getOffset
+        choice
+            [ keyword "fn"
+            , keyword "λ" *> lift (setOffset start *> fail (T.unpack lambdaKept)) ]
+        params <- some fnParameter
+        sym "=>"
+        body <- expression
+        pure (params, body)
+    pure (Term.Fn s params body)
     where
     -- A name, or a name typed as a definition's parameter is, (n : Number): asserted of the
     -- argument, as the Lisp's <n ⊢ number> is
     fnParameter = choice
         [ do
-              p <- here
-              try (sym "(" <* lookAhead (key *> sym ":"))
-              (_, name) <- valueName <* sym ":"
-              written <- typeExpr
-              sym ")"
-              pure (S.Form p [S.Symbol p "%infix", S.Symbol p name, S.Symbol p "assert", written])
-        , uncurry S.Symbol <$> valueName ]
+              (s, (name, written)) <- spanned $ do
+                  try (sym "(" <* lookAhead (key *> sym ":"))
+                  (_, name) <- valueName <* sym ":"
+                  written <- typeExpr
+                  sym ")"
+                  pure (name, written)
+              pure (Term.Typed s name (Term.TUnconverted written))
+        , leafParam <$> spanned valueName ]
+
+    leafParam (s, (_, name)) = Term.Plain s name
 
 -- e :: T
 asserted :: Parser (Term.Term Span)
@@ -1403,7 +1406,8 @@ atom = choice
     -- which an assertion around it states the type of
     -- Once ( is read here it is a group: an error inside it is the group's, never taken back to
     -- the ( as no atom
-    grouped = sym "(" *> local (\o -> o { inBrackets = False }) (caseOrExpression >>= whereClause) <* sym ")"
+    grouped = sym "(" *> local (\o -> o { inBrackets = False }) (caseOrExpression >>= lowered >>= whereClause)
+              <* sym ")"
 
 -- A type written as a value: a refinement of the program's by its name alone, Big, its closure,
 -- asked where it is defined; any other, Number or Gt 1, the type, read here
@@ -1434,7 +1438,7 @@ inlineRecord = do
     inlinePair = do
         (kPos, k) <- try (key <* lookAhead (sym "="))
         sym "="
-        value <- expression
+        value <- expression >>= lowered
         pure (S.Form kPos [S.Symbol kPos "%attr", S.Literal kPos (S.Str k), value])
 
 -- prose | text, each later line's bar in the first's column, folded as the Lisp's prose is
@@ -1477,11 +1481,11 @@ array = do
         pure (S.Form pos (S.Symbol pos "make" : S.Symbol pos "array" : firsts <> concat rest))
 
     range pos start = do
-        end <- expression
+        end <- expression >>= lowered
         sym "]"
         pure (S.Form pos [S.Symbol pos "%range", start, end])
 
-    element = literalRun <|> (pure <$> recordElement) <|> (pure <$> expression)
+    element = literalRun <|> (pure <$> recordElement) <|> (pure <$> (expression >>= lowered))
 
     -- Literals side by side, and nothing else up to the next separator: each an element, a
     -- literal never being applied
@@ -1556,7 +1560,7 @@ appliedType = do
         , try (sym "(" *> local (\o -> o { pairsAhead = True }) computed <* sym ")") ]
 
     computed = do
-        e <- expression
+        e <- expression >>= lowered
         pure (either (const e) id (groupExpr builtinFixities e))
 
 -- A boolean, its singleton, as any value written in a type is
@@ -1572,7 +1576,7 @@ typeAtom = choice
     , do p <- here; S.Literal p . S.Str <$> stringLiteral
     , do p <- here; S.Literal p . S.Num <$> number
     , typeBoolean
-    , binderHole
+    , binderHole >>= lowered . uncurry Term.Hole
     , typedBinder
       -- ( and no binder after it opens a type, so an error inside is the inner type's, where it is
     , sym "(" *> typeExpr <* sym ")" ]
@@ -1611,7 +1615,7 @@ typedBinder :: Parser S.Expr
 typedBinder = try $ do
     pos <- here
     sym "("
-    hole <- binderHole
+    hole <- binderHole >>= lowered . uncurry Term.Hole
     sym ":"
     ty <- typeExpr
     sym ")"
