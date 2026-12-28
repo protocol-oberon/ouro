@@ -1390,9 +1390,9 @@ atom = choice
     , leaf (\s () -> Term.Lit s (Term.Bool True))    (keyword "true")
     , leaf (\s () -> Term.Lit s (Term.Bool False))   (keyword "false")
     , leaf (\s t  -> Term.Lit s (Term.Str t))        prose
-    , Term.Unconverted <$> array
+    , array
     , leaf (\s (_, name) -> Term.Name s name)        operatorRef
-    , Term.Unconverted <$> inlineRecord
+    , inlineRecord
     -- A refinement given as a value, an argument to a parameter of Refinement: a type's name,
     -- asks Number, or a type in ( ) beginning with one, asks (Gt 3), ok (Number ∪ Text) 1. A
     -- value's name is never capitalised, so none is read two ways; a type beginning with a
@@ -1426,20 +1426,24 @@ givenNamed s (pos, name) = case givenAsValue (S.Symbol pos name) of
 
 -- ( k = v  l = w ): a record on one line, its pairs ended where the next key = begins, an include
 -- first if it has one
-inlineRecord :: Parser S.Expr
+inlineRecord :: Parser (Term.Term Span)
 inlineRecord = do
-    pos <- here
-    _ <- try (sym "(" <* lookAhead (try (key >> sym "=") <|> keyword "include"))
-    items <- local (\o -> o { inBrackets = False }) (onOneLine (inlinePair <|> included))
-    semicolonForgotten
-    sym ")"
-    pure (S.Form pos items)
+    (s, items) <- spanned $ do
+        _ <- try (sym "(" <* lookAhead (try (key >> sym "=") <|> keyword "include"))
+        items <- local (\o -> o { inBrackets = False }) (onOneLine (inlinePair <|> inclusion))
+        semicolonForgotten
+        sym ")"
+        pure items
+    pure (Term.Record s items)
     where
     inlinePair = do
-        (kPos, k) <- try (key <* lookAhead (sym "="))
+        (s, (_, k)) <- try (spanned key <* lookAhead (sym "="))
         sym "="
-        value <- expression >>= lowered
-        pure (S.Form kPos [S.Symbol kPos "%attr", S.Literal kPos (S.Str k), value])
+        Term.Pair s k <$> expression
+
+-- include e, a record's line, as 'included' reads it
+inclusion :: Parser (Term.Item Span)
+inclusion = uncurry Term.Include <$> spanned (keyword "include" *> expression)
 
 -- prose | text, each later line's bar in the first's column, folded as the Lisp's prose is
 prose :: Parser Text
@@ -1462,30 +1466,31 @@ prose = do
 -- pairs is one record. [1 .. n], Haskell's range, the whole numbers from one to the other, the
 -- Lisp's (1..n), is told by the .. after its first element, which is read once: an array read
 -- whole and then again as a range would read an array within it four times, and one n deep 2^n
-array :: Parser S.Expr
+array :: Parser (Term.Term Span)
 array = do
-    pos   <- here
-    sym "["
-    first <- optional inside
-    case first of
-        Just [start] -> (sym ".." *> range pos start) <|> elements pos [start]
-        Just firsts  -> elements pos firsts
-        Nothing      -> elements pos []
+    (s, made) <- spanned $ do
+        sym "["
+        first <- optional inside
+        case first of
+            Just [start] -> (sym ".." *> range start) <|> elements [start]
+            Just firsts  -> elements firsts
+            Nothing      -> elements []
+    pure (made s)
     where
     inside = local (\o -> o { inBrackets = True }) element
 
     -- The rest of an array, after its first element and each separator
-    elements pos firsts = do
+    elements firsts = do
         rest <- many ((sym "---" <|> sym "|") *> inside)
         sym "]"
-        pure (S.Form pos (S.Symbol pos "make" : S.Symbol pos "array" : firsts <> concat rest))
+        pure (\s -> Term.Array s (firsts <> concat rest))
 
-    range pos start = do
-        end <- expression >>= lowered
+    range start = do
+        end <- expression
         sym "]"
-        pure (S.Form pos [S.Symbol pos "%range", start, end])
+        pure (\s -> Term.Range s start end)
 
-    element = literalRun <|> (pure <$> recordElement) <|> (pure <$> (expression >>= lowered))
+    element = literalRun <|> (pure <$> recordElement) <|> (pure <$> expression)
 
     -- Literals side by side, and nothing else up to the next separator: each an element, a
     -- literal never being applied
@@ -1495,15 +1500,15 @@ array = do
         _ <- lookAhead (sym "|" <|> sym "---" <|> sym "]")
         pure literals
     literalAtom = choice
-        [ do p <- here; S.Literal p . S.Str <$> stringLiteral
-        , do p <- here; S.Literal p . S.Num <$> number
-        , do p <- here; S.Literal p (S.Bool True)  <$ keyword "true"
-        , do p <- here; S.Literal p (S.Bool False) <$ keyword "false" ]
+        [ leaf (\s t  -> Term.Lit s (Term.Str t))      stringLiteral
+        , leaf (\s n  -> Term.Lit s (Term.Num n))      number
+        , leaf (\s () -> Term.Lit s (Term.Bool True))  (keyword "true")
+        , leaf (\s () -> Term.Lit s (Term.Bool False)) (keyword "false") ]
     -- A record's lines, begun by a pair or an include
     recordElement = do
         pos <- here
         _ <- try (lookAhead (try (key >> sym "=") <|> keyword "include"))
-        S.Form pos . concat <$> block (onOneLine recordLine)
+        Term.Unconverted . S.Form pos . concat <$> block (onOneLine recordLine)
 
 
 -- Types, written as the Lisp writes them, for S.readType
