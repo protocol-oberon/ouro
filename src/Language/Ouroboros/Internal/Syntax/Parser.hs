@@ -27,7 +27,9 @@ module Language.Ouroboros.Internal.Syntax.Parser
 ) where
 
 import           Control.Monad                                  (foldM, foldM_, guard, void, when)
-import           Control.Monad.Reader                           (ReaderT, ask, asks, lift, local, runReaderT)
+import           Control.Monad.Reader                           (ReaderT, asks, local, runReaderT)
+import           Control.Monad.State.Strict                     (StateT, evalStateT, get, put)
+import qualified Control.Monad.Trans                            as Trans
 import           Data.Char                                      (GeneralCategory (MathSymbol), chr, generalCategory,
                                                                  isAlphaNum, isDigit, isHexDigit, isLower, isUpper,
                                                                  toLower, toUpper)
@@ -48,6 +50,9 @@ import           Language.Ouroboros.Internal.Core.Module        (Associativity (
                                                                  qualifierOf, splitQualified)
 import qualified Language.Ouroboros.Internal.Core.Names         as Spelling
 import           Language.Ouroboros.Internal.Core.Signatures    (Signature (..), builtinSignatures)
+import           Language.Ouroboros.Internal.Core.Term.Lower    (lower)
+import           Language.Ouroboros.Internal.Core.Term.Span     (LineIndex, Placement (..), Span (..), lineIndex)
+import qualified Language.Ouroboros.Internal.Core.Term.Types    as Term
 import qualified Language.Ouroboros.Internal.Core.Tree          as S
 import qualified Language.Ouroboros.Internal.Core.Type          as R
 import           Language.Ouroboros.Internal.Diagnostic.Message (lexicalError, withBlurb)
@@ -65,17 +70,28 @@ import qualified Text.Megaparsec.Char.Lexer                     as L
 
 
 -- What a token must stand right of: the column of the item it belongs to, and where that item
--- began, whose first token stands at that column
+-- began, whose first token stands at that column; and where the declaration being read stands, its
+-- nodes' spans counted from its first character
 data Offside = Offside
-    { refCol     :: Pos
-    , itemStart  :: Int
-    , pairsAhead :: Bool   -- whether a record's pair may follow a type on its line, ending it at
-                           -- key = ; never in a definition's header, its = the body's
-    , inBrackets :: Bool   -- whether a | separates an array's elements, so no case takes it as a
-                           -- branch: inside [ ], but not inside ( ) within them
+    { refCol      :: Pos
+    , itemStart   :: Int
+    , pairsAhead  :: Bool        -- whether a record's pair may follow a type on its line, ending it at
+                                 -- key = ; never in a definition's header, its = the body's
+    , inBrackets  :: Bool        -- whether a | separates an array's elements, so no case takes it as a
+                                 -- branch: inside [ ], but not inside ( ) within them
+    , declStart   :: Int         -- the offset the declaration being read begins at
+    , sourceFile  :: FilePath    -- the file being read
+    , sourceLines :: LineIndex   -- the file's lines, to make a span a place where it is lowered
     }
 
-type Parser = ReaderT Offside (Parsec Layout Text)
+-- The parser: the layout it reads by, and beneath it the offset where the last token read ended,
+-- before the space after it, a node's end. The state is outside Parsec, so a branch that backtracks
+-- undoes it.
+type Parser = ReaderT Offside (StateT Int (Parsec Layout Text))
+
+-- A Parsec action in the parser, lifted past the reader and the state
+lift :: Parsec Layout Text a -> Parser a
+lift = Trans.lift . Trans.lift
 
 
 -- Where the parser stops rather than guess, each in its own words: a line out of its block, by
@@ -281,9 +297,11 @@ parseModule file source = do
 -- The declarations alone, each definition checked as the Lisp's parser checks its own
 parseText :: FilePath -> Text -> Either OuroError [ParsedDecl]
 parseText file source =
-    case M.parse (runReaderT topLevel (Offside (mkPos 1) 0 True False)) file source of
+    case M.parse (evalStateT (runReaderT topLevel start) 0) file source of
         Right written -> traverse declared written
         Left bundle   -> Left (firstError bundle)
+    where
+    start = Offside (mkPos 1) 0 True False 0 file (lineIndex source)
 
 
 -- A parse error as the compiler reports one, at its place: a layout error in its own words,
@@ -394,20 +412,46 @@ sc = L.space space1 empty (L.skipBlockCommentNested "(*" "*)")
 here :: Parser SourcePos
 here = lift getSourcePos
 
+-- What a parser reads, with its span: from where its first token begins to where its last ended,
+-- counted from its declaration's first character
+spanned :: Parser a -> Parser (Span, a)
+spanned p = do
+    first <- asks declStart
+    start <- lift getOffset
+    x     <- p
+    end   <- get
+    pure (Span (start - first) (end - start), x)
+
+-- Where the declaration being read stands in its file
+placement :: Parser Placement
+placement = Placement <$> asks sourceFile <*> asks declStart <*> asks sourceLines
+
+-- A typed node written as the tree the phases after the parser read, until each reads Term
+lowered :: Term.Term Span -> Parser S.Expr
+lowered term = (`lower` term) <$> placement
+
+-- A node made of what a parser reads and its span, lowered
+leaf :: (Span -> a -> Term.Term Span) -> Parser a -> Parser S.Expr
+leaf make p = spanned p >>= lowered . uncurry make
+
 column, line :: Parser Pos
 column = sourceColumn <$> here
 line   = sourceLine <$> here
 
--- A token: right of its item's column, or its item's first
+-- A token: right of its item's column, or its item's first. Where it ends, before the space after
+-- it, is kept as the end of the node it closes.
 token' :: Parsec Layout Text a -> Parser a
 token' p = do
-    Offside ref start _ _ <- ask
+    ref    <- asks refCol
+    start  <- asks itemStart
     offset <- lift getOffset
     c <- column
     -- At the input's end there is no line, only what was expected, which the token's own failure says
     end <- lift atEnd
     when (c <= ref && offset /= start && not end) (lift (customFailure (OffsideLine c ref)))
-    lift (p <* sc)
+    x <- lift p
+    lift getOffset >>= put
+    x <$ lift sc
 
 -- An infix operator's token: as any token, or at its item's own column, F#'s exception, so a
 -- line may begin with the operator that continues the line above, a pipeline's steps under its
@@ -416,14 +460,17 @@ token' p = do
 -- read two ways.
 infixToken' :: Parsec Layout Text a -> Parser a
 infixToken' p = do
-    Offside ref start _ _ <- ask
+    ref    <- asks refCol
+    start  <- asks itemStart
     offset <- lift getOffset
     c <- column
     end <- lift atEnd
     when (c < ref && offset /= start && not end) (lift (customFailure (OffsideLine c ref)))
+    x <- lift p
+    lift getOffset >>= put
     case c == ref && offset /= start of
-        True  -> lift (p <* lookAhead spaceChar <* sc)
-        False -> lift (p <* sc)
+        True  -> x <$ lift (lookAhead spaceChar *> sc)
+        False -> x <$ lift sc
 
 infixSym :: Text -> Parser ()
 infixSym s = void (infixToken' (try (string s <* notFollowedBy (oneOf operatorChars))))
@@ -746,7 +793,12 @@ topLevel = do
     declaration = do
         column >>= guard . (== pos1)
         offset <- lift getOffset
-        local (const (Offside pos1 offset True False)) top
+        -- A declaration begins its own layout, and its nodes' spans count from its first character
+        local (\o -> o { refCol     = pos1
+                       , itemStart  = offset
+                       , pairsAhead = True
+                       , inBrackets = False
+                       , declStart  = offset }) top
 
     indented source = do
         c <- column
@@ -1312,12 +1364,12 @@ application = do
 atom :: Parser S.Expr
 atom = choice
     -- empty, its kind not yet given: a written type gives it (see 'emptyOf'), or it is refused
-    [ do pos <- here; S.Symbol pos emptyMark <$ keyword "empty"
-    , do pos <- here; S.Literal pos . S.Str <$> stringLiteral
-    , do pos <- here; S.Literal pos . S.Num <$> number
-    , do pos <- here; S.Literal pos (S.Bool True)  <$ keyword "true"
-    , do pos <- here; S.Literal pos (S.Bool False) <$ keyword "false"
-    , do pos <- here; S.Literal pos . S.Str <$> prose
+    [ leaf (\s () -> Term.EmptyMark s)               (keyword "empty")
+    , leaf (\s t  -> Term.Lit s (Term.Str t))        stringLiteral
+    , leaf (\s n  -> Term.Lit s (Term.Num n))        number
+    , leaf (\s () -> Term.Lit s (Term.Bool True))    (keyword "true")
+    , leaf (\s () -> Term.Lit s (Term.Bool False))   (keyword "false")
+    , leaf (\s t  -> Term.Lit s (Term.Str t))        prose
     , array
     , uncurry S.Symbol <$> operatorRef
     , inlineRecord

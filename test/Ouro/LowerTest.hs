@@ -91,23 +91,23 @@ lowering = Group "Lowering: a Term written back as the parser writes S.Expr"
     op = Operator p
 
     -- let f begins at offset 2, x at 12 on line 3, and yy at 19 on line 4, after a tab
-    placed = Origin (DeclKey "m" (Defined "f")) "m.ouro" 2 (lineIndex "a\nlet f =\n  x = 1\n\tyy")
+    placed = Placement "m.ouro" 2 (lineIndex "a\nlet f =\n  x = 1\n\tyy")
 
 
 -- A span of nothing, the given characters into its declaration
 spanAt :: Int -> Span
 spanAt offset = Span offset 0
 
--- The declaration the cases are counted from, the document out of the source they are read in
-origin :: Origin
-origin = Origin (DeclKey "lower" (Defined "out")) "lower.ouro" 0 (lineIndex "")
+-- Where the cases are counted from, the start of the source they are read in
+placement :: Placement
+placement = Placement "lower.ouro" 0 (lineIndex "")
 
 
 -- The value written for r, read by the parser, is the term lowered, positions set aside
 writtenAs :: Text -> Term Span -> Property
 writtenAs source term = withTests 1 . property $
     case valueOfR source of
-        Right parsed -> erased (lower origin term) === erased parsed
+        Right parsed -> erased (lower placement term) === erased parsed
         Left err     -> annotate err >> failure
 
 -- A type asserted of 1, read by the parser, is the term lowered, positions set aside

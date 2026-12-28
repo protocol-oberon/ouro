@@ -7,11 +7,12 @@ Stability   : internal
 -- they were. A declaration is named by its 'DeclKey', which no edit around it changes: a pass holds
 -- the key of the declaration it is in, and a value made there, a closure, keeps it. A place is made
 -- a line and a column only where a diagnostic is printed or a phase reads @S.Expr@, by the
--- declaration's 'Origin', where it stands in its file now, and the file's 'LineIndex'.
+-- declaration's 'Placement', where it stands in its file now, and the file's 'LineIndex'.
 module Language.Ouroboros.Internal.Core.Term.Span
 ( Span (..)
 , DeclId (..)
 , DeclKey (..)
+, Placement (..)
 , Origin (..)
 , LineIndex
 , lineIndex
@@ -49,12 +50,19 @@ data DeclKey = DeclKey
     }
     deriving (Show, Eq, Ord)
 
--- Where a declaration stands in its file now, read only to make a place a line and a column
+-- Where a declaration stands in its file now, read only to make a place a line and a column: all
+-- 'absolute' and lowering need, which knows no declaration's name
+data Placement = Placement
+    { placeFile   :: !FilePath    -- the file it was read from
+    , placeOffset :: !Int         -- its first character's offset in the file
+    , placeLines  :: !LineIndex   -- the file's lines
+    }
+    deriving (Show, Eq)
+
+-- A declaration, and where it stands in its file now
 data Origin = Origin
-    { originKey    :: !DeclKey     -- the declaration
-    , originFile   :: !FilePath    -- the file it was read from
-    , originOffset :: !Int         -- its first character's offset in the file
-    , originLines  :: !LineIndex   -- the file's lines
+    { originKey   :: !DeclKey     -- the declaration
+    , originPlace :: !Placement   -- where it stands
     }
     deriving (Show, Eq)
 
@@ -74,12 +82,12 @@ lineIndex text = LineIndex text (IntMap.fromList (zip starts [1 ..]))
 
 -- An offset in a declaration made a place in its file: its line, and its column as the parser
 -- counts it, a tab moving to the column after the next multiple of 8
-absolute :: Origin -> Int -> SourcePos
-absolute origin offset =
-    SourcePos (originFile origin) (mkPos line) (mkPos (T.foldl' advance 1 before))
+absolute :: Placement -> Int -> SourcePos
+absolute placement offset =
+    SourcePos (placeFile placement) (mkPos line) (mkPos (T.foldl' advance 1 before))
     where
-    at                   = originOffset origin + offset
-    LineIndex text index = originLines origin
+    at                   = placeOffset placement + offset
+    LineIndex text index = placeLines placement
     (start, line)        = fromMaybe (0, 1) (IntMap.lookupLE at index)
     before               = T.take (at - start) (T.drop start text)
 
