@@ -1,0 +1,43 @@
+# Runs again a job of CI that GitHub never started: one failed with none of its steps run, as a job
+# no runner was found for is ("The job was not acquired by Runner"), macOS's above all. A job that
+# failed in a step is a real result, a build or a test, and is never run again. Twice at most, the
+# run's third attempt its last. It works from main only: GitHub runs a workflow_run workflow from
+# the default branch.
+name: CI retry
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    name: unstarted jobs run again
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run again each job GitHub never started
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          # GitHub marks a job no runner was found for cancelled, its run a failure. A run another
+          # push replaced is cancelled as a whole, so the condition above never reads one here.
+          unstarted=$(gh api "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs" --paginate --jq '
+            .jobs[]
+            | select(.conclusion == "failure" or .conclusion == "cancelled")
+            | select([(.steps // [])[] | select(.conclusion != null and .conclusion != "skipped")] | length == 0)
+            | .id')
+          if [ -z "$unstarted" ]; then
+            echo "Every failed job ran, so each failure is a real result."
+            exit 0
+          fi
+          for job in $unstarted; do
+            echo "Job $job never started: running it again."
+            gh run rerun --job "$job" -R "$REPO"
+          done
