@@ -26,13 +26,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # link: how the binary loses its symbols. Linux and macOS are stripped after the build;
+        # Windows's by GHC's own linker, -s, as it writes ouro.exe, so no strip from another
+        # toolchain on the runner touches a binary GHC made
         include:
           - os: ubuntu-latest
             target: linux-x86_64
+            link: ''
           - os: windows-latest
             target: windows-x86_64
+            link: --ghc-options=-optl-s
           - os: macos-latest
             target: macos-arm64
+            link: ''
 
     steps:
       - uses: actions/checkout@v4
@@ -59,7 +65,7 @@ jobs:
           restore-keys: ${{ runner.os }}-ghc-9.10.3-
 
       - name: Build
-        run: cabal install exe:ouro --installdir=out --install-method=copy --overwrite-policy=always
+        run: cabal install exe:ouro --installdir=out --install-method=copy --overwrite-policy=always ${{ matrix.link }}
 
       - name: Archive
         shell: bash
