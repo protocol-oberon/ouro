@@ -51,7 +51,8 @@ import           Language.Ouroboros.Internal.Core.Module        (Associativity (
 import qualified Language.Ouroboros.Internal.Core.Names         as Spelling
 import           Language.Ouroboros.Internal.Core.Signatures    (Signature (..), builtinSignatures)
 import           Language.Ouroboros.Internal.Core.Term.Lower    (lower, lowerItem, lowerType)
-import           Language.Ouroboros.Internal.Core.Term.Span     (LineIndex, Placement (..), Span (..), lineIndex)
+import           Language.Ouroboros.Internal.Core.Term.Span     (LineIndex, Placement (..), Span (..), absolute,
+                                                                 lineIndex)
 import qualified Language.Ouroboros.Internal.Core.Term.Types    as Term
 import qualified Language.Ouroboros.Internal.Core.Tree          as S
 import qualified Language.Ouroboros.Internal.Core.Type          as R
@@ -149,21 +150,23 @@ instance ShowErrorComponent Layout where
                    <> show (unPos item) <> "."
 
 
--- A definition as written, before the compiler's checks of it: a let's name, parameters,
--- written result type, and lines (its doc, then its body), or an import or an export, read
+-- A definition as written, before the compiler's checks of it, where it stands in its file: a
+-- let's name, parameters, written result type, the docs written in its body, and its body's
+-- lines; a refinement's; or an import or an export, read
 data Written
-    = WrittenLet SourcePos Text [WrittenParam] (Maybe S.Expr) [S.Expr]
-    | WrittenRefinement SourcePos Text [WrittenParam] (Maybe Text) RefinementBody
-    | WrittenDecl ParsedDecl
+    = WrittenLet        Placement SourcePos Text [WrittenParam] (Maybe (Term.TypeTerm Span)) [(Span, Text)] [BodyLine]
+    | WrittenRefinement Placement SourcePos Text [WrittenParam] (Maybe Text) RefinementBody
+    | WrittenDecl       ParsedDecl
 
 -- A refinement's body: a set-builder, <x ∈ T : φ>, its subject named, or a type alone, a
 -- refinement true by its signature
 data RefinementBody
-    = SetBuilder SourcePos Text S.Expr S.Expr
-    | TypeAlone S.Expr
+    = SetBuilder SourcePos Text (Term.TypeTerm Span) (Term.Term Span)   -- <x ∈ T : φ>
+    | TypeAlone  (Term.TypeTerm Span)                                   -- T
 
 -- A parameter: its name, and its type as written, if it has one
-data WrittenParam = WrittenParam Text (Maybe S.Expr)
+data WrittenParam
+    = WrittenParam Text (Maybe (Term.TypeTerm Span))   -- x, or (x : T)
 
 
 -- A declaration, checked: a function, a document, an import, an export, or an operator's order
@@ -326,9 +329,12 @@ declared = \case
     WrittenDecl decl
         -> Right decl
 
-    WrittenLet pos name written result writtenLines
+    WrittenLet placed pos name written typed docs bodyLines
         -> do
-           params     <- traverse parameterOf written
+           -- Written as the definition's checks read it, once: its docs first, then its body
+           let result       = lowerType placed <$> typed
+               writtenLines = map (docForm placed) docs <> map (bodyLine placed) bodyLines
+           params     <- traverse (parameterOf placed) written
            resultType <- traverse requirementOf result
            checkParams pos params
            -- let r : Record = empty: the definition's written type gives empty its kind; an empty
@@ -350,17 +356,17 @@ declared = \case
     -- A refinement: its subject first, then its arguments, as the Lisp's define/refinement. A
     -- type alone names no subject, and is the subject's type, with no body; its subject is
     -- named %subject, which no program can write.
-    WrittenRefinement pos name written doc writtenBody
+    WrittenRefinement placed pos name written doc writtenBody
         -> do
-           arguments <- traverse parameterOf written
+           arguments <- traverse (parameterOf placed) written
            (subject, results) <- case writtenBody of
                SetBuilder _ subjectName domain condition
                    -> do
-                      ty <- requirementOf domain
-                      pure (S.Param subjectName (Just ty) Nothing, [condition])
+                      ty <- requirementOf (lowerType placed domain)
+                      pure (S.Param subjectName (Just ty) Nothing, [lower placed condition])
                TypeAlone domain
                    -> do
-                      ty <- requirementOf domain
+                      ty <- requirementOf (lowerType placed domain)
                       pure (S.Param "%subject" (Just ty) Nothing, [])
            let params = subject : arguments
            checkParams pos params
@@ -371,7 +377,19 @@ declared = \case
                        written' -> pure <$> functionBody name pos written'
            pure (PFunction (SomeFunction (Function RefinementKind pos name doc params resultType (S.Form pos body))))
     where
-    parameterOf (WrittenParam name ty) = (\t -> S.Param name t Nothing) <$> traverse requirementOf ty
+    parameterOf placed (WrittenParam name ty) =
+        (\t -> S.Param name t Nothing) <$> traverse (requirementOf . lowerType placed) ty
+
+    -- A doc as the definition's checks read it, a form among its lines
+    docForm placed (s, text) = S.Form pos [S.Symbol pos "doc", S.Literal pos (S.Str text)]
+        where
+        pos = absolute placed (spanOffset s)
+
+    -- A line of the body: a record, an expression, or a record's line standing alone, which the
+    -- checks refuse as they did
+    bodyLine placed = \case
+        ItemLine item -> lowerItem placed item
+        LineOf   e    -> lower placed e
 
     typedEmpty result = \case
         S.Symbol at' mark
@@ -426,7 +444,8 @@ spanned p = do
 placement :: Parser Placement
 placement = Placement <$> asks sourceFile <*> asks declStart <*> asks sourceLines
 
--- A typed node written as the tree the phases after the parser read, until each reads Term
+-- A typed node written as S.Expr where the parser reads it: a value computed in a type, its
+-- operators grouped there, until fixity is read on Term
 lowered :: Term.Term Span -> Parser S.Expr
 lowered term = (`lower` term) <$> placement
 
@@ -893,19 +912,21 @@ exportDecl = do
 -- let name params : Type = body
 letDecl :: Parser Written
 letDecl = do
+    placed <- placement
     pos <- here
     keyword "let"
     -- a value's name, or an operator's in parentheses, let (<>) (xs : Array a) (ys : Array a)
     (_, name) <- ownOperator <|> valueName
     params    <- many parameter
     -- The result's type runs to the body's =: Array a =, a its argument and never a pair's key
-    result    <- optional (sym ":" *> local (\o -> o { pairsAhead = False }) typeExpr >>= loweredType)
-    WrittenLet pos name params result <$> definitionBody
+    result    <- optional (sym ":" *> local (\o -> o { pairsAhead = False }) typeExpr)
+    uncurry (WrittenLet placed pos name params result) <$> definitionBody
 
 -- refinement Name params = body: its doc, if it has one, then a set-builder or a type, on the
 -- line or a block below it
 refinementDecl :: Parser Written
 refinementDecl = do
+    placed <- placement
     pos <- here
     keyword "refinement"
     start <- lift getOffset
@@ -928,19 +949,19 @@ refinementDecl = do
                      bodyOffset <- lift getOffset
                      body <- local (\o -> o { itemStart = bodyOffset }) refinementBody
                      pure (doc, body)
-    pure (WrittenRefinement pos name params doc body)
+    pure (WrittenRefinement placed pos name params doc body)
 
 -- <x ∈ T : φ>, or a type alone
 refinementBody :: Parser RefinementBody
-refinementBody = setBuilder <|> (TypeAlone <$> (typeExpr >>= loweredType))
+refinementBody = setBuilder <|> (TypeAlone <$> typeExpr)
     where
     setBuilder = do
         _ <- try (sym "<" <* lookAhead valueName)
         (pos, subject) <- valueName
         sym "∈" <|> keyword "in"
-        domain <- typeExpr >>= loweredType
+        domain <- typeExpr
         sym ":"
-        condition <- expression >>= lowered
+        condition <- expression
         sym ">"
         pure (SetBuilder pos subject domain condition)
 
@@ -952,7 +973,7 @@ parameter = choice
           -- ( name : seen first, so a reserved name is refused as one, not read past
           try (sym "(" <* lookAhead ((key <|> typeName) *> sym ":"))
           (_, name) <- (valueName <|> typeName) <* sym ":"
-          written <- typeExpr >>= loweredType
+          written <- typeExpr
           sym ")"
           pure (WrittenParam name (Just written))
     , (\(_, name) -> WrittenParam name Nothing) <$> valueName ]
@@ -965,41 +986,35 @@ parameter = choice
 --     : Record
 --     = type   = "Activity"
 --       _label = "Search for " ++ sought
-definitionBody :: Parser [S.Expr]
+definitionBody :: Parser ([(Span, Text)], [BodyLine])
 definitionBody = sym "=" *> blockLines
 
--- A line of a block, before the block says what its lines make: a doc, a record's line, or an
--- expression
+-- A line of a block, before the block says what its lines make: a doc, or a line of its body
 data BlockLine
-    = DocLine  S.Expr                 -- doc "…", as the definition's checks read it
-    | ItemLine (Term.Item Span)       -- key = value, or include r
-    | LineOf   (Term.Term Span)       -- an expression, the result
+    = DocLine  Span Text        -- doc "…", the definition's, kept beside its body
+    | BodyLine BodyLine         -- a record's line, or an expression
 
--- A block's lines: a doc, includes and pairs, which make a record, or an expression, the result
-blockLines :: Parser [S.Expr]
+-- A line of a body: a record's line, or an expression
+data BodyLine
+    = ItemLine (Term.Item Span)   -- key = value, or include r
+    | LineOf   (Term.Term Span)   -- an expression, the result
+
+-- A block's lines: its docs, kept apart, and its body, includes and pairs, which make a record,
+-- or an expression, the result. Lines that make neither are kept each as it stands, so the
+-- definition's checks refuse them as they do.
+blockLines :: Parser ([(Span, Text)], [BodyLine])
 blockLines = do
     -- A block's lines, each of items separated by ;, so a block may be written on one line
     (s, lines') <- spanned (concat <$> block (onOneLine blockLine))
-    let docs  = [ doc | DocLine doc <- lines' ]
-        rest  = [ l | l <- lines', not (isDocLine l) ]
-        items = [ i | ItemLine i <- rest ]
-    case length items == length rest of
+    let docs  = [ (at, text) | DocLine at text <- lines' ]
+        body  = [ line' | BodyLine line' <- lines' ]
+        items = [ i | ItemLine i <- body ]
+    case length items == length body of
         -- A record's lines, and a where at their column after them, which scopes over them all
-        True | not (null rest) -> do
+        True | not (null body) -> do
                                   record <- whereClause (Term.Record s items)
-                                  (docs <>) . pure <$> lowered record
-        _otherwise             -> (docs <>) <$> traverse lowerLine rest
-    where
-    isDocLine = \case
-        DocLine _  -> True
-        _otherLine -> False
-
-    -- A line of a block that makes no record, each written as it stands, so the definition's
-    -- checks refuse it as they do
-    lowerLine = \case
-        DocLine  doc  -> pure doc
-        ItemLine item -> (`lowerItem` item) <$> placement
-        LineOf   e    -> lowered e
+                                  pure (docs, [LineOf record])
+        _otherwise             -> pure (docs, body)
 
 -- include e: the Lisp's inlay in the spelling no binding shadows, include being a keyword
 inclusion :: Parser (Term.Item Span)
@@ -1009,13 +1024,10 @@ inclusion = uncurry Term.Include <$> spanned (keyword "include" *> expression)
 -- pairs, and doc "…" and include r, with no =, the keywords' forms
 blockLine :: Parser BlockLine
 blockLine = choice
-    [ ItemLine <$> pair
-    , do pos <- here
-         keyword "doc"
-         text <- stringLiteral <|> prose
-         pure (DocLine (S.Form pos [S.Symbol pos "doc", S.Literal pos (S.Str text)]))
-    , ItemLine <$> inclusion
-    , LineOf <$> lineExpression ]
+    [ BodyLine . ItemLine <$> pair
+    , uncurry DocLine <$> spanned (keyword "doc" *> (stringLiteral <|> prose))
+    , BodyLine . ItemLine <$> inclusion
+    , BodyLine . LineOf <$> lineExpression ]
 
 -- key = value, its value on the line or a block below it, a record
 pair :: Parser (Term.Item Span)
@@ -1654,6 +1666,7 @@ typedBinder = try $ do
         pure (holeAt, hole, ty)
     pure (Term.TTyped s holeAt hole ty)
 
--- A written type as the tree the phases after the parser read, until each reads TypeTerm
+-- A written type as S.Expr where the parser reads it: a type given as a value, read as a type by
+-- S.readType, until a TypeTerm is read as a type itself
 loweredType :: Term.TypeTerm Span -> Parser S.Expr
 loweredType written = (`lowerType` written) <$> placement
