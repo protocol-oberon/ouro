@@ -9,7 +9,7 @@ version is 0.x, a new minor version may break programs, and each change that doe
 
 ## [Unreleased]
 
-## [0.10.0.0] - 2026-12-27
+## [0.10.0.0] - 2026-12-29
 
 ### Added
 - A type's argument may be a value computed, written in ML in parentheses, `Gt (limit + 1)`,
@@ -92,10 +92,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   is; a procedure an import exports is refused there as no refinement. ([4e6fa6e])
 
 ### Changed
-- A maplet is written `↦`, `Record title ↦ Text`, or `|->` in ASCII: a key maps to its type,
-  where `->` read as producing it. A maplet written `->` is refused at the sign, the message
-  naming `↦`, and so is `|>` slipped for `|->`. Types are printed with `↦` in messages, trails
-  and hints. <!-- break/maplet-sign -->
+- **Breaking**: a maplet is written `↦`, `Record title ↦ Text`, or `|->` in ASCII: a key maps to
+  its type, where `->` read as producing it. A maplet written `->` is refused at the sign, the
+  message naming `↦`, and so is `|>` slipped for `|->`. Types are printed with `↦` in messages,
+  trails and hints. ([ef85e0e])
 - A value's errors are found once: every check, a built-in's argument or a signature's, asked
   whether the value held an error anywhere, and walked it whole to answer, so an array given to
   each of n calls was walked n times. A record or an array now keeps the errors it holds, found
@@ -1213,6 +1213,7 @@ work, each with a warning that names what replaces it, until 0.8.0.0.
 [a2a36d0]: https://github.com/protocol-oberon/ouro/commit/a2a36d0
 [d343e8f]: https://github.com/protocol-oberon/ouro/commit/d343e8f
 [4e6fa6e]: https://github.com/protocol-oberon/ouro/commit/4e6fa6e
+[ef85e0e]: https://github.com/protocol-oberon/ouro/commit/ef85e0e
 [8dbb3ac]: https://github.com/protocol-oberon/ouro/commit/8dbb3ac
 [df8c0ce]: https://github.com/protocol-oberon/ouro/commit/df8c0ce
 [5a85c26]: https://github.com/protocol-oberon/ouro/commit/5a85c26
