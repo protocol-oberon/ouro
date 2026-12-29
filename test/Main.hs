@@ -16,7 +16,6 @@ import qualified Ouro.LatticeTest    as Lattice
 import qualified Ouro.LayeringTest   as Layering
 import qualified Ouro.LowerTest      as Lower
 import qualified Ouro.MLTest         as ML
-import qualified Ouro.ParserTermTest as ParserTerm
 import qualified Ouro.ParserTest     as Parser
 import qualified Ouro.RefinementTest as Refinement
 import qualified Ouro.ScopingTest    as Scoping
@@ -29,13 +28,11 @@ import           Utils               (withUtf8Console)
 
 main :: IO ()
 main = withUtf8Console $ do
-    -- The fixtures are found by listing their folder, and the sources both parsers read by listing
-    -- theirs
+    -- The fixtures are found by listing their folder
     fixtures   <- Fixture.tests
-    parserTerm <- ParserTerm.tests
 
     -- mapM runs checkParallel on each Group, in parts, and returns a list of Bools [True, True, True]
-    results <- mapM checkParallel . concatMap inParts $ fixtures <> [parserTerm] <>
+    results <- mapM checkParallel . concatMap inParts $ fixtures <>
         [ Evaluation.tests
         , Structural.tests
         -- Scoping redesign: each step adds its group here when it lands

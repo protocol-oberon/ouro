@@ -256,8 +256,6 @@ test-suite ouro-test
         Ouro.LetTest
         Ouro.LowerTest
         Ouro.MLTest
-        Ouro.OldParser
-        Ouro.ParserTermTest
         Ouro.ParserTest
         Ouro.RefinementTest
         Ouro.ScopingTest
@@ -288,7 +286,6 @@ test-suite ouro-test
         filepath   ^>= 1.5,
         hedgehog    >= 1.4,
         megaparsec  >= 9.2 && < 10.0,
-        microlens-platform ^>= 0.4.3,
         modern-uri ^>= 0.3.6.1,
         mtl        ^>= 2.3.1,
         scientific ^>= 0.3.8.1,
