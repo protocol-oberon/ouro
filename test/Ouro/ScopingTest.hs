@@ -105,21 +105,21 @@ valuePatterns :: Group
 valuePatterns = Group "Scoping: value patterns, no quoting"
     [ ("array head and rest",                     compilesLike "let g : Document =\n  t = t\n  r = t\n        | [?head | ?..rest] = rest\n        | otherwise = t\n  where t = [ 1 | 2 | 3 ]\n"
                                                                "let g : Document =\n  t = [ 1 | 2 | 3 ]\n  r = [ 2 | 3 ]\n")
-    , ("record patterns match by key",            compilesLike (person "Record type -> \"Person\"; _label -> ?l .. = l") (personWith "\"Manet\""))
-    , ("record patterns are open",                compilesLike (person "Record type -> \"Person\" .. = \"person\"") (personWith "\"person\""))
-    , ("symbols in patterns compare by value",    compilesLike "let g : Document =\n  pt = pt\n  p  = p\n  r  = p\n         | Record type -> pt .. = \"yes\"\n         | otherwise = \"no\"\n  where pt = \"Person\"\n        p  = (type = \"Person\")\n"
+    , ("record patterns match by key",            compilesLike (person "Record type ↦ \"Person\"; _label ↦ ?l .. = l") (personWith "\"Manet\""))
+    , ("record patterns are open",                compilesLike (person "Record type ↦ \"Person\" .. = \"person\"") (personWith "\"person\""))
+    , ("symbols in patterns compare by value",    compilesLike "let g : Document =\n  pt = pt\n  p  = p\n  r  = p\n         | Record type ↦ pt .. = \"yes\"\n         | otherwise = \"no\"\n  where pt = \"Person\"\n        p  = (type = \"Person\")\n"
                                                                "let g : Document =\n  pt = \"Person\"\n  p  =\n    type = \"Person\"\n  r  = \"yes\"\n")
-    , ("patterns work on function results",       compilesLike "let mk n = (a = n)\nlet g : Document =\n  r = mk 1\n        | Record a -> ?v .. = v\n        | otherwise = 0\n"
+    , ("patterns work on function results",       compilesLike "let mk n = (a = n)\nlet g : Document =\n  r = mk 1\n        | Record a ↦ ?v .. = v\n        | otherwise = 0\n"
                                                                "let g : Document =\n  r = 1\n")
     ]
 
 valueGetAndErrors :: Group
 valueGetAndErrors = Group "Scoping: binders read values, no hidden errors"
-    [ ("a binder reads a function's result",      compilesLike "let mk n =\n  a = n\nlet a_of (r : Record a -> ?v ..) = v\nlet g : Document =\n  rec = made\n  r   = a_of made\n  where made = mk 1\n"
+    [ ("a binder reads a function's result",      compilesLike "let mk n =\n  a = n\nlet a_of (r : Record a ↦ ?v ..) = v\nlet g : Document =\n  rec = made\n  r   = a_of made\n  where made = mk 1\n"
                                                                "let g : Document =\n  rec =\n    a = 1\n  r   = 1\n")
-    , ("and a case's result",                     compilesLike "let a_of (r : Record a -> ?v ..) = v\nlet g : Document =\n  f   = f\n  rec = made\n  r   = a_of made\n  where f    = 1\n        made = (f\n                  | 1 = (a = \"one\")\n                  | otherwise = (a = \"other\"))\n"
+    , ("and a case's result",                     compilesLike "let a_of (r : Record a ↦ ?v ..) = v\nlet g : Document =\n  f   = f\n  rec = made\n  r   = a_of made\n  where f    = 1\n        made = (f\n                  | 1 = (a = \"one\")\n                  | otherwise = (a = \"other\"))\n"
                                                                "let g : Document =\n  f   = 1\n  rec =\n    a = \"one\"\n  r   = \"one\"\n")
-    , ("and through an inlay",                    compilesLike "let mk n =\n  a = n\nlet inner_a (r : Record inner -> (Record a -> ?v ..) ..) = v\nlet g : Document =\n  rec = made\n  r   = inner_a made\n  where made = (inner = (x = 0; include (mk 1)))\n"
+    , ("and through an inlay",                    compilesLike "let mk n =\n  a = n\nlet inner_a (r : Record inner ↦ (Record a ↦ ?v ..) ..) = v\nlet g : Document =\n  rec = made\n  r   = inner_a made\n  where made = (inner = (x = 0; include (mk 1)))\n"
                                                                "let g : Document =\n  rec =\n    inner =\n      x = 0\n      a = 1\n  r   = 1\n")
     , ("errors in unused let bindings are reported", failsToCompile "let g : Document =\n  a = 1\n  where unused = 1 / 0\n")
     , ("errors in unused arguments are reported", failsToCompile "let k a b = a\nlet g : Document =\n  a = k 1 (1 / 0)\n")

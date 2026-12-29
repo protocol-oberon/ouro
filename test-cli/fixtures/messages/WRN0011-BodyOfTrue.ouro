@@ -1,7 +1,7 @@
 
 refinement Person =
   doc "A Linked Art Person."
-  <p ∈ Record type -> "Person" .. : true>
+  <p ∈ Record type ↦ "Person" .. : true>
 
 
 let g : Document =

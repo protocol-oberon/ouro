@@ -27,9 +27,9 @@ heads = Group "Case: heads are types, asked of the subject"
                                                                     "{\"a\": \"p\", \"b\": \"o\"}")
     , ("a set expression",                           compilesToJSON "let g : Document =\n  r = \"print\"\n        | \"painting\" ∪ \"print\" = \"art\"\n        | otherwise = \"other\"\n"
                                                                     "{\"r\": \"art\"}")
-    , ("a record type",                              compilesToJSON "let g : Document =\n  r = (type = \"Group\")\n        | Record type -> \"Group\" .. = \"g\"\n        | otherwise = \"o\"\n"
+    , ("a record type",                              compilesToJSON "let g : Document =\n  r = (type = \"Group\")\n        | Record type ↦ \"Group\" .. = \"g\"\n        | otherwise = \"o\"\n"
                                                                     "{\"r\": \"g\"}")
-    , ("a maplet type, its binder bound",            compilesToJSON "let g : Document =\n  r = (_label = \"Manet\")\n        | Record _label -> ?l = l\n        | otherwise = \"none\"\n"
+    , ("a maplet type, its binder bound",            compilesToJSON "let g : Document =\n  r = (_label = \"Manet\")\n        | Record _label ↦ ?l = l\n        | otherwise = \"none\"\n"
                                                                     "{\"r\": \"Manet\"}")
     , ("a binder names the narrowed subject",        compilesToJSON "let g : Document =\n  r = 5\n        | (?n : Number) = n * 2\n        | otherwise = 0\n"
                                                                     "{\"r\": 10}")
@@ -88,7 +88,7 @@ heads = Group "Case: heads are types, asked of the subject"
                                                               "let f (x : Number) : Text =\n  to_string (x | 1 = 2 | otherwise = 3)\nlet g : Document =\n  r = f 1\n")
     ]
     where
-    person = "refinement Person =\n  doc \"A person.\"\n  Record type -> \"Person\" ..\n"
+    person = "refinement Person =\n  doc \"A person.\"\n  Record type ↦ \"Person\" ..\n"
 
 
 -- A built-in that answers yes or no about its subject is a relation: a refinement of its first
@@ -122,7 +122,7 @@ relations = Group "Refinements: the built-in relations"
     , ("as a parameter's type, the caller",          failsWith "role = ArgumentOf (Defined \"y\") 1"
                                                               "let y (n : Number ∩ Gt 1600) = n\nlet g : Document =\n  r = y 1500\n")
     , ("at a key, with a date",                      failsWith "Key \"begin_of_the_begin\""
-                                                              "let s (r : Record begin_of_the_begin -> (date/After \"2020-01-01T00:00:00Z\") ..) : Text = \"ok\"\nlet g : Document =\n  r = s (begin_of_the_begin = \"2019-05-01T00:00:00Z\")\n")
+                                                              "let s (r : Record begin_of_the_begin ↦ (date/After \"2020-01-01T00:00:00Z\") ..) : Text = \"ok\"\nlet g : Document =\n  r = s (begin_of_the_begin = \"2019-05-01T00:00:00Z\")\n")
     , ("each relation in a type",                    compilesToJSON "let g : Document =\n  a = \"b\" ∈ Eq \"b\"\n  b = \"b\" ∈ Neq \"b\"\n  c = 2 ∈ Leq 2\n  d = \"Amsterdam\" ∈ text/Contains \"dam\"\n  e = [ 1 | 2 ] ∈ array/Contains 2\n  f = \"2020-01-01T00:00:00Z\" ∈ date/Before \"2021-01-01T00:00:00Z\"\n"
                                                                     "{\"a\": true, \"b\": false, \"c\": true, \"d\": true, \"e\": true, \"f\": true}")
     , ("size takes a type of lengths",               compilesToJSON "let g : Document =\n  a = [ 1 | 2 ] ∈ Size 2\n  b = [ ] ∈ Size (Gt 0)\n  c = [ 1 ] ∈ Size (Gt 0)\n"
@@ -166,7 +166,7 @@ relations = Group "Refinements: the built-in relations"
     , ("as is a boolean written",                    warnsWith "A boolean, true, is the whole of a type"
                                                               "let f (flag : true) = flag\nlet g : Document =\n  r = f true\n")
     , ("but not inside a record type",               warnsWithout "is the whole of a type"
-                                                              "let f (r : Record done -> true ..) = r\nlet g : Document =\n  r = f (done = true)\n")
+                                                              "let f (r : Record done ↦ true ..) = r\nlet g : Document =\n  r = f (done = true)\n")
     , ("nor in a question",                          warnsWithout "is the whole of a type"
                                                               "let g : Document =\n  r = true ∈ true\n")
     , ("a value made is no type",                   failsWith "unexpected \\\"[ ]) =\\\""
@@ -182,7 +182,7 @@ bodyless :: Group
 bodyless = Group "Refinements: body-less, true by their signature"
     [ ("a refinement with no body is its domain",    compilesToJSON (person <> "let g : Document =\n  r = (type = \"Person\") :: Person\n")
                                                                     "{\"r\": {\"type\": \"Person\"}}")
-    , ("its subject may be in parentheses",          compilesToJSON "refinement Person =\n  doc \"A person.\"\n  Record type -> \"Person\" ..\nlet g : Document =\n  r = (type = \"Person\") :: Person\n"
+    , ("its subject may be in parentheses",          compilesToJSON "refinement Person =\n  doc \"A person.\"\n  Record type ↦ \"Person\" ..\nlet g : Document =\n  r = (type = \"Person\") :: Person\n"
                                                                     "{\"r\": {\"type\": \"Person\"}}")
     , ("outside it, the assertion is blamed",        failsWith "role = Assertion"
                                                               (person <> "let g : Document =\n  r = (type = \"Group\") :: Person\n"))
@@ -209,11 +209,11 @@ bodyless = Group "Refinements: body-less, true by their signature"
       -- A body that adds nothing to the signature
     , ("a body of true is warned of",                warnsWith "The body of the refinement 'Short' adds nothing to its signature"
                                                               "refinement Short =\n  doc \"Short.\"\n  <x ∈ Text : true>\nlet g : Document =\n  ok = 1\n")
-    , ("a body that is a type is too, as its binder", warnsWith "refinement Painting = Record classified_as -> Value; type -> \"HumanMadeObject\""
-                                                              "refinement Painting =\n  doc \"A painting.\"\n  <w ∈ Record : w ∈ Has classified_as and w ∈ Record type -> \"HumanMadeObject\" ..>\nlet g : Document =\n  ok = 1\n")
+    , ("a body that is a type is too, as its binder", warnsWith "refinement Painting = Record classified_as ↦ Value; type ↦ \"HumanMadeObject\""
+                                                              "refinement Painting =\n  doc \"A painting.\"\n  <w ∈ Record : w ∈ Has classified_as and w ∈ Record type ↦ \"HumanMadeObject\" ..>\nlet g : Document =\n  ok = 1\n")
       -- In the Lisp until gap 85 is fixed: ML refuses not ( … ) in a set-builder
-    , ("in, not and or read as their types",        warnsWith "Record ∖ (Has a ∪ Record type -> \"Group\" ..)"
-                                                              "refinement Other =\n  doc \"Other.\"\n  <x ∈ Record : not (x ∈ Has a or x ∈ Record type -> \"Group\" ..)>\nlet g : Document =\n  ok = 1\n")
+    , ("in, not and or read as their types",        warnsWith "Record ∖ (Has a ∪ Record type ↦ \"Group\" ..)"
+                                                              "refinement Other =\n  doc \"Other.\"\n  <x ∈ Record : not (x ∈ Has a or x ∈ Record type ↦ \"Group\" ..)>\nlet g : Document =\n  ok = 1\n")
     , ("a text compared is its singleton",           warnsWith "\"print\" ∪ \"painting\""
                                                               "refinement Kind =\n  doc \"A kind.\"\n  <x ∈ Text : x == \"print\" or x == \"painting\">\nlet g : Document =\n  ok = 1\n")
     , ("a body computing anything else is not",      warnsWithout "The body of the refinement"
@@ -222,8 +222,8 @@ bodyless = Group "Refinements: body-less, true by their signature"
                                                               "refinement Same =\n  doc \"Same.\"\n  <x ∈ Text : \"a\" == x>\nlet g : Document =\n  ok = 1\n")
     ]
     where
-    person   = "refinement Person =\n  doc \"A person.\"\n  Record type -> \"Person\" ..\n"
-    nameTree = "refinement Name-Tree =\n  doc \"A Name, whose parts are Names.\"\n  Record type -> \"Name\"; content -> Text .. ∪ Record type -> \"Name\"; part -> (Array Name-Tree) ..\n"
+    person   = "refinement Person =\n  doc \"A person.\"\n  Record type ↦ \"Person\" ..\n"
+    nameTree = "refinement Name-Tree =\n  doc \"A Name, whose parts are Names.\"\n  Record type ↦ \"Name\"; content ↦ Text .. ∪ Record type ↦ \"Name\"; part ↦ (Array Name-Tree) ..\n"
 
 
 -- A value outside a requirement is a Refinement Failed, which keeps, as data, what was required,
@@ -256,9 +256,9 @@ requirements = Group "Refinements: a failure, its role and its trail"
     , ("an array's element, counted from 1",          failsWith "stepPart = Element 2, stepType = Named RNumber"
                                                               "let f (xs : Array Number) = xs\nlet g : Document =\n  r = f [ 1 | \"x\" ]\n")
     , ("a record's key",                              failsWith "stepPart = Key \"label\", stepType = Named RText"
-                                                              "let f (r : Record label -> Text ..) = r\nlet g : Document =\n  r = f (label = 1)\n")
+                                                              "let f (r : Record label ↦ Text ..) = r\nlet g : Document =\n  r = f (label = 1)\n")
     , ("a key that is missing",                       failsWith "stepPart = Missing \"label\""
-                                                              "let f (r : Record label -> Text ..) = r\nlet g : Document =\n  r = f (name = \"a\")\n")
+                                                              "let f (r : Record label ↦ Text ..) = r\nlet g : Document =\n  r = f (name = \"a\")\n")
     , ("the operand of ∩ it is outside",              failsWith "stepPart = Whole, stepType = Named RText"
                                                               "let g : Document =\n  a = 1 :: Text ∩ Data\n")
     , ("and a refinement's body it broke in",         failsWith "stepPart = Body \"broken\""
@@ -275,7 +275,7 @@ requirements = Group "Refinements: a failure, its role and its trail"
     , ("asked, it is still false",                    compilesToJSON (labelled <> "let g : Document =\n  a = (label = 1) ∈ Labelled\n  b = (label = \"x\") ∈ Labelled\n")
                                                                    "{\"a\": false, \"b\": true}")
     , ("and a broken refinement inside it, an error", failsWith "stepPart = Body \"broken\""
-                                                              "refinement Broken =\n  doc \"b\"\n  <x ∈ Text : (x :: Number) == 1>\nrefinement Holds-Broken =\n  doc \"h\"\n  <r ∈ Record : r ∈ Record k -> Broken ..>\nlet g : Document =\n  a = (k = \"s\") ∈ Holds-Broken\n")
+                                                              "refinement Broken =\n  doc \"b\"\n  <x ∈ Text : (x :: Number) == 1>\nrefinement Holds-Broken =\n  doc \"h\"\n  <r ∈ Record : r ∈ Record k ↦ Broken ..>\nlet g : Document =\n  a = (k = \"s\") ∈ Holds-Broken\n")
     , ("a failure deep in an array says what it found", failsWith "found = Just \"Text\""
                                                               "let f (xs : Array Number) = xs\nlet g : Document =\n  r = f [ 1 | \"x\" ]\n")
     , ("and none without a trail",                    failsWith "trail = [], found = Nothing"
@@ -286,7 +286,7 @@ requirements = Group "Refinements: a failure, its role and its trail"
     , ("an error in an array is reported once",       importsFailTimes 1 []
                                                               "let total (xs : Array Number) : Number = fold xs 0 (+)\nlet g : Document =\n  xs = [ \"a\" :: Number ]\n  r  = total xs\n")
     , ("as is one in a record",                       importsFailTimes 1 []
-                                                              "let k_of (r : Record k -> (?v : Number) ..) : Number = v\nlet g : Document =\n  rr =\n    k = \"b\" :: Number\n  s  = k_of rr\n")
+                                                              "let k_of (r : Record k ↦ (?v : Number) ..) : Number = v\nlet g : Document =\n  rr =\n    k = \"b\" :: Number\n  s  = k_of rr\n")
     , ("and one checked as a whole",                  importsFailTimes 1 []
                                                               "let f (n : Number) = n\nlet g : Document =\n  x = \"a\" :: Number\n  r = f x\n")
 
@@ -308,7 +308,7 @@ requirements = Group "Refinements: a failure, its role and its trail"
     where
     titled = "refinement Titled =\n  doc \"has a title\"\n  <r ∈ Record : has r title>\n"
 
-    labelled = "refinement Labelled =\n  doc \"has a string label\"\n  <r ∈ Record : r ∈ Record label -> Text ..>\n"
+    labelled = "refinement Labelled =\n  doc \"has a string label\"\n  <r ∈ Record : r ∈ Record label ↦ Text ..>\n"
 
     blames role party = withTests 1 . property $ R.blame role === party
 

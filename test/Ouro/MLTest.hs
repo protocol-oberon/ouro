@@ -73,7 +73,7 @@ noGuessing = Group "ML Ouro: a space is application, and the parser never guesse
     , ("empty, a definition's type its kind",     mlCompiles (ml [ "let r : Record = empty", "let out : Document =", "    a = r" ]) "{\"a\": {}}")
     , ("empty :: Array, the empty array",         mlCompiles (ml [ "let out : Document =", "    r = (xs = empty :: Array)" ]) "{\"r\": {\"xs\": []}}")
     , ("empty :: Record, the empty record",       mlCompiles (ml [ "let out : Document =", "    r = [ empty :: Record ]" ]) "{\"r\": [{}]}")
-    , ("empty under a record type, asserted",     mlFails (ml [ "let out : Document =", "    r = empty :: Record a -> Text .." ]) ["a record without a"])
+    , ("empty under a record type, asserted",     mlFails (ml [ "let out : Document =", "    r = empty :: Record a ↦ Text .." ]) ["a record without a"])
     , ("empty with no type: stop",                refusedWith "line 1, col 9" "empty takes its kind from a type written beside it"
                                                               "let r = empty")
     , ("empty under a refinement: not yet",       refusedWith "line 1, col 15" "A refinement as its type"
@@ -85,16 +85,16 @@ noGuessing = Group "ML Ouro: a space is application, and the parser never guesse
 -- and met with one asking such a key holds nothing.
 closedRecords :: Group
 closedRecords = Group "ML Ouro: a record type closed unless it says .."
-    [ ("closed, a record of exactly its keys",    mlCompiles (taking "Record a -> Number" "(a = 1)") "{\"out\": {\"a\": 1}}")
-    , ("closed, a key it does not list refused",  mlFails (taking "Record a -> Number" "(a = 1; b = 2)") ["stepPart = Extra \"b\""])
-    , ("and the type written without ..",         mlFails (taking "Record a -> Number" "(a = 1; b = 2)") ["expectedRefinement = \"Record a -> Number\""])
-    , ("open with .., a key more allowed",        mlCompiles (taking "Record a -> Number .." "(a = 1; b = 2)") "{\"out\": {\"a\": 1, \"b\": 2}}")
-    , ("a missing key refused by either",         mlFails (taking "Record a -> Number .." "(b = 2)") ["stepPart = Missing \"a\""])
-    , ("closed met with a key unlisted, empty",   mlFails (ml [ "let f (r : (Record a -> Text) ∩ Has b) = r"
+    [ ("closed, a record of exactly its keys",    mlCompiles (taking "Record a ↦ Number" "(a = 1)") "{\"out\": {\"a\": 1}}")
+    , ("closed, a key it does not list refused",  mlFails (taking "Record a ↦ Number" "(a = 1; b = 2)") ["stepPart = Extra \"b\""])
+    , ("and the type written without ..",         mlFails (taking "Record a ↦ Number" "(a = 1; b = 2)") ["expectedRefinement = \"Record a \\8614 Number\""])
+    , ("open with .., a key more allowed",        mlCompiles (taking "Record a ↦ Number .." "(a = 1; b = 2)") "{\"out\": {\"a\": 1, \"b\": 2}}")
+    , ("a missing key refused by either",         mlFails (taking "Record a ↦ Number .." "(b = 2)") ["stepPart = Missing \"a\""])
+    , ("closed met with a key unlisted, empty",   mlFails (ml [ "let f (r : (Record a ↦ Text) ∩ Has b) = r"
                                                               , "let out : Document ="
                                                               , "    n = 1" ])
                                                           ["EmptyTypeRequired"])
-    , ("open met with it, not",                   mlWarnsWithout (ml [ "let f (r : (Record a -> Text ..) ∩ Has b) = r"
+    , ("open met with it, not",                   mlWarnsWithout (ml [ "let f (r : (Record a ↦ Text ..) ∩ Has b) = r"
                                                                      , "let out : Document ="
                                                                      , "    n = 1" ])
                                                                  "EmptyType")
@@ -113,7 +113,7 @@ keysAsData = Group "ML Ouro: keys as data"
           , "  sitter-null = true"
           , "  dealer-null = false" ]) "{\"sitter-null\": true, \"dealer-null\": false}")
     , ("inline too, and as a maplet's key",       mlCompiles (ml
-          [ "let f (r : Record sitter-null -> Boolean ..) = (sitter-null = true)"
+          [ "let f (r : Record sitter-null ↦ Boolean ..) = (sitter-null = true)"
           , "let out : Document ="
           , "  r = f (sitter-null = false)" ]) "{\"r\": {\"sitter-null\": true}}")
     , ("a value's name still subtracts",          sameML "let f (x : Number) = x-1" "let f (x : Number) = x - 1")

@@ -1,7 +1,7 @@
 
 refinement Person =
   doc "A Linked Art Person."
-  Record type -> "Person"; _label -> Text ..
+  Record type ↦ "Person"; _label ↦ Text ..
 
 
 let credit (who : Record)

@@ -1131,7 +1131,7 @@ asserted = do
     case (written, e) of
         (Nothing, _) -> pure e
         -- empty :: T: the empty value of T's kind, made so, and T asserted of it where T says more
-        -- than its kind, Record k -> P failing for the key it lacks
+        -- than its kind, Record k ↦ P failing for the key it lacks
         (Just t, S.Symbol _ mark) | mark == emptyMark
             -> case emptyOf t of
                    Nothing                       -> lift (refuseAt offset EmptyTagUnread)

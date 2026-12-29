@@ -104,7 +104,7 @@ checks = Group "The lattice: empty types, branches never taken, bodies that add 
     , ("and a refinement's argument, refused",       failsWith "emptyRequiredAs = \"the type of the parameter n\""
                                                               "refinement Never (n : Number ∩ Text) =\n  doc \"Never.\"\n  Number\nlet g : Document =\n  ok = 1\n")
     , ("and a key no record can have",               failsWith "EmptyTypeRequired"
-                                                              "let f (r : Record k -> (Number ∩ Boolean) ..) = r\nlet g : Document =\n  ok = 1\n")
+                                                              "let f (r : Record k ↦ (Number ∩ Boolean) ..) = r\nlet g : Document =\n  ok = 1\n")
     , ("and a refinement's domain met with a kind",  failsWith "EmptyTypeRequired"
                                                               (person <> "let f (x : Person ∩ Text) = x\nlet g : Document =\n  ok = 1\n"))
     , ("a value in a refinement is kept",            warnsWithout "holds no value"
@@ -180,7 +180,7 @@ checks = Group "The lattice: empty types, branches never taken, bodies that add 
                                                               "refinement Labelled =\n  doc \"Labelled.\"\n  <r ∈ Record : r ∈ Has _label>\nlet g : Document =\n  ok = 1\n")
     ]
     where
-    person = "refinement Person =\n  doc \"A person.\"\n  Record type -> \"Person\"; _label -> Text ..\n"
+    person = "refinement Person =\n  doc \"A person.\"\n  Record type ↦ \"Person\"; _label ↦ Text ..\n"
 
 
 -- A refinement applied to its arguments names its subject's type with each put in place, by name,
