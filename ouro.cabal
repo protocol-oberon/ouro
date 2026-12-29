@@ -114,6 +114,7 @@ library
         Language.Ouroboros.Internal.Syntax.Format
         Language.Ouroboros.Internal.Syntax.Forms
         Language.Ouroboros.Internal.Syntax.Parser
+        Language.Ouroboros.Internal.Syntax.Split
         Language.Ouroboros.Internal.Types
         Language.Ouroboros.Internal.Types.Builtin
         Language.Ouroboros.Internal.Types.Lattice
@@ -260,6 +261,7 @@ test-suite ouro-test
         Ouro.RefinementTest
         Ouro.ScopingTest
         Ouro.SignatureTest
+        Ouro.SplitTest
         Ouro.StdTest
 
     -- LANGUAGE extensions used by modules in this package.

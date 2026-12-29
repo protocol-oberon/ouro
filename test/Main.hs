@@ -20,6 +20,7 @@ import qualified Ouro.ParserTest     as Parser
 import qualified Ouro.RefinementTest as Refinement
 import qualified Ouro.ScopingTest    as Scoping
 import qualified Ouro.SignatureTest  as Signature
+import qualified Ouro.SplitTest      as Split
 import qualified Ouro.StdTest        as Std
 import qualified Ouro.StructuralTest as Structural
 import           System.Exit         (exitFailure, exitSuccess)
@@ -138,6 +139,8 @@ main = withUtf8Console $ do
         , Parser.reservedWords
         , Parser.reservedTypes
         , Parser.reservedSigns
+        -- The pre-parse: a module cut into its items before any is parsed
+        , Split.splitting
         -- The typed surface tree, written back as the parser writes S.Expr
         , Lower.lowering
         -- The compiler's modules: each imports its own subsystem or a lower one
