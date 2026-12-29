@@ -1,9 +1,9 @@
 Warning [WRN0011]: The body of the refinement 'Person' adds nothing to its signature
-  ┌── │WRN0011-BodyOfTrue.ouro:4:37│
+  ┌── │WRN0011-BodyOfTrue.ouro:4:36│
   │
-4 │   <p ∈ Record type -> "Person" .. : true>
-  │                                     ^
-  │                                     Body-less: Person
+4 │   <p ∈ Record type ↦ "Person" .. : true>
+  │                                    ^
+  │                                    Body-less: Person
   │ 
 
 A refinement whose body holds of every value in its domain, true, or a type the domain already lies within, adds nothing to its

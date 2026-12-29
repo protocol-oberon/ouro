@@ -22,7 +22,7 @@ let context : Uri =
 
 refinement Root =
   doc "The root of a Linked Art document: a record with an id and a type."
-  Record id -> Uri; type -> Line ..
+  Record id ↦ Uri; type ↦ Line ..
 
 
 let document (entity : Root) : Record =

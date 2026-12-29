@@ -21,7 +21,7 @@ data Type
     | Minus    Type Type        -- (∖ a b): in a and not in b
     | ArrayOf  Type             -- (array p): an array whose every element is in p
     | RecordOf Openness [(Text, Type)] -- a record with these keys, each in its type, and no other when
-                                       -- closed: ML's Record k -> p, open as Record k -> p .., the Lisp's
+                                       -- closed: ML's Record k ↦ p, open as Record k ↦ p .., the Lisp's
                                        -- (record <k ↦ p> …), always open
     | At       Place Type       -- <k ↦ p>: a record whose value at k is in p, or an array whose element at i is
     | Bind     Text Type        -- ?x, or <?x ⊢ p>: a value in p, named x where the type is checked
@@ -207,12 +207,12 @@ renderType = typeAt 0
         RecordOf Closed []             -> (3, "(* the record with no keys *)")
         RecordOf Open [(key, Named RValue)] -> (2, "Has " <> key)
         -- its maplets on one line, ; between them, as ML writes them
-        RecordOf o maplets             -> (2, "Record " <> T.intercalate "; " [ key <> " -> " <> typeAt 3 x | (key, x) <- maplets ]
+        RecordOf o maplets             -> (2, "Record " <> T.intercalate "; " [ key <> " ↦ " <> typeAt 3 x | (key, x) <- maplets ]
                                               <> case o of
                                                      Open   -> " .."
                                                      Closed -> "")
         At (KeyAt key) (Named RValue)  -> (2, "Has " <> key)
-        At (KeyAt key) x               -> (2, "Record " <> key <> " -> " <> typeAt 3 x)
+        At (KeyAt key) x               -> (2, "Record " <> key <> " ↦ " <> typeAt 3 x)
         -- a position has no spelling of its own until tuples
         At (PositionAt i) x            -> (3, "(* at position " <> T.pack (show i) <> ": " <> typeAt 0 x <> " *)")
 

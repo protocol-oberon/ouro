@@ -173,7 +173,7 @@ mapping :: Group
 mapping = Group "Functions: map calls a function on each element"
     [ ("map with a defn",                         compilesToJSON "let label who =\n  _label = who\nlet g : Document =\n  r = map [ \"Manet\" | \"Proust\" ] label\n"
                                                                  "{\"r\": [{\"_label\": \"Manet\"}, {\"_label\": \"Proust\"}]}")
-    , ("map with a fn over records",              compilesToJSON "let g : Document =\n  r = map [ (id = 1) | (id = 2) ] (fn (r : Record id -> ?i ..) => i)\n"
+    , ("map with a fn over records",              compilesToJSON "let g : Document =\n  r = map [ (id = 1) | (id = 2) ] (fn (r : Record id ↦ ?i ..) => i)\n"
                                                                  "{\"r\": [1, 2]}")
     , ("map with a built-in",                     compilesToJSON "let g : Document =\n  r = map [ 1 | 2 ] years\n"
                                                                  "{\"r\": [\"P1Y\", \"P2Y\"]}")
@@ -212,7 +212,7 @@ mapping = Group "Functions: map calls a function on each element"
 -- (-> x step ...) threads a value through steps, each receiving the value before it. Both are
 -- rewritten by Canon before evaluation.
 threading :: Group
-threading = Group "Functions: with and -> build a value step by step"
+threading = Group "Functions: with and ↦ build a value step by step"
     [ ("with adds attribute pairs",               compilesToJSON (base <> "let g : Document =\n  r =\n    include base\n    _label = \"L\"\n")
                                                                  "{\"r\": {\"id\": \"1\", \"type\": \"T\", \"_label\": \"L\"}}")
     , ("a written attribute pair wins",           compilesToJSON (base <> "let g : Document =\n  r =\n    include base\n    type = \"Mine\"\n")
@@ -422,7 +422,7 @@ properties = Group "Properties: define/refinement"
 
       -- Otherwise it is a function as any other
     , ("it can ask itself, going down",           compilesToJSON ( "refinement Labelled =\n  doc \"d\"\n"
-                                                                <> "  <r ∈ Record : r ∈ Has _label and (r | Record part -> ?ps .. = forall ps (fn p => p ∈ Labelled) | otherwise = true)>\n"
+                                                                <> "  <r ∈ Record : r ∈ Has _label and (r | Record part ↦ ?ps .. = forall ps (fn p => p ∈ Labelled) | otherwise = true)>\n"
                                                                 <> "let g : Document =\n  a = (_label = \"A\"; part = [ (_label = \"B\") ]) ∈ Labelled\n"
                                                                 <> "  b = (_label = \"A\"; part = [ (x = 1) ]) ∈ Labelled\n" )
                                                                  "{\"a\": true, \"b\": false}")
@@ -535,7 +535,7 @@ properties = Group "Properties: define/refinement"
     , ("nor a data subject's",                    failsWith "The subject 'x' of the refinement 'R' is named in its own signature."
                                                             "refinement R =\n  doc \"d\"\n  <x ∈ Number ∩ X : true>\nlet g : Document =\n  r = 1\n")
     , ("however deep",                            failsWith "is named in its own signature."
-                                                            "refinement R =\n  doc \"d\"\n  <r ∈ Record k -> Array R .. : true>\nlet g : Document =\n  r = 1\n")
+                                                            "refinement R =\n  doc \"d\"\n  <r ∈ Record k ↦ Array R .. : true>\nlet g : Document =\n  r = 1\n")
     , ("nor an argument's type",                  failsWith "is named in its own signature."
                                                             "refinement R (x : R) =\n  doc \"d\"\n  <r ∈ Refinement : true>\nlet g : Document =\n  r = 1\n")
     , ("a body still a type still warns",         warnsWith "The body of the refinement 'R' is a type"
@@ -602,7 +602,7 @@ properties = Group "Properties: define/refinement"
     , ("as the one error, never one in the type after it", failsWithout "size l"
                                                                          (labelled <> "let g : Document =\n  a = f (x = 2) [ 1 | 2 ]\n"))
     , ("never a binder after it",                 failsWith "names 'l', which a parameter after it binds."
-                                                            "let f (s : Size L) (r : Record _label -> ?l ..) : Number =\n  doc \"d\"\n  1\nlet g : Document =\n  a = 1\n")
+                                                            "let f (s : Size L) (r : Record _label ↦ ?l ..) : Number =\n  doc \"d\"\n  1\nlet g : Document =\n  a = 1\n")
     , ("an earlier argument named as a value, refused, is the one error", failsWithout "is a value written"
                                                                           (later <> "let g : Document =\n  a = later \"x\" 5\n"))
 
@@ -621,7 +621,7 @@ properties = Group "Properties: define/refinement"
     each    = "let each (p : Refinement) (xs : Array P) : Array P =\n  doc \"d\"\n  xs\n"
     ordered = "refinement R (n : Number) (m : Gt N) =\n  doc \"d\"\n  Data\n"
     same    = "let same (n : Number) (m : N) : Number =\n  doc \"d\"\n  m\n"
-    labelled = "let f (r : Record _label -> ?l ..) (s : Size L) : Number =\n  doc \"d\"\n  1\n"
+    labelled = "let f (r : Record _label ↦ ?l ..) (s : Size L) : Number =\n  doc \"d\"\n  1\n"
     vector ="refinement Vector (p : Refinement) (n : Number) =\n  doc \"A sequence of n elements, each in p.\"\n  Array P ∩ Size N\n"
     inIt   = "refinement In-It (p : Refinement) =\n  doc \"d\"\n  <x ∈ Data : x ∈ P>\n"
     small  = "refinement Small =\n  doc \"Below 3.\"\n  Lt 3\n"

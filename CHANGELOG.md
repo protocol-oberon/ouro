@@ -92,6 +92,10 @@ version is 0.x, a new minor version may break programs, and each change that doe
   is; a procedure an import exports is refused there as no refinement. ([4e6fa6e])
 
 ### Changed
+- A maplet is written `↦`, `Record title ↦ Text`, or `|->` in ASCII: a key maps to its type,
+  where `->` read as producing it. A maplet written `->` is refused at the sign, the message
+  naming `↦`, and so is `|>` slipped for `|->`. Types are printed with `↦` in messages, trails
+  and hints. <!-- break/maplet-sign -->
 - A value's errors are found once: every check, a built-in's argument or a signature's, asked
   whether the value held an error anywhere, and walked it whole to answer, so an array given to
   each of n calls was walked n times. A record or an array now keeps the errors it holds, found
@@ -119,7 +123,7 @@ version is 0.x, a new minor version may break programs, and each change that doe
   `array/subset`), `negate` (`~`'s word) and `rec` (`let rec` and `refinement rec`, a procedure or
   a refinement on a cycle of calls) ([e9a453c]). No function, parameter, `where` binding, `fn` parameter or binder may be named one, each
   refused where it is written with the form it is kept for and a name to use instead; a key
-  may be one, keys being data, `members = […]`, `Record members -> ?m ..`, and so may a longer
+  may be one, keys being data, `members = […]`, `Record members ↦ ?m ..`, and so may a longer
   name, `the_one`. A key after `has` in an expression is still read as a name (gap 79), so
   `has r the` is refused, where `r ∈ Has the` is not. ([3772ae9], [033fa0c])
 - **Breaking**: the signs of the operators to come are reserved as the words are, so that each
@@ -164,7 +168,7 @@ version is 0.x, a new minor version may break programs, and each change that doe
   errors, before anything is evaluated, an imported module's and `package.ouro`'s too.
   ([68b90c3])
 - **Breaking**: `get` and `get_or`, warned of since 0.9.0.0, are gone: a binder in the type that
-  asks the record for the key names its value, `f (r : Record k -> ?v ..) = v`, the call
+  asks the record for the key names its value, `f (r : Record k ↦ ?v ..) = v`, the call
   checking the key is there; where a key may be missing, a case's `otherwise` says what that
   means. Each is refused as unbound, naming
   its replacement. `has` reads one key, `has r k`: a path, `has r x y`, is refused, a nested
@@ -199,7 +203,7 @@ version is 0.x, a new minor version may break programs, and each change that doe
   for what only the Lisp wrote, placeholders, a branch of alternatives and a parameter's
   pattern, are gone. ([d4190f2], [bfef077], [9b76a6f], [baaf300], [b9a8a37])
 - **Breaking**: in ML, items written on one line are separated by `;`: a record's pairs,
-  `(a = 1; b = 2)`, a record type's maplets, `Record a -> Number; b -> Text ..`, and a `where`'s
+  `(a = 1; b = 2)`, a record type's maplets, `Record a ↦ Number; b ↦ Text ..`, and a `where`'s
   bindings, `where a = 1; b = 2`, the offside rule's block written flat. A value ends at its `;`,
   where the parser found the next `key =`; a missing `;` is refused with the rule. A block on one
   line needs no `( )`, `let r = a = 1; b = 2`; a record nested in a value on its line does,
@@ -269,11 +273,11 @@ version is 0.x, a new minor version may break programs, and each change that doe
   Greek, alone or followed by digits, subscripts, `_` and `'`, `a`, `α`, `a1`, `α₂`, `b'`.
   A word between tildes is no longer one, and names a refinement as any word does. ([f3efb3d])
 - Messages write types as ML Ouro writes them, the printer and the messages sharing one
-  renderer: `Gt 3`, `Array Number`, `Data ∩ Record`, `Record label -> Text`, where they wrote
+  renderer: `Gt 3`, `Array Number`, `Data ∩ Record`, `Record label ↦ Text`, where they wrote
   `(gt 3)`, `(array number)`, `(∩ data record)` and `(record <label ↦ text>)`; a refinement's
   name in Kebab-case, `Year asks`, `Unknown refinement: Titled`, and a value's kind too, `given
   Text`. A refinement whose body only asks types is suggested as its type,
-  `refinement Painting = Record type -> "HumanMadeObject"`. ([2a9f50f])
+  `refinement Painting = Record type ↦ "HumanMadeObject"`. ([2a9f50f])
 - Messages name values as ML Ouro writes them: a function, a parameter or an export in
   snake_case, `'same_kind'`, `the 1st argument of marker_note`; an operator as a value,
   `'( * )' is not bound`, `numbers/(-)`; a module as an import writes it, `linked_art/base`, its
@@ -368,8 +372,8 @@ version is 0.x, a new minor version may break programs, and each change that doe
   1000 and 2100.`, the rule the value broke; inside an array's type, `Array Year`, where none was
   stated, the element's. A refinement given arguments is named as applied, `Vector Number 3: …`
   for `Vector: …` (gap 141). ([c76e6eb])
-- An error inside a parenthesised type, `makers -> (Array Text ∩ <0 -> Text>)`, is reported where
-  it is, `unexpected "<0 -> "`, where it was reported at the `(`, `unexpected "(Array"`, the type
+- An error inside a parenthesised type, `makers ↦ (Array Text ∩ <0 ↦ Text>)`, is reported where
+  it is, `unexpected "<0 ↦ "`, where it was reported at the `(`, `unexpected "(Array"`, the type
   inside never named (gap 145). ([dc4fff1])
 - A value refused by a type naming an earlier parameter inside a compound type, `(ended : Year ∩
   Gt begun)`, is shown with the caller's value in place, `required: Year ∩ Gt 1863`, as it was
@@ -394,7 +398,7 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - An import may be qualified `define` or `defn`, `import linked_art/base as define`, refused
   for the Lisp's `define/` keywords, which ML has none of (gap 132). ([93955b4])
 - Messages and hints write ML, where many wrote the Lisp: a document's pairs as a record's
-  lines, `[ 1 | 2 ]`, `date + duration`, `x | Gt 3 = …`, `(r : Record k -> ?v ..)`, and a
+  lines, `[ 1 | 2 ]`, `date + duration`, `x | Gt 3 = …`, `(r : Record k ↦ ?v ..)`, and a
   deprecation's replacement in ML's spelling, `shift/forward_through` (gap 105).
   ([a50e9d7])
 - In ML, `λ` is `fn`'s sign, `λ x => x + 1`, and like `fn` names no value; `λx`, joined to a
@@ -459,7 +463,7 @@ version is 0.x, a new minor version may break programs, and each change that doe
 - Two imports qualified alike, or one qualified by a reserved word, are hinted in ML: "Perhaps name
   one with as: import linked_art/base as another_name.", where the hint wrote the Lisp's import.
   ([7f9ac94])
-- In ML, `..` is read right before a set-builder's `>`, `<r ∈ Record : r ∈ Record k -> Text ..>`
+- In ML, `..` is read right before a set-builder's `>`, `<r ∈ Record : r ∈ Record k ↦ Text ..>`
   (gap 95), and a qualified type wherever a type is, `x ∈ text/Contains "dam"`, `k ->
   (date/After "…")`, where a value's name was read first and stopped at the `/` (gap 96).
   ([fbf7a49])

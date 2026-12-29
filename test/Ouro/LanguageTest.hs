@@ -294,7 +294,7 @@ returnedFunctions = Group "Functions: arity and returned functions"
     ]
     where
     handle = "let ops (n : Number) =\n  doc \"d\"\n  inc = fn x => x + n\n"
-          <> "let apply_inc (r : Record inc -> ?f ..) (x : Number) =\n  doc \"d\"\n  f x\n"
+          <> "let apply_inc (r : Record inc ↦ ?f ..) (x : Number) =\n  doc \"d\"\n  f x\n"
 
 
 -- A key appears once in a record. Inlays are layers: a later inlay overrides an earlier
@@ -532,36 +532,36 @@ operators = Group "Operators: operands and desugaring"
     , ("an error inside an element's check stays",  failsWith "expectedRefinement = \"Text\""
                                                               (broken <> "let g : Document =\n  r = [ 1 ] :: Array Broken\n"))
     , ("a refinement over its own parts descends",  compilesToJSON ( "refinement Tree =\n  doc \"Its parts are trees.\"\n"
-                                                                <> "  <n ∈ Record : (n | Record part -> ?p .. = p ∈ Array Tree\n"
+                                                                <> "  <n ∈ Record : (n | Record part ↦ ?p .. = p ∈ Array Tree\n"
                                                                 <> "                   | otherwise = true)>\n"
                                                                 <> "let g : Document =\n  r = (part = [ (part = [ ]) ]) ∈ Tree\n" )
                                                                    "{\"r\": true}")
 
       -- (record :k p …): a record with at least these keys, each value in its type
-    , ("a record with the keys",                    compilesToJSON "let g : Document =\n  r = (label = \"a\"; part = [ ]) :: Record label -> Text; part -> Array ..\n"
+    , ("a record with the keys",                    compilesToJSON "let g : Document =\n  r = (label = \"a\"; part = [ ]) :: Record label ↦ Text; part ↦ Array ..\n"
                                                                    "{\"r\": {\"label\": \"a\", \"part\": []}}")
-    , ("other keys are left alone",                 compilesToJSON "let g : Document =\n  r = (label = \"a\"; note = 1) :: Record label -> Text ..\n"
+    , ("other keys are left alone",                 compilesToJSON "let g : Document =\n  r = (label = \"a\"; note = 1) :: Record label ↦ Text ..\n"
                                                                    "{\"r\": {\"label\": \"a\", \"note\": 1}}")
-    , ("a value that is no record is refused",      failsWith "expectedRefinement = \"Record label -> Text ..\""
-                                                              "let g : Document =\n  r = \"x\" :: Record label -> Text ..\n")
+    , ("a value that is no record is refused",      failsWith "expectedRefinement = \"Record label \\8614 Text ..\""
+                                                              "let g : Document =\n  r = \"x\" :: Record label ↦ Text ..\n")
     , ("a missing key is named",                    failsWith "a record without label"
-                                                              "let g : Document =\n  r = (note = 1) :: Record label -> Text ..\n")
+                                                              "let g : Document =\n  r = (note = 1) :: Record label ↦ Text ..\n")
     , ("a value outside its key's type is named",   failsWith "a record whose label is Number"
-                                                              "let g : Document =\n  r = (label = 1) :: Record label -> Text ..\n")
+                                                              "let g : Document =\n  r = (label = 1) :: Record label ↦ Text ..\n")
     , ("the keys are asked in the order written",   failsWith "a record without label"
-                                                              "let g : Document =\n  r = (part = 1) :: Record label -> Text; part -> Array ..\n")
+                                                              "let g : Document =\n  r = (part = 1) :: Record label ↦ Text; part ↦ Array ..\n")
     , ("(record) is every record",                  compilesToJSON "let g : Document =\n  a = (empty :: Record) :: Record\n  b = (k = 1) ∈ Record\n  c = 1 ∈ Record\n"
                                                                    "{\"a\": {}, \"b\": true, \"c\": false}")
 
       -- Maplet types, <k ↦ p>: a record type is built from them, and alone one asks the value at
       -- its key, or the element at its position; |-> spells ↦, and both read as at
-    , ("a record type of maplet types",             compilesToJSON "let g : Document =\n  r = (label = \"a\"; part = [ ]) :: Record label -> Text; part -> Array ..\n"
+    , ("a record type of maplet types",             compilesToJSON "let g : Document =\n  r = (label = \"a\"; part = [ ]) :: Record label ↦ Text; part ↦ Array ..\n"
                                                                    "{\"r\": {\"label\": \"a\", \"part\": []}}")
-    , ("and so is written in messages",             failsWith "expectedRefinement = \"Record label -> Text ..\""
-                                                              "let g : Document =\n  r = (label = 1) :: Record label -> Text ..\n")
-    , ("alone, the value at a key",                 compilesToJSON "let g : Document =\n  a = (x = 1) ∈ Record x -> Number\n  b = (x = 1) ∈ Record x -> Text\n  c = (y = 1) ∈ Record x -> Number\n  d = 1 ∈ Record x -> Number\n"
+    , ("and so is written in messages",             failsWith "expectedRefinement = \"Record label \\8614 Text ..\""
+                                                              "let g : Document =\n  r = (label = 1) :: Record label ↦ Text ..\n")
+    , ("alone, the value at a key",                 compilesToJSON "let g : Document =\n  a = (x = 1) ∈ Record x ↦ Number\n  b = (x = 1) ∈ Record x ↦ Text\n  c = (y = 1) ∈ Record x ↦ Number\n  d = 1 ∈ Record x ↦ Number\n"
                                                                    "{\"a\": true, \"b\": false, \"c\": false, \"d\": false}")
-    , ("↦ is at",                                   compilesToJSON "let g : Document =\n  r = (x = 1) ∈ Record x -> Number\n"
+    , ("↦ is at",                                   compilesToJSON "let g : Document =\n  r = (x = 1) ∈ Record x ↦ Number\n"
                                                                    "{\"r\": true}")
     , ("(has k) is the records with the key",       compilesToJSON "let g : Document =\n  a = (x = 1) ∈ Has x\n  b = (y = 1) ∈ Has x\n  c = (x = 1) ∈ Has x\n"
                                                                    "{\"a\": true, \"b\": false, \"c\": true}")
@@ -569,55 +569,55 @@ operators = Group "Operators: operands and desugaring"
       -- A text, a number or a boolean written in a type is that one value, its singleton
     , ("a value in a type is its singleton",        compilesToJSON "let g : Document =\n  a = 3 ∈ 3\n  b = 3 ∈ 4\n  c = true ∈ false\n  d = \"é\" ∈ \"é\"\n  e = \"3\" ∈ 3\n"
                                                                    "{\"a\": true, \"b\": false, \"c\": false, \"d\": true, \"e\": false}")
-    , ("so a maplet type can fix a key's value",    compilesToJSON "let g : Document =\n  a = (type = \"Person\"; _label = \"M\") ∈ Record type -> \"Person\" ..\n  b = (type = \"Group\") ∈ Record type -> \"Person\" ..\n"
+    , ("so a maplet type can fix a key's value",    compilesToJSON "let g : Document =\n  a = (type = \"Person\"; _label = \"M\") ∈ Record type ↦ \"Person\" ..\n  b = (type = \"Group\") ∈ Record type ↦ \"Person\" ..\n"
                                                                    "{\"a\": true, \"b\": false}")
-    , ("and a union of them is told apart by the data", compilesToJSON "let g : Document =\n  r = (type = \"Group\") ∈ Record type -> \"Person\" .. ∪ Record type -> \"Group\" ..\n"
+    , ("and a union of them is told apart by the data", compilesToJSON "let g : Document =\n  r = (type = \"Group\") ∈ Record type ↦ \"Person\" .. ∪ Record type ↦ \"Group\" ..\n"
                                                                    "{\"r\": true}")
-    , ("a singleton is written as the value",       failsWith "expectedRefinement = \"Record type -> \\\"Person\\\" ..\""
-                                                              "let g : Document =\n  r = (type = \"Group\") :: Record type -> \"Person\" ..\n")
+    , ("a singleton is written as the value",       failsWith "expectedRefinement = \"Record type \\8614 \\\"Person\\\" ..\""
+                                                              "let g : Document =\n  r = (type = \"Group\") :: Record type ↦ \"Person\" ..\n")
 
       -- Binders, ?x: a part named where the refinement holds, in a parameter's type or a case
       -- branch's, bound around the body; the subject keeps its own name
-    , ("a parameter's type names the parts it reads", compilesToJSON "let span (r : Record begin -> ?b; end -> ?e ..) = [ b | e ]\nlet g : Document =\n  r = span (begin = \"a\"; end = \"b\")\n"
+    , ("a parameter's type names the parts it reads", compilesToJSON "let span (r : Record begin ↦ ?b; end ↦ ?e ..) = [ b | e ]\nlet g : Document =\n  r = span (begin = \"a\"; end = \"b\")\n"
                                                                    "{\"r\": [\"a\", \"b\"]}")
-    , ("a binder can hold a type",                  compilesToJSON "let label_of (r : Record _label -> (?l : Line)) = l\nlet g : Document =\n  r = label_of (_label = \"Manet\")\n"
+    , ("a binder can hold a type",                  compilesToJSON "let label_of (r : Record _label ↦ (?l : Line)) = l\nlet g : Document =\n  r = label_of (_label = \"Manet\")\n"
                                                                    "{\"r\": \"Manet\"}")
     , ("a part outside it is the caller's",         failsWith "role = ArgumentOf (Defined \"label-of\") 1"
-                                                              "let label_of (r : Record _label -> ?l) = l\nlet g : Document =\n  r = label_of (name = \"Manet\")\n")
-    , ("a case branch names what it asks",          compilesToJSON ( "let describe r =\n  r | Record type -> \"Person\"; _label -> ?l .. = \"a person: \" ++ l\n"
-                                                                <> "    | Record _label -> ?l .. = l\n    | otherwise = \"nothing\"\n"
+                                                              "let label_of (r : Record _label ↦ ?l) = l\nlet g : Document =\n  r = label_of (name = \"Manet\")\n")
+    , ("a case branch names what it asks",          compilesToJSON ( "let describe r =\n  r | Record type ↦ \"Person\"; _label ↦ ?l .. = \"a person: \" ++ l\n"
+                                                                <> "    | Record _label ↦ ?l .. = l\n    | otherwise = \"nothing\"\n"
                                                                 <> "let g : Document =\n  a = describe (type = \"Person\"; _label = \"M\")\n"
                                                                 <> "  b = describe (type = \"Group\"; _label = \"X\")\n  c = describe 3\n" )
                                                                    "{\"a\": \"a person: M\", \"b\": \"X\", \"c\": \"nothing\"}")
     , ("a binder's name is bound once",             failsWith "The parameter 'r' is bound more than once."
-                                                              "let f (r : Record a -> ?r ..) = r\nlet g : Document =\n  r = 1\n")
+                                                              "let f (r : Record a ↦ ?r ..) = r\nlet g : Document =\n  r = 1\n")
     , ("a binder under ∪ names no one value",       failsWith "The binder ?x names no one value."
-                                                              "let f (r : Record a -> ?x .. ∪ Record b -> ?y ..) = x\nlet g : Document =\n  r = 1\n")
+                                                              "let f (r : Record a ↦ ?x .. ∪ Record b ↦ ?y ..) = x\nlet g : Document =\n  r = 1\n")
     , ("as under Array",                            failsWith "The binder ?x names no one value."
-                                                              "let f (r : Array (Record a -> ?x ..)) = r\nlet g : Document =\n  r = 1\n")
+                                                              "let f (r : Array (Record a ↦ ?x ..)) = r\nlet g : Document =\n  r = 1\n")
     , ("a branch's binders are its own",            failsWith "variableName = \"y\""
-                                                              "let f r = (r | Record a -> ?x .. = y | otherwise = 1)\nlet g : Document =\n  r = f (a = 1)\n")
-    , ("recursion through a binder descends",       compilesToJSON "let depth n : Number =\n  n | Record part -> ?p .. = 1 + depth p\n    | otherwise = 0\nlet g : Document =\n  r = depth (part = (part = (x = 1)))\n"
+                                                              "let f r = (r | Record a ↦ ?x .. = y | otherwise = 1)\nlet g : Document =\n  r = f (a = 1)\n")
+    , ("recursion through a binder descends",       compilesToJSON "let depth n : Number =\n  n | Record part ↦ ?p .. = 1 + depth p\n    | otherwise = 0\nlet g : Document =\n  r = depth (part = (part = (x = 1)))\n"
                                                                    "{\"r\": 2}")
-    , ("a hole ends where infix closes",            compilesToJSON "let f (r : Record a -> ?x) = x\nlet g : Document =\n  r = f (a = 1)\n"
+    , ("a hole ends where infix closes",            compilesToJSON "let f (r : Record a ↦ ?x) = x\nlet g : Document =\n  r = f (a = 1)\n"
                                                                    "{\"r\": 1}")
-    , ("nested, and in a union",                    compilesToJSON "let g : Document =\n  a = (t = (b = \"x\")) ∈ Record t -> (Record b -> Text ..) ..\n  b = (n = 1) ∈ Record s -> Text .. ∪ Record n -> Number ..\n"
+    , ("nested, and in a union",                    compilesToJSON "let g : Document =\n  a = (t = (b = \"x\")) ∈ Record t ↦ (Record b ↦ Text ..) ..\n  b = (n = 1) ∈ Record s ↦ Text .. ∪ Record n ↦ Number ..\n"
                                                                    "{\"a\": true, \"b\": true}")
-    , ("in a binder",                               compilesToJSON "let label_of (r : Record label -> (?l : Text) ..) : Text = l\nlet g : Document =\n  r = label_of (label = \"a\")\n"
+    , ("in a binder",                               compilesToJSON "let label_of (r : Record label ↦ (?l : Text) ..) : Text = l\nlet g : Document =\n  r = label_of (label = \"a\")\n"
                                                                    "{\"r\": \"a\"}")
-    , ("as a case head",                            compilesToJSON "let g : Document =\n  r = (part = [ ]) | Record part -> Array .. = \"node\"\n                   | otherwise = \"leaf\"\n"
+    , ("as a case head",                            compilesToJSON "let g : Document =\n  r = (part = [ ]) | Record part ↦ Array .. = \"node\"\n                   | otherwise = \"leaf\"\n"
                                                                    "{\"r\": \"node\"}")
     , ("an error inside a key's check stays",       failsWith "expectedRefinement = \"Text\""
-                                                              (broken <> "let g : Document =\n  r = (k = 1) :: Record k -> Broken ..\n"))
-    , ("a refinement through its own keys descends", compilesToJSON "refinement Tree =\n  doc \"A leaf, or parts that are trees.\"\n  <n ∈ Record : n ∈ Record leaf -> Text .. ∪ Record part -> (Array Tree) ..>\nlet g : Document =\n  r = (part = [ (leaf = \"a\") ]) ∈ Tree\n"
+                                                              (broken <> "let g : Document =\n  r = (k = 1) :: Record k ↦ Broken ..\n"))
+    , ("a refinement through its own keys descends", compilesToJSON "refinement Tree =\n  doc \"A leaf, or parts that are trees.\"\n  <n ∈ Record : n ∈ Record leaf ↦ Text .. ∪ Record part ↦ (Array Tree) ..>\nlet g : Document =\n  r = (part = [ (leaf = \"a\") ]) ∈ Tree\n"
                                                                    "{\"r\": true}")
-    , ("a record type is read",                     compilesToJSON "let f (r : Record label -> Text; part -> (Array Record) ..) = r\nlet g : Document =\n  ok = 1\n"
+    , ("a record type is read",                     compilesToJSON "let f (r : Record label ↦ Text; part ↦ (Array Record) ..) = r\nlet g : Document =\n  ok = 1\n"
                                                                    "{\"ok\": 1}")
     , ("(record) is read too",                      compilesToJSON "let f (r : Record) = r\nlet g : Document =\n  ok = 1\n"
                                                                    "{\"ok\": 1}")
     , ("a key written twice is no type",            failsWith "This is not a type."
-                                                              "let f (r : Record k -> Text; k -> Number) = r\nlet g : Document =\n  ok = 1\n")
-    , ("a record type with keys does not warn",          compilesWithoutWarnings "let f (r : Record k -> Text ..) = r\nlet g : Document =\n  ok = 1\n")
+                                                              "let f (r : Record k ↦ Text; k ↦ Number) = r\nlet g : Document =\n  ok = 1\n")
+    , ("a record type with keys does not warn",          compilesWithoutWarnings "let f (r : Record k ↦ Text ..) = r\nlet g : Document =\n  ok = 1\n")
 
       -- prose: bar lines, a bar and a space or a bar alone at its line's end beginning each line of
       -- raw text, folded into one string where it is written
@@ -1187,23 +1187,23 @@ logicAndCollections = Group "Built-ins: logic, arrays and records"
 
       -- get and get_or are gone: a binder names the part where the record is asked, and a
       -- case's otherwise is what a missing key gives
-    , ("get is refused, naming a binder",        failsWith "'get' is now a binder in the type that asks the record for its key: f (r : Record k -> ?v ..) = v"
+    , ("get is refused, naming a binder",        failsWith "'get' is now a binder in the type that asks the record for its key: f (r : Record k \\8614 ?v ..) = v"
                                                            "let g : Document =\n  r = get (x = 1) x\n")
     , ("and get_or, naming a case with otherwise", failsWith "'get_or' is now a case with otherwise"
                                                            "let g : Document =\n  r = get_or (x = 1) 0 x\n")
-    , ("a binder reads the part get read",       compilesToJSON "let x_of (r : Record x -> ?v ..) = v\nlet g : Document =\n  r = x_of (x = (y = 1))\n"
+    , ("a binder reads the part get read",       compilesToJSON "let x_of (r : Record x ↦ ?v ..) = v\nlet g : Document =\n  r = x_of (x = (y = 1))\n"
                                                                 "{\"r\": {\"y\": 1}}")
       -- A binder tells a missing key from one holding an empty value, as get_or's default
       -- could not
-    , ("and tells a missing key from an empty one", compilesToJSON "let found_nothing (s : Record) : Boolean =\n  s | Record found -> ?v .. = v == [ ]\n    | otherwise = false\nlet g : Document =\n  a = found_nothing (x = 1)\n  b = found_nothing (found = [ ])\n  c = found_nothing (found = [ \"A. Reid\" ])\n"
+    , ("and tells a missing key from an empty one", compilesToJSON "let found_nothing (s : Record) : Boolean =\n  s | Record found ↦ ?v .. = v == [ ]\n    | otherwise = false\nlet g : Document =\n  a = found_nothing (x = 1)\n  b = found_nothing (found = [ ])\n  c = found_nothing (found = [ \"A. Reid\" ])\n"
                                                                 "{\"a\": false, \"b\": true, \"c\": false}")
 
       -- Retired until 0.10.0.0: (record :k p), and record patterns, which a refinement with
       -- binders asks; array patterns wait for size and slices, a record's rest for anything
-    , ("(record <k ↦ p>) is not",                compilesWithoutWarnings "let f (r : Record x -> Number ..) : Number = 1\nlet g : Document =\n  r = f (x = 1)\n")
+    , ("(record <k ↦ p>) is not",                compilesWithoutWarnings "let f (r : Record x ↦ Number ..) : Number = 1\nlet g : Document =\n  r = f (x = 1)\n")
       -- A fn's record pattern is the Lisp's, going with it
     , ("an array pattern is not, yet",           compilesWithoutWarnings "let g : Document =\n  r = [ 1 | 2 ]\n        | [?a | ?b] = a\n        | otherwise = 0\n")
-    , ("nor a branch asking a refinement",       compilesWithoutWarnings "let g : Document =\n  r = (x = 1)\n        | Record x -> ?v = v\n        | otherwise = 0\n")
+    , ("nor a branch asking a refinement",       compilesWithoutWarnings "let g : Document =\n  r = (x = 1)\n        | Record x ↦ ?v = v\n        | otherwise = 0\n")
 
       -- A path reads keys, never positions
     , ("image takes no index",                   failsWith "A path reads keys"
@@ -1292,7 +1292,7 @@ conditions = Group "Case: conditions"
                                                                 "{\"r\": \"strict\"}")
     , ("when takes and and or",                  compilesToJSON "let g : Document =\n  r = 5\n        | When (And (Gt 5 1) (Lt 5 9)) = \"in\"\n        | otherwise = \"out\"\n"
                                                                 "{\"r\": \"in\"}")
-    , ("when sits beside patterns and literals", compilesToJSON "let g : Document =\n  r = (k = 1) | 2 = \"two\"\n              | When (false) = \"no\"\n              | Record k -> ?v .. = v\n              | otherwise = \"other\"\n"
+    , ("when sits beside patterns and literals", compilesToJSON "let g : Document =\n  r = (k = 1) | 2 = \"two\"\n              | When (false) = \"no\"\n              | Record k ↦ ?v .. = v\n              | otherwise = \"other\"\n"
                                                                 "{\"r\": 1}")
     , ("a condition must be a Boolean",          failsWith "expectedRefinement = \"Boolean\""
                                                            "let g : Document =\n  r = 5\n        | When 1 = \"a\"\n        | otherwise = \"b\"\n")

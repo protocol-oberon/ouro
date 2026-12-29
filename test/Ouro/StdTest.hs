@@ -33,10 +33,10 @@ stdFailsWith message src = failsWith message (withStd src)
 -- value's name, which it translates and then finds nowhere (gap 79)
 classified :: Text
 classified = "import std/array\n"
-          <> "let kinds r =\n  r | Record classified_as -> ?cs .. = cs\n    | otherwise = [ ]\n"
+          <> "let kinds r =\n  r | Record classified_as ↦ ?cs .. = cs\n    | otherwise = [ ]\n"
           <> "let kinds_of xs = array/unions (map xs kinds)\n"
-          <> "let labels_of xs = map xs (fn c => (c | Record _label -> ?l .. = l | otherwise = \"\"))\n"
-          <> "let ids_of xs = map xs (fn c => (c | Record id -> ?i .. = i | otherwise = \"\"))\n"
+          <> "let labels_of xs = map xs (fn c => (c | Record _label ↦ ?l .. = l | otherwise = \"\"))\n"
+          <> "let ids_of xs = map xs (fn c => (c | Record id ↦ ?i .. = i | otherwise = \"\"))\n"
 
 -- A document of these lines
 doc' :: [Text] -> Text
@@ -127,7 +127,7 @@ time = Group "linked-art/time: Linked Art's time spans"
                                                                  "time/span \"soon\" \"later\"")
     , ("between is begun in one span, ended in another", timeToJSON4 "time/between (time/day \"1848-08-01\") (time/span \"1848-09-09T00:00:00Z\" \"1848-09-30T23:59:59Z\")"
                                                                   "1848-08-01T00:00:00Z" "1848-08-01T23:59:59Z" "1848-09-09T00:00:00Z" "1848-09-30T23:59:59Z")
-    , ("its spans are records with their bounds",  timeFailsWith "expectedRefinement = \"Record begin_of_the_begin -> (?earliest : Date); end_of_the_end -> (?latest_start : Date) ..\""
+    , ("its spans are records with their bounds",  timeFailsWith "expectedRefinement = \"Record begin_of_the_begin \\8614 (?earliest : Date); end_of_the_end \\8614 (?latest_start : Date) ..\""
                                                                  "time/between \"1848-08-01\" (time/year \"1848\")")
     , ("day is a day, to its last second",         timeToJSON "time/day \"1832-01-23\""
                                                               "1832-01-23T00:00:00Z" "1832-01-23T23:59:59Z")
@@ -229,7 +229,7 @@ actor = Group "linked-art/actor: people and groups"
     , ("active is a professional Activity",        stdToJSON "let g : Document =\n  actor/active (time/year_range \"1625\" \"1669\")\n"
                                                              "{\"type\": \"Activity\", \"classified_as\": [{\"id\": \"http://vocab.getty.edu/aat/300393177\", \"type\": \"Type\", \"_label\": \"Professional Activity\"}], \"timespan\": {\"type\": \"TimeSpan\", \"begin_of_the_begin\": \"1625-01-01T00:00:00Z\", \"end_of_the_end\": \"1669-12-31T23:59:59Z\"}}")
     , ("contact points are Identifiers",           stdToJSON (classified <> doc' [ "k = ids_of (kinds_of [ actor/street_address \"a\" | actor/telephone \"b\" | actor/email \"c\" ])"
-                                                                        , "t = (actor/email \"c\") | Record type -> ?t .. = [ t ]", "                      | otherwise = [ ]" ])
+                                                                        , "t = (actor/email \"c\") | Record type ↦ ?t .. = [ t ]", "                      | otherwise = [ ]" ])
                                                              "{\"k\": [\"http://vocab.getty.edu/aat/300386983\", \"http://vocab.getty.edu/aat/300435688\", \"http://vocab.getty.edu/aat/300435686\"], \"t\": [\"Identifier\"]}")
     , ("linked-art/actor exports these only",             stdFailsWith "exports: active, email, family_name, gender, given_name, middle_name, street_address, telephone."
                                                                 "let g : Document =\n  actor/nope\n")

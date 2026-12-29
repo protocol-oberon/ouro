@@ -79,7 +79,7 @@ offside = Group "ML parser: the offside rule"
     , ("two pairs on one line, no ; between",     refused "line 1, col 15" "Items on one line are separated by ;" "let r = a = 1 b = 2")
     , ("and in an array",                         refused "line 2, col 15" "Items on one line are separated by ;" (ml [ "let out : Document =", "  r = [ a = 1 b = 2 ]" ]))
     , ("in ( ), no ; between pairs",              refused "line 2, col 14" "Items on one line are separated by ;" (ml [ "let out : Document =", "  r = (a = 1 b = 2)" ]))
-    , ("nor between a type's maplets",            refused "line 1, col 31" "Items on one line are separated by ;" "let f (r : Record a -> Number b -> Text ..) = r")
+    , ("nor between a type's maplets",            refused "line 1, col 30" "Items on one line are separated by ;" "let f (r : Record a ↦ Number b ↦ Text ..) = r")
     , ("nor between a where's bindings",          refused "line 3, col 15" "Items on one line are separated by ;" (ml [ "let out : Document =", "  r = x + y", "  where x = 1 y = 2" ]))
     , ("a record nested on its line, no ( )",     refused "line 2, col 7" "A record in a value on its line is written in ( )" (ml [ "let out : Document =", "  r = x = (a = 1; b = 2); c = 3" ]))
     , ("a definition right of column 1",          refused "line 2, col 3" "a module's definitions begin at column 1" (ml [ "let a = 1", "  let b = 2" ]))
@@ -210,7 +210,7 @@ expressions = Group "ML parser: expressions"
                                                              , "  e = [ \"a\" | false ] | [ \"a\" | true ] = 1", "                        | otherwise = 0"
                                                              , "  f = [ ] | [ ] = \"none\"", "          | otherwise = \"some\"" ])
                                                          "{\"d\": 1, \"e\": 0, \"f\": \"none\"}")
-    , ("a record type with a binder",             writes (ml [ "let out : Document =", "  r = (a = 1)", "        | Record a -> ?v .. = v", "        | otherwise = 0" ]) "{\"r\": 1}")
+    , ("a record type with a binder",             writes (ml [ "let out : Document =", "  r = (a = 1)", "        | Record a ↦ ?v .. = v", "        | otherwise = 0" ]) "{\"r\": 1}")
     , ("a case asserted, its type around it",     writes (ml [ "let out : Document =", "  r = (2 | Number = \"n\" | otherwise = \"o\") :: Text" ]) "{\"r\": \"n\"}")
 
       -- Ranges, assertions, questions
@@ -281,13 +281,21 @@ types = Group "ML parser: types"
                                                          "{\"a\": true, \"b\": true, \"c\": true}")
     , ("∪ ∩ ∖",                                   writes (ml [ "let out : Document =", "  a = 1 ∈ Number ∪ Text", "  b = 3 ∈ Gt 1 ∩ Lt 5", "  c = 3 ∈ Number ∖ 3" ])
                                                          "{\"a\": true, \"b\": true, \"c\": false}")
-    , ("a closed record type",                    writes (ml [ "let out : Document =", "  a = (k = 1) ∈ Record k -> Number", "  b = (k = 1; l = 2) ∈ Record k -> Number" ])
+    , ("a closed record type",                    writes (ml [ "let out : Document =", "  a = (k = 1) ∈ Record k ↦ Number", "  b = (k = 1; l = 2) ∈ Record k ↦ Number" ])
                                                          "{\"a\": true, \"b\": false}")
-    , ("an open one, ..",                         writes (ml [ "let out : Document =", "  r = (k = 1; l = 2) ∈ Record k -> Number .." ]) "{\"r\": true}")
-    , ("a record type down the page",             same (ml [ "let f (r : Record", "           a -> Number", "           b -> Text ..) = r" ])
-                                                       "let f (r : Record a -> Number; b -> Text ..) = r")
+    , ("an open one, ..",                         writes (ml [ "let out : Document =", "  r = (k = 1; l = 2) ∈ Record k ↦ Number .." ]) "{\"r\": true}")
+    , ("a maplet written |->, ↦ in ASCII",        same "let f (r : Record a |-> Number ..) = r" "let f (r : Record a ↦ Number ..) = r")
+    , ("a maplet written -> is refused at it",    refused "line 1, col 21" "-> is no sign in a type" "let f (r : Record a -> Number ..) = r")
+    , ("and so below a maplet written ↦",         refused "line 3, col 14" "-> is no sign in a type"
+                                                          (ml [ "let f (r : Record", "           a ↦ Number", "           b -> Text ..) = r" ]))
+    , ("and |> slipped for |->",                  refused "line 1, col 21" "|> gives a value to a function"
+                                                          "let f (r : Record a |> Number ..) = r")
+    , ("maplets written ↦ down the page",         same (ml [ "let f (r : Record", "           a ↦ Number", "           b |-> Text ..) = r" ])
+                                                       "let f (r : Record a ↦ Number; b ↦ Text ..) = r")
+    , ("a record type down the page",             same (ml [ "let f (r : Record", "           a ↦ Number", "           b ↦ Text ..) = r" ])
+                                                       "let f (r : Record a ↦ Number; b ↦ Text ..) = r")
     , ("Has a key",                               writes (ml [ "let out : Document =", "  r = (_label = \"x\") ∈ Has _label" ]) "{\"r\": true}")
-    , ("a binder in a parameter's type",          writes (ml [ "let f (r : Record a -> (?n : Number) ..) = n", "let out : Document =", "  r = f (a = 4)" ]) "{\"r\": 4}")
+    , ("a binder in a parameter's type",          writes (ml [ "let f (r : Record a ↦ (?n : Number) ..) = n", "let out : Document =", "  r = f (a = 4)" ]) "{\"r\": 4}")
     , ("a type variable, Latin or Greek",         writes (ml [ "let f (x : a) : a = x", "let g (x : α) : α = x", "let out : Document =", "  r = f 1", "  s = g 2" ])
                                                          "{\"r\": 1, \"s\": 2}")
     , ("a qualified type",                        writes (ml [ "let out : Document =", "  r = \"Amsterdam\" ∈ text/Contains \"dam\"" ]) "{\"r\": true}")
@@ -300,11 +308,11 @@ types = Group "ML parser: types"
                                                                 , "  r = [ 1 | 2 ] ∈ Sized 2", "  s = [ 1 ] ∈ Sized 2" ]) "{\"r\": true, \"s\": false}")
     , ("a type as a refinement's argument",       writes (ml [ "refinement Vector (p : Refinement) (n : Natural) = Array p ∩ Size n", "let out : Document ="
                                                              , "  r = [ 1 | 2 ] ∈ Vector Number 2", "  s = [ \"a\" ] ∈ Vector Number 1" ]) "{\"r\": true, \"s\": false}")
-    , ("a record type's maplets one a line, a doc first", writes (ml [ "refinement Named =", "  doc \"A name.\"", "  Record type    -> \"Name\""
-                                                                     , "         content -> Line", "         ..", "let out : Document ="
+    , ("a record type's maplets one a line, a doc first", writes (ml [ "refinement Named =", "  doc \"A name.\"", "  Record type    ↦ \"Name\""
+                                                                     , "         content ↦ Line", "         ..", "let out : Document ="
                                                                      , "  r = (type = \"Name\"; content = \"x\") ∈ Named" ]) "{\"r\": true}")
-    , ("a binder in a set-builder's record type", writes (ml [ "import std/text", "refinement Aat-Term =", "  <t ∈ Record id   -> (?i : Uri)"
-                                                             , "              type -> \"Type\" ..", "     : text/starts_with i \"http://vocab.getty.edu/aat/\">"
+    , ("a binder in a set-builder's record type", writes (ml [ "import std/text", "refinement Aat-Term =", "  <t ∈ Record id   ↦ (?i : Uri)"
+                                                             , "              type ↦ \"Type\" ..", "     : text/starts_with i \"http://vocab.getty.edu/aat/\">"
                                                              , "let out : Document =", "  r = (id = \"http://vocab.getty.edu/aat/300033618\"; type = \"Type\") ∈ Aat-Term" ])
                                                          "{\"r\": true}")
     , ("parentheses group a type",                writes (ml [ "let out : Document =", "  r = [ 1 ] ∈ Array (Number ∪ Text)" ]) "{\"r\": true}")
@@ -361,7 +369,7 @@ reservedWords = Group "ML parser: the words reserved for the forms to come"
     , ("a parameter named members",               refused "line 1, col 7" "'members' is reserved for the form to come, the plural of the" "let f members = 1")
     , ("or typed",                                refused "line 1, col 8" "'members' is reserved" "let f (members : Array) = 1")
     , ("a where binding named absurd",            refused "line 3, col 9" "'absurd' is reserved for the form to come, absurd, the branch no value reaches" (ml [ "let r =", "  x", "  where absurd = 1", "        x = 2" ]))
-    , ("a binder named establish",                refused "line 1, col 24" "'establish' is reserved" "let f (r : Record k -> ?establish ..) = 1")
+    , ("a binder named establish",                refused "line 1, col 23" "'establish' is reserved" "let f (r : Record k ↦ ?establish ..) = 1")
     , ("a fn's parameter named admitted",         refused "line 1, col 23" "'admitted' is reserved" "let f = map [ 1 ] (fn admitted => 1)")
     , ("or typed",                                refused "line 1, col 24" "'admitted' is reserved" "let f = map [ 1 ] (fn (admitted : Number) => 1)")
     , ("a function named doctest",                refused "line 1, col 5" "'doctest' is reserved" "let doctest = 1")
@@ -369,7 +377,7 @@ reservedWords = Group "ML parser: the words reserved for the forms to come"
     , ("or negate",                               refused "line 1, col 5" "'negate' is reserved" "let negate = 1")
     , ("or rec, for let rec and refinement rec",  refused "line 1, col 5" "'rec' is reserved for the form to come, let rec" "let rec = 1")
     , ("a name suggested in its place",           refused "line 1, col 5" "name it otherwise, group_members" "let members g = g")
-    , ("a key may be one",                        writes (ml [ "let f (r : Record members -> ?m ..) = m", "let out : Document =", "  the = 1", "  r = f (members = 2)", "  s = (members = 1) ∈ Has members" ])
+    , ("a key may be one",                        writes (ml [ "let f (r : Record members ↦ ?m ..) = m", "let out : Document =", "  the = 1", "  r = f (members = 2)", "  s = (members = 1) ∈ Has members" ])
                                                          "{\"the\": 1, \"r\": 2, \"s\": true}")
     , ("as may a longer name",                    writes (ml [ "let the_one = 1", "let out : Document =", "  r = the_one" ]) "{\"r\": 1}")
     ]

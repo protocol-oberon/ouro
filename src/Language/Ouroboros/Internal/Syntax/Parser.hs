@@ -89,6 +89,8 @@ data Layout
     | PairsOnOneLine
     | RecordNestedOnLine
     | ValueMissing
+    | MapletArrow
+    | MapletThread
     | OffsideLine Pos Pos  -- last, so where another of these is raised at the same place, it is shown
     deriving (Eq, Ord, Show)
 
@@ -120,6 +122,11 @@ instance ShowErrorComponent Layout where
         ValueMissing
             -> "This = has no value after it. A key's value is written on its line, a = 1, or as a record's lines "
                    <> "below it, deeper than the key."
+        MapletArrow
+            -> "A maplet's sign is ↦, or |-> in ASCII: Record title ↦ Text. -> is no sign in a type."
+        MapletThread
+            -> "A maplet's sign is ↦, or |-> in ASCII: Record title ↦ Text. |> gives a value to a function, "
+                   <> "and is no sign in a type."
         OffsideLine found item
             -> "This line is at column " <> show (unPos found) <> ", but it goes on the item above it, which begins at column "
                    <> show (unPos item) <> ", and a line going on an item stands right of its column. Perhaps move it right of column "
@@ -455,11 +462,11 @@ misaligned ref c0 lastBegun = do
     where
     succeeds p = (True <$ lookAhead (try p)) <|> pure False
 
--- What begins an item: include, a pair's key =, or a maplet's key ->
+-- What begins an item: include, a pair's key =, or a maplet's key ↦
 beginsItem :: Parsec Layout Text ()
 beginsItem = void (string "include" <* notFollowedBy (satisfy identChar))
          <|> try beginsPair
-         <|> void (keyWritten *> sc *> string "->")
+         <|> void (keyWritten *> sc *> (string "↦" <|> string "|->" <|> string "->"))
 
 -- A pair's key =, but not ==, nor =>
 beginsPair :: Parsec Layout Text ()
@@ -486,7 +493,7 @@ semicolonForgotten = do
 -- Words and signs
 
 operatorChars :: [Char]
-operatorChars = "=:|<>+-*/!∩∪∖∈."
+operatorChars = "=:|<>+-*/!∩∪∖∈.↦"
 
 -- A sign. One of operator's characters is never the start of a longer operator, = of ==; a
 -- bracket is no operator's, so ) closes whatever follows it, a set-builder's > among them
@@ -496,6 +503,19 @@ sym s = void (token' (try (string s <* whole)))
     whole = case T.all (`elem` operatorChars) s of
         True  -> notFollowedBy (oneOf operatorChars)
         False -> pure ()
+
+-- A maplet's sign, k ↦ T: ↦, or |-> its ASCII spelling, read before | and |> could be, as
+-- neither is followed by -
+mapletSign :: Parser ()
+mapletSign = sym "↦" <|> sym "|->"
+
+-- A sign written where a maplet's goes, refused there: ->, and |> slipped for |->
+mapletSlip :: Parser a
+mapletSlip = do
+    offset <- lift getOffset
+    choice
+        [ sym "->" *> lift (refuseAt offset MapletArrow)
+        , sym "|>" *> lift (refuseAt offset MapletThread) ]
 
 keywords :: [Text]
 keywords = [ "let", "refinement", "import", "export", "include", "doc", "prose", "fn", "λ", "where", "with"
@@ -1126,7 +1146,7 @@ asserted = do
     case (written, e) of
         (Nothing, _) -> pure e
         -- empty :: T: the empty value of T's kind, made so, and T asserted of it where T says more
-        -- than its kind, Record k -> P failing for the key it lacks
+        -- than its kind, Record k ↦ P failing for the key it lacks
         (Just t, S.Symbol _ mark) | mark == emptyMark
             -> case emptyOf t of
                    Nothing                       -> lift (refuseAt offset EmptyTagUnread)
@@ -1224,7 +1244,7 @@ operatorToken = do
     guard (written `notElem` structural)
     pure written
     where
-    structural = ["=", "->", "=>", "::", ":", "..", "---", "∈"]
+    structural = ["=", "->", "↦", "=>", "::", ":", "..", "---", "∈"]
 
 -- The ASCII operator characters as listed, | among none of them, it separating; and beyond ASCII,
 -- Unicode's mathematical symbols, ∪ ∩ ⊕, but ∈, the word in's sign
@@ -1439,11 +1459,11 @@ appliedType = do
                  [] -> f
                  _  -> S.Form pos (f : args) ]
     where
-    -- 'key ->' begins a record type's next maplet, and 'key =' a record's next pair, never an
+    -- 'key ↦' begins a record type's next maplet, and 'key =' a record's next pair, never an
     -- argument; in a definition's header no pair follows, its = the body's
     typeArgument = do
       pairs <- asks pairsAhead
-      notFollowedBy (try (key >> (sym "->" <|> (guard pairs *> sym "="))))
+      notFollowedBy (try (key >> (mapletSign <|> sym "->" <|> (guard pairs *> sym "="))))
       choice
         [ uncurry S.Symbol <$> typeName
         , do p <- here; S.Literal p . S.Str <$> stringLiteral
@@ -1479,7 +1499,7 @@ typeAtom = choice
       -- ( and no binder after it opens a type, so an error inside is the inner type's, where it is
     , sym "(" *> typeExpr <* sym ")" ]
 
--- Record, then its maplets, key -> Type, one a line and aligned, and .. last if it is open: the
+-- Record, then its maplets, key ↦ Type, one a line and aligned, and .. last if it is open: the
 -- records with exactly these keys, or with .. at least them, the Lisp's (record <k ↦ p> …),
 -- which is always open. A closed one is marked (%closed (record …)). Record alone is every record.
 recordType :: Parser S.Expr
@@ -1501,11 +1521,11 @@ recordType = do
         , pure <$> openEnd ]
 
     maplet = do
-        (pos, k) <- try (key <* lookAhead (sym "->"))
-        sym "->"
+        (pos, k) <- try (key <* lookAhead (mapletSign <|> sym "->" <|> sym "|>"))
+        mapletSign <|> mapletSlip
         ty <- typeExpr
         pure (Just (S.Form pos [S.Symbol pos "at", S.Symbol pos k, ty]))
-    -- .., right before a set-builder's > too, <r ∈ Record : r ∈ Record k -> Text ..>
+    -- .., right before a set-builder's > too, <r ∈ Record : r ∈ Record k ↦ Text ..>
     openEnd = Nothing <$ token' (try (string ".." <* notFollowedBy (oneOf (filter (/= '>') operatorChars))))
 
 -- (?n : T): a value of T, named n where the type is checked

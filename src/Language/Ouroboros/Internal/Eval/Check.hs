@@ -150,7 +150,7 @@ checkValue ev role ty typePos pos evaluatedVal = case ty of
                Nothing    -> notIn [] Nothing mempty
                Just items -> everyElement element (zip [1 :: Int ..] items)
 
-    -- Record k -> p: a record with these keys, each value in its type: the keys are asked in
+    -- Record k ↦ p: a record with these keys, each value in its type: the keys are asked in
     -- the order written, and the first missing or outside is named; closed, no other key, the
     -- first the type does not list named after them
     R.RecordOf openness pairs

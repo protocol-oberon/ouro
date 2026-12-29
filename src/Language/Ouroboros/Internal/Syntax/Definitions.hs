@@ -111,7 +111,7 @@ checkParams pos params = do
     case [ (tPos, name) | S.Param _ (Just (tPos, ty)) _ <- params, name <- R.strayBinders ty ] of
         (tPos, name) : _ -> lexicalError ("The binder ?" <> name <> " names no one value.")
                             & withBlurb ( "A binder names a part found where its type holds: at a maplet's key or position, "
-                                       <> "Record _label -> ?l ... Under ∪ either side may be the one that holds, under Array p every "
+                                       <> "Record _label ↦ ?l ... Under ∪ either side may be the one that holds, under Array p every "
                                        <> "element is one, and the right of ∖ never holds, so a binder there names nothing." )
                             & OuroError tPos
                             & Left
@@ -123,7 +123,7 @@ checkParams pos params = do
             = Right ()
         | otherwise
             = lexicalError "A parameter in parentheses is a pattern, but this one binds nothing."
-              & withBlurb "A case names a value's parts with binders: x | [ ?a | ?b ] = … for an Array, x | Record k -> ?v .. = … for a Record."
+              & withBlurb "A case names a value's parts with binders: x | [ ?a | ?b ] = … for an Array, x | Record k ↦ ?v .. = … for a Record."
               & OuroError (S.exprPos pattern)
               & Left
 

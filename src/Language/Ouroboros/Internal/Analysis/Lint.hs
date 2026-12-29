@@ -267,7 +267,7 @@ lintPatterns = \case
         other
             -> lintPatterns other
 
-    asked = "a type asked of the record: r | Record k -> ?v .. = …"
+    asked = "a type asked of the record: r | Record k ↦ ?v .. = …"
 
 
 -- A parameter written as a record pattern, typed or not
@@ -281,7 +281,7 @@ recordParameter = \case
         | otherwise
         -> []
     where
-    typed = "a binder in the parameter's type: (r : Record k -> ?v ..)"
+    typed = "a binder in the parameter's type: (r : Record k ↦ ?v ..)"
 
 
 -- A record pattern without a ?..rest hole, which a record type with binders says exactly

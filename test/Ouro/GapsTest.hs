@@ -64,7 +64,7 @@ openGaps = Group "Known gaps: open, as they behave today"
           ["'loop' calls itself", "a recursive function call", "through map"])
     , ("gap 144: a record type inside a union is rendered without its parentheses", withTests 1 . property $
           R.renderType (R.Union (R.RecordOf R.Closed [("begin", year), ("end", year)]) (R.RecordOf R.Closed [("end", year)]))
-              === "Record begin -> Year; end -> Year ∪ Record end -> Year")
+              === "Record begin ↦ Year; end ↦ Year ∪ Record end ↦ Year")
     , ("gap 143: a conserving call's result outside is blamed on the assertion, its conservation on the body", mlFails (ml
           [ "refinement Year ="
           , "  doc \"A year between 1000 and 2100.\""
@@ -87,14 +87,14 @@ openGaps = Group "Known gaps: open, as they behave today"
           , "let out : Document ="
           , "  r = 1" ]) "{\"r\": 1}")
     , ("gap 135: a refinement and a procedure differing only in case are one name defined twice", mlFails (ml
-          [ "refinement Produced = Record produced_by -> (Record ..) .."
-          , "let produced (o : Record produced_by -> (?p : a) ..) : a = p"
+          [ "refinement Produced = Record produced_by ↦ (Record ..) .."
+          , "let produced (o : Record produced_by ↦ (?p : a) ..) : a = p"
           , "let out : Document ="
           , "  r = 1" ]) ["defined more than once"])
     , ("gap 134: a refusal writes a type variable a as A", mlFails (ml
-          [ "let ts (p : Record timespan -> (?t : a) ..) : a = t"
+          [ "let ts (p : Record timespan ↦ (?t : a) ..) : a = t"
           , "let out : Document ="
-          , "  r = ts (label = 1)" ]) ["expectedRefinement = \"Record timespan -> (?t : A) ..\""])
+          , "  r = ts (label = 1)" ]) ["expectedRefinement = \"Record timespan \\8614 (?t : A) ..\""])
     , ("gap 129: a constant nothing uses holds an error, unreported", mlCompiles (ml
           [ "let unused = 1 :: Text"
           , "let out : Document ="
@@ -105,13 +105,13 @@ openGaps = Group "Known gaps: open, as they behave today"
           , "  where unused = 1 :: Text" ]) ["expectedRefinement = \"Text\""])
     , ("gap 128: a closed record type's last key takes a ∪ after it, so the second record is no branch", mlCompiles (ml
           [ "refinement Two ="
-          , "  Record leaf -> Number ∪ Record other -> Text"
+          , "  Record leaf ↦ Number ∪ Record other ↦ Text"
           , "let out : Document ="
           , "  a = (other = \"x\") ∈ Two"
           , "  b = (leaf = (other = \"x\")) ∈ Two" ]) "{\"a\": false, \"b\": true}")
     , ("gap 128: in ( ), each record is a branch", mlCompiles (ml
           [ "refinement Two ="
-          , "  (Record leaf -> Number) ∪ (Record other -> Text)"
+          , "  (Record leaf ↦ Number) ∪ (Record other ↦ Text)"
           , "let out : Document ="
           , "  a = (other = \"x\") ∈ Two" ]) "{\"a\": true}")
     , ("gap 127: a module path's empty part is refused as an unexpected '/', the empty part unnamed",
@@ -139,11 +139,11 @@ openGaps = Group "Known gaps: open, as they behave today"
     , ("gap 119: a chained ∖ is refused as an unexpected sign, its rule unsaid",
           refusedWith "line 1, col 25" "unexpected '\\8726'" "let f (x : Value ∖ Text ∖ Number) = x")
     , ("gap 118: a record type naming a key twice is refused as no type, at its first column, the key unnamed",
-          refusedWith "line 1, col 12" "This is not a type." "let f (r : Record k -> Text; k -> Number) = r")
+          refusedWith "line 1, col 12" "This is not a type." "let f (r : Record k ↦ Text; k ↦ Number) = r")
     , ("gap 116: parts read by a case's value, an argument, are not seen to go down", mlFails (ml
           [ "refinement Labelled ="
           , "  doc \"d\""
-          , "  <r ∈ Record : forall (r | Record part -> ?ps .. = ps | otherwise = [ ]) (fn p => p ∈ Labelled)>"
+          , "  <r ∈ Record : forall (r | Record part ↦ ?ps .. = ps | otherwise = [ ]) (fn p => p ∈ Labelled)>"
           , "let out : Document ="
           , "  a = (part = [ ]) ∈ Labelled" ]) ["might never finish"])
     , ("gap 104: a type naming the caller's refinement, given to another module's function, is not found there", mlFails (ml
@@ -152,7 +152,7 @@ openGaps = Group "Known gaps: open, as they behave today"
           , "  r = filter [ 50 | \"a\" ] (asks (Big ∪ Text))" ]) ["No refinement of this module, and no built-in refinement, is named 'Big'"])
     , ("gap 93: a number has no minus, -1",        mlFailsToParse "let g : Document =\n  a = -1\n")
     , ("gap 88: a parameter typed by the type of its own name, (root : Root), is refused", mlFails (ml
-          [ "refinement Root = Record id -> Text .."
+          [ "refinement Root = Record id ↦ Text .."
           , "let f (root : Root) : Text = \"a root\""
           , "let out : Document ="
           , "  one = f (id = \"x\")" ]) ["names it"])
@@ -309,11 +309,11 @@ fixedGaps = Group "Known gaps: fixed, as they behave now and no longer"
           , "let out : Document ="
           , "  null = null_result" ]) "{\"null\": 1}")
     , ("gap 145 (was): an error inside a parenthesised type is reported at its parenthesis",
-          fixedGap $ refusedWith "line 1, col 29" "(Array" "let f (p : Record makers -> (Array Text ∩ <0 -> Text>) ..) = 1")
+          fixedGap $ refusedWith "line 1, col 28" "(Array" "let f (p : Record makers ↦ (Array Text ∩ <0 ↦ Text>) ..) = 1")
     , ("gap 145 (fixed): an error inside a parenthesised type is reported where it is",
-          refusedWith "line 1, col 43" "<0 -> " "let f (p : Record makers -> (Array Text ∩ <0 -> Text>) ..) = 1")
+          refusedWith "line 1, col 42" "<0 \\8614 " "let f (p : Record makers ↦ (Array Text ∩ <0 ↦ Text>) ..) = 1")
     , ("gap 145 (fixed): and a type in parentheses after a key is read",
-          mlCompiles (ml [ "let f (p : Record makers -> (Array Text ∩ Size (Gt 0)) ..) : Number = 1"
+          mlCompiles (ml [ "let f (p : Record makers ↦ (Array Text ∩ Size (Gt 0)) ..) : Number = 1"
                          , "let out : Document ="
                          , "  a = f (makers = [ \"Rembrandt\" ])" ]) "{\"a\": 1}")
     , ("a parameter named alone in a later one's type is shown as the caller's value", mlFails (ml
@@ -341,7 +341,7 @@ fixedGaps = Group "Known gaps: fixed, as they behave now and no longer"
           , "  Integer ∩ Gt 999 ∩ Lt 2101"
           , "refinement Work ="
           , "  doc \"A work, with its year.\""
-          , "  Record year -> Year"
+          , "  Record year ↦ Year"
           , "let out : Document ="
           , "  a = (year = 18930) :: Work" ]) "A year between 1000 and 2100.")
     , ("gap 141 (was): nor inside an array's type", fixedGap $ mlFailsWithout (ml
@@ -356,7 +356,7 @@ fixedGaps = Group "Known gaps: fixed, as they behave now and no longer"
           , "  Integer ∩ Gt 999 ∩ Lt 2101"
           , "refinement Work ="
           , "  doc \"A work, with its year.\""
-          , "  Record year -> Year"
+          , "  Record year ↦ Year"
           , "let out : Document ="
           , "  a = (year = 18930) :: Work" ])
           ["Work: A work, with its year.\\nYear: A year between 1000 and 2100."])
@@ -370,10 +370,10 @@ fixedGaps = Group "Known gaps: fixed, as they behave now and no longer"
           [ "import std/array"
           , "refinement Classified (term : Text) ="
           , "  doc \"A record classified as the term.\""
-          , "  <r ∈ Record classified_as -> ?terms .. : array/contains terms term>"
+          , "  <r ∈ Record classified_as ↦ ?terms .. : array/contains terms term>"
           , "refinement Painting ="
           , "  doc \"A work classified as a painting.\""
-          , "  Record title -> Text .. ∩ Classified \"painting\""
+          , "  Record title ↦ Text .. ∩ Classified \"painting\""
           , "let out : Document ="
           , "  a = (title = \"Olympia\"; classified_as = [ \"print\" ]) :: Painting" ])
           [ "Painting: A work classified as a painting.\\n"
@@ -641,11 +641,11 @@ fixedGaps = Group "Known gaps: fixed, as they behave now and no longer"
     , ("gap 87 (fixed): an export names a refinement as a type", mlCompiles exportsTitled "{\"titled\": true}")
     , ("gap 87 (fixed): and the printer writes it so", printsWith exportsTitled "export Titled\n")
     , ("gap 85 (fixed): in a set-builder, x ∈ Has k and x ∈ ( … ) is read", mlCompiles (ml
-          [ "refinement P = <w ∈ Record : w ∈ Has a and w ∈ (Record a -> Number ..)>"
+          [ "refinement P = <w ∈ Record : w ∈ Has a and w ∈ (Record a ↦ Number ..)>"
           , "let out : Document ="
           , "  r = (a = 1) ∈ P" ]) "{\"r\": true}")
     , ("gap 85 (was): in a set-builder, x ∈ Has k and x ∈ ( … ) is refused", fixedGap $ mlFailsToParse (ml
-          [ "refinement P = <w ∈ Record : w ∈ Has a and w ∈ (Record a -> Number ..)>" ]))
+          [ "refinement P = <w ∈ Record : w ∈ Has a and w ∈ (Record a ↦ Number ..)>" ]))
     , ("gap 84 (fixed): a boolean is read in a type", mlCompiles (ml
           [ "let f (x : true) = x"
           , "let out : Document ="
@@ -889,7 +889,7 @@ year = R.Named (R.RDefined "year")
 -- A set-builder whose type ends in .. right before its >
 openBeforeClose :: T.Text
 openBeforeClose = ml
-    [ "refinement Labelled = <r ∈ Record : r ∈ Record label -> Text ..>"
+    [ "refinement Labelled = <r ∈ Record : r ∈ Record label ↦ Text ..>"
     , "let out : Document ="
     , "  r = (label = \"a\") ∈ Labelled" ]
 
@@ -904,8 +904,8 @@ nameTree :: T.Text
 nameTree = ml
     [ "refinement Name-Tree ="
     , "  doc \"A Name, whose parts are Names.\""
-    , "  <n ∈ Record type -> \"Name\"; content -> Text .."
-      <> " ∪ Record type -> \"Name\"; part -> (Array Name-Tree) .. : true>"
+    , "  <n ∈ Record type ↦ \"Name\"; content ↦ Text .."
+      <> " ∪ Record type ↦ \"Name\"; part ↦ (Array Name-Tree) .. : true>"
     , "let g : Document ="
     , "  r = (type = \"Name\"; part = [ (type = \"Name\"; content = \"Manet\") ]) :: Name-Tree" ]
 
@@ -931,7 +931,7 @@ labelledAsked :: T.Text
 labelledAsked = ml
     [ "refinement Labelled ="
     , "  doc \"d\""
-    , "  <r ∈ Record label -> ?l .. : (l :: Text) == \"x\">"
+    , "  <r ∈ Record label ↦ ?l .. : (l :: Text) == \"x\">"
     , "let g : Document ="
     , "  r = (label = 1) ∈ Labelled" ]
 
@@ -951,6 +951,6 @@ vectors = ("vector", ml
 exportsTitled :: T.Text
 exportsTitled = ml
     [ "export Titled"
-    , "refinement Titled = Record _label -> Text .."
+    , "refinement Titled = Record _label ↦ Text .."
     , "let out : Document ="
     , "  titled = (_label = \"A\") ∈ Titled" ]

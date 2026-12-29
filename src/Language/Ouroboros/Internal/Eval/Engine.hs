@@ -1339,7 +1339,7 @@ hasKey key keyPos = \case
 oneKey :: SourcePos -> OuroError
 oneKey pos =
     lexicalError "has reads one key: has r k."
-    & withBlurb ( "A nested key is asked with a nested type, r ∈ Record a -> Has b .., and an Array's element "
+    & withBlurb ( "A nested key is asked with a nested type, r ∈ Record a ↦ Has b .., and an Array's element "
                <> "with a case, xs | [ ?first | ?..rest ] = …." )
     & OuroError pos
 

@@ -1,6 +1,6 @@
 refinement Painting =
   doc "A painting: a HumanMadeObject, classified."
-  <w ∈ Record : w ∈ (Record type -> "HumanMadeObject" ..) and w ∈ Has classified_as>
+  <w ∈ Record : w ∈ (Record type ↦ "HumanMadeObject" ..) and w ∈ Has classified_as>
 
 let g : Document =
   r = (type = "HumanMadeObject"; classified_as = [ "painting" ]) :: Painting
