@@ -15,12 +15,12 @@ refinement Year =
 
 refinement Work =
   doc "A work, with its title, maker and year."
-  Record title -> Text
-         maker -> Text
-         year  -> Year
+  Record title ↦ Text
+         maker ↦ Text
+         year  ↦ Year
 
 (* A work's caption, its title and maker read by binders *)
-let caption (work : Record title -> ?t; maker -> ?m ..) : Text = t ++ ", by " ++ m
+let caption (work : Record title ↦ ?t; maker ↦ ?m ..) : Text = t ++ ", by " ++ m
 
 let works : Array Work = [ title = "Olympia"
                            maker = "Édouard Manet"
@@ -65,7 +65,7 @@ Error [TYP0002]: Refinement Failed
    │                          in:        the result of works
    │                          blaming:   works (assuming the requirement is correct)
    │                          └─ element 2: Work
-   │                            └─ Work asks: Record title -> Text; maker -> Text; year -> Year
+   │                            └─ Work asks: Record title ↦ Text; maker ↦ Text; year ↦ Year
    │                              └─ key year: Year
    │                                └─ Year asks: Integer ∩ Gt 999 ∩ Lt 2101
    │                                  └─ the value: Lt 2101, given a number
@@ -83,7 +83,7 @@ Where a Haskell type narrows `forall a.` with constraints, `forall a. (Titled a,
 
 In Ouro types are terms, written in the same language as the values they confine: they can be built, combined and passed just as values are, and a value outside its type is assigned blame where it is required.
 
-Ouro is **μ-typed**: a type is a formula over the document its value sits in, read as in the modal μ-calculus, the document's records its states and their keys the paths between them. `Work` holds of a record whose `title` leads to a text and whose `year` leads to a `Year`, and, being closed, from which no other key leads; a type that names itself, `Record _label -> Text; part -> Array Labelled ..`, holds of every part however deep, the μ being that fixed point. Each document is checked against those formulas as it is made.
+Ouro is **μ-typed**: a type is a formula over the document its value sits in, read as in the modal μ-calculus, the document's records its states and their keys the paths between them. `Work` holds of a record whose `title` leads to a text and whose `year` leads to a `Year`, and, being closed, from which no other key leads; a type that names itself, `Record _label ↦ Text; part ↦ Array Labelled ..`, holds of every part however deep, the μ being that fixed point. Each document is checked against those formulas as it is made.
 
 ## Types as Sets
 
@@ -96,7 +96,7 @@ refinement Maker =
 
 refinement Early =
   doc "A work made before 1800."
-  <w ∈ Record year -> ?y .. : y < 1800>
+  <w ∈ Record year ↦ ?y .. : y < 1800>
 
 refinement Modern =
   doc "A dated work made from 1800 on."
@@ -180,13 +180,13 @@ Ouro has no `null`. Absence is never a value: a key is left out, and the types s
 Nor does a typed function have a domain it does not state: its parameters' types are its domain. A function reads the parts of a record through its parameter's type, never by a getter that might find nothing, so a record without the key is refused at the call, the caller blamed, before the body runs:
 
 ```ouro
-let caption (work : Record title -> ?t ..) : Text = t
+let caption (work : Record title ↦ ?t ..) : Text = t
 ```
 
 ```text
    │   a = caption (maker = "Manet")
    │               ^
-   │               required:  Record title -> ?t ..
+   │               required:  Record title ↦ ?t ..
    │               given:     a record without title
    │               in:        the 1st argument of caption
    │               blaming:   the caller (assuming the requirement is correct)
@@ -200,17 +200,17 @@ The built-ins state their domains the same way: `/` takes a non-zero divisor, an
 A record type lists its keys and the type of each value. It is closed: a record with a key it does not list is outside it, and the error names the key.
 
 ```ouro
-let circa_span = (begin = 1640; end = 1642; circa = true) :: Record begin -> Year; end -> Year
+let circa_span = (begin = 1640; end = 1642; circa = true) :: Record begin ↦ Year; end ↦ Year
 ```
 
 ```text
-   │ let circa_span = (begin = 1640; end = 1642; circa = true) :: Record begin -> Year; end -> Year
+   │ let circa_span = (begin = 1640; end = 1642; circa = true) :: Record begin ↦ Year; end ↦ Year
    │                  ^
-   │                  required:  Record begin -> Year; end -> Year
+   │                  required:  Record begin ↦ Year; end ↦ Year
    │                  given:     a record with circa
    │                  in:        an assertion
    │                  blaming:   the assertion
-   │                  └─ key circa, not in the type: Record begin -> Year; end -> Year
+   │                  └─ key circa, not in the type: Record begin ↦ Year; end ↦ Year
 ```
 
 `..` opens it to other keys, so a type can say only what it needs and leave the rest to the data. Types nest as the data does: a record within a record, an array of records, its length bounded, and a set of shapes any of which will do.
@@ -218,12 +218,12 @@ let circa_span = (begin = 1640; end = 1642; circa = true) :: Record begin -> Yea
 ```ouro
 refinement Span =
   doc "A span of years: both ends, or either one."
-  (Record begin -> Year; end -> Year) ∪ (Record begin -> Year) ∪ (Record end -> Year)
+  (Record begin ↦ Year; end ↦ Year) ∪ (Record begin ↦ Year) ∪ (Record end ↦ Year)
 
 refinement Production =
   doc "A production: who made the work, and when."
-  Record carried_out_by -> Array (Record _label -> Text ..) ∩ Size (Gt 0)
-         timespan       -> Span
+  Record carried_out_by ↦ Array (Record _label ↦ Text ..) ∩ Size (Gt 0)
+         timespan       ↦ Span
          ..
 
 let night_watch : Production =
@@ -231,7 +231,7 @@ let night_watch : Production =
   timespan       = (begin = 1640; end = 1642)
 ```
 
-A binder, `?x`, names a part a type reads, so a function takes what it needs from the data's shape rather than through a getter: `(work : Record title -> ?t ..)` binds `t` to the work's title.
+A binder, `?x`, names a part a type reads, so a function takes what it needs from the data's shape rather than through a getter: `(work : Record title ↦ ?t ..)` binds `t` to the work's title.
 
 ## Ontological Modelling with Types
 
@@ -246,11 +246,11 @@ import std/array
 
 refinement Work =
   doc "A work: something made, with a title."
-  Record title -> Text ..
+  Record title ↦ Text ..
 
 refinement Classified (term : Text) =
   doc "A record classified as the term."
-  <r ∈ Record classified_as -> ?terms .. : array/contains terms term>
+  <r ∈ Record classified_as ↦ ?terms .. : array/contains terms term>
 
 refinement Painting =
   doc "A work classified as a painting."
@@ -292,9 +292,9 @@ Classified "painting": A record classified as the term.
 
 | Sign              | Word                   | Means                                           | Example                           |
 |:------------------|:-----------------------|:------------------------------------------------|:----------------------------------|
-| `->`              |                        | maps to: a type at a key                        | `Record title -> Text`            |
-| `..`              |                        | a record type open to other keys                | `Record title -> Text ..`         |
-| `?x`              |                        | a binder, naming the part a type reads          | `Record title -> ?t ..`           |
+| `↦`               | `\|->` in ASCII        | maps to: a type at a key                        | `Record title ↦ Text`             |
+| `..`              |                        | a record type open to other keys                | `Record title ↦ Text ..`          |
+| `?x`              |                        | a binder, naming the part a type reads          | `Record title ↦ ?t ..`            |
 | `::`              |                        | asserts a value is in a type                    | `map works caption :: Array Text` |
 | `∈`               | `in`                   | asks whether a value is in a type               | `w ∈ Dated`                       |
 | `∩`               | `Intersect` *(0.10.x)* | the values in both types                        | `Integer ∩ Gt 0`                  |

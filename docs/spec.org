@@ -354,7 +354,7 @@ An /operator/ is a run of operator characters. The operator characters are =+ - 
 | ===           | a definition, a pair or a branch's result           |
 | =::=          | asserts a type of a value                           |
 | =:=           | gives a parameter's type                            |
-| =->=          | a maplet in a record type                           |
+| =↦=           | a maplet in a record type, =\vert{}->= in ASCII     |
 | =..=          | an open record type, other keys admitted            |
 | ~=>~          | a function's body                                   |
 | =---=         | separates an array's elements down the page         |
@@ -363,6 +363,8 @@ An /operator/ is a run of operator characters. The operator characters are =+ - 
 | =∩=, =∪=, =∖= | a type's intersection, union and difference, in a type |
 
 The other signs are punctuation: =( )= groups, =[ ]= makes an array, =|= separates elements and a case's branches, =;= separates items on one line, and =<= with =:= and =>= makes a set-builder.
+
+=↦= and =\vert{}->= are one sign, a maplet's, so no operator is =↦=. A maplet written with =->= is refused at the sign, its message naming =↦=. So is one written with =\vert{}>=.
 
 The built-in operators are:
 
@@ -476,7 +478,7 @@ type-atom       = record-type | type-ref | literal | binder
                 | "(" , binder , ":" , type , ")" | "(" , type , ")" ;
 record-type     = "Record" , [ block( maplet-line ) ] ;
 maplet-line     = maplet , { ";" , maplet } , [ ".." ] | ".." ;       (* .. last: open *)
-maplet          = key , "->" , type ;
+maplet          = key , ( "↦" | "|->" ) , type ;
 set-builder     = "<" , value-name , ( "∈" | "in" ) , type , ":" , expression , ">" ;
 
 (* ---- References: the names of Lexical structure, qualified ---- *)
@@ -842,7 +844,7 @@ A head is one of:
 
 - a type, =Gt 100=, asked as =∈= asks it. A value written as a head stands for its singleton, =| 3 = …=.
 
-- a record type with binders, =Record medium -> ?m ..=, its binders naming the parts the type read, in scope in the branch's result.
+- a record type with binders, =Record medium ↦ ?m ..=, its binders naming the parts the type read, in scope in the branch's result.
 
 - an array pattern, =[ ?x | ?..rest ]=. Each element is a binder, a literal matched by value, or an array pattern. =?..rest= is the rest of the array, last.
 
@@ -855,7 +857,7 @@ let grade (n : Number) : Text =
     | otherwise = "small"
 
 let medium_of (w : Record) : Text =
-  w | Record medium -> ?m .. = m
+  w | Record medium ↦ ?m .. = m
     | otherwise              = "unknown"
 
 let first_of (xs : Array) =
@@ -951,9 +953,9 @@ A value written in a type stands for its /singleton/, the type of that value alo
 
 - =Record= alone is every record.
 
-- =Record title -> Text= is /closed/: the records with exactly the key =title=, its value a text. A record with another key is outside it.
+- =Record title ↦ Text= is /closed/: the records with exactly the key =title=, its value a text. A record with another key is outside it.
 
-- =Record title -> Text ..= is /open/: the records with at least =title=, other keys allowed.
+- =Record title ↦ Text ..= is /open/: the records with at least =title=, other keys allowed.
 
 - =Has year= is the records with the key =year=, whatever its value.
 
@@ -967,8 +969,8 @@ let catalogue : Document =
   medium   = "oil" ∈ "oil" ∪ "tempera" ∪ "fresco"
   untexted = 3 ∈ Value ∖ Text
   titles   = [ "a" ] ∈ Array Text ∩ Size (Gt 0)
-  closed   = (title = "x"; year = 1) ∈ Record title -> Text
-  open     = (title = "x"; year = 1) ∈ Record title -> Text ..
+  closed   = (title = "x"; year = 1) ∈ Record title ↦ Text
+  open     = (title = "x"; year = 1) ∈ Record title ↦ Text ..
   dated    = (year = 1) ∈ Has year
 #+end_src
 
@@ -988,10 +990,10 @@ renders as:
 
 ** Binders
 
-A /binder/ names the part of a value a type reads. =?t= in =Record title -> ?t ..= is the value at =title=, and =(?t : Text)= names it and requires it to be in =Text=. A binder in a parameter's type is in scope in the body, and one in a case's head in the branch's result.
+A /binder/ names the part of a value a type reads. =?t= in =Record title ↦ ?t ..= is the value at =title=, and =(?t : Text)= names it and requires it to be in =Text=. A binder in a parameter's type is in scope in the body, and one in a case's head in the branch's result.
 
 #+begin_src ouro
-let title_of (r : Record title -> ?t ..) : Text = t
+let title_of (r : Record title ↦ ?t ..) : Text = t
 #+end_src
 
 ** Type variables
@@ -1002,7 +1004,7 @@ A value name in a type that names no value is a /type variable/. It states a /co
 
 =refinement= binds a type name to a refinement, written in one of two ways:
 
-- a type alone: =refinement Titled = Record title -> Text ..=.
+- a type alone: =refinement Titled = Record title ↦ Text ..=.
 
 - a /set-builder/, =<n ∈ Number : n > 10>=: the values of the domain, =Number=, for which the condition holds.
 
@@ -1017,7 +1019,7 @@ refinement Year =
 
 refinement Titled =
   doc "A record with a text title."
-  Record title -> Text ..
+  Record title ↦ Text ..
 
 refinement Above (floor : Number) =
   doc "A number above the floor given."
@@ -1039,7 +1041,7 @@ renders as:
 }
 #+end_src
 
-A refinement may name itself only below a key of its subject's type, as =part -> Array Name-Tree= does, so that its check ends.
+A refinement may name itself only below a key of its subject's type, as =part ↦ Array Name-Tree= does, so that its check ends.
 
 ** Dependent signatures
 
@@ -1049,7 +1051,7 @@ A procedure's =ended= is required to be no less than its =begun=, and so is the 
 
 #+begin_src ouro
 let span (begun : Integer) (ended : Geq begun)
-  : Record begun -> Integer; ended -> Geq begun
+  : Record begun ↦ Integer; ended ↦ Geq begun
   = begun = begun
     ended = ended
 
@@ -1249,7 +1251,7 @@ A value is checked part by part, into its elements and its keys, and through eac
 #+begin_src ouro
 refinement Dated =
   doc "A span of whole years."
-  Record begin -> Integer; ended -> Integer ..
+  Record begin ↦ Integer; ended ↦ Integer ..
 
 let span (d : Dated) = d
 
@@ -1269,7 +1271,7 @@ Error [TYP0002]: Refinement Failed
   │               given:     a record
   │               in:        the 1st argument of span
   │               blaming:   the caller (assuming the requirement is correct)
-  │               └─ Dated asks: Record begin -> Integer; ended -> Integer ..
+  │               └─ Dated asks: Record begin ↦ Integer; ended ↦ Integer ..
   │                 └─ key ended: Integer, given Text
   │
 
@@ -1677,7 +1679,7 @@ The library's interface is =Language.Ouroboros= and =Language.Ouroboros.Build=. 
 | Removed                                   | Written now                                                                  | Reported as         |
 |-------------------------------------------+------------------------------------------------------------------------------+---------------------|
 | =list=                                    | an array, =[ 1 2 3 ]=                                                        | =SCP0000=, its hint |
-| =get=                                     | a binder in a parameter's type, =(r : Record k -> ?v ..)=                    | =SCP0000=, its hint |
+| =get=                                     | a binder in a parameter's type, =(r : Record k ↦ ?v ..)=                     | =SCP0000=, its hint |
 | =get_or=                                  | a case with =otherwise=, or =image=                                          | =SCP0000=, its hint |
 | =shift=, =thru=                           | =shift/forward=, =shift/backward=, =shift/forward_through=, =shift/backward_through= | =SCP0000=, its hint |
 | =adjoin=                                  | =record/adjoin= from =std/record=, or =array/union= from =std/array=         | =SCP0000=, its hint |
@@ -1851,7 +1853,7 @@ Not yet fixed.
 
 - *Proposed fix*: =Data= and =Document= are recursive refinements, written in =ouro/prim= as any refinement is, asked and asserted as any other. =Document= holds the records and arrays of data, and a document's value is checked against it as any requirement is, so no gate of its own remains. A document of a number or a text compiles today, so it is warned of first and refused at the next breaking release.
 
-- *Waits on*: record types whose unlisted keys are typed, =Record .. -> Data=, which =Data= is written with.
+- *Waits on*: record types whose unlisted keys are typed, =Record .. ↦ Data=, which =Data= is written with.
 
 **** PENDING An infinite number is in Data when asked, but refused in a document
 :PROPERTIES:
@@ -1914,7 +1916,7 @@ Not yet fixed.
 
 - *Context*: found asking what stratification the modal reading of types asks for.
 
-- *Proposed fix*: the refusal names the refinement as written, =Loop=, and says what it lacks. A refinement may name itself only below a key, as =part -> Array Loop= does. A guarded refinement, =Record part -> (Value ∖ Odd) ..=, is accepted and decided rightly today.
+- *Proposed fix*: the refusal names the refinement as written, =Loop=, and says what it lacks. A refinement may name itself only below a key, as =part ↦ Array Loop= does. A guarded refinement, =Record part ↦ (Value ∖ Odd) ..=, is accepted and decided rightly today.
 
 **** OPEN [#B] A record type inside a union is rendered without its parentheses
 :PROPERTIES:
@@ -1922,10 +1924,10 @@ Not yet fixed.
 :FOUND:    2026-12-24
 :TEST:     [[file:../test/Ouro/GapsTest.hs::gap 144:][gap 144, openGaps]]
 :END:
-- *Description*: a union of record types is rendered without the parentheses around each record, in a refusal's trail and wherever a type is shown. Read back, the =∪= falls inside the last maplet, =end -> (Number ∪ Record end -> Number)=, a different type.
+- *Description*: a union of record types is rendered without the parentheses around each record, in a refusal's trail and wherever a type is shown. Read back, the =∪= falls inside the last maplet, =end ↦ (Number ∪ Record end ↦ Number)=, a different type.
 
   #+begin_src ouro
-  let x : (Record begin -> Number; end -> Number) ∪ (Record end -> Number) = 3
+  let x : (Record begin ↦ Number; end ↦ Number) ∪ (Record end ↦ Number) = 3
 
   let catalogue : Document =
     v = x
@@ -2026,9 +2028,9 @@ Not yet fixed.
   #+begin_src ouro
   refinement Produced =
     doc "A record that was produced."
-    Record produced_by -> Text ..
+    Record produced_by ↦ Text ..
 
-  let produced (o : Record produced_by -> ?p ..) : Text = p
+  let produced (o : Record produced_by ↦ ?p ..) : Text = p
 
   let catalogue : Document =
     by = produced (produced_by = "Manet")
@@ -2044,10 +2046,10 @@ Not yet fixed.
 :FOUND:    2026-12-21
 :TEST:     [[file:../test/Ouro/GapsTest.hs::gap 134:][gap 134, openGaps]]
 :END:
-- *Description*: a refusal writes the type variable =a= capitalised, =required: Record timespan -> (?t : A) ..=, as though =A= were a refinement.
+- *Description*: a refusal writes the type variable =a= capitalised, =required: Record timespan ↦ (?t : A) ..=, as though =A= were a refinement.
 
   #+begin_src ouro
-  let ts (p : Record timespan -> (?t : a) ..) : a = t
+  let ts (p : Record timespan ↦ (?t : a) ..) : a = t
 
   let catalogue : Document =
     v = ts (label = 1)
@@ -2089,7 +2091,7 @@ Not yet fixed.
   #+begin_src ouro
   refinement Leaf =
     doc "A leaf, or another record."
-    Record leaf -> Number ∪ Record other -> Text
+    Record leaf ↦ Number ∪ Record other ↦ Text
 
   let x : Leaf = (other = "x")
 
@@ -2099,7 +2101,7 @@ Not yet fixed.
 
 - *Context*: found asking whether a union of record types reads as an inductive type.
 
-- *Proposed fix*: the maplet's =->= takes a place in the precedence table, so how far a key's type reaches is decided. Until then a closed record in a union needs =( )= around it.
+- *Proposed fix*: the maplet's =↦= takes a place in the precedence table, so how far a key's type reaches is decided. Until then a closed record in a union needs =( )= around it.
 
 **** OPEN [#C] In ML, a module path's empty part is refused as an unexpected '/'
 :PROPERTIES:
@@ -2280,7 +2282,7 @@ Not yet fixed.
   #+begin_src ouro
   refinement Twice =
     doc "A key named twice."
-    Record k -> Text; k -> Number
+    Record k ↦ Text; k ↦ Number
 
   let catalogue : Document =
     title = "Olympia"
@@ -2301,7 +2303,7 @@ Not yet fixed.
   #+begin_src ouro
   refinement Labelled =
     doc "Every part labelled."
-    <r ∈ Record : forall (r | Record part -> ?ps .. = ps | otherwise = [ ]) (fn p => p ∈ Labelled)>
+    <r ∈ Record : forall (r | Record part ↦ ?ps .. = ps | otherwise = [ ]) (fn p => p ∈ Labelled)>
 
   let catalogue : Document =
     title = "Olympia"
@@ -2309,7 +2311,7 @@ Not yet fixed.
 
 - *Context*: found writing the function tests in ML.
 
-- *Proposed fix*: the analysis sees a part through a case's value. The same refinement written within the branch, =(r | Record part -> ?ps .. = forall ps (fn p => p ∈ Labelled) | otherwise = true)=, is read today.
+- *Proposed fix*: the analysis sees a part through a case's value. The same refinement written within the branch, =(r | Record part ↦ ?ps .. = forall ps (fn p => p ∈ Labelled) | otherwise = true)=, is read today.
 
 **** OPEN [#D] A type given as a value, naming the caller's refinement, is not found in another module
 :PROPERTIES:
