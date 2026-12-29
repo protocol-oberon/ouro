@@ -284,8 +284,12 @@ types = Group "ML parser: types"
     , ("a closed record type",                    writes (ml [ "let out : Document =", "  a = (k = 1) ∈ Record k ↦ Number", "  b = (k = 1; l = 2) ∈ Record k ↦ Number" ])
                                                          "{\"a\": true, \"b\": false}")
     , ("an open one, ..",                         writes (ml [ "let out : Document =", "  r = (k = 1; l = 2) ∈ Record k ↦ Number .." ]) "{\"r\": true}")
-    , ("a maplet written ↦",                      same "let f (r : Record a ↦ Number ..) = r" "let f (r : Record a -> Number ..) = r")
-    , ("a maplet written |->, ↦ in ASCII",        same "let f (r : Record a |-> Number ..) = r" "let f (r : Record a -> Number ..) = r")
+    , ("a maplet written |->, ↦ in ASCII",        same "let f (r : Record a |-> Number ..) = r" "let f (r : Record a ↦ Number ..) = r")
+    , ("a maplet written -> is refused at it",    refused "line 1, col 21" "-> is no sign in a type" "let f (r : Record a -> Number ..) = r")
+    , ("and so below a maplet written ↦",         refused "line 3, col 14" "-> is no sign in a type"
+                                                          (ml [ "let f (r : Record", "           a ↦ Number", "           b -> Text ..) = r" ]))
+    , ("and |> slipped for |->",                  refused "line 1, col 21" "|> gives a value to a function"
+                                                          "let f (r : Record a |> Number ..) = r")
     , ("maplets written ↦ down the page",         same (ml [ "let f (r : Record", "           a ↦ Number", "           b |-> Text ..) = r" ])
                                                        "let f (r : Record a ↦ Number; b ↦ Text ..) = r")
     , ("a record type down the page",             same (ml [ "let f (r : Record", "           a ↦ Number", "           b ↦ Text ..) = r" ])
