@@ -98,24 +98,27 @@ lift = Trans.lift . Trans.lift
 -- Where the parser stops rather than guess, each in its own words: a line out of its block, by
 -- columns; two operators with no order between them; a literal applied to what follows it
 data Layout
-    = Misaligned Pos Pos
-    | LiteralApplied
-    | FnApplied
-    | EmptyTagUnread
-    | TopLevelIndented Pos
-    | PairsOnOneLine
-    | RecordNestedOnLine
-    | ValueMissing
-    | MapletArrow
-    | MapletThread
-    | OffsideLine Pos Pos  -- last, so where another of these is raised at the same place, it is shown
+    = Misaligned         Pos Pos   -- a line between two blocks' columns, the block's column second
+    | LiteralApplied               -- a literal given arguments
+    | FnApplied                    -- a function written in place given arguments
+    | EmptyTagUnread               -- empty beside a type that gives no kind
+    | TopLevelIndented   Pos       -- a line right of column 1 that goes on no declaration
+    | PairsOnOneLine               -- two items on one line with no ; between them
+    | RecordNestedOnLine           -- a record after a pair's = on its line, not in ( )
+    | ValueMissing                 -- a = with no value after it
+    | MapletArrow                  -- a maplet written with ->
+    | MapletThread                 -- a maplet written with |>, slipped for |->
+    | OffsideLine        Pos Pos   -- a line left of the item it goes on, the item's column second;
+                                   -- last, so where another of these is raised at the same place,
+                                   -- it is shown
     deriving (Eq, Ord, Show)
 
 instance ShowErrorComponent Layout where
     showErrorComponent = \case
         Misaligned found expected
             -> "This line is at column " <> show (unPos found) <> ", but the lines of the block above it are at column "
-                   <> show (unPos expected) <> ": it belongs to none of them. Perhaps move it to column " <> show (unPos expected) <> "."
+                   <> show (unPos expected) <> ": it belongs to none of them. Perhaps move it to column "
+                   <> show (unPos expected) <> "."
         LiteralApplied
             -> "A literal is never applied, so this is no call. Perhaps separate the elements with |, [ 1 | x | 2 ], "
                    <> "or group a call with ( ), [ 1 | (x 2) ]; a run of literals alone needs neither, [ 1 2 3 ]."
@@ -145,8 +148,9 @@ instance ShowErrorComponent Layout where
             -> "A maplet's sign is ↦, or |-> in ASCII: Record title ↦ Text. |> gives a value to a function, "
                    <> "and is no sign in a type."
         OffsideLine found item
-            -> "This line is at column " <> show (unPos found) <> ", but it goes on the item above it, which begins at column "
-                   <> show (unPos item) <> ", and a line going on an item stands right of its column. Perhaps move it right of column "
+            -> "This line is at column " <> show (unPos found)
+                   <> ", but it goes on the item above it, which begins at column " <> show (unPos item)
+                   <> ", and a line going on an item stands right of its column. Perhaps move it right of column "
                    <> show (unPos item) <> "."
 
 
@@ -154,8 +158,12 @@ instance ShowErrorComponent Layout where
 -- let's name, parameters, written result type, the docs written in its body, and its body's
 -- lines; a refinement's; or an import or an export, read
 data Written
+    -- let name params : T = body: where it stands, its place, name, parameters and result type,
+    -- the docs written in its body, and its body's lines
     = WrittenLet        Placement SourcePos Text [WrittenParam] (Maybe (Term.TypeTerm Span)) [(Span, Text)] [BodyLine]
+    -- refinement Name params = body: where it stands, its place, name, parameters, doc and body
     | WrittenRefinement Placement SourcePos Text [WrittenParam] (Maybe Text) RefinementBody
+    -- an import, an export or an infix line, checked as it is read
     | WrittenDecl       ParsedDecl
 
 -- A refinement's body: a set-builder, <x ∈ T : φ>, its subject named, or a type alone, a
@@ -171,11 +179,11 @@ data WrittenParam
 
 -- A declaration, checked: a function, a document, an import, an export, or an operator's order
 data ParsedDecl
-    = PFunction SomeFunction
-    | PGraph    (HigherExpression 'GraphExpr)
-    | PImport   Import
-    | PExport   SourcePos [(Text, SourcePos)]
-    | PInfix    Fixity
+    = PFunction SomeFunction                    -- a procedure, a constant or a refinement
+    | PGraph    (HigherExpression 'GraphExpr)   -- a document
+    | PImport   Import                          -- an import
+    | PExport   SourcePos [(Text, SourcePos)]   -- the export, each name at its place
+    | PInfix    Fixity                          -- an infix line, its operators' order
 
 
 -- A module's declarations gathered into it, each checked against those before it: a name defined
@@ -218,12 +226,14 @@ buildModuleRegistry = foldM insertDecl emptyModule
     comesFirst m pos =
         when (not (Map.null (m ^. functionRegistry) && Map.null (m ^. graphRegistry))) $
             lexicalError "Imports and exports come first in a file, before any definition or document."
-            & withBlurb "Perhaps move it to the top of the file, so the file's dependencies and exports are the first thing read."
+            & withBlurb ( "Perhaps move it to the top of the file, so the file's dependencies and exports are "
+                       <> "the first thing read." )
             & OuroError pos
             & Left
 
     qualifierClash earlier imp =
-        lexicalError ("Two imports are both qualified '" <> qualifierOf imp <> "': " <> importPath earlier <> " and " <> importPath imp <> ".")
+        lexicalError ( "Two imports are both qualified '" <> qualifierOf imp <> "': " <> importPath earlier
+                    <> " and " <> importPath imp <> "." )
         & withBlurb ( "Each import's functions are written qualifier/name, so two imports need two qualifiers. "
                    <> "Perhaps name one with as: import " <> Spelling.valueName (importPath imp) <> " as another_name."
                     )
@@ -234,9 +244,9 @@ buildModuleRegistry = foldM insertDecl emptyModule
     validateGraphBody =
         \case
          S.Form pos (S.Symbol _ keyword' : _)
-             | isFunctionKeyword keyword'       -> Left (removedLocalDefn pos)
-         S.Form _   exprs                       -> traverse_ validateGraphBody exprs
-         _safeLeafs                             -> Right ()
+             | isFunctionKeyword keyword' -> Left (removedLocalDefn pos)
+         S.Form _   exprs                 -> traverse_ validateGraphBody exprs
+         _safeLeafs                       -> Right ()
 
 
 -- Every exported name is offered once, and an unqualified one is a function of this module. A
@@ -255,8 +265,10 @@ checkExports m = foldM_ check Map.empty (m ^. exports)
               & OuroError pos
               & Left
         | Just earlier <- Map.lookup (offeredName name) seen
-            = lexicalError ("'" <> earlier <> "' and '" <> name <> "' are both exported as '" <> offeredName name <> "'.")
-              & withBlurb "A module offers one function by each name; perhaps wrap one, or import the other from its own module."
+            = lexicalError ( "'" <> earlier <> "' and '" <> name <> "' are both exported as '" <> offeredName name
+                          <> "'." )
+              & withBlurb ( "A module offers one function by each name; perhaps wrap one, or import the other from "
+                         <> "its own module." )
               & OuroError pos
               & Left
         | Nothing <- splitQualified name
@@ -271,7 +283,7 @@ checkExports m = foldM_ check Map.empty (m ^. exports)
     exportBlurb name =
         case rankBySimilarity name defined of
             (closest, score) : _ | score <= 3 -> "Perhaps you meant '" <> closest <> "'."
-            _noneClose                         -> "A module exports its own functions only, defined in the same file."
+            _noneClose                        -> "A module exports its own functions only, defined in the same file."
 
 
 -- prose's string, as the prose looks: the lines of each paragraph trimmed and joined with single
@@ -351,7 +363,8 @@ declared = \case
                    -> do
                       (doc, results) <- functionDoc name lines'
                       body <- functionBody name pos results
-                      pure (PFunction (SomeFunction (Function ProcedureKind pos name doc params resultType (S.Form pos [body]))))
+                      pure (PFunction (SomeFunction
+                          (Function ProcedureKind pos name doc params resultType (S.Form pos [body]))))
 
     -- A refinement: its subject first, then its arguments, as the Lisp's define/refinement. A
     -- type alone names no subject, and is the subject's type, with no body; its subject is
@@ -373,7 +386,7 @@ declared = \case
            refinementParams name pos params
            resultType <- refinementResult pos Nothing
            body <- case results of
-                       []      -> pure []
+                       []       -> pure []
                        written' -> pure <$> functionBody name pos written'
            pure (PFunction (SomeFunction (Function RefinementKind pos name doc params resultType (S.Form pos body))))
     where
@@ -395,14 +408,17 @@ declared = \case
         S.Symbol at' mark
             | mark == emptyMark
             , Just t <- result
-            -> maybe (Left (OuroError at' (lexicalError (T.pack (showErrorComponent EmptyTagUnread))))) Right (emptyOf t)
+            -> maybe (Left (OuroError at' (lexicalError (T.pack (showErrorComponent EmptyTagUnread))))) Right
+                     (emptyOf t)
         other
             -> Right other
 
     untypedEmpty = \case
         S.Symbol at' mark
             | mark == emptyMark
-            -> Left (OuroError at' (lexicalError "empty takes its kind from a type written beside it. Perhaps empty :: Record, or empty :: Array, or the definition's type: let r : Record = empty."))
+            -> Left (OuroError at' (lexicalError ( "empty takes its kind from a type written beside it. Perhaps "
+                                                <> "empty :: Record, or empty :: Array, or the definition's type: "
+                                                <> "let r : Record = empty." )))
         S.Form _ xs
             -> traverse_ untypedEmpty xs
         S.Asserted _ _ x
@@ -616,8 +632,8 @@ reservedName start written = case (lookup written reserved, T.isPrefixOf "λ" wr
 
     -- λx: λ and its parameter, written together as the math writes them, λx. e, so no name begins with λ
     (Nothing, True)              -> setOffset start
-                                    *> fail (T.unpack ( "'" <> written <> "' begins with λ, which is kept for a function "
-                                                     <> "written λx. e: name it otherwise" ))
+                                    *> fail (T.unpack ( "'" <> written <> "' begins with λ, which is kept for a "
+                                                     <> "function written λx. e: name it otherwise" ))
 
     (Nothing, False)             -> pure written
 
@@ -1350,12 +1366,12 @@ isOperatorChar c
 -- An operator as the compiler spells it: the comparisons by their names, any other as written
 internalOperator :: Text -> Text
 internalOperator = \case
-    "==" -> "eq"
-    "!=" -> "neq"
-    "<"  -> "lt"
-    "<=" -> "leq"
-    ">"  -> "gt"
-    ">=" -> "geq"
+    "=="  -> "eq"
+    "!="  -> "neq"
+    "<"   -> "lt"
+    "<="  -> "leq"
+    ">"   -> "gt"
+    ">="  -> "geq"
     other -> other
 
 -- A problem raised where it is, not where the parser has got to
@@ -1577,7 +1593,7 @@ appliedType = choice
                  Term.TName at "has" -> do
                      (keyAt, (_, k)) <- spanned key
                      pure (\_ -> Term.THas at keyAt k)
-                 _other -> do
+                 _other              -> do
                      args <- many typeArgument
                      pure $ \s -> case args of
                          []     -> f
