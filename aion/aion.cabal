@@ -1,0 +1,87 @@
+cabal-version:      3.0
+-- Aion, the release tool beside Ouro: every change a pull request, each release cut from its
+-- monikers. Never shipped to users, and linked to nothing of the compiler's: it runs ouro's
+-- binaries, so it tests Ouro as a user meets it.
+name:               aion
+
+-- The package version, Aion's own and not the compiler's.
+version:            0.1.0.0
+
+-- The license under which the package is released, the compiler's: its text is the repository's
+-- LICENSE, outside the package's folder, so named by no license-file.
+license:            BSD-3-Clause
+
+-- The package author(s).
+author:             ShilohAlleyne
+
+-- An email address to which users can send suggestions, bug reports, and patches.
+maintainer:         ShilohAlleyne@gmail.com
+
+category:           Distribution
+build-type:         Simple
+
+common warnings
+    -- -Wall, and what it leaves out: code a coming GHC will break, conversions to the type a
+    -- value already has, constraints a signature asks for and does not use, and record updates
+    -- that fail at run time on another constructor
+    ghc-options: -Wall -Wcompat -Widentities -Wredundant-constraints -Wincomplete-record-updates
+
+library
+    -- Import common warning flags.
+    import:           warnings
+
+    -- Modules exported by the library.
+    exposed-modules:
+        Aion
+
+    -- Other library packages from which modules are imported.
+    build-depends:
+        base ^>= 4.20.2.0,
+        text  >= 2.0
+
+    -- Directories containing source files.
+    hs-source-dirs:   src
+
+    -- Base language which the package is written in.
+    default-language: GHC2021
+
+executable aion
+    -- Import common warning flags.
+    import:           warnings
+
+    -- .hs or .lhs file containing the Main module.
+    main-is:          Main.hs
+
+    -- Other library packages from which modules are imported.
+    build-depends:
+        base ^>= 4.20.2.0,
+        aion
+
+    -- Directories containing source files.
+    hs-source-dirs:   app
+
+    -- Base language which the package is written in.
+    default-language: GHC2021
+
+-- Aion's tests: its decisions by property, its commands against a fake forge
+test-suite aion-test
+    -- Import common warning flags.
+    import:           warnings
+
+    -- Base language which the package is written in.
+    default-language: GHC2021
+
+    -- The interface type and version of the test suite.
+    type:             exitcode-stdio-1.0
+
+    -- Directories containing source files.
+    hs-source-dirs:   test
+
+    -- The entrypoint to the test suite.
+    main-is:          Main.hs
+
+    -- Test dependencies.
+    build-depends:
+        base     ^>= 4.20.2.0,
+        hedgehog  >= 1.4,
+        aion
