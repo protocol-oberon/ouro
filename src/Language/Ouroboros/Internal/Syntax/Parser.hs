@@ -107,6 +107,11 @@ data Offside = Offside
 -- undoes it.
 type Parser = ReaderT Offside (StateT Int (Parsec Layout Text))
 
+-- The stack collapsed to a bare Parsec action, Offside its only input left, so parseText and
+-- parseItem each hand their own env and runner to the one shape written here
+runStack :: Offside -> Parser a -> Parsec Layout Text a
+runStack env p = evalStateT (runReaderT p env) 0
+
 -- A caller's own Parsec action, lifted past the reader and the state to run as part of the
 -- stack: the one bridge a concrete Parsec Layout Text a crosses, inside token' and infixToken'
 -- alone. Every other Parsec primitive and the parser's own helpers read straight, MonadParsec
@@ -332,7 +337,7 @@ parseModule file source = do
 -- The declarations alone, each definition checked as the Lisp's parser checks its own
 parseText :: FilePath -> Text -> Either OuroError [ParsedDecl]
 parseText file source =
-    case M.parse (evalStateT (runReaderT topLevel start) 0) file source of
+    case M.parse (runStack start topLevel) file source of
         Right written -> traverse declared written
         Left bundle   -> Left (firstError bundle)
     where
@@ -362,7 +367,7 @@ firstError bundle =
 -- first; only its line and column, seeded here, know they are not really at the file's start.
 parseItem :: FilePath -> LineIndex -> Text -> Split.Item -> Parser a -> Either OuroError a
 parseItem file index source item p =
-    case runParser' (evalStateT (runReaderT p env) 0) initial of
+    case runParser' (runStack env p) initial of
         (_, Right x)      -> Right x
         (_, Left bundle)  -> Left (firstError bundle)
     where
