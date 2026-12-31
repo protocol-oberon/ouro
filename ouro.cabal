@@ -89,6 +89,9 @@ library
         Language.Ouroboros.Internal.Core.Names
         Language.Ouroboros.Internal.Core.Requirement
         Language.Ouroboros.Internal.Core.Signatures
+        Language.Ouroboros.Internal.Core.Term.Lower
+        Language.Ouroboros.Internal.Core.Term.Span
+        Language.Ouroboros.Internal.Core.Term.Types
         Language.Ouroboros.Internal.Core.Tree
         Language.Ouroboros.Internal.Core.Type
         Language.Ouroboros.Internal.Core.Value
@@ -251,6 +254,7 @@ test-suite ouro-test
         Ouro.LatticeTest
         Ouro.LayeringTest
         Ouro.LetTest
+        Ouro.LowerTest
         Ouro.MLTest
         Ouro.ParserTest
         Ouro.RefinementTest
