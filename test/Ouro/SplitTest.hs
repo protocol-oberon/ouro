@@ -10,13 +10,14 @@ module Ouro.SplitTest
 import           Control.Monad                              (filterM, forM)
 import qualified Data.ByteString                            as BS
 import           Data.List                                  (sort)
+import           Data.Maybe                                 (mapMaybe)
 import           Data.Text                                  (Text)
 import qualified Data.Text                                  as T
 import           Data.Text.Encoding                         (decodeUtf8)
 import           Hedgehog
 import           Language.Ouroboros.Internal.Core.Module    (HigherExpression (..), Import (importPos), SomeFunction (..),
                                                              Fixity (..))
-import           Language.Ouroboros.Internal.Syntax.Parser  (ParsedDecl (..), parseText)
+import           Language.Ouroboros.Internal.Syntax.Parser  (ParsedDecl (..), Written (..), headerItems, parseText)
 import           Language.Ouroboros.Internal.Syntax.Split
 import           System.Directory                           (doesDirectoryExist, listDirectory)
 import           System.FilePath                            (takeExtension, (</>))
@@ -47,6 +48,7 @@ splitting = Group "The pre-parse: a module's items and its gaps"
     , ("a module's items and gaps are its source", rejoins "(* a module *)\n\nimport std/text\n\nlet a = 1 (* one *)\n\n(* last *)\n")
     , ("every module, items and gaps its source",  everyModule rejoinsFile)
     , ("every module, its items the parser's",     everyModule agreesWithParser)
+    , ("every module, its sets read item by item", everyModule agreesOnHeaders)
     ]
 
 
@@ -118,3 +120,28 @@ declLine = unPos . sourceLine . \case
     PImport i                                           -> importPos i
     PExport pos _                                       -> pos
     PInfix f                                            -> fixityPos f
+
+-- A module's import, export and infix lines read one item at a time, through the split, are the
+-- same as the whole parse's: each kind its own set, position for position, wherever either reads
+-- them from
+agreesOnHeaders :: FilePath -> Text -> PropertyT IO ()
+agreesOnHeaders file source = do
+    annotate file
+    whole <- evalEither (parseText file source)
+    fromSplit <- evalEither (headerItems file source (split source))
+    headerSets (mapMaybe (fromWritten . snd) fromSplit) === headerSets whole
+    where
+    fromWritten = \case
+        WrittenDecl decl -> Just decl
+        _notAHeader      -> Nothing
+
+-- A module's declarations, sorted into its three header sets: everything else, a function or a
+-- document, is none of the three and left out
+headerSets :: [ParsedDecl] -> ([Import], [(SourcePos, [(Text, SourcePos)])], [Fixity])
+headerSets = foldr pick ([], [], [])
+    where
+    pick decl (is, es, fs) = case decl of
+        PImport i   -> (i : is, es, fs)
+        PExport p n -> (is, (p, n) : es, fs)
+        PInfix  f   -> (is, es, f : fs)
+        _notAHeader -> (is, es, fs)

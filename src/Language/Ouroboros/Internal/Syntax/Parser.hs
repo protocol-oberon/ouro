@@ -21,9 +21,12 @@ module Language.Ouroboros.Internal.Syntax.Parser
 ( parseModule
 , parseText
 , ParsedDecl (..)
+, Written (..)
 , buildModuleRegistry
 , checkExports
 , foldProse
+, parseItem
+, headerItems
 ) where
 
 import           Control.Monad                                  (foldM, foldM_, guard, void, when)
@@ -37,7 +40,7 @@ import           Data.Foldable                                  (traverse_)
 import           Data.List                                      (groupBy)
 import           Data.List.NonEmpty                             (NonEmpty (..))
 import qualified Data.Map                                       as Map
-import           Data.Maybe                                     (isJust, isNothing, listToMaybe)
+import           Data.Maybe                                     (isJust, isNothing, listToMaybe, mapMaybe)
 import qualified Data.Set                                       as Set
 import           Data.Text                                      (Text)
 import qualified Data.Text                                      as T
@@ -62,11 +65,13 @@ import           Language.Ouroboros.Internal.Syntax.Definitions (checkFunctionNa
                                                                  isFunctionKeyword, refinementParams, refinementResult,
                                                                  removedLocalDefn)
 import           Language.Ouroboros.Internal.Syntax.Fixity      (builtinFixities, groupExpr)
+import qualified Language.Ouroboros.Internal.Syntax.Split       as Split
 import           Lens.Micro.Platform                            ((%~), (&), (.~), (^.))
 import           Numeric                                        (readHex)
 import           Text.Megaparsec                                hiding (parse)
 import qualified Text.Megaparsec                                as M
 import           Text.Megaparsec.Char
+import           Text.Megaparsec.State                          (initialState)
 import qualified Text.Megaparsec.Char.Lexer                     as L
 
 
@@ -344,6 +349,44 @@ firstError bundle =
                             _megaparsecs
                                 -> parseErrorTextPretty err
     in OuroError (pstateSourcePos posState) (lexicalError (T.strip (T.pack message)))
+
+
+-- One item, parsed alone from its own place in the file, by the parser its kind reads: told the
+-- truth about where it really stands, so every position it reports, here included, is the file's
+-- own, with no second whole-file parse. Megaparsec is given the file's tail from the item's first
+-- character, as if that were the whole of what it is reading, its own offset starting at 0 there,
+-- so a token's offside checks (token', itemStart) see what they always do at a declaration's
+-- first; only its line and column, seeded here, know they are not really at the file's start.
+parseItem :: FilePath -> LineIndex -> Text -> Split.Item -> Parser a -> Either OuroError a
+parseItem file index source item p =
+    case runParser' (evalStateT (runReaderT p env) 0) initial of
+        (_, Right x)      -> Right x
+        (_, Left bundle)  -> Left (firstError bundle)
+    where
+    env      = Offside (mkPos 1) 0 True False 0 (Source file index (Split.itemOffset item))
+    tail'    = T.drop (Split.itemOffset item) source
+    initial  = base { statePosState = (statePosState base) { pstateSourcePos = seeded } }
+    base     = initialState file tail'
+    seeded   = absolute (Placement file 0 index) (Split.itemOffset item)
+
+-- A module's import, export and infix lines, read from wherever they stand, each by the parser
+-- its kind already reads, one item at a time: no header first, each kind gathered as a set in the
+-- order its items are written. Each kept beside its own Placement, not discarded once read, so a
+-- cache keyed by the item has something to build on once DeclKey.keyModule reaches it.
+headerItems :: FilePath -> Text -> [Split.Item] -> Either OuroError [(Placement, Written)]
+headerItems file source items = traverse parseOne (mapMaybe paired items)
+    where
+    index = lineIndex source
+
+    -- The parser an item's kind reads, where it is one of the module's sets; a declaration is
+    -- none of these
+    paired i = (,) i <$> case Split.itemKind i of
+        Split.Import -> Just importDecl
+        Split.Export -> Just exportDecl
+        Split.Infix  -> Just infixDecl
+        Split.Declaration -> Nothing
+
+    parseOne (i, p) = (,) (Placement file (Split.itemOffset i) index) <$> parseItem file index source i p
 
 
 -- A let, checked and declared: with parameters a procedure; without, a constant, or a document
