@@ -602,17 +602,17 @@ misaligned ref c0 lastBegun = do
     succeeds p = (True <$ lookAhead (try p)) <|> pure False
 
 -- What begins an item: include, a pair's key =, or a maplet's key ↦
-beginsItem :: Parsec Layout Text ()
+beginsItem :: MonadParsec Layout Text m => m ()
 beginsItem = void (string "include" <* notFollowedBy (satisfy identChar))
          <|> try beginsPair
          <|> void (keyWritten *> sc *> (string "↦" <|> string "|->" <|> string "->"))
 
 -- A pair's key =, but not ==, nor =>
-beginsPair :: Parsec Layout Text ()
+beginsPair :: MonadParsec Layout Text m => m ()
 beginsPair = keyWritten *> sc *> char '=' *> notFollowedBy (oneOf ("=>" :: String))
 
 -- A key as it is written, before what follows it
-keyWritten :: Parsec Layout Text Text
+keyWritten :: MonadParsec Layout Text m => m Text
 keyWritten = takeWhile1P Nothing (\x -> identChar x || x == '@' || x == ':')
 
 -- Items on one line, ; between them: the offside rule's block written flat, as Haskell's layout
@@ -676,7 +676,7 @@ reserved =
     , ("rec",       ("let rec and refinement rec, a procedure or a refinement on a cycle of calls", "recursive")) ]
 
 -- A name that is a reserved word, refused where it is written, at the start of the name
-reservedName :: Int -> Text -> Parsec Layout Text Text
+reservedName :: (MonadParsec Layout Text m, MonadFail m) => Int -> Text -> m Text
 reservedName start written = case (lookup written reserved, T.isPrefixOf "λ" written) of
     -- null: no value, so no name either; a name only beginning with it, null_result, is a name
     _ | written == "null"        -> setOffset start
@@ -754,7 +754,7 @@ ownTypeName start name = case (builtin, lookup name plannedTypes) of
 
 -- An operator a program names as its own, defined or ordered, that is a sign kept for a form to
 -- come, refused where it is written
-reservedSign :: Int -> Text -> Parsec Layout Text Text
+reservedSign :: (MonadParsec Layout Text m, MonadFail m) => Int -> Text -> m Text
 reservedSign start written = case lookup written reservedSigns of
     Nothing   -> pure written
     Just form -> setOffset start
@@ -768,7 +768,7 @@ identChar :: Char -> Bool
 identChar c = isAlphaNum c || c == '_'
 
 -- One part of a value's name: snake_case
-lowerPart :: Parsec Layout Text Text
+lowerPart :: MonadParsec Layout Text m => m Text
 lowerPart = do
     c  <- satisfy isLower
     cs <- takeWhileP Nothing (\x -> identChar x || x == '\'')
@@ -1405,7 +1405,7 @@ operatorName = choice
     , internalOperator <$> infixToken' (try operatorToken) ]
 
 -- A run of operator characters, but the signs the grammar keeps for itself
-operatorToken :: Parsec Layout Text Text
+operatorToken :: MonadParsec Layout Text m => m Text
 operatorToken = do
     written <- takeWhile1P (Just "an operator") isOperatorChar
     guard (written `notElem` structural)
