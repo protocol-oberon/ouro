@@ -495,7 +495,7 @@ isDoc = \case
 
 -- Layout
 
-sc :: Parsec Layout Text ()
+sc :: MonadParsec Layout Text m => m ()
 sc = L.space space1 empty (L.skipBlockCommentNested "(*" "*)")
 
 here :: Parser SourcePos
@@ -739,7 +739,7 @@ plannedTypes =
 -- A refinement a module names as a built-in, or as one the design adds, refused at its name: one
 -- name is one set, never another in one file, and a module's own was never asked where the
 -- built-in's name stood (gap 139)
-ownTypeName :: Int -> Text -> Parsec Layout Text Text
+ownTypeName :: (MonadParsec Layout Text m, MonadFail m) => Int -> Text -> m Text
 ownTypeName start name = case (builtin, lookup name plannedTypes) of
     (True, _)        -> setOffset start
                         *> fail (T.unpack ("'" <> shown <> "' is a built-in refinement: name the refinement otherwise"))
@@ -1432,7 +1432,7 @@ internalOperator = \case
     other -> other
 
 -- A problem raised where it is, not where the parser has got to
-refuseAt :: Int -> Layout -> Parsec Layout Text a
+refuseAt :: MonadParsec Layout Text m => Int -> Layout -> m a
 refuseAt offset problem = parseError (FancyError offset (Set.singleton (ErrorCustom problem)))
 
 -- Application by juxtaposition; a record's lines below, deeper, as the last argument of a
