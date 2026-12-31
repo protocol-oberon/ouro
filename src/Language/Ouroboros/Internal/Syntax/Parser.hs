@@ -70,9 +70,22 @@ import           Text.Megaparsec.Char
 import qualified Text.Megaparsec.Char.Lexer                     as L
 
 
+-- What one parse, whole file or one item alone, never asks local for: the file, its lines, and
+-- the bias added to a span's own offset to recover a real place in the file, 0 where the whole
+-- file is read in one pass, an item's own offset where it is read alone, from its own slice
+data Source = Source
+    { sourceFile  :: FilePath    -- the file being read
+    , sourceLines :: LineIndex   -- the file's lines, to make a span a place where it is lowered
+    , fileBias    :: Int         -- added to a span's own offset to recover its place in the file
+    }
+
 -- What a token must stand right of: the column of the item it belongs to, and where that item
 -- began, whose first token stands at that column; and where the declaration being read stands, its
 -- nodes' spans counted from its first character
+--
+-- declStart is local, a span's zero: getOffset itself counts from here, so it stays 0 once a
+-- declaration is ever fed its own slice alone, as source's fileBias is read instead to recover a
+-- real place. The two are never read one off the other.
 data Offside = Offside
     { refCol      :: Pos
     , itemStart   :: Int
@@ -80,9 +93,8 @@ data Offside = Offside
                                  -- key = ; never in a definition's header, its = the body's
     , inBrackets  :: Bool        -- whether a | separates an array's elements, so no case takes it as a
                                  -- branch: inside [ ], but not inside ( ) within them
-    , declStart   :: Int         -- the offset the declaration being read begins at
-    , sourceFile  :: FilePath    -- the file being read
-    , sourceLines :: LineIndex   -- the file's lines, to make a span a place where it is lowered
+    , declStart   :: Int         -- the offset the declaration being read begins at, local to this parse
+    , source      :: Source      -- the file, its lines, and this parse's bias, fixed for the whole of it
     }
 
 -- The parser: the layout it reads by, and beneath it the offset where the last token read ended,
@@ -316,7 +328,7 @@ parseText file source =
         Right written -> traverse declared written
         Left bundle   -> Left (firstError bundle)
     where
-    start = Offside (mkPos 1) 0 True False 0 file (lineIndex source)
+    start = Offside (mkPos 1) 0 True False 0 (Source file (lineIndex source) 0)
 
 
 -- A parse error as the compiler reports one, at its place: a layout error in its own words,
@@ -456,9 +468,11 @@ spanned p = do
     end   <- get
     pure (Span (start - first) (end - start), x)
 
--- Where the declaration being read stands in its file
+-- Where the declaration being read stands in its file: its bias and its own local zero together
 placement :: Parser Placement
-placement = Placement <$> asks sourceFile <*> asks declStart <*> asks sourceLines
+placement = build <$> asks source <*> asks declStart
+    where
+    build s start = Placement (sourceFile s) (fileBias s + start) (sourceLines s)
 
 -- A typed node written as S.Expr where the parser reads it: a value computed in a type, its
 -- operators grouped there, until fixity is read on Term
