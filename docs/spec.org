@@ -5240,6 +5240,8 @@ The groups:
 
 Each breaking version (0.7.0.0, 0.8.0.0) is a heading, recorded when the version is released and never changed afterwards; minor and patch versions are not measured. Its drawer holds the date measured, the change measured, the compiler and the machine. Times are tasty-bench's mean, with two standard deviations after =±=, and are comparable only between runs on the same machine. Each version's results are kept in =bench/results/<version>.csv=, the baseline the next breaking version is compared with.
 
+Since 2026-12-30 every breaking version is benched on two machines, a high-end one (the MacBook Pro) and a low-end one (the Surface Book), each a scale of its own. A version's results after the split are kept as =bench/results/<version>-<machine>.csv=, one file a machine, both baselines the next breaking version is compared with on that same machine. 0.10.0.0's own file, from before the split, keeps the plain name for the Surface Book: =bench/results/0.10.0.0.csv=.
+
 To record a version:
 
 - =cabal bench --benchmark-options='--timeout 10s --csv bench/results/0.8.0.0.csv'= runs every benchmark and keeps the results as a baseline;
@@ -5300,6 +5302,50 @@ Every benchmark's figures are kept as measured, a CSV of 223 rows, =object-4= ab
 |                  |  2000 | 372 ms ± 21    | 485 MB    | 66 MB  |
 
 Allocation grows near linearly with the coins, ×3.9 to ×4.0 from 500 to 2000, and bytes copied faster, ×5.3 to ×9.2: the live heap grows with the document (/2026-11-17: the hoard/, below). Peak memory rose from 40 MB to 111 MB over the run.
+
+**** 2026-12-30: the MacBook Pro
+:PROPERTIES:
+:MEASURED: 2026-12-30
+:CHANGE:   pxqurmmm, v0.10.0.0, re-measured after the move to a new machine
+:GHC:      9.10.3, -O1, +RTS -A32m; cabal-install 3.16.1.0
+:MACHINE:  MacBook Pro (Mac18,1), Apple M6, 12 cores (2 Super, 4 Performance, 6 Efficiency), 24 GB, 1 TB SSD, macOS 27.0 (26A8425); on mains
+:END:
+
+| Step                                         | Wall time |
+|-----------------------------------------------+-----------|
+| =cabal clean=, then =cabal build all=        | 124 s     |
+| =cabal build ouro-bench=, after it           | 12 s      |
+| =cabal test ouro-test=, 2265 tests           | 2 s       |
+| =cabal test ouro-cli-test=, 193 tests        | 3 s       |
+| =ouro-bench=, every group, =--timeout 10s=   | 458 s     |
+
+Every benchmark's figures are kept as measured, a CSV of 224 rows, nothing timed out. Allocation agrees with the Surface Book's: the fixtures' median is 2.2 MB there and here, all 212 together 511 MB there and 512 MB here, so the build is the same. Peak memory rose from 40 MB to 111 MB over the run, the same range as the Surface Book's.
+
+| fixtures (212)              |    Time | Allocated |
+|------------------------------+---------+-----------|
+| fastest (=encoding=)        | 0.041 ms |           |
+| first quartile              | 0.20 ms |           |
+| median                      | 0.24 ms | 2.2 MB    |
+| third quartile              | 0.31 ms |           |
+| slowest (=object-0=)        | 0.82 ms |           |
+| all 212, one after another  | 0.056 s | 512 MB    |
+
+| hoard and arrays | Coins |         Time | Allocated | Copied |
+|-------------------+-------+--------------+-----------+--------|
+| hoard             |   100 | 4.50 ms ± 252 μs | 34 MB  | 582 KB |
+|                   |   500 | 24.7 ms ± 1.9    | 157 MB | 13 MB  |
+|                   |  2000 | 122  ms ± 10     | 622 MB | 121 MB |
+| =forall=          |   100 | 4.98 ms ± 245 μs | 35 MB  | 611 KB |
+|                   |   500 | 26.5 ms ± 2.1    | 161 MB | 14 MB  |
+|                   |  2000 | 124  ms ± 8.6    | 640 MB | 123 MB |
+| =len in map=      |   100 | 3.67 ms ± 223 μs | 26 MB  | 463 KB |
+|                   |   500 | 19.9 ms ± 1.8    | 120 MB | 11 MB  |
+|                   |  2000 | 87.1 ms ± 8.0    | 474 MB | 58 MB  |
+| =union=           |   100 | 3.88 ms ± 237 μs | 27 MB  | 503 KB |
+|                   |   500 | 20.8 ms ± 1.9    | 122 MB | 11 MB  |
+|                   |  2000 | 89.2 ms ± 6.7    | 485 MB | 66 MB  |
+
+The times are near the Surface Book's divided by about four, consistent with the newer, faster machine. These figures are kept as measured, in =bench/results/0.10.0.0-macbook-pro.csv=, the baseline the next breaking version is compared with on this machine, never against the Surface Book's.
 
 *** Profiling
 
