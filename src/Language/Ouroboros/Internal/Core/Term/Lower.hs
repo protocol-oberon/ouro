@@ -4,16 +4,17 @@ Stability   : internal
 -}
 -- The typed tree written as @S.Expr@, each form as the parser writes it, so that a phase moved to
 -- 'Term' hands the phases after it the tree they read today, byte for byte. A span is made
--- absolute by its declaration's 'Origin', its start the place @S.Expr@ holds. It goes with
+-- absolute by its declaration's 'Placement', its start the place @S.Expr@ holds. It goes with
 -- @S.Expr@ once the last of them reads 'Term'.
 module Language.Ouroboros.Internal.Core.Term.Lower
 ( lower
+, lowerItem
 , lowerType
 , emptyMark
 ) where
 
 import           Data.Text                                   (Text)
-import           Language.Ouroboros.Internal.Core.Term.Span  (Origin, Span (..), absolute)
+import           Language.Ouroboros.Internal.Core.Term.Span  (Placement, Span (..), absolute)
 import           Language.Ouroboros.Internal.Core.Term.Types
 import qualified Language.Ouroboros.Internal.Core.Tree       as S
 import qualified Language.Ouroboros.Internal.Core.Type       as R
@@ -26,10 +27,10 @@ emptyMark = "%empty"
 
 
 -- An expression as the parser writes it, in the declaration its spans are counted from
-lower :: Origin -> Term Span -> S.Expr
-lower origin = go
+lower :: Placement -> Term Span -> S.Expr
+lower placement = go
     where
-    at   = place origin
+    at   = place placement
     form = S.Form . at
     sym  = S.Symbol . at
 
@@ -53,7 +54,8 @@ lower origin = go
         Given     s ty                -> S.TypeValue (at s) ty
         UnreadType written -> typeOf written
 
-    typeOf = lowerType origin
+    typeOf = lowerType placement
+    item   = lowerItem placement
 
     operator (Operator s name) = S.Operator (at s) name
 
@@ -82,10 +84,6 @@ lower origin = go
     -- A where's binding is its binder, then its value, the bindings side by side in one form
     binding (s, name, value) = [form s [sym s "%binder", S.Literal (at s) (S.Str name)], go value]
 
-    item = \case
-        Pair    s key value -> form s [sym s "%attr", S.Literal (at s) (S.Str key), go value]
-        Include s e         -> form s [sym s "%inlay", go e]
-
     -- A with's pair, at its key's place
     pairOf (WithPair _ keyAt key value) = form keyAt [sym keyAt "%attr", S.Literal (at keyAt) (S.Str key), go value]
 
@@ -105,11 +103,22 @@ lower origin = go
         EmptyArray  -> "array"
 
 
--- A type as the parser writes it, for S.readType, in the declaration its spans are counted from
-lowerType :: Origin -> TypeTerm Span -> S.Expr
-lowerType origin = go
+-- A record's line as the parser writes it, a pair or an include, alone as in a record
+lowerItem :: Placement -> Item Span -> S.Expr
+lowerItem placement = \case
+    Pair    s key value -> form s [sym s "%attr", S.Literal (at s) (S.Str key), lower placement value]
+    Include s e         -> form s [sym s "%inlay", lower placement e]
     where
-    at   = place origin
+    at   = place placement
+    form = S.Form . at
+    sym  = S.Symbol . at
+
+
+-- A type as the parser writes it, for S.readType, in the declaration its spans are counted from
+lowerType :: Placement -> TypeTerm Span -> S.Expr
+lowerType placement = go
+    where
+    at   = place placement
     form = S.Form . at
     sym  = S.Symbol . at
 
@@ -126,14 +135,15 @@ lowerType origin = go
         TUnion    s a        b         -> form s [sym s "union", go a, go b]
         TInter    s a        b         -> form s [sym s "intersect", go a, go b]
         TMinus    s a        b         -> form s [sym s "setminus", go a, go b]
-        TComputed e                    -> lower origin e
+        TComputed e                    -> lower placement e
+        TUnconverted e -> e
 
     maplet (Maplet s key t) = form s [sym s "at", sym s key, go t]
 
 
 -- A span's start in its file: the one place S.Expr holds
-place :: Origin -> Span -> SourcePos
-place origin = absolute origin . spanOffset
+place :: Placement -> Span -> SourcePos
+place placement = absolute placement . spanOffset
 
 lowerLiteral :: Literal -> S.LiteralValue
 lowerLiteral = \case

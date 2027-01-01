@@ -27,7 +27,9 @@ module Language.Ouroboros.Internal.Syntax.Parser
 ) where
 
 import           Control.Monad                                  (foldM, foldM_, guard, void, when)
-import           Control.Monad.Reader                           (ReaderT, ask, asks, lift, local, runReaderT)
+import           Control.Monad.Reader                           (ReaderT, asks, local, runReaderT)
+import           Control.Monad.State.Strict                     (StateT, evalStateT, get, put)
+import qualified Control.Monad.Trans                            as Trans
 import           Data.Char                                      (GeneralCategory (MathSymbol), chr, generalCategory,
                                                                  isAlphaNum, isDigit, isHexDigit, isLower, isUpper,
                                                                  toLower, toUpper)
@@ -48,6 +50,10 @@ import           Language.Ouroboros.Internal.Core.Module        (Associativity (
                                                                  qualifierOf, splitQualified)
 import qualified Language.Ouroboros.Internal.Core.Names         as Spelling
 import           Language.Ouroboros.Internal.Core.Signatures    (Signature (..), builtinSignatures)
+import           Language.Ouroboros.Internal.Core.Term.Lower    (lower, lowerItem, lowerType)
+import           Language.Ouroboros.Internal.Core.Term.Span     (LineIndex, Placement (..), Span (..), absolute,
+                                                                 lineIndex)
+import qualified Language.Ouroboros.Internal.Core.Term.Types    as Term
 import qualified Language.Ouroboros.Internal.Core.Tree          as S
 import qualified Language.Ouroboros.Internal.Core.Type          as R
 import           Language.Ouroboros.Internal.Diagnostic.Message (lexicalError, withBlurb)
@@ -64,41 +70,67 @@ import           Text.Megaparsec.Char
 import qualified Text.Megaparsec.Char.Lexer                     as L
 
 
--- What a token must stand right of: the column of the item it belongs to, and where that item
--- began, whose first token stands at that column
-data Offside = Offside
-    { refCol     :: Pos
-    , itemStart  :: Int
-    , pairsAhead :: Bool   -- whether a record's pair may follow a type on its line, ending it at
-                           -- key = ; never in a definition's header, its = the body's
-    , inBrackets :: Bool   -- whether a | separates an array's elements, so no case takes it as a
-                           -- branch: inside [ ], but not inside ( ) within them
+-- What one parse, whole file or one item alone, never asks local for: the file, its lines, and
+-- the bias added to a span's own offset to recover a real place in the file, 0 where the whole
+-- file is read in one pass, an item's own offset where it is read alone, from its own slice
+data Source = Source
+    { sourceFile  :: FilePath    -- the file being read
+    , sourceLines :: LineIndex   -- the file's lines, to make a span a place where it is lowered
+    , fileBias    :: Int         -- added to a span's own offset to recover its place in the file
     }
 
-type Parser = ReaderT Offside (Parsec Layout Text)
+-- What a token must stand right of: the column of the item it belongs to, and where that item
+-- began, whose first token stands at that column; and where the declaration being read stands, its
+-- nodes' spans counted from its first character
+--
+-- declStart is local, a span's zero: getOffset itself counts from here, so it stays 0 once a
+-- declaration is ever fed its own slice alone, as source's fileBias is read instead to recover a
+-- real place. The two are never read one off the other.
+data Offside = Offside
+    { refCol      :: Pos
+    , itemStart   :: Int
+    , pairsAhead  :: Bool        -- whether a record's pair may follow a type on its line, ending it at
+                                 -- key = ; never in a definition's header, its = the body's
+    , inBrackets  :: Bool        -- whether a | separates an array's elements, so no case takes it as a
+                                 -- branch: inside [ ], but not inside ( ) within them
+    , declStart   :: Int         -- the offset the declaration being read begins at, local to this parse
+    , source      :: Source      -- the file, its lines, and this parse's bias, fixed for the whole of it
+    }
+
+-- The parser: the layout it reads by, and beneath it the offset where the last token read ended,
+-- before the space after it, a node's end. The state is outside Parsec, so a branch that backtracks
+-- undoes it.
+type Parser = ReaderT Offside (StateT Int (Parsec Layout Text))
+
+-- A Parsec action in the parser, lifted past the reader and the state
+lift :: Parsec Layout Text a -> Parser a
+lift = Trans.lift . Trans.lift
 
 
 -- Where the parser stops rather than guess, each in its own words: a line out of its block, by
 -- columns; two operators with no order between them; a literal applied to what follows it
 data Layout
-    = Misaligned Pos Pos
-    | LiteralApplied
-    | FnApplied
-    | EmptyTagUnread
-    | TopLevelIndented Pos
-    | PairsOnOneLine
-    | RecordNestedOnLine
-    | ValueMissing
-    | MapletArrow
-    | MapletThread
-    | OffsideLine Pos Pos  -- last, so where another of these is raised at the same place, it is shown
+    = Misaligned         Pos Pos   -- a line between two blocks' columns, the block's column second
+    | LiteralApplied               -- a literal given arguments
+    | FnApplied                    -- a function written in place given arguments
+    | EmptyTagUnread               -- empty beside a type that gives no kind
+    | TopLevelIndented   Pos       -- a line right of column 1 that goes on no declaration
+    | PairsOnOneLine               -- two items on one line with no ; between them
+    | RecordNestedOnLine           -- a record after a pair's = on its line, not in ( )
+    | ValueMissing                 -- a = with no value after it
+    | MapletArrow                  -- a maplet written with ->
+    | MapletThread                 -- a maplet written with |>, slipped for |->
+    | OffsideLine        Pos Pos   -- a line left of the item it goes on, the item's column second;
+                                   -- last, so where another of these is raised at the same place,
+                                   -- it is shown
     deriving (Eq, Ord, Show)
 
 instance ShowErrorComponent Layout where
     showErrorComponent = \case
         Misaligned found expected
             -> "This line is at column " <> show (unPos found) <> ", but the lines of the block above it are at column "
-                   <> show (unPos expected) <> ": it belongs to none of them. Perhaps move it to column " <> show (unPos expected) <> "."
+                   <> show (unPos expected) <> ": it belongs to none of them. Perhaps move it to column "
+                   <> show (unPos expected) <> "."
         LiteralApplied
             -> "A literal is never applied, so this is no call. Perhaps separate the elements with |, [ 1 | x | 2 ], "
                    <> "or group a call with ( ), [ 1 | (x 2) ]; a run of literals alone needs neither, [ 1 2 3 ]."
@@ -128,35 +160,42 @@ instance ShowErrorComponent Layout where
             -> "A maplet's sign is ↦, or |-> in ASCII: Record title ↦ Text. |> gives a value to a function, "
                    <> "and is no sign in a type."
         OffsideLine found item
-            -> "This line is at column " <> show (unPos found) <> ", but it goes on the item above it, which begins at column "
-                   <> show (unPos item) <> ", and a line going on an item stands right of its column. Perhaps move it right of column "
+            -> "This line is at column " <> show (unPos found)
+                   <> ", but it goes on the item above it, which begins at column " <> show (unPos item)
+                   <> ", and a line going on an item stands right of its column. Perhaps move it right of column "
                    <> show (unPos item) <> "."
 
 
--- A definition as written, before the compiler's checks of it: a let's name, parameters,
--- written result type, and lines (its doc, then its body), or an import or an export, read
+-- A definition as written, before the compiler's checks of it, where it stands in its file: a
+-- let's name, parameters, written result type, the docs written in its body, and its body's
+-- lines; a refinement's; or an import or an export, read
 data Written
-    = WrittenLet SourcePos Text [WrittenParam] (Maybe S.Expr) [S.Expr]
-    | WrittenRefinement SourcePos Text [WrittenParam] (Maybe Text) RefinementBody
-    | WrittenDecl ParsedDecl
+    -- let name params : T = body: where it stands, its place, name, parameters and result type,
+    -- the docs written in its body, and its body's lines
+    = WrittenLet        Placement SourcePos Text [WrittenParam] (Maybe (Term.TypeTerm Span)) [(Span, Text)] [BodyLine]
+    -- refinement Name params = body: where it stands, its place, name, parameters, doc and body
+    | WrittenRefinement Placement SourcePos Text [WrittenParam] (Maybe Text) RefinementBody
+    -- an import, an export or an infix line, checked as it is read
+    | WrittenDecl       ParsedDecl
 
 -- A refinement's body: a set-builder, <x ∈ T : φ>, its subject named, or a type alone, a
 -- refinement true by its signature
 data RefinementBody
-    = SetBuilder SourcePos Text S.Expr S.Expr
-    | TypeAlone S.Expr
+    = SetBuilder SourcePos Text (Term.TypeTerm Span) (Term.Term Span)   -- <x ∈ T : φ>
+    | TypeAlone  (Term.TypeTerm Span)                                   -- T
 
 -- A parameter: its name, and its type as written, if it has one
-data WrittenParam = WrittenParam Text (Maybe S.Expr)
+data WrittenParam
+    = WrittenParam Text (Maybe (Term.TypeTerm Span))   -- x, or (x : T)
 
 
 -- A declaration, checked: a function, a document, an import, an export, or an operator's order
 data ParsedDecl
-    = PFunction SomeFunction
-    | PGraph    (HigherExpression 'GraphExpr)
-    | PImport   Import
-    | PExport   SourcePos [(Text, SourcePos)]
-    | PInfix    Fixity
+    = PFunction SomeFunction                    -- a procedure, a constant or a refinement
+    | PGraph    (HigherExpression 'GraphExpr)   -- a document
+    | PImport   Import                          -- an import
+    | PExport   SourcePos [(Text, SourcePos)]   -- the export, each name at its place
+    | PInfix    Fixity                          -- an infix line, its operators' order
 
 
 -- A module's declarations gathered into it, each checked against those before it: a name defined
@@ -199,12 +238,14 @@ buildModuleRegistry = foldM insertDecl emptyModule
     comesFirst m pos =
         when (not (Map.null (m ^. functionRegistry) && Map.null (m ^. graphRegistry))) $
             lexicalError "Imports and exports come first in a file, before any definition or document."
-            & withBlurb "Perhaps move it to the top of the file, so the file's dependencies and exports are the first thing read."
+            & withBlurb ( "Perhaps move it to the top of the file, so the file's dependencies and exports are "
+                       <> "the first thing read." )
             & OuroError pos
             & Left
 
     qualifierClash earlier imp =
-        lexicalError ("Two imports are both qualified '" <> qualifierOf imp <> "': " <> importPath earlier <> " and " <> importPath imp <> ".")
+        lexicalError ( "Two imports are both qualified '" <> qualifierOf imp <> "': " <> importPath earlier
+                    <> " and " <> importPath imp <> "." )
         & withBlurb ( "Each import's functions are written qualifier/name, so two imports need two qualifiers. "
                    <> "Perhaps name one with as: import " <> Spelling.valueName (importPath imp) <> " as another_name."
                     )
@@ -215,9 +256,9 @@ buildModuleRegistry = foldM insertDecl emptyModule
     validateGraphBody =
         \case
          S.Form pos (S.Symbol _ keyword' : _)
-             | isFunctionKeyword keyword'       -> Left (removedLocalDefn pos)
-         S.Form _   exprs                       -> traverse_ validateGraphBody exprs
-         _safeLeafs                             -> Right ()
+             | isFunctionKeyword keyword' -> Left (removedLocalDefn pos)
+         S.Form _   exprs                 -> traverse_ validateGraphBody exprs
+         _safeLeafs                       -> Right ()
 
 
 -- Every exported name is offered once, and an unqualified one is a function of this module. A
@@ -236,8 +277,10 @@ checkExports m = foldM_ check Map.empty (m ^. exports)
               & OuroError pos
               & Left
         | Just earlier <- Map.lookup (offeredName name) seen
-            = lexicalError ("'" <> earlier <> "' and '" <> name <> "' are both exported as '" <> offeredName name <> "'.")
-              & withBlurb "A module offers one function by each name; perhaps wrap one, or import the other from its own module."
+            = lexicalError ( "'" <> earlier <> "' and '" <> name <> "' are both exported as '" <> offeredName name
+                          <> "'." )
+              & withBlurb ( "A module offers one function by each name; perhaps wrap one, or import the other from "
+                         <> "its own module." )
               & OuroError pos
               & Left
         | Nothing <- splitQualified name
@@ -252,7 +295,7 @@ checkExports m = foldM_ check Map.empty (m ^. exports)
     exportBlurb name =
         case rankBySimilarity name defined of
             (closest, score) : _ | score <= 3 -> "Perhaps you meant '" <> closest <> "'."
-            _noneClose                         -> "A module exports its own functions only, defined in the same file."
+            _noneClose                        -> "A module exports its own functions only, defined in the same file."
 
 
 -- prose's string, as the prose looks: the lines of each paragraph trimmed and joined with single
@@ -281,9 +324,11 @@ parseModule file source = do
 -- The declarations alone, each definition checked as the Lisp's parser checks its own
 parseText :: FilePath -> Text -> Either OuroError [ParsedDecl]
 parseText file source =
-    case M.parse (runReaderT topLevel (Offside (mkPos 1) 0 True False)) file source of
+    case M.parse (evalStateT (runReaderT topLevel start) 0) file source of
         Right written -> traverse declared written
         Left bundle   -> Left (firstError bundle)
+    where
+    start = Offside (mkPos 1) 0 True False 0 (Source file (lineIndex source) 0)
 
 
 -- A parse error as the compiler reports one, at its place: a layout error in its own words,
@@ -308,9 +353,12 @@ declared = \case
     WrittenDecl decl
         -> Right decl
 
-    WrittenLet pos name written result writtenLines
+    WrittenLet placed pos name written typed docs bodyLines
         -> do
-           params     <- traverse parameterOf written
+           -- Written as the definition's checks read it, once: its docs first, then its body
+           let result       = lowerType placed <$> typed
+               writtenLines = map (docForm placed) docs <> map (bodyLine placed) bodyLines
+           params     <- traverse (parameterOf placed) written
            resultType <- traverse requirementOf result
            checkParams pos params
            -- let r : Record = empty: the definition's written type gives empty its kind; an empty
@@ -327,46 +375,62 @@ declared = \case
                    -> do
                       (doc, results) <- functionDoc name lines'
                       body <- functionBody name pos results
-                      pure (PFunction (SomeFunction (Function ProcedureKind pos name doc params resultType (S.Form pos [body]))))
+                      pure (PFunction (SomeFunction
+                          (Function ProcedureKind pos name doc params resultType (S.Form pos [body]))))
 
     -- A refinement: its subject first, then its arguments, as the Lisp's define/refinement. A
     -- type alone names no subject, and is the subject's type, with no body; its subject is
     -- named %subject, which no program can write.
-    WrittenRefinement pos name written doc writtenBody
+    WrittenRefinement placed pos name written doc writtenBody
         -> do
-           arguments <- traverse parameterOf written
+           arguments <- traverse (parameterOf placed) written
            (subject, results) <- case writtenBody of
                SetBuilder _ subjectName domain condition
                    -> do
-                      ty <- requirementOf domain
-                      pure (S.Param subjectName (Just ty) Nothing, [condition])
+                      ty <- requirementOf (lowerType placed domain)
+                      pure (S.Param subjectName (Just ty) Nothing, [lower placed condition])
                TypeAlone domain
                    -> do
-                      ty <- requirementOf domain
+                      ty <- requirementOf (lowerType placed domain)
                       pure (S.Param "%subject" (Just ty) Nothing, [])
            let params = subject : arguments
            checkParams pos params
            refinementParams name pos params
            resultType <- refinementResult pos Nothing
            body <- case results of
-                       []      -> pure []
+                       []       -> pure []
                        written' -> pure <$> functionBody name pos written'
            pure (PFunction (SomeFunction (Function RefinementKind pos name doc params resultType (S.Form pos body))))
     where
-    parameterOf (WrittenParam name ty) = (\t -> S.Param name t Nothing) <$> traverse requirementOf ty
+    parameterOf placed (WrittenParam name ty) =
+        (\t -> S.Param name t Nothing) <$> traverse (requirementOf . lowerType placed) ty
+
+    -- A doc as the definition's checks read it, a form among its lines
+    docForm placed (s, text) = S.Form pos [S.Symbol pos "doc", S.Literal pos (S.Str text)]
+        where
+        pos = absolute placed (spanOffset s)
+
+    -- A line of the body: a record, an expression, or a record's line standing alone, which the
+    -- checks refuse as they did
+    bodyLine placed = \case
+        ItemLine item -> lowerItem placed item
+        LineOf   e    -> lower placed e
 
     typedEmpty result = \case
         S.Symbol at' mark
             | mark == emptyMark
             , Just t <- result
-            -> maybe (Left (OuroError at' (lexicalError (T.pack (showErrorComponent EmptyTagUnread))))) Right (emptyOf t)
+            -> maybe (Left (OuroError at' (lexicalError (T.pack (showErrorComponent EmptyTagUnread))))) Right
+                     (emptyOf t)
         other
             -> Right other
 
     untypedEmpty = \case
         S.Symbol at' mark
             | mark == emptyMark
-            -> Left (OuroError at' (lexicalError "empty takes its kind from a type written beside it. Perhaps empty :: Record, or empty :: Array, or the definition's type: let r : Record = empty."))
+            -> Left (OuroError at' (lexicalError ( "empty takes its kind from a type written beside it. Perhaps "
+                                                <> "empty :: Record, or empty :: Array, or the definition's type: "
+                                                <> "let r : Record = empty." )))
         S.Form _ xs
             -> traverse_ untypedEmpty xs
         S.Asserted _ _ x
@@ -394,20 +458,49 @@ sc = L.space space1 empty (L.skipBlockCommentNested "(*" "*)")
 here :: Parser SourcePos
 here = lift getSourcePos
 
+-- What a parser reads, with its span: from where its first token begins to where its last ended,
+-- counted from its declaration's first character
+spanned :: Parser a -> Parser (Span, a)
+spanned p = do
+    first <- asks declStart
+    start <- lift getOffset
+    x     <- p
+    end   <- get
+    pure (Span (start - first) (end - start), x)
+
+-- Where the declaration being read stands in its file: its bias and its own local zero together
+placement :: Parser Placement
+placement = build <$> asks source <*> asks declStart
+    where
+    build s start = Placement (sourceFile s) (fileBias s + start) (sourceLines s)
+
+-- A typed node written as S.Expr where the parser reads it: a value computed in a type, its
+-- operators grouped there, until fixity is read on Term
+lowered :: Term.Term Span -> Parser S.Expr
+lowered term = (`lower` term) <$> placement
+
+-- A node made of what a parser reads and its span
+leaf :: (Span -> a -> Term.Term Span) -> Parser a -> Parser (Term.Term Span)
+leaf make p = uncurry make <$> spanned p
+
 column, line :: Parser Pos
 column = sourceColumn <$> here
 line   = sourceLine <$> here
 
--- A token: right of its item's column, or its item's first
+-- A token: right of its item's column, or its item's first. Where it ends, before the space after
+-- it, is kept as the end of the node it closes.
 token' :: Parsec Layout Text a -> Parser a
 token' p = do
-    Offside ref start _ _ <- ask
+    ref    <- asks refCol
+    start  <- asks itemStart
     offset <- lift getOffset
     c <- column
     -- At the input's end there is no line, only what was expected, which the token's own failure says
     end <- lift atEnd
     when (c <= ref && offset /= start && not end) (lift (customFailure (OffsideLine c ref)))
-    lift (p <* sc)
+    x <- lift p
+    lift getOffset >>= put
+    x <$ lift sc
 
 -- An infix operator's token: as any token, or at its item's own column, F#'s exception, so a
 -- line may begin with the operator that continues the line above, a pipeline's steps under its
@@ -416,14 +509,17 @@ token' p = do
 -- read two ways.
 infixToken' :: Parsec Layout Text a -> Parser a
 infixToken' p = do
-    Offside ref start _ _ <- ask
+    ref    <- asks refCol
+    start  <- asks itemStart
     offset <- lift getOffset
     c <- column
     end <- lift atEnd
     when (c < ref && offset /= start && not end) (lift (customFailure (OffsideLine c ref)))
+    x <- lift p
+    lift getOffset >>= put
     case c == ref && offset /= start of
-        True  -> lift (p <* lookAhead spaceChar <* sc)
-        False -> lift (p <* sc)
+        True  -> x <$ lift (lookAhead spaceChar *> sc)
+        False -> x <$ lift sc
 
 infixSym :: Text -> Parser ()
 infixSym s = void (infixToken' (try (string s <* notFollowedBy (oneOf operatorChars))))
@@ -550,8 +646,8 @@ reservedName start written = case (lookup written reserved, T.isPrefixOf "λ" wr
 
     -- λx: λ and its parameter, written together as the math writes them, λx. e, so no name begins with λ
     (Nothing, True)              -> setOffset start
-                                    *> fail (T.unpack ( "'" <> written <> "' begins with λ, which is kept for a function "
-                                                     <> "written λx. e: name it otherwise" ))
+                                    *> fail (T.unpack ( "'" <> written <> "' begins with λ, which is kept for a "
+                                                     <> "function written λx. e: name it otherwise" ))
 
     (Nothing, False)             -> pure written
 
@@ -746,7 +842,12 @@ topLevel = do
     declaration = do
         column >>= guard . (== pos1)
         offset <- lift getOffset
-        local (const (Offside pos1 offset True False)) top
+        -- A declaration begins its own layout, and its nodes' spans count from its first character
+        local (\o -> o { refCol     = pos1
+                       , itemStart  = offset
+                       , pairsAhead = True
+                       , inBrackets = False
+                       , declStart  = offset }) top
 
     indented source = do
         c <- column
@@ -841,6 +942,7 @@ exportDecl = do
 -- let name params : Type = body
 letDecl :: Parser Written
 letDecl = do
+    placed <- placement
     pos <- here
     keyword "let"
     -- a value's name, or an operator's in parentheses, let (<>) (xs : Array a) (ys : Array a)
@@ -848,12 +950,13 @@ letDecl = do
     params    <- many parameter
     -- The result's type runs to the body's =: Array a =, a its argument and never a pair's key
     result    <- optional (sym ":" *> local (\o -> o { pairsAhead = False }) typeExpr)
-    WrittenLet pos name params result <$> definitionBody
+    uncurry (WrittenLet placed pos name params result) <$> definitionBody
 
 -- refinement Name params = body: its doc, if it has one, then a set-builder or a type, on the
 -- line or a block below it
 refinementDecl :: Parser Written
 refinementDecl = do
+    placed <- placement
     pos <- here
     keyword "refinement"
     start <- lift getOffset
@@ -876,7 +979,7 @@ refinementDecl = do
                      bodyOffset <- lift getOffset
                      body <- local (\o -> o { itemStart = bodyOffset }) refinementBody
                      pure (doc, body)
-    pure (WrittenRefinement pos name params doc body)
+    pure (WrittenRefinement placed pos name params doc body)
 
 -- <x ∈ T : φ>, or a type alone
 refinementBody :: Parser RefinementBody
@@ -913,59 +1016,58 @@ parameter = choice
 --     : Record
 --     = type   = "Activity"
 --       _label = "Search for " ++ sought
-definitionBody :: Parser [S.Expr]
+definitionBody :: Parser ([(Span, Text)], [BodyLine])
 definitionBody = sym "=" *> blockLines
 
--- A block's lines: a doc, includes and pairs, which make a record, or an expression, the result
-blockLines :: Parser [S.Expr]
-blockLines = do
-    pos <- here
-    -- A block's lines, each of items separated by ;, so a block may be written on one line
-    items <- concat <$> block (onOneLine blockLine)
-    let (docs, rest) = (filter isDoc items, filter (not . isDoc) items)
-    case all isRecordLine rest of
-        -- A record's lines, and a where at their column after them, which scopes over them all
-        True | not (null rest) -> do
-                                  record <- whereClause (S.Form pos rest)
-                                  pure (docs <> [record])
-        _otherwise             -> pure (docs <> rest)
+-- A line of a block, before the block says what its lines make: a doc, or a line of its body
+data BlockLine
+    = DocLine  Span Text        -- doc "…", the definition's, kept beside its body
+    | BodyLine BodyLine         -- a record's line, or an expression
 
-isRecordLine :: S.Expr -> Bool
-isRecordLine = \case
-    S.Form _ (S.Symbol _ "%attr" : _)  -> True
-    S.Form _ (S.Symbol _ "%inlay" : _) -> True
-    _other                             -> False
+-- A line of a body: a record's line, or an expression
+data BodyLine
+    = ItemLine (Term.Item Span)   -- key = value, or include r
+    | LineOf   (Term.Term Span)   -- an expression, the result
+
+-- A block's lines: its docs, kept apart, and its body, includes and pairs, which make a record,
+-- or an expression, the result. Lines that make neither are kept each as it stands, so the
+-- definition's checks refuse them as they do.
+blockLines :: Parser ([(Span, Text)], [BodyLine])
+blockLines = do
+    -- A block's lines, each of items separated by ;, so a block may be written on one line
+    (s, lines') <- spanned (concat <$> block (onOneLine blockLine))
+    let docs  = [ (at, text) | DocLine at text <- lines' ]
+        body  = [ line' | BodyLine line' <- lines' ]
+        items = [ i | ItemLine i <- body ]
+    case length items == length body of
+        -- A record's lines, and a where at their column after them, which scopes over them all
+        True | not (null body) -> do
+                                  record <- whereClause (Term.Record s items)
+                                  pure (docs, [LineOf record])
+        _otherwise             -> pure (docs, body)
 
 -- include e: the Lisp's inlay in the spelling no binding shadows, include being a keyword
-included :: Parser S.Expr
-included = do
-    pos <- here
-    keyword "include"
-    e <- expression
-    pure (S.Form pos [S.Symbol pos "%inlay", e])
+inclusion :: Parser (Term.Item Span)
+inclusion = uncurry Term.Include <$> spanned (keyword "include" *> expression)
 
 -- A pair first: a key may be any word, a keyword among them, so doc = … and where = … are
 -- pairs, and doc "…" and include r, with no =, the keywords' forms
-blockLine :: Parser S.Expr
+blockLine :: Parser BlockLine
 blockLine = choice
-    [ pair
-    , do pos <- here
-         keyword "doc"
-         text <- stringLiteral <|> prose
-         pure (S.Form pos [S.Symbol pos "doc", S.Literal pos (S.Str text)])
-    , included
-    , lineExpression ]
+    [ BodyLine . ItemLine <$> pair
+    , uncurry DocLine <$> spanned (keyword "doc" *> (stringLiteral <|> prose))
+    , BodyLine . ItemLine <$> inclusion
+    , BodyLine . LineOf <$> lineExpression ]
 
 -- key = value, its value on the line or a block below it, a record
-pair :: Parser S.Expr
+pair :: Parser (Term.Item Span)
 pair = do
-    (pos, k) <- try (key <* lookAhead (sym "="))
-    value <- valueOf
-    pure (S.Form pos [S.Symbol pos "%attr", S.Literal pos (S.Str k), value])
+    (s, (_, k)) <- try (spanned key <* lookAhead (sym "="))
+    Term.Pair s k <$> valueOf
 
 -- After a key: '=' and an expression on its line, or a record's lines below it. A where at the
 -- pair's own column is the record's, so the value takes only one right of it.
-valueOf :: Parser S.Expr
+valueOf :: Parser (Term.Term Span)
 valueOf = do
     eqLine <- line
     eqOffset <- lift getOffset
@@ -998,58 +1100,55 @@ valueOf = do
             True  -> whereClause e
             False -> pure e
 
-recordBelow :: Parser S.Expr
-recordBelow = do
-    pos <- here
-    S.Form pos . concat <$> block (onOneLine recordLine)
+recordBelow :: Parser (Term.Term Span)
+recordBelow = uncurry Term.Record <$> spanned (concat <$> block (onOneLine recordLine))
 
-recordLine :: Parser S.Expr
+recordLine :: Parser (Term.Item Span)
 recordLine = choice
     [ pair
-    , included ]
+    , inclusion ]
 
 
 -- An expression on a line of its own: it may go on as a case, its branches below it, or end
 -- in a where
-lineExpression :: Parser S.Expr
+lineExpression :: Parser (Term.Term Span)
 lineExpression = caseOrExpression >>= whereClause
 
 -- An expression, and if branches follow it, a case on it: x | 1 = "one" | otherwise = "other".
 -- A case states no type of its own; the written type around it does, a function's result or an
 -- assertion, (x | … ) :: Line.
-caseOrExpression :: Parser S.Expr
+caseOrExpression :: Parser (Term.Term Span)
 caseOrExpression = do
-    pos <- here
-    subject  <- expression
-    -- In brackets a | is the next element's, never a branch: a case there is written in ( )
-    bracketed <- asks inBrackets
-    branches <- case bracketed of
-                    True  -> pure []
-                    False -> many branch
+    (s, (subject, branches)) <- spanned $ do
+        subject   <- expression
+        -- In brackets a | is the next element's, never a branch: a case there is written in ( )
+        bracketed <- asks inBrackets
+        branches  <- case bracketed of
+                         True  -> pure []
+                         False -> many branch
+        pure (subject, branches)
     pure $ case branches of
-        [] -> subject
-        bs -> S.Form pos (S.Symbol pos "case" : subject : bs)
+        []        -> subject
+        _branches -> Term.Case s subject branches
 
 -- e where a = 1 …: the bindings, then e, as the Lisp's let
-whereClause :: S.Expr -> Parser S.Expr
+whereClause :: Term.Term Span -> Parser (Term.Term Span)
 whereClause e = do
-    clause <- optional $ do
-        pos <- here
-        at  <- column
+    clause <- optional . spanned $ do
+        at <- column
         whereKeyword
         -- One or more bindings a line, ; between them; the lines aligned at the where's column or
         -- right of it, whatever the block around it, so a where alone on its line has them below
         let whereCol = mkPos (max 1 (unPos at - 1))
-        bindings <- local (\o -> o { refCol = whereCol }) (block (onOneLine binding))
-        pure (pos, concat (concat bindings))
+        concat <$> local (\o -> o { refCol = whereCol }) (block (onOneLine binding))
     pure $ case clause of
         Nothing            -> e
-        Just (pos, pairs') -> S.Form pos [S.Symbol pos "let", S.Form pos pairs', e]
+        Just (s, bindings) -> Term.Where s bindings e
     where
     binding = do
-        (pos, name) <- valueName
+        (s, (_, name)) <- spanned valueName
         value <- valueOf
-        pure [S.Form pos [S.Symbol pos "%binder", S.Literal pos (S.Str name)], value]
+        pure (s, name, value)
 
     -- A where closes the expression at whose column it stands, so it alone may stand there,
     -- as well as right of it
@@ -1060,103 +1159,116 @@ whereClause e = do
         void (lift (try (string "where" <* notFollowedBy (satisfy identChar)) <* sc))
 
 -- | head = result
-branch :: Parser S.Expr
+branch :: Parser (Term.Branch Span)
 branch = do
-    pos <- here
-    sym "|"
-    h <- caseHead
-    sym "="
-    result <- expression
-    pure (S.Form pos [h, result])
+    (s, (h, result)) <- spanned $ do
+        sym "|"
+        h <- caseHead
+        sym "="
+        result <- expression
+        pure (h, result)
+    pure (Term.Branch s h result)
 
-caseHead :: Parser S.Expr
+caseHead :: Parser (Term.CaseHead Span)
 caseHead = choice
-    [ do pos <- here; keyword "otherwise"; pure (S.Symbol pos "otherwise")
+    [ Term.Otherwise . fst <$> spanned (keyword "otherwise")
     , arrayPattern
-    , binderHole
-    , typeExpr ]
+    , uncurry Term.BinderHead <$> binderHole
+    , Term.TypeHead <$> typeExpr ]
 
 -- An array pattern: each element a binder, ?x, ?..rest last; a literal, its element equal to it;
 -- or an array pattern, its element matched by it. [ 6 | ?x ], [ [ 1 | ?b ] | ?..rest ]
-arrayPattern :: Parser S.Expr
-arrayPattern = do
-    pos <- here
-    sym "["
-    elements <- patternElement `sepBy` sym "|"
-    sym "]"
-    pure (S.Form pos elements)
+arrayPattern :: Parser (Term.CaseHead Span)
+arrayPattern = uncurry Term.ArrayPat <$> elements
     where
-    patternElement = choice
-        [ binderHole
-        , arrayPattern
-        , do p <- here; S.Literal p . S.Str <$> stringLiteral
-        , do p <- here; S.Literal p . S.Num <$> number
-        , do p <- here; S.Literal p (S.Bool True)  <$ keyword "true"
-        , do p <- here; S.Literal p (S.Bool False) <$ keyword "false" ]
+    elements = spanned (sym "[" *> (patternElement `sepBy` sym "|") <* sym "]")
 
-binderHole :: Parser S.Expr
-binderHole = do
-    pos <- here
-    hole <- token' $ do
-        start        <- getOffset
-        (dots, name) <- try ((,) <$> (char '?' *> optional (string "..")) <*> lowerPart)
-        written      <- reservedName start name
-        pure (maybe "?" (const "?..") dots <> internal written)
-    pure (S.Hole pos hole)
+    patternElement = choice
+        [ uncurry Term.PatBinder <$> binderHole
+        , uncurry Term.PatNested <$> elements
+        , literal (Term.Str <$> stringLiteral)
+        , literal (Term.Num <$> number)
+        , literal (Term.Bool True  <$ keyword "true")
+        , literal (Term.Bool False <$ keyword "false") ]
+
+    literal p = uncurry Term.PatLit <$> spanned p
+
+-- ?x or ?..rest, with its span: a binder where a pattern or a type is read
+binderHole :: Parser (Span, Text)
+binderHole = spanned . token' $ do
+    start        <- getOffset
+    (dots, name) <- try ((,) <$> (char '?' *> optional (string "..")) <*> lowerPart)
+    written      <- reservedName start name
+    pure (maybe "?" (const "?..") dots <> internal written)
 
 
 -- Expressions, loosest first
 
-expression :: Parser S.Expr
+expression :: Parser (Term.Term Span)
 expression = lambda <|> asserted
 
 -- fn x y => e. λ, its sign, is kept for the form to come, its body after a dot as every binder's
 -- is, λx. e, so λ x => e is refused at the λ, pointing to fn
-lambda :: Parser S.Expr
+lambda :: Parser (Term.Term Span)
 lambda = do
-    pos <- here
-    start <- lift getOffset
-    choice
-        [ keyword "fn"
-        , keyword "λ" *> lift (setOffset start *> fail (T.unpack lambdaKept)) ]
-    params <- some fnParameter
-    sym "=>"
-    body <- expression
-    pure (S.Form pos [S.Symbol pos "fn", S.Form pos params, body])
+    (s, (params, body)) <- spanned $ do
+        start <- lift getOffset
+        choice
+            [ keyword "fn"
+            , keyword "λ" *> lift (setOffset start *> fail (T.unpack lambdaKept)) ]
+        params <- some fnParameter
+        sym "=>"
+        body <- expression
+        pure (params, body)
+    pure (Term.Fn s params body)
     where
     -- A name, or a name typed as a definition's parameter is, (n : Number): asserted of the
     -- argument, as the Lisp's <n ⊢ number> is
     fnParameter = choice
         [ do
-              p <- here
-              try (sym "(" <* lookAhead (key *> sym ":"))
-              (_, name) <- valueName <* sym ":"
-              written <- typeExpr
-              sym ")"
-              pure (S.Form p [S.Symbol p "%infix", S.Symbol p name, S.Symbol p "assert", written])
-        , uncurry S.Symbol <$> valueName ]
+              (s, (name, written)) <- spanned $ do
+                  try (sym "(" <* lookAhead (key *> sym ":"))
+                  (_, name) <- valueName <* sym ":"
+                  written <- typeExpr
+                  sym ")"
+                  pure (name, written)
+              pure (Term.Typed s name written)
+        , leafParam <$> spanned valueName ]
+
+    leafParam (s, (_, name)) = Term.Plain s name
 
 -- e :: T
-asserted :: Parser S.Expr
+asserted :: Parser (Term.Term Span)
 asserted = do
-    pos <- here
-    e <- piped
-    offset <- lift getOffset
-    written <- optional (sym "::" *> typeExpr)
-    case (written, e) of
-        (Nothing, _) -> pure e
-        -- empty :: T: the empty value of T's kind, made so, and T asserted of it where T says more
-        -- than its kind, Record k ↦ P failing for the key it lacks
-        (Just t, S.Symbol _ mark) | mark == emptyMark
-            -> case emptyOf t of
-                   Nothing                       -> lift (refuseAt offset EmptyTagUnread)
-                   Just made | plainKind t       -> pure made
-                             | otherwise         -> pure (S.Form pos [S.Symbol pos "%infix", made, S.Symbol pos "assert", t])
-        (Just t, _)  -> pure (S.Form pos [S.Symbol pos "%infix", e, S.Symbol pos "assert", t])
+    (s, (e, offset, written)) <- spanned $ do
+        e       <- piped
+        offset  <- lift getOffset
+        written <- optional (sym "::" *> spanned typeExpr)
+        pure (e, offset, written)
+    case written of
+        Nothing -> pure e
+
+        -- empty :: T: the empty value of T's kind, made so at T's place, and T asserted of it where
+        -- T says more than its kind, Record k ↦ P failing for the key it lacks
+        Just (at, t) | isEmptyMark e
+            -> case typeEmptyKind t of
+                   Nothing                 -> lift (refuseAt offset EmptyTagUnread)
+                   Just kind | plainKind t -> pure (Term.Empty at kind)
+                             | otherwise   -> pure (Term.Assert s (Term.Empty at kind) t)
+
+        Just (_, t)
+            -> pure (Term.Assert s e t)
     where
+    -- A type that is its kind and no more, Record or Array alone
     plainKind = \case
-        S.Symbol _ kind -> kind `elem` ["record", "array"]
-        _more           -> False
+        Term.TRecord _ _        [] -> True
+        Term.TName   _ "record"    -> True
+        Term.TName   _ "array"     -> True
+        _more                      -> False
+
+    isEmptyMark = \case
+        Term.EmptyMark _ -> True
+        _notEmpty        -> False
 
 -- The mark empty is read as until a written type gives its kind; it cannot be written
 emptyMark :: Text
@@ -1166,67 +1278,79 @@ emptyMark = "%empty"
 -- an array type, as the Lisp's (make record) and (make array); a type that is plainly neither,
 -- or a refinement, whose kind is the lattice's to say, is not read yet
 emptyOf :: S.Expr -> Maybe S.Expr
-emptyOf = \case
-    S.Symbol pos "record"                    -> Just (made pos "record")
-    S.Form pos (S.Symbol _ "record" : _ : _) -> Just (made pos "record")
-    S.Symbol pos "array"                     -> Just (made pos "array")
-    S.Form pos [S.Symbol _ "array", _]       -> Just (made pos "array")
-    _notPlainly                              -> Nothing
+emptyOf t = made <$> emptyKind t
     where
-    made pos kind = S.Form pos [S.Symbol pos "make", S.Symbol pos kind]
+    pos  = S.exprPos t
+    made = \case
+        Term.EmptyRecord -> S.Form pos [S.Symbol pos "make", S.Symbol pos "record"]
+        Term.EmptyArray  -> S.Form pos [S.Symbol pos "make", S.Symbol pos "array"]
 
--- e |> f a |> g, and e with k = v with l = w: each a step of one threading, as the Lisp's ->
-piped :: Parser S.Expr
+-- The kind of the empty value a written type makes, as 'emptyKind' reads it as S.Expr: a closed
+-- record type with maplets, written (%closed (record …)), makes none
+typeEmptyKind :: Term.TypeTerm Span -> Maybe Term.EmptyKind
+typeEmptyKind = \case
+    Term.TRecord _ _                      []  -> Just Term.EmptyRecord
+    Term.TRecord _ R.Open                 _   -> Just Term.EmptyRecord
+    Term.TName   _ "record"                   -> Just Term.EmptyRecord
+    Term.TName   _ "array"                    -> Just Term.EmptyArray
+    Term.TApply  _ (Term.TName _ "array") [_] -> Just Term.EmptyArray
+    _notPlainly                               -> Nothing
+
+-- The kind of the empty value a written type makes, as 'emptyOf' reads it
+emptyKind :: S.Expr -> Maybe Term.EmptyKind
+emptyKind = \case
+    S.Symbol _ "record"                    -> Just Term.EmptyRecord
+    S.Form _ (S.Symbol _ "record" : _ : _) -> Just Term.EmptyRecord
+    S.Symbol _ "array"                     -> Just Term.EmptyArray
+    S.Form _ [S.Symbol _ "array", _]       -> Just Term.EmptyArray
+    _notPlainly                            -> Nothing
+
+-- e |> f a |> g, and e with k = v with l = w: each a step of one threading, as the Lisp's ->. A
+-- threading of withs alone is one with of their pairs.
+piped :: Parser (Term.Term Span)
 piped = do
-    pos <- here
-    first <- operation
-    steps <- many step
-    pure $ case (steps, first) of
-        ([], _)            -> first
-        (withs, _) | all isWith withs
-                           -> S.Form pos (S.Symbol pos "with" : first : concatMap withPairs withs)
-        _mixed             -> S.Form pos (S.Symbol pos "->" : first : map stepForm steps)
+    (s, (first, steps)) <- spanned ((,) <$> operation <*> many step)
+    pure $ case steps of
+        []                   -> first
+        _ | all isWith steps -> Term.With s first [ set | Term.StepWith set <- steps ]
+          | otherwise        -> Term.Pipe s first steps
     where
     step = choice
-        [ do infixSym "|>"; Left <$> application
+        [ do infixSym "|>"; Term.StepCall <$> application
         -- with, then a key: a with followed by = is itself a key, the next pair's, so the step is
         -- taken back
-        , do pos <- here
-             (kPos, k) <- try (infixKeyword "with" *> key)
-             sym "="
-             v <- operation
-             pure (Right (pos, S.Form kPos [S.Symbol kPos "%attr", S.Literal kPos (S.Str k), v])) ]
+        , do (at, (keyAt, k, v)) <- spanned $ do
+                 (keyAt, (_, k)) <- try (infixKeyword "with" *> spanned key)
+                 sym "="
+                 v <- operation
+                 pure (keyAt, k, v)
+             pure (Term.StepWith (Term.WithPair at keyAt k v)) ]
 
-    isWith = either (const False) (const True)
-    withPairs = either (const []) (pure . snd)
-
-    -- A step of a threading: a call written without its first argument, or a with
-    stepForm = \case
-        Left (S.Form p xs)       -> S.Form p xs
-        Left f                   -> S.Form (S.exprPos f) [f]
-        Right (p, attr)          -> S.Form p [S.Symbol p "with", attr]
+    isWith = \case
+        Term.StepWith _ -> True
+        Term.StepCall _ -> False
 
 -- Operands joined by operators, grouped by the partial order (see 'order'): two operators side by
 -- side group as the order says, and with no order between them the parser stops. ∈ takes a type.
-operation :: Parser S.Expr
+operation :: Parser (Term.Term Span)
 operation = do
-    pos   <- here
-    first <- application
-    rest  <- many $ try $ do
-        -- 'key =' begins an item, as in 'application': @ is an operator's character, so @id = is
-        -- never the operator @ given id
-        notFollowedBy (try (key >> sym "="))
-        opPos <- here
-        name  <- operatorName
-        -- A '>' with nothing after it closes a set-builder, so the operator is taken back
-        operand <- case name of
-                       "in" -> typeExpr
-                       _    -> application
-        pure (S.Operator opPos name, operand)
+    (s, (first, rest)) <- spanned $ do
+        first <- application
+        rest  <- many $ try $ do
+            -- 'key =' begins an item, as in 'application': @ is an operator's character, so @id = is
+            -- never the operator @ given id
+            notFollowedBy (try (key >> sym "="))
+            (opSpan, name) <- spanned operatorName
+            -- A '>' with nothing after it closes a set-builder, so the operator is taken back
+            operand <- case name of
+                           "in" -> Term.Asked <$> typeExpr
+                           _    -> Term.Operand <$> application
+            pure (Term.Operator opSpan name, operand)
+        pure (first, rest)
     -- Read flat: the grouping pass, which knows every operator's declared order, groups it
     pure $ case rest of
-        [] -> first
-        _  -> S.Chain pos first rest
+        []        -> first
+        _operands -> Term.Chain s first rest
 
 -- An operator, in the compiler's spelling: the words and, or and in (∈ too), or a run of the
 -- operator characters that is no structural sign; the comparisons spelt eq, neq, lt, leq, gt, geq
@@ -1256,12 +1380,12 @@ isOperatorChar c
 -- An operator as the compiler spells it: the comparisons by their names, any other as written
 internalOperator :: Text -> Text
 internalOperator = \case
-    "==" -> "eq"
-    "!=" -> "neq"
-    "<"  -> "lt"
-    "<=" -> "leq"
-    ">"  -> "gt"
-    ">=" -> "geq"
+    "=="  -> "eq"
+    "!="  -> "neq"
+    "<"   -> "lt"
+    "<="  -> "leq"
+    ">"   -> "gt"
+    ">="  -> "geq"
     other -> other
 
 -- A problem raised where it is, not where the parser has got to
@@ -1270,38 +1394,41 @@ refuseAt offset problem = parseError (FancyError offset (Set.singleton (ErrorCus
 
 -- Application by juxtaposition; a record's lines below, deeper, as the last argument of a
 -- function's name standing alone at its line's end
-application :: Parser S.Expr
+application :: Parser (Term.Term Span)
 application = do
-    pos <- here
-    headLine <- line
-    headOffset <- lift getOffset
-    f <- atom
-    -- 'key =' always begins an item, never an argument: = is an item marker
-    args <- many (notFollowedBy (try (key >> sym "=")) *> atom)
-    -- A literal is never applied: the parser stops rather than read it as elements or a call
-    when (isLiteral f && not (null args)) (lift (refuseAt headOffset LiteralApplied))
-    -- Nor is a function written in place, whose arguments would otherwise be dropped
-    when (isFn f && not (null args)) (lift (refuseAt headOffset FnApplied))
-    nextLine <- line
-    let alone = null args && nextLine > headLine && isName f
-    blockArgument <- case alone of
-                         True  -> optional recordBelowDeeper
-                         False -> pure Nothing
-    pure $ case args <> maybe [] pure blockArgument of
-        []  -> f
-        all' -> S.Form pos (f : all')
+    (s, (f, all')) <- spanned $ do
+        headLine <- line
+        headOffset <- lift getOffset
+        f <- atom
+        -- 'key =' always begins an item, never an argument: = is an item marker
+        args <- many (notFollowedBy (try (key >> sym "=")) *> atom)
+        -- A literal is never applied: the parser stops rather than read it as elements or a call
+        when (isLiteral f && not (null args)) (lift (refuseAt headOffset LiteralApplied))
+        -- Nor is a function written in place, whose arguments would otherwise be dropped
+        when (isFn f && not (null args)) (lift (refuseAt headOffset FnApplied))
+        nextLine <- line
+        let alone = null args && nextLine > headLine && isName f
+        blockArgument <- case alone of
+                             True  -> optional recordBelowDeeper
+                             False -> pure Nothing
+        pure (f, args <> maybe [] pure blockArgument)
+    pure $ case all' of
+        []    -> f
+        _args -> Term.Apply s f all'
     where
+    -- empty is a name to these checks, as the mark it was read as
     isName = \case
-        S.Symbol _ _ -> True
-        _notAName    -> False
+        Term.Name      _ _ -> True
+        Term.EmptyMark _   -> True
+        _notAName          -> False
 
     isLiteral = \case
-        S.Literal _ _ -> True
-        _notOne       -> False
+        Term.Lit _ _ -> True
+        _notOne      -> False
 
     isFn = \case
-        S.Form _ (S.Symbol _ "fn" : _) -> True
-        _notAFn                        -> False
+        Term.Fn _ _ _ -> True
+        _notAFn       -> False
 
     recordBelowDeeper = do
         ref <- asks refCol
@@ -1309,30 +1436,32 @@ application = do
         guard (c > ref)
         local (\o -> o { itemStart = -1 }) recordBelow
 
-atom :: Parser S.Expr
+atom :: Parser (Term.Term Span)
 atom = choice
     -- empty, its kind not yet given: a written type gives it (see 'emptyOf'), or it is refused
-    [ do pos <- here; S.Symbol pos emptyMark <$ keyword "empty"
-    , do pos <- here; S.Literal pos . S.Str <$> stringLiteral
-    , do pos <- here; S.Literal pos . S.Num <$> number
-    , do pos <- here; S.Literal pos (S.Bool True)  <$ keyword "true"
-    , do pos <- here; S.Literal pos (S.Bool False) <$ keyword "false"
-    , do pos <- here; S.Literal pos . S.Str <$> prose
+    [ leaf (\s () -> Term.EmptyMark s)               (keyword "empty")
+    , leaf (\s t  -> Term.Lit s (Term.Str t))        stringLiteral
+    , leaf (\s n  -> Term.Lit s (Term.Num n))        number
+    , leaf (\s () -> Term.Lit s (Term.Bool True))    (keyword "true")
+    , leaf (\s () -> Term.Lit s (Term.Bool False))   (keyword "false")
+    , leaf (\s t  -> Term.Lit s (Term.Str t))        prose
     , array
-    , uncurry S.Symbol <$> operatorRef
+    , leaf (\s (_, name) -> Term.Name s name)        operatorRef
     , inlineRecord
     -- A refinement given as a value, an argument to a parameter of Refinement: a type's name,
     -- asks Number, or a type in ( ) beginning with one, asks (Gt 3), ok (Number ∪ Text) 1. A
     -- value's name is never capitalised, so none is read two ways; a type beginning with a
     -- value's name, a or "x", is given by a refinement's name.
-    , givenAsValue <$> (try (sym "(" *> lookAhead typeName) *> typeExpr <* sym ")")
+    , try (sym "(" *> lookAhead typeName) *> spanned typeExpr <* sym ")" >>= uncurry givenType
+    , grouped
+    , leaf (\s (_, name) -> Term.Name s name)        valueName
+    , leaf givenNamed                                typeName ]
+    where
     -- ( e ), ( e where a = 1  b = 2 ): a where after any expression; or a case, ( x | 1 = "one" … ),
     -- which an assertion around it states the type of
     -- Once ( is read here it is a group: an error inside it is the group's, never taken back to
     -- the ( as no atom
-    , sym "(" *> local (\o -> o { inBrackets = False }) (caseOrExpression >>= whereClause) <* sym ")"
-    , uncurry S.Symbol <$> valueName
-    , givenAsValue . uncurry S.Symbol <$> typeName ]
+    grouped = sym "(" *> local (\o -> o { inBrackets = False }) (caseOrExpression >>= whereClause) <* sym ")"
 
 -- A type written as a value: a refinement of the program's by its name alone, Big, its closure,
 -- asked where it is defined; any other, Number or Gt 1, the type, read here
@@ -1342,22 +1471,39 @@ givenAsValue written = case S.readType written of
     Right ty                       -> S.TypeValue (S.exprPos written) ty
     Left _notAType                 -> written
 
+-- A type in ( ) written as a value, as 'givenAsValue' reads it: the program's refinement by its
+-- name, or what is no type, kept as written; any other type the type
+givenType :: Span -> Term.TypeTerm Span -> Parser (Term.Term Span)
+givenType s written = do
+    e <- loweredType written
+    pure $ case givenAsValue e of
+        S.TypeValue _ ty -> Term.Given s ty
+        _asWritten       -> Term.UnreadType written
+
+-- A type's name written as a value, as 'givenAsValue' reads it: the program's refinement by its
+-- name, any other the type
+givenNamed :: Span -> (SourcePos, Text) -> Term.Term Span
+givenNamed s (pos, name) = case givenAsValue (S.Symbol pos name) of
+    S.TypeValue _ ty -> Term.Given s ty
+    _itsName         -> Term.Name s name
+
 -- ( k = v  l = w ): a record on one line, its pairs ended where the next key = begins, an include
 -- first if it has one
-inlineRecord :: Parser S.Expr
+inlineRecord :: Parser (Term.Term Span)
 inlineRecord = do
-    pos <- here
-    _ <- try (sym "(" <* lookAhead (try (key >> sym "=") <|> keyword "include"))
-    items <- local (\o -> o { inBrackets = False }) (onOneLine (inlinePair <|> included))
-    semicolonForgotten
-    sym ")"
-    pure (S.Form pos items)
+    (s, items) <- spanned $ do
+        _ <- try (sym "(" <* lookAhead (try (key >> sym "=") <|> keyword "include"))
+        items <- local (\o -> o { inBrackets = False }) (onOneLine (inlinePair <|> inclusion))
+        semicolonForgotten
+        sym ")"
+        pure items
+    pure (Term.Record s items)
     where
     inlinePair = do
-        (kPos, k) <- try (key <* lookAhead (sym "="))
+        (s, (_, k)) <- try (spanned key <* lookAhead (sym "="))
         sym "="
-        value <- expression
-        pure (S.Form kPos [S.Symbol kPos "%attr", S.Literal kPos (S.Str k), value])
+        Term.Pair s k <$> expression
+
 
 -- prose | text, each later line's bar in the first's column, folded as the Lisp's prose is
 prose :: Parser Text
@@ -1380,28 +1526,29 @@ prose = do
 -- pairs is one record. [1 .. n], Haskell's range, the whole numbers from one to the other, the
 -- Lisp's (1..n), is told by the .. after its first element, which is read once: an array read
 -- whole and then again as a range would read an array within it four times, and one n deep 2^n
-array :: Parser S.Expr
+array :: Parser (Term.Term Span)
 array = do
-    pos   <- here
-    sym "["
-    first <- optional inside
-    case first of
-        Just [start] -> (sym ".." *> range pos start) <|> elements pos [start]
-        Just firsts  -> elements pos firsts
-        Nothing      -> elements pos []
+    (s, made) <- spanned $ do
+        sym "["
+        first <- optional inside
+        case first of
+            Just [start] -> (sym ".." *> range start) <|> elements [start]
+            Just firsts  -> elements firsts
+            Nothing      -> elements []
+    pure (made s)
     where
     inside = local (\o -> o { inBrackets = True }) element
 
     -- The rest of an array, after its first element and each separator
-    elements pos firsts = do
+    elements firsts = do
         rest <- many ((sym "---" <|> sym "|") *> inside)
         sym "]"
-        pure (S.Form pos (S.Symbol pos "make" : S.Symbol pos "array" : firsts <> concat rest))
+        pure (\s -> Term.Array s (firsts <> concat rest))
 
-    range pos start = do
+    range start = do
         end <- expression
         sym "]"
-        pure (S.Form pos [S.Symbol pos "%range", start, end])
+        pure (\s -> Term.Range s start end)
 
     element = literalRun <|> (pure <$> recordElement) <|> (pure <$> expression)
 
@@ -1413,51 +1560,59 @@ array = do
         _ <- lookAhead (sym "|" <|> sym "---" <|> sym "]")
         pure literals
     literalAtom = choice
-        [ do p <- here; S.Literal p . S.Str <$> stringLiteral
-        , do p <- here; S.Literal p . S.Num <$> number
-        , do p <- here; S.Literal p (S.Bool True)  <$ keyword "true"
-        , do p <- here; S.Literal p (S.Bool False) <$ keyword "false" ]
+        [ leaf (\s t  -> Term.Lit s (Term.Str t))      stringLiteral
+        , leaf (\s n  -> Term.Lit s (Term.Num n))      number
+        , leaf (\s () -> Term.Lit s (Term.Bool True))  (keyword "true")
+        , leaf (\s () -> Term.Lit s (Term.Bool False)) (keyword "false") ]
     -- A record's lines, begun by a pair or an include
     recordElement = do
-        pos <- here
         _ <- try (lookAhead (try (key >> sym "=") <|> keyword "include"))
-        S.Form pos . concat <$> block (onOneLine recordLine)
+        recordBelow
 
 
 -- Types, written as the Lisp writes them, for S.readType
 
-typeExpr :: Parser S.Expr
+typeExpr :: Parser (Term.TypeTerm Span)
 typeExpr = do
-    pos <- here
-    first <- meet
-    rest <- many (sym "∪" *> meet)
-    pure (foldl (\a b -> S.Form pos [S.Symbol pos "union", a, b]) first rest)
+    first <- spanned meet
+    rest  <- many (sym "∪" *> spanned meet)
+    pure (snd (foldl (joined Term.TUnion) first rest))
 
-meet :: Parser S.Expr
+meet :: Parser (Term.TypeTerm Span)
 meet = do
-    pos <- here
-    first <- appliedType
+    first <- spanned appliedType
     choice
-        [ do sym "∖"; b <- appliedType; pure (S.Form pos [S.Symbol pos "setminus", first, b])
-        , do rest <- many (sym "∩" *> appliedType)
-             pure (foldl (\a b -> S.Form pos [S.Symbol pos "intersect", a, b]) first rest) ]
+        [ do b <- sym "∖" *> spanned appliedType
+             pure (snd (joined Term.TMinus first b))
+        , do rest <- many (sym "∩" *> spanned appliedType)
+             pure (snd (foldl (joined Term.TInter) first rest)) ]
+
+-- Two types joined by a sign, spanning both
+joined :: (Span -> Term.TypeTerm Span -> Term.TypeTerm Span -> Term.TypeTerm Span)
+       -> (Span, Term.TypeTerm Span) -> (Span, Term.TypeTerm Span) -> (Span, Term.TypeTerm Span)
+joined make (Span start _, a) (Span at size, b) = (s, make s a b)
+    where
+    s = Span start (at + size - start)
 
 -- Array a, Gt 1600, Vector a n: a type applied to its arguments. Has takes a key, data, read as
 -- a record type's keys are, Has classified_as, never as a value's name. A value's name is a type
 -- alone, given nothing, a type variable or a value's singleton, a or count
-appliedType :: Parser S.Expr
-appliedType = do
-    pos <- here
-    choice
-        -- a value's name, but not a qualifier: text/Contains is a type of the module text
-        [ uncurry S.Symbol <$> try (valueName <* notFollowedBy (char '/'))
-        , do f <- typeAtom
-             args <- case f of
-                 S.Symbol _ "has" -> pure . uncurry S.Symbol <$> key
-                 _other           -> many typeArgument
-             pure $ case args of
-                 [] -> f
-                 _  -> S.Form pos (f : args) ]
+appliedType :: Parser (Term.TypeTerm Span)
+appliedType = choice
+    -- a value's name, but not a qualifier: text/Contains is a type of the module text
+    [ leafType (\s (_, name) -> Term.TName s name) (try (valueName <* notFollowedBy (char '/')))
+    , do (s, made) <- spanned $ do
+             f <- typeAtom
+             case f of
+                 Term.TName at "has" -> do
+                     (keyAt, (_, k)) <- spanned key
+                     pure (\_ -> Term.THas at keyAt k)
+                 _other              -> do
+                     args <- many typeArgument
+                     pure $ \s -> case args of
+                         []     -> f
+                         _given -> Term.TApply s f args
+         pure (made s) ]
     where
     -- 'key ↦' begins a record type's next maplet, and 'key =' a record's next pair, never an
     -- argument; in a definition's header no pair follows, its = the body's
@@ -1465,36 +1620,39 @@ appliedType = do
       pairs <- asks pairsAhead
       notFollowedBy (try (key >> (mapletSign <|> sym "->" <|> (guard pairs *> sym "="))))
       choice
-        [ uncurry S.Symbol <$> typeName
-        , do p <- here; S.Literal p . S.Str <$> stringLiteral
-        , do p <- here; S.Literal p . S.Num <$> number
-        , typeBoolean
-        , uncurry S.Symbol <$> valueName
+        [ leafType (\s (_, name) -> Term.TName s name) typeName
+        , typeLiteral
+        , leafType (\s (_, name) -> Term.TName s name) valueName
         , try (sym "(" *> typeExpr <* sym ")")
           -- A value computed, Gt (limit + 1): a type's argument is a value, and an expression
           -- one, its singleton as any value's. A type is read as it is parsed, before a module's
           -- chains are grouped, so its operators are grouped here, by the built-ins' order; one
-          -- of another's is left for the grouping pass
+          -- of another's is left for the grouping pass. Grouped as S.Expr, so it crosses the
+          -- bridge until fixity is read on Term.
         , try (sym "(" *> local (\o -> o { pairsAhead = True }) computed <* sym ")") ]
 
     computed = do
-        e <- expression
-        pure (either (const e) id (groupExpr builtinFixities e))
+        e <- expression >>= lowered
+        pure (Term.TUnconverted (either (const e) id (groupExpr builtinFixities e)))
 
--- A boolean, its singleton, as any value written in a type is
-typeBoolean :: Parser S.Expr
-typeBoolean = choice
-    [ do p <- here; S.Literal p (S.Bool True)  <$ keyword "true"
-    , do p <- here; S.Literal p (S.Bool False) <$ keyword "false" ]
+-- A node of a type made of what a parser reads and its span
+leafType :: (Span -> a -> Term.TypeTerm Span) -> Parser a -> Parser (Term.TypeTerm Span)
+leafType make p = uncurry make <$> spanned p
 
-typeAtom :: Parser S.Expr
+-- A literal, its singleton, as any value written in a type is
+typeLiteral :: Parser (Term.TypeTerm Span)
+typeLiteral = choice
+    [ leafType (\s t  -> Term.TLit s (Term.Str t))      stringLiteral
+    , leafType (\s n  -> Term.TLit s (Term.Num n))      number
+    , leafType (\s () -> Term.TLit s (Term.Bool True))  (keyword "true")
+    , leafType (\s () -> Term.TLit s (Term.Bool False)) (keyword "false") ]
+
+typeAtom :: Parser (Term.TypeTerm Span)
 typeAtom = choice
     [ recordType
-    , uncurry S.Symbol <$> typeName
-    , do p <- here; S.Literal p . S.Str <$> stringLiteral
-    , do p <- here; S.Literal p . S.Num <$> number
-    , typeBoolean
-    , binderHole
+    , leafType (\s (_, name) -> Term.TName s name) typeName
+    , typeLiteral
+    , uncurry Term.TBinder <$> binderHole
     , typedBinder
       -- ( and no binder after it opens a type, so an error inside is the inner type's, where it is
     , sym "(" *> typeExpr <* sym ")" ]
@@ -1502,17 +1660,16 @@ typeAtom = choice
 -- Record, then its maplets, key ↦ Type, one a line and aligned, and .. last if it is open: the
 -- records with exactly these keys, or with .. at least them, the Lisp's (record <k ↦ p> …),
 -- which is always open. A closed one is marked (%closed (record …)). Record alone is every record.
-recordType :: Parser S.Expr
+recordType :: Parser (Term.TypeTerm Span)
 recordType = do
-    pos <- here
-    _ <- token' (try (string "Record" <* notFollowedBy (satisfy (\c -> isAlphaNum c || c == '-'))))
-    -- One or more maplets a line, ; between them, .. last if it is open; the lines aligned
-    maplets <- concat <$> option [] (block mapletLine)
-    let open = any isNothing maplets
-    pure $ case ([ m | Just m <- maplets ], open) of
-        ([], _)          -> S.Symbol pos "record"
-        (written, True)  -> S.Form pos (S.Symbol pos "record" : written)
-        (written, False) -> S.Form pos [S.Symbol pos "%closed", S.Form pos (S.Symbol pos "record" : written)]
+    (s, maplets) <- spanned $ do
+        _ <- token' (try (string "Record" <* notFollowedBy (satisfy (\c -> isAlphaNum c || c == '-'))))
+        -- One or more maplets a line, ; between them, .. last if it is open; the lines aligned
+        concat <$> option [] (block mapletLine)
+    let openness = case any isNothing maplets of
+                       True  -> R.Open
+                       False -> R.Closed
+    pure (Term.TRecord s openness [ m | Just m <- maplets ])
     where
     mapletLine = choice
         [ do written <- onOneLine maplet
@@ -1521,20 +1678,25 @@ recordType = do
         , pure <$> openEnd ]
 
     maplet = do
-        (pos, k) <- try (key <* lookAhead (mapletSign <|> sym "->" <|> sym "|>"))
+        (s, (_, k)) <- try (spanned key <* lookAhead (mapletSign <|> sym "->" <|> sym "|>"))
         mapletSign <|> mapletSlip
-        ty <- typeExpr
-        pure (Just (S.Form pos [S.Symbol pos "at", S.Symbol pos k, ty]))
+        Just . Term.Maplet s k <$> typeExpr
     -- .., right before a set-builder's > too, <r ∈ Record : r ∈ Record k ↦ Text ..>
     openEnd = Nothing <$ token' (try (string ".." <* notFollowedBy (oneOf (filter (/= '>') operatorChars))))
 
 -- (?n : T): a value of T, named n where the type is checked
-typedBinder :: Parser S.Expr
+typedBinder :: Parser (Term.TypeTerm Span)
 typedBinder = try $ do
-    pos <- here
-    sym "("
-    hole <- binderHole
-    sym ":"
-    ty <- typeExpr
-    sym ")"
-    pure (S.Form pos [S.Symbol pos "assert", hole, ty])
+    (s, (holeAt, hole, ty)) <- spanned $ do
+        sym "("
+        (holeAt, hole) <- binderHole
+        sym ":"
+        ty <- typeExpr
+        sym ")"
+        pure (holeAt, hole, ty)
+    pure (Term.TTyped s holeAt hole ty)
+
+-- A written type as S.Expr where the parser reads it: a type given as a value, read as a type by
+-- S.readType, until a TypeTerm is read as a type itself
+loweredType :: Term.TypeTerm Span -> Parser S.Expr
+loweredType written = (`lowerType` written) <$> placement
