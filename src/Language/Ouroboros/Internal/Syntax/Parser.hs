@@ -107,7 +107,15 @@ data Offside = Offside
 -- undoes it.
 type Parser = ReaderT Offside (StateT Int (Parsec Layout Text))
 
--- A Parsec action in the parser, lifted past the reader and the state
+-- The stack collapsed to a bare Parsec action, Offside its only input left, so parseText and
+-- parseItem each hand their own env and runner to the one shape written here
+runStack :: Offside -> Parser a -> Parsec Layout Text a
+runStack env p = evalStateT (runReaderT p env) 0
+
+-- A caller's own Parsec action, lifted past the reader and the state to run as part of the
+-- stack: the one bridge a concrete Parsec Layout Text a crosses, inside token' and infixToken'
+-- alone. Every other Parsec primitive and the parser's own helpers read straight, MonadParsec
+-- already reaching through ReaderT and StateT on its own.
 lift :: Parsec Layout Text a -> Parser a
 lift = Trans.lift . Trans.lift
 
@@ -329,7 +337,7 @@ parseModule file source = do
 -- The declarations alone, each definition checked as the Lisp's parser checks its own
 parseText :: FilePath -> Text -> Either OuroError [ParsedDecl]
 parseText file source =
-    case M.parse (evalStateT (runReaderT topLevel start) 0) file source of
+    case M.parse (runStack start topLevel) file source of
         Right written -> traverse declared written
         Left bundle   -> Left (firstError bundle)
     where
@@ -359,7 +367,7 @@ firstError bundle =
 -- first; only its line and column, seeded here, know they are not really at the file's start.
 parseItem :: FilePath -> LineIndex -> Text -> Split.Item -> Parser a -> Either OuroError a
 parseItem file index source item p =
-    case runParser' (evalStateT (runReaderT p env) 0) initial of
+    case runParser' (runStack env p) initial of
         (_, Right x)      -> Right x
         (_, Left bundle)  -> Left (firstError bundle)
     where
@@ -495,18 +503,18 @@ isDoc = \case
 
 -- Layout
 
-sc :: Parsec Layout Text ()
+sc :: MonadParsec Layout Text m => m ()
 sc = L.space space1 empty (L.skipBlockCommentNested "(*" "*)")
 
 here :: Parser SourcePos
-here = lift getSourcePos
+here = getSourcePos
 
 -- What a parser reads, with its span: from where its first token begins to where its last ended,
 -- counted from its declaration's first character
 spanned :: Parser a -> Parser (Span, a)
 spanned p = do
     first <- asks declStart
-    start <- lift getOffset
+    start <- getOffset
     x     <- p
     end   <- get
     pure (Span (start - first) (end - start), x)
@@ -536,14 +544,14 @@ token' :: Parsec Layout Text a -> Parser a
 token' p = do
     ref    <- asks refCol
     start  <- asks itemStart
-    offset <- lift getOffset
+    offset <- getOffset
     c <- column
     -- At the input's end there is no line, only what was expected, which the token's own failure says
-    end <- lift atEnd
-    when (c <= ref && offset /= start && not end) (lift (customFailure (OffsideLine c ref)))
+    end <- atEnd
+    when (c <= ref && offset /= start && not end) (customFailure (OffsideLine c ref))
     x <- lift p
-    lift getOffset >>= put
-    x <$ lift sc
+    getOffset >>= put
+    x <$ sc
 
 -- An infix operator's token: as any token, or at its item's own column, F#'s exception, so a
 -- line may begin with the operator that continues the line above, a pipeline's steps under its
@@ -554,15 +562,15 @@ infixToken' :: Parsec Layout Text a -> Parser a
 infixToken' p = do
     ref    <- asks refCol
     start  <- asks itemStart
-    offset <- lift getOffset
+    offset <- getOffset
     c <- column
-    end <- lift atEnd
-    when (c < ref && offset /= start && not end) (lift (customFailure (OffsideLine c ref)))
+    end <- atEnd
+    when (c < ref && offset /= start && not end) (customFailure (OffsideLine c ref))
     x <- lift p
-    lift getOffset >>= put
+    getOffset >>= put
     case c == ref && offset /= start of
-        True  -> x <$ lift (lookAhead spaceChar *> sc)
-        False -> x <$ lift sc
+        True  -> x <$ (lookAhead spaceChar *> sc)
+        False -> x <$ sc
 
 infixSym :: Text -> Parser ()
 infixSym s = void (infixToken' (try (string s <* notFollowedBy (oneOf operatorChars))))
@@ -578,7 +586,7 @@ block item = do
     guard (c0 > ref)
     -- Each item with the line it begins on
     let one = do
-            offset <- lift getOffset
+            offset <- getOffset
             begun  <- line
             (,) begun <$> local (\o -> o { refCol = c0, itemStart = offset }) item
     first <- one
@@ -594,25 +602,25 @@ misaligned :: Pos -> Pos -> Pos -> Parser ()
 misaligned ref c0 lastBegun = do
     c <- column
     l <- line
-    startsItem <- lift (succeeds beginsItem)
+    startsItem <- succeeds beginsItem
     when (c > ref && c /= c0 && startsItem) $ case l == lastBegun of
-        True  -> lift (customFailure PairsOnOneLine)
-        False -> lift (customFailure (Misaligned c c0))
+        True  -> customFailure PairsOnOneLine
+        False -> customFailure (Misaligned c c0)
     where
     succeeds p = (True <$ lookAhead (try p)) <|> pure False
 
 -- What begins an item: include, a pair's key =, or a maplet's key ↦
-beginsItem :: Parsec Layout Text ()
+beginsItem :: MonadParsec Layout Text m => m ()
 beginsItem = void (string "include" <* notFollowedBy (satisfy identChar))
          <|> try beginsPair
          <|> void (keyWritten *> sc *> (string "↦" <|> string "|->" <|> string "->"))
 
 -- A pair's key =, but not ==, nor =>
-beginsPair :: Parsec Layout Text ()
+beginsPair :: MonadParsec Layout Text m => m ()
 beginsPair = keyWritten *> sc *> char '=' *> notFollowedBy (oneOf ("=>" :: String))
 
 -- A key as it is written, before what follows it
-keyWritten :: Parsec Layout Text Text
+keyWritten :: MonadParsec Layout Text m => m Text
 keyWritten = takeWhile1P Nothing (\x -> identChar x || x == '@' || x == ':')
 
 -- Items on one line, ; between them: the offside rule's block written flat, as Haskell's layout
@@ -624,9 +632,9 @@ onOneLine item = (:) <$> item <*> many (sym ";" *> item)
 -- forgotten, refused where it begins
 semicolonForgotten :: Parser ()
 semicolonForgotten = do
-    offset <- lift getOffset
-    begins <- lift ((True <$ lookAhead (try beginsItem)) <|> pure False)
-    when begins (lift (refuseAt offset PairsOnOneLine))
+    offset <- getOffset
+    begins <- (True <$ lookAhead (try beginsItem)) <|> pure False
+    when begins (refuseAt offset PairsOnOneLine)
 
 
 -- Words and signs
@@ -651,10 +659,10 @@ mapletSign = sym "↦" <|> sym "|->"
 -- A sign written where a maplet's goes, refused there: ->, and |> slipped for |->
 mapletSlip :: Parser a
 mapletSlip = do
-    offset <- lift getOffset
+    offset <- getOffset
     choice
-        [ sym "->" *> lift (refuseAt offset MapletArrow)
-        , sym "|>" *> lift (refuseAt offset MapletThread) ]
+        [ sym "->" *> refuseAt offset MapletArrow
+        , sym "|>" *> refuseAt offset MapletThread ]
 
 keywords :: [Text]
 keywords = [ "let", "refinement", "import", "export", "include", "doc", "prose", "fn", "λ", "where", "with"
@@ -676,7 +684,7 @@ reserved =
     , ("rec",       ("let rec and refinement rec, a procedure or a refinement on a cycle of calls", "recursive")) ]
 
 -- A name that is a reserved word, refused where it is written, at the start of the name
-reservedName :: Int -> Text -> Parsec Layout Text Text
+reservedName :: (MonadParsec Layout Text m, MonadFail m) => Int -> Text -> m Text
 reservedName start written = case (lookup written reserved, T.isPrefixOf "λ" written) of
     -- null: no value, so no name either; a name only beginning with it, null_result, is a name
     _ | written == "null"        -> setOffset start
@@ -739,7 +747,7 @@ plannedTypes =
 -- A refinement a module names as a built-in, or as one the design adds, refused at its name: one
 -- name is one set, never another in one file, and a module's own was never asked where the
 -- built-in's name stood (gap 139)
-ownTypeName :: Int -> Text -> Parsec Layout Text Text
+ownTypeName :: (MonadParsec Layout Text m, MonadFail m) => Int -> Text -> m Text
 ownTypeName start name = case (builtin, lookup name plannedTypes) of
     (True, _)        -> setOffset start
                         *> fail (T.unpack ("'" <> shown <> "' is a built-in refinement: name the refinement otherwise"))
@@ -754,7 +762,7 @@ ownTypeName start name = case (builtin, lookup name plannedTypes) of
 
 -- An operator a program names as its own, defined or ordered, that is a sign kept for a form to
 -- come, refused where it is written
-reservedSign :: Int -> Text -> Parsec Layout Text Text
+reservedSign :: (MonadParsec Layout Text m, MonadFail m) => Int -> Text -> m Text
 reservedSign start written = case lookup written reservedSigns of
     Nothing   -> pure written
     Just form -> setOffset start
@@ -768,7 +776,7 @@ identChar :: Char -> Bool
 identChar c = isAlphaNum c || c == '_'
 
 -- One part of a value's name: snake_case
-lowerPart :: Parsec Layout Text Text
+lowerPart :: MonadParsec Layout Text m => m Text
 lowerPart = do
     c  <- satisfy isLower
     cs <- takeWhileP Nothing (\x -> identChar x || x == '\'')
@@ -879,12 +887,12 @@ number = token' . try $ do
 -- and is the end of input's error, its declaration not reading it.
 topLevel :: Parser [Written]
 topLevel = do
-    source <- lift getInput
-    lift sc *> many declaration <* indented source <* lift eof
+    source <- getInput
+    sc *> many declaration <* indented source <* eof
     where
     declaration = do
         column >>= guard . (== pos1)
-        offset <- lift getOffset
+        offset <- getOffset
         -- A declaration begins its own layout, and its nodes' spans count from its first character
         local (\o -> o { refCol     = pos1
                        , itemStart  = offset
@@ -894,10 +902,10 @@ topLevel = do
 
     indented source = do
         c <- column
-        end <- lift atEnd
-        offset <- lift getOffset
+        end <- atEnd
+        offset <- getOffset
         let beginsLine = T.all (`elem` (" \t" :: String)) (T.takeWhileEnd (/= '\n') (T.take offset source))
-        when (not end && c /= pos1 && beginsLine) (lift (customFailure (TopLevelIndented c)))
+        when (not end && c /= pos1 && beginsLine) (customFailure (TopLevelIndented c))
 
 top :: Parser Written
 top = choice [importDecl, exportDecl, infixDecl, letDecl, refinementDecl]
@@ -977,9 +985,9 @@ exportDecl = do
     -- A line after the names, right of column 1 but not at theirs, is a name out of their column
     l   <- line
     c   <- column
-    end <- lift atEnd
+    end <- atEnd
     let lastLine = maybe l (sourceLine . fst) (listToMaybe (reverse names))
-    when (not end && l /= lastLine && c /= pos1 && c /= c0) (lift (customFailure (Misaligned c c0)))
+    when (not end && l /= lastLine && c /= pos1 && c /= c0) (customFailure (Misaligned c c0))
     pure (WrittenDecl (PExport pos [ (name, at') | (at', name) <- names ]))
 
 -- let name params : Type = body
@@ -1002,9 +1010,9 @@ refinementDecl = do
     placed <- placement
     pos <- here
     keyword "refinement"
-    start <- lift getOffset
+    start <- getOffset
     (_, name) <- typeName <?> "the refinement's name, a type's, in Big-Kebab-Case: Titled, Aat-Term"
-    _ <- lift (ownTypeName start name)
+    _ <- ownTypeName start name
     params <- many parameter
     eqLine <- line
     sym "="
@@ -1015,11 +1023,11 @@ refinementDecl = do
                  ref <- asks refCol
                  c <- column
                  guard (c > ref)
-                 offset <- lift getOffset
+                 offset <- getOffset
                  local (\o -> o { refCol = c, itemStart = offset }) $ do
                      doc <- optional (keyword "doc" *> (stringLiteral <|> prose))
                      -- The body on the doc's column, its first token there
-                     bodyOffset <- lift getOffset
+                     bodyOffset <- getOffset
                      body <- local (\o -> o { itemStart = bodyOffset }) refinementBody
                      pure (doc, body)
     pure (WrittenRefinement placed pos name params doc body)
@@ -1113,23 +1121,23 @@ pair = do
 valueOf :: Parser (Term.Term Span)
 valueOf = do
     eqLine <- line
-    eqOffset <- lift getOffset
+    eqOffset <- getOffset
     sym "="
     after <- line
     case after == eqLine of
         -- A pair after the = on its line is a record nested there, which ( ) must hold
         True  -> do
-                 nestedAt <- lift getOffset
-                 nested   <- lift ((True <$ lookAhead (try beginsPair)) <|> pure False)
-                 when nested (lift (refuseAt nestedAt RecordNestedOnLine))
+                 nestedAt <- getOffset
+                 nested   <- (True <$ lookAhead (try beginsPair)) <|> pure False
+                 when nested (refuseAt nestedAt RecordNestedOnLine)
                  caseOrExpression >>= whereRightOf
         False -> do
                  -- Nothing deeper below the key, the input's end or the next item: no value
                  ref <- asks refCol
                  c   <- column
-                 end <- lift atEnd
+                 end <- atEnd
                  case end || c <= ref of
-                     True  -> lift (refuseAt eqOffset ValueMissing)
+                     True  -> refuseAt eqOffset ValueMissing
                      -- A where at the nested record's column, or right of it, is its own, scoping
                      -- over its lines alone; one left of it is the enclosing record's
                      False -> do
@@ -1199,7 +1207,7 @@ whereClause e = do
         ref <- asks refCol
         c <- column
         guard (c >= ref)
-        void (lift (try (string "where" <* notFollowedBy (satisfy identChar)) <* sc))
+        void (try (string "where" <* notFollowedBy (satisfy identChar)) <* sc)
 
 -- | head = result
 branch :: Parser (Term.Branch Span)
@@ -1255,10 +1263,10 @@ expression = lambda <|> asserted
 lambda :: Parser (Term.Term Span)
 lambda = do
     (s, (params, body)) <- spanned $ do
-        start <- lift getOffset
+        start <- getOffset
         choice
             [ keyword "fn"
-            , keyword "λ" *> lift (setOffset start *> fail (T.unpack lambdaKept)) ]
+            , keyword "λ" *> (setOffset start *> fail (T.unpack lambdaKept)) ]
         params <- some fnParameter
         sym "=>"
         body <- expression
@@ -1285,7 +1293,7 @@ asserted :: Parser (Term.Term Span)
 asserted = do
     (s, (e, offset, written)) <- spanned $ do
         e       <- piped
-        offset  <- lift getOffset
+        offset  <- getOffset
         written <- optional (sym "::" *> spanned typeExpr)
         pure (e, offset, written)
     case written of
@@ -1295,7 +1303,7 @@ asserted = do
         -- T says more than its kind, Record k ↦ P failing for the key it lacks
         Just (at, t) | isEmptyMark e
             -> case typeEmptyKind t of
-                   Nothing                 -> lift (refuseAt offset EmptyTagUnread)
+                   Nothing                 -> refuseAt offset EmptyTagUnread
                    Just kind | plainKind t -> pure (Term.Empty at kind)
                              | otherwise   -> pure (Term.Assert s (Term.Empty at kind) t)
 
@@ -1405,7 +1413,7 @@ operatorName = choice
     , internalOperator <$> infixToken' (try operatorToken) ]
 
 -- A run of operator characters, but the signs the grammar keeps for itself
-operatorToken :: Parsec Layout Text Text
+operatorToken :: MonadParsec Layout Text m => m Text
 operatorToken = do
     written <- takeWhile1P (Just "an operator") isOperatorChar
     guard (written `notElem` structural)
@@ -1432,7 +1440,7 @@ internalOperator = \case
     other -> other
 
 -- A problem raised where it is, not where the parser has got to
-refuseAt :: Int -> Layout -> Parsec Layout Text a
+refuseAt :: MonadParsec Layout Text m => Int -> Layout -> m a
 refuseAt offset problem = parseError (FancyError offset (Set.singleton (ErrorCustom problem)))
 
 -- Application by juxtaposition; a record's lines below, deeper, as the last argument of a
@@ -1441,14 +1449,14 @@ application :: Parser (Term.Term Span)
 application = do
     (s, (f, all')) <- spanned $ do
         headLine <- line
-        headOffset <- lift getOffset
+        headOffset <- getOffset
         f <- atom
         -- 'key =' always begins an item, never an argument: = is an item marker
         args <- many (notFollowedBy (try (key >> sym "=")) *> atom)
         -- A literal is never applied: the parser stops rather than read it as elements or a call
-        when (isLiteral f && not (null args)) (lift (refuseAt headOffset LiteralApplied))
+        when (isLiteral f && not (null args)) (refuseAt headOffset LiteralApplied)
         -- Nor is a function written in place, whose arguments would otherwise be dropped
-        when (isFn f && not (null args)) (lift (refuseAt headOffset FnApplied))
+        when (isFn f && not (null args)) (refuseAt headOffset FnApplied)
         nextLine <- line
         let alone = null args && nextLine > headLine && isName f
         blockArgument <- case alone of
@@ -1554,15 +1562,15 @@ prose = do
     keyword "prose"
     c <- column
     _ <- token' (char '|')
-    first <- lift (takeWhileP Nothing (/= '\n'))
-    rest <- lift (many (try (do
+    first <- takeWhileP Nothing (/= '\n')
+    rest <- many (try (do
                         void (char '\n')
                         void (takeWhileP Nothing (== ' '))
                         c' <- sourceColumn <$> getSourcePos
                         guard (c' == c)
                         void (char '|')
-                        takeWhileP Nothing (/= '\n'))))
-    lift sc
+                        takeWhileP Nothing (/= '\n')))
+    sc
     pure (foldProse (first : rest))
 
 -- [ a | b ], or elements down the page between ---: the Lisp's (make array a b). An element of
