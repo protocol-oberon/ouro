@@ -398,7 +398,7 @@ If you prefer a traditional Haskell environment, you can build Ouro directly fro
 
 ## Editors
 
-An Emacs mode for Ouro is kept apart from the compiler, as [a gist](https://gist.github.com/ShilohAlleyne/49ab3c0168b504189df85687ca28e888). It was written for Ouro's Lisp syntax, and its highlighting and indentation are not yet updated for the ML; its input method works as it is, typing Ouro's symbols by their TeX names, `\in` as `∈` and `\cup` as `∪`.
+An Emacs mode for Ouro is in [support/emacs/ouro-mode.el](support/emacs/ouro-mode.el). It highlights ML Ouro, and leaves indentation as it is written, a block's column being its meaning. Its input method types Ouro's symbols by their TeX names, `\in` as `∈` and `\cup` as `∪`. To use it, put its folder on Emacs's `load-path` and `(require 'ouro-mode)`; `.ouro` files open in it.
 
 # Using the Compiler
 

@@ -30,6 +30,12 @@
                         pkgs-unstable.stylish-haskell
                         pkgs-unstable.jq
                     ];
+
+                    # Emacs's direnv integration (envrc.el) reads EMACSLOADPATH into load-path, so a
+                    # buffer in this tree can (require 'ouro-mode) straight from the checkout
+                    shellHook = ''
+                        export EMACSLOADPATH="${toString ./support/emacs}:$EMACSLOADPATH"
+                    '';
                 };
 
                 # Export the ouro compiler
