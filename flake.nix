@@ -18,6 +18,13 @@
                     root     = ./.;
                     modifier = drv: pkgs-unstable.haskell.lib.doJailbreak drv;
                 };
+
+                # The Emacs mode for .ouro files
+                ouro-mode = pkgs-unstable.emacsPackages.trivialBuild {
+                    pname   = "ouro-mode";
+                    version = "0.1";
+                    src     = ./support/emacs;
+                };
             in
             {
                 devShells.default = pkgs-unstable.mkShell {
@@ -29,18 +36,14 @@
                         pkgs-unstable.haskellPackages.hoogle
                         pkgs-unstable.stylish-haskell
                         pkgs-unstable.jq
+                        ouro-mode
                     ];
-
-                    # Emacs's direnv integration (envrc.el) reads EMACSLOADPATH into load-path, so a
-                    # buffer in this tree can (require 'ouro-mode) straight from the checkout
-                    shellHook = ''
-                        export EMACSLOADPATH="${toString ./support/emacs}:$EMACSLOADPATH"
-                    '';
                 };
 
-                # Export the ouro compiler
-                packages.default = ouro;
-                apps.default     = {
+                # Export the ouro compiler and its Emacs mode
+                packages.default   = ouro;
+                packages.ouro-mode = ouro-mode;
+                apps.default       = {
                     type    = "app";
                     program = "${ouro}/bin/ouro";
                 };
